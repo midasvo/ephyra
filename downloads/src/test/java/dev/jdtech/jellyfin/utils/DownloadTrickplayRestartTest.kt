@@ -297,6 +297,35 @@ class DownloadTrickplayRestartTest {
     }
 
     @Test
+    fun `an episode whose trickplay map lacks the source gets its layout when it is finalized`() {
+        val downloader = newProcessDownloader()
+        // The server's answer when Trickplay was asked: a map, here without this source.
+        val episodeWithoutThisSource = serverEpisode(trickplayInfo = emptyMap())
+
+        val (downloadId, error) =
+            runBlocking { downloader.downloadItem(episodeWithoutThisSource, sourceId) }
+        assertTrue(downloadId > 0L, "Expected valid download id, got error=$error")
+        // The caller's map is the server's answer: the start does not ask again.
+        assertEquals(emptyList(), catalogCalls.toList())
+        assertEquals(null, runBlocking { dao.getTrickplayInfo(sourceId) })
+
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (
+            runBlocking { downloader.getProgress(downloadId).status } !=
+                dev.jdtech.jellyfin.utils.download.DownloadStatus.SUCCESSFUL &&
+                System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(20)
+        }
+        assertTrue(runBlocking { downloader.finalizeDownload(downloadId) })
+
+        // Without a stored layout, finalizing asks the server for the item.
+        assertEquals(listOf("getItem"), catalogCalls.toList())
+        assertEquals(info, runBlocking { dao.getTrickplayInfo(sourceId) }?.toItemTrickplayInfo())
+        assertEquals(listOf("0", "1", "2"), storedSheets())
+    }
+
+    @Test
     fun `finalizing succeeds without trickplay when the server is unreachable`() {
         val partialFile =
             File(root, "Show/S01/S01E01 - Ep.mkv.download").apply {
