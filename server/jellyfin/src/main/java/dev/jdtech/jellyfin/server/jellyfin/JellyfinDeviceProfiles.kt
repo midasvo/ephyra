@@ -336,6 +336,18 @@ class JellyfinDeviceProfiles {
             )
 
         /**
+         * CE (#1029): the bit depth of each AV1 profile a decoder can advertise (the probe's names,
+         * see `CodecHelpers`). The server reports 8-bit and 10-bit AV1 both as profile
+         * [AV1_SERVER_PROFILE], so AV1 is held to the deepest bit depth a decoder takes instead.
+         * Android has no constants for AV1 High and Professional (4:4:4, 4:2:2): those stay out of
+         * direct play.
+         */
+        private val AV1_PROFILE_BIT_DEPTHS =
+            mapOf("Main 8" to 8, "Main 10" to 10, "Main 10 HDR10" to 10, "Main 10 HDR10+" to 10)
+
+        private const val AV1_SERVER_PROFILE = "Main"
+
+        /**
          * Containers media3 reads the Dolby Vision configuration from. Without it (MPEG-TS, for
          * one) ExoPlayer sees a plain HEVC or AV1 stream and never picks the DV decoder.
          */
@@ -516,8 +528,9 @@ class JellyfinDeviceProfiles {
 
         /**
          * Builds the codec profile for one (container, videoCodec) pair. The `VIDEO_PROFILE`
-         * condition restricts direct play to decoder-supported profiles; for codecs that can carry
-         * Dolby Vision an extra `VIDEO_RANGE_TYPE` condition leaves out every DV range except
+         * condition restricts direct play to decoder-supported profiles (for AV1 with a
+         * `VIDEO_BIT_DEPTH` cap, see [AV1_PROFILE_BIT_DEPTHS]); for codecs that can carry Dolby
+         * Vision an extra `VIDEO_RANGE_TYPE` condition leaves out every DV range except
          * [dolbyVisionRangeTypes], so the server transcodes those.
          */
         private fun generateCodecProfile(
@@ -526,7 +539,19 @@ class JellyfinDeviceProfiles {
             videoCodecProfiles: Map<String, Set<String>>,
             dolbyVisionRangeTypes: List<String>,
         ): CodecProfile? {
-            val profilesSet = videoCodecProfiles[videoCodec].orEmpty()
+            val decoderProfiles = videoCodecProfiles[videoCodec].orEmpty()
+            val maxBitDepth =
+                if (videoCodec == "av1") {
+                    decoderProfiles.mapNotNull(AV1_PROFILE_BIT_DEPTHS::get).maxOrNull()
+                } else {
+                    null
+                }
+            val profilesSet =
+                when {
+                    videoCodec != "av1" -> decoderProfiles
+                    maxBitDepth != null -> setOf(AV1_SERVER_PROFILE)
+                    else -> emptySet()
+                }
             val isRangeRestricted = videoCodec in DOLBY_VISION_RANGE_TYPES
             if (profilesSet.isEmpty() && !isRangeRestricted) {
                 return null
@@ -539,6 +564,16 @@ class JellyfinDeviceProfiles {
                             condition = ProfileConditionType.EQUALS_ANY,
                             property = ProfileConditionValue.VIDEO_PROFILE,
                             value = profilesSet.joinToString("|"),
+                            isRequired = false,
+                        )
+                    )
+                }
+                if (maxBitDepth != null) {
+                    add(
+                        ProfileCondition(
+                            condition = ProfileConditionType.LESS_THAN_EQUAL,
+                            property = ProfileConditionValue.VIDEO_BIT_DEPTH,
+                            value = maxBitDepth.toString(),
                             isRequired = false,
                         )
                     )
