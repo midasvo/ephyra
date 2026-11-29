@@ -10,7 +10,6 @@ import dev.jdtech.jellyfin.film.domain.homerows.HomeRows
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsProfile
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsStore
 import dev.jdtech.jellyfin.film.domain.homerows.LegacyHomeSwitches
-import dev.jdtech.jellyfin.film.domain.homerows.homeLibraries
 import dev.jdtech.jellyfin.film.presentation.ServerAwayReload
 import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
@@ -23,6 +22,7 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.User
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.models.isUnanswered
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.DataChangeEvents
@@ -122,9 +122,13 @@ internal constructor(
     private var loadStartedVersion = -1L
     @Volatile private var loadingRows = false
     @Volatile private var loadJob: Job? = null
+
+    /** CE (#779, #1054): the one more try after rows the store answered, see [retryAfterStore]. */
+    @Volatile private var storeRetryJob: Job? = null
+
     /**
-     * The last library list, with the server and user it is for. CE (#810): one value, so a load a
-     * switch overtook cannot pair one user's list with another user's key.
+     * The last library list of the server, with the server and user it is for. CE (#810): one
+     * value, so a load a switch overtook cannot pair one user's list with another user's key.
      */
     @Volatile private var cachedLibraries: Pair<Pair<ServerId?, UserId?>, List<Library>>? = null
     private var cacheChecked = false
@@ -208,6 +212,7 @@ internal constructor(
             reloadPolicy.invalidate()
         }
         loadJob?.cancel()
+        storeRetryJob?.cancel()
         loadingRows = false
         cacheChecked = false
         _state.value =
@@ -221,19 +226,29 @@ internal constructor(
 
     /**
      * Tells Home whether the server is unreachable. When the server goes away while Home has rows
-     * on screen, Home reloads so stale online rows clear to the unreachable state; when the server
-     * comes back, Home reloads its rows.
+     * on screen, Home reloads: the downloads take the place of the server's rows (CE #1054), or
+     * with nothing downloaded the rows clear to the unreachable state. When the server comes back,
+     * Home reloads its rows.
      */
     fun onServerAwayChanged(away: Boolean) {
         val previous = serverAway
         serverAway = away
         val changed = serverAwayReload.onServerAway(away)
-        val recoveredFromError = previous == true && !away && _state.value.error != null
+        val state = _state.value
+        val recoveredFromError = previous == true && !away && state.error != null
         if (!changed && !recoveredFromError) return
-        // Already empty with an error (e.g. cold-start failure before reachability flipped):
-        // ErrorState updates from LocalServerStatus without firing another failing load.
-        if (away && _state.value.isEmpty && _state.value.error != null) return
-        loadData(silent = !_state.value.isEmpty)
+        if (away && state.isEmpty && state.error != null) {
+            // Already empty with an error (e.g. cold-start failure before reachability flipped).
+            // Requests that got no answer gave the store its turn, and it has nothing: ErrorState
+            // updates from LocalServerStatus without firing another failing load.
+            if (state.error.isUnanswered()) return
+            // CE (#1054): an error that was an answer (a proxy before a server that is down) never
+            // asked the store. Now that the server is known to be away the store answers when
+            // something is downloaded. Quietly: the error page stays until it does.
+            loadData(silent = true)
+            return
+        }
+        loadData(silent = !state.isEmpty)
     }
 
     /**
@@ -255,6 +270,9 @@ internal constructor(
             return loadJob!!
         }
         loadJob?.cancel()
+        // CE (#779): a newer load stands in for the one more try after a stored answer.
+        storeRetryJob?.let { if (it.isActive) serverAwayReload.onStoreRetryCancelled() }
+        storeRetryJob?.cancel()
         serverAwayReload.begin()
         loadStartedVersion = dataChanges.version.value
         loadingRows = true
@@ -322,6 +340,8 @@ internal constructor(
         if (!silent) updateState { it.copy(isLoading = true, error = null) }
         var server: Server? = null
         var loaded = false
+        var fromStore = false
+        var storeAnswered = false
         try {
             server = appPreferences.currentServerId()?.let { serverId -> loadServerName(serverId) }
             if (server != null) {
@@ -379,32 +399,30 @@ internal constructor(
                 results
             }
             val error = errorIfAllFailed(rows)
+            val answers = rows.mapNotNull { it.getOrNull() }
+            val storedRows = answers.filterIsInstance<RowAnswer.FromStore>()
+            storeAnswered = storedRows.isNotEmpty()
+            // CE (#1054): Home is the downloads when the store answered and the server answered no
+            // row. Their rows come on screen together, in place of whatever was there: the server's
+            // rows of before, or the remembered ones of a cold start. In a load the server did
+            // answer part of, the rows the store answered count as failed and keep what they
+            // showed: a shorter row of downloads between the server's would not say what it is.
+            fromStore = storeAnswered && answers.none { it is RowAnswer.FromServer }
             updateState {
-                if (error != null) {
-                    it.copy(
-                        suggestionsSection = null,
-                        resumeSection = null,
-                        nextUpSection = null,
-                        views = emptyList(),
-                        error = error,
-                    )
-                } else {
-                    it.copy(error = null)
+                when {
+                    error != null -> it.withoutRows().copy(error = error)
+                    fromStore ->
+                        storedRows
+                            .fold(it.withoutRows()) { state, row -> row.show(state) }
+                            .copy(downloadsOnly = true, error = null)
+                    else -> it.copy(error = null)
                 }
             }
             loaded = error == null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            updateState {
-                it.copy(
-                    suggestionsSection = null,
-                    resumeSection = null,
-                    nextUpSection = null,
-                    views = emptyList(),
-                    error = e,
-                )
-            }
+            updateState { it.withoutRows().copy(error = e) }
         } finally {
             // A replaced load must not clear the flag its replacement set.
             if (loadJob === currentCoroutineContext()[Job]) loadingRows = false
@@ -419,7 +437,27 @@ internal constructor(
                     if (it) reloadPolicy.complete(token)
                 }
             }
-        if (current) saveRows(server)
+        if (load?.value == generation.get()) retryAfterStore(storeAnswered)
+        // CE (#1054): the downloads are not what the next start with the server shows first.
+        if (current && !fromStore) saveRows(server)
+    }
+
+    /**
+     * CE (#779, #1054): rows the store answered before the server was known to be away get one more
+     * try, quietly, as the stored libraries of the Media tab do. The store answers a request left
+     * unanswered at once; mostly the probe that request started then says unreachable and
+     * [onServerAwayChanged] loads again, but when the probe reached the server nothing would, and
+     * the downloads would stay as if they were all the server has.
+     */
+    private suspend fun retryAfterStore(storeAnswered: Boolean) {
+        // A load that was replaced leaves this to its replacement.
+        if (loadJob !== currentCoroutineContext()[Job]) return
+        if (!serverAwayReload.retriesAfterStore(storeAnswered)) return
+        storeRetryJob = viewModelScope.launch {
+            delay(ServerAwayReload.STORE_RETRY_DELAY_MS)
+            storeRetryJob = null
+            loadData(silent = true)
+        }
     }
 
     /** The avatar's image tag changes on the server; Room holds it, so read the user again. */
@@ -483,7 +521,7 @@ internal constructor(
     private suspend fun saveRows(server: Server?) {
         val cache = homeCache ?: return
         val user = _state.value.user ?: return
-        if (server == null) return
+        if (server == null || _state.value.downloadsOnly) return
         if (!appPreferences.getValue(appPreferences.homeCache)) return
         cache.write(server.id, user.id, _state.value)
     }
@@ -499,12 +537,37 @@ internal constructor(
             Result.failure(e)
         }
 
+    /** What a load made of one row. */
+    private sealed interface RowAnswer {
+        /** Turned off in the user's layout: nothing was asked. */
+        data object NotAsked : RowAnswer
+
+        /** The server answered: the row is on screen. */
+        data object FromServer : RowAnswer
+
+        /**
+         * CE (#1054): the store answered, with the downloads. [show] puts the row on screen, which
+         * [runLoad] does once every row is in and none of them is the server's.
+         */
+        class FromStore(val show: (HomeState) -> HomeState) : RowAnswer
+    }
+
     /**
-     * The first error, if no row loaded. Each row reports whether it asked the server at all, so
-     * rows turned off in settings don't count as having loaded.
+     * A row the server answered shows at once (#251), in place of the downloads when those were on
+     * screen. One the store answered waits for the others, see [RowAnswer.FromStore].
      */
-    private fun errorIfAllFailed(rows: List<Result<Boolean>>): Exception? {
-        val attempted = rows.filter { it.getOrDefault(true) }
+    private suspend fun answered(fromStore: Boolean, show: (HomeState) -> HomeState): RowAnswer {
+        if (fromStore) return RowAnswer.FromStore(show)
+        updateState { show(it.forServerRows()) }
+        return RowAnswer.FromServer
+    }
+
+    /**
+     * The first error, if no row loaded. Each row reports whether it asked at all, so rows turned
+     * off in settings don't count as having loaded.
+     */
+    private fun errorIfAllFailed(rows: List<Result<RowAnswer>>): Exception? {
+        val attempted = rows.filter { it.getOrNull() != RowAnswer.NotAsked }
         return if (attempted.all { it.isFailure }) {
             attempted.firstOrNull()?.exceptionOrNull() as Exception?
         } else {
@@ -520,99 +583,130 @@ internal constructor(
         return server
     }
 
-    private suspend fun loadSuggestions(show: Boolean): Boolean {
+    private suspend fun loadSuggestions(show: Boolean): RowAnswer {
         Timber.i("Loading suggestions")
         if (!show) {
             updateState { it.copy(suggestionsSection = null) }
-            return false
+            return RowAnswer.NotAsked
         }
 
-        val items = lists.getSuggestions()
+        val result = lists.getSuggestions()
 
         val section =
-            if (items.isEmpty()) {
+            if (result.items.isEmpty()) {
                 null
             } else {
-                HomeItem.Suggestions(id = UUID_SUGGESTIONS, items = items)
+                HomeItem.Suggestions(id = UUID_SUGGESTIONS, items = result.items)
             }
 
-        updateState { it.copy(suggestionsSection = section) }
-        return true
+        return answered(result.fromStore) { it.copy(suggestionsSection = section) }
     }
 
-    private suspend fun loadResumeItems(show: Boolean): Boolean {
+    private suspend fun loadResumeItems(show: Boolean): RowAnswer {
         Timber.i("Loading resume items")
         if (!show) {
             updateState { it.copy(resumeSection = null) }
-            return false
+            return RowAnswer.NotAsked
         }
 
-        val resumeItems = lists.getResumeItems()
+        val result = lists.getResumeItems()
 
         val section =
-            if (resumeItems.isEmpty()) {
+            if (result.items.isEmpty()) {
                 null
             } else {
                 HomeItem.Section(
-                    HomeSection(UUID_CONTINUE_WATCHING, uiTextContinueWatching, resumeItems)
+                    HomeSection(UUID_CONTINUE_WATCHING, uiTextContinueWatching, result.items)
                 )
             }
 
-        updateState { it.copy(resumeSection = section) }
-        return true
+        return answered(result.fromStore) { it.copy(resumeSection = section) }
     }
 
-    private suspend fun loadNextUpItems(show: Boolean): Boolean {
+    private suspend fun loadNextUpItems(show: Boolean): RowAnswer {
         Timber.i("Loading next up items")
         if (!show) {
             updateState { it.copy(nextUpSection = null) }
-            return false
+            return RowAnswer.NotAsked
         }
 
-        val nextUpItems = catalog.getNextUp()
+        val result = lists.getNextUpItems()
 
         val section =
-            if (nextUpItems.isEmpty()) {
+            if (result.items.isEmpty()) {
                 null
             } else {
-                HomeItem.Section(HomeSection(UUID_NEXT_UP, uiTextNextUp, nextUpItems))
+                HomeItem.Section(HomeSection(UUID_NEXT_UP, uiTextNextUp, result.items))
             }
 
-        updateState { it.copy(nextUpSection = section) }
-        return true
+        return answered(result.fromStore) { it.copy(nextUpSection = section) }
     }
 
     private suspend fun loadViews(
         stored: List<HomeRowConfig>?,
         legacy: LegacyHomeSwitches,
-    ): Boolean {
+    ): RowAnswer {
         Timber.i("Loading views")
         if (!HomeRows.needsLibraries(stored, legacy)) {
             updateState { it.copy(views = emptyList()) }
-            return false
+            return RowAnswer.NotAsked
         }
 
         // The library list rarely changes: later loads start the Latest rows from the last list
-        // right away and check the list alongside (#251).
+        // right away and check the list alongside (#251). CE (#1054): not while the server is
+        // away: the libraries are then the stored ones, which the list comes back with at once,
+        // and the Latest rows of the server's libraries would only be waited for.
         val key = _state.value.server?.id to _state.value.user?.id
-        val known = cachedLibraries?.takeIf { it.first == key }?.second
-        var anyLatestRequested = false
-        coroutineScope {
-            val fresh = async { logFailure("libraries") { lists.homeLibraries() } }
-            val libraries = known ?: fresh.await().getOrThrow()
-            cachedLibraries = key to libraries
-            anyLatestRequested = loadLatest(libraries, stored, legacy)
-            if (known != null) {
-                val now = fresh.await().getOrNull()
-                if (now != null && now.map { it.id } != known.map { it.id }) {
-                    cachedLibraries = key to now
-                    anyLatestRequested = loadLatest(now, stored, legacy) || anyLatestRequested
-                } else if (!anyLatestRequested) {
-                    fresh.await().getOrThrow()
+        val known = cachedLibraries?.takeIf { it.first == key && serverAway != true }?.second
+        return coroutineScope {
+            val fresh = async { logFailure("libraries") { lists.getHomeLibraries() } }
+            if (known == null) {
+                val libraries = fresh.await().getOrThrow()
+                if (libraries.fromStore) {
+                    return@coroutineScope storedLatest(libraries.items, stored, legacy)
                 }
+                cachedLibraries = key to libraries.items
+                return@coroutineScope latestAnswer(loadLatest(libraries.items, stored, legacy))
             }
+            val early = logFailure("latest rows") { loadLatest(known, stored, legacy) }
+            val now = fresh.await().getOrNull()
+            // CE (#1054): the server went away since the last list: the store's libraries count.
+            if (now?.fromStore == true)
+                return@coroutineScope storedLatest(now.items, stored, legacy)
+            var anyLatestRequested = early.getOrThrow()
+            if (now != null && now.items.map { it.id } != known.map { it.id }) {
+                cachedLibraries = key to now.items
+                anyLatestRequested = loadLatest(now.items, stored, legacy) || anyLatestRequested
+            } else if (!anyLatestRequested) {
+                fresh.await().getOrThrow()
+            }
+            latestAnswer(anyLatestRequested)
         }
-        return anyLatestRequested
+    }
+
+    private fun latestAnswer(anyLatestRequested: Boolean): RowAnswer =
+        if (anyLatestRequested) RowAnswer.FromServer else RowAnswer.NotAsked
+
+    /**
+     * CE (#1054): the Latest rows of the stored libraries: the downloaded movies and shows, as Home
+     * had them in the old Offline Mode. The store has them at once, so they are loaded here and
+     * shown with the other rows of the downloads ([RowAnswer.FromStore]).
+     */
+    private suspend fun storedLatest(
+        libraries: List<Library>,
+        stored: List<HomeRowConfig>?,
+        legacy: LegacyHomeSwitches,
+    ): RowAnswer {
+        val views =
+            if (HomeRows.showsStoredLatest(stored, legacy)) {
+                libraries.mapNotNull { library ->
+                    val downloads = lists.getLatestMedia(library.id, library.type.latestItemTypes)
+                    if (downloads.isEmpty()) null else HomeItem.ViewItem(library.toView(downloads))
+                }
+            } else {
+                emptyList()
+            }
+        return RowAnswer.FromStore { it.copy(views = views) }
     }
 
     /**
@@ -664,7 +758,15 @@ internal constructor(
                             }
                         synchronized(results) {
                             results[i] = result
-                            updateState(load) { it.copy(views = items()) }
+                            updateState(load) {
+                                // CE (#1054): a row that failed leaves the downloads where they
+                                // are; the first one that arrives takes their place.
+                                when {
+                                    result.isSuccess -> it.forServerRows().copy(views = items())
+                                    it.downloadsOnly -> it
+                                    else -> it.copy(views = items())
+                                }
+                            }
                         }
                     }
                 }

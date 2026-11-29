@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.repository.ItemsResult
 import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.repository.StoredUsers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -77,7 +78,7 @@ class HomeViewModelPartialFailureTest {
     @Test
     fun `a failing row leaves the other rows loaded without an error`() =
         runTest(dispatcher) {
-            failing += "getNextUp"
+            failing += "getNextUpItems"
 
             val state = load()
 
@@ -107,7 +108,7 @@ class HomeViewModelPartialFailureTest {
             assertNotNull(first.nextUpSection)
             assertEquals(2, first.views.size)
 
-            failing += "getNextUp"
+            failing += "getNextUpItems"
             failingLibraries += libraryA.id
             val state = settle(viewModel.loadData(silent = true))
 
@@ -139,7 +140,8 @@ class HomeViewModelPartialFailureTest {
     @Test
     fun `every row failing shows the error`() =
         runTest(dispatcher) {
-            failing += listOf("getSuggestions", "getResumeItems", "getNextUp", "getUserViews")
+            failing +=
+                listOf("getSuggestions", "getResumeItems", "getNextUpItems", "getHomeLibraries")
 
             assertNotNull(load().error)
         }
@@ -147,7 +149,7 @@ class HomeViewModelPartialFailureTest {
     @Test
     fun `every library failing counts as the row failing`() =
         runTest(dispatcher) {
-            failing += listOf("getSuggestions", "getResumeItems", "getNextUp")
+            failing += listOf("getSuggestions", "getResumeItems", "getNextUpItems")
             failingLibraries += listOf(libraryA.id, libraryB.id)
 
             assertNotNull(load().error)
@@ -157,7 +159,7 @@ class HomeViewModelPartialFailureTest {
     fun `rows turned off don't hide that every other row failed`() =
         runTest(dispatcher) {
             turnedOff += listOf("home_suggestions", "home_continue_watching", "home_latest")
-            failing += "getNextUp"
+            failing += "getNextUpItems"
 
             assertNotNull(load().error)
         }
@@ -186,8 +188,8 @@ class HomeViewModelPartialFailureTest {
             when (method.kotlinName) {
                 "getSuggestions",
                 "getResumeItems",
-                "getNextUp" -> listOf(item())
-                "getUserViews" -> libraries
+                "getNextUpItems" -> ItemsResult(listOf(item()))
+                "getHomeLibraries" -> ItemsResult(libraries)
                 "getLatestMedia" -> {
                     if (args!![0].asItemId() in failingLibraries) throw IOException("library")
                     listOf(item())

@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.database
 
+import dev.jdtech.jellyfin.domain.userdata.PlayState
+import dev.jdtech.jellyfin.domain.userdata.WatchRows
 import dev.jdtech.jellyfin.models.CollectionType
+import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemFilter
@@ -19,6 +22,7 @@ import dev.jdtech.jellyfin.models.getLocalSourcesForItems
 import dev.jdtech.jellyfin.models.localImagePath
 import dev.jdtech.jellyfin.models.toEpisode
 import dev.jdtech.jellyfin.models.toMovie
+import dev.jdtech.jellyfin.models.toPlayState
 import dev.jdtech.jellyfin.models.toShow
 import dev.jdtech.jellyfin.repository.StoredItemLists
 import dev.jdtech.jellyfin.repository.StoredLibraries
@@ -67,6 +71,54 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
     override suspend fun hasDownloads(serverId: ServerId): Boolean =
         database.countDownloadedMoviesOfServer(serverId) > 0 ||
             database.countDownloadedShowsOfServer(serverId) > 0
+
+    // CE (#1054): the rows of Home while the server is away. Which downloads Continue Watching and
+    // Next Up hold is WatchRows' to say (R14): here are the rows and the user's play states.
+
+    override suspend fun homeSuggestions(serverId: ServerId, limit: Int): StoredRows<Item> =
+        rows(
+            serverId,
+            (database.getDownloadedMoviesOfServer(serverId) +
+                    database.getDownloadedShowsOfServer(serverId))
+                .shuffled()
+                .take(limit),
+        )
+
+    override suspend fun resumeItems(serverId: ServerId, userId: UserId): StoredRows<Item> {
+        val states = playStates(userId)
+        val downloads: List<Any> =
+            database.getDownloadedMoviesOfServer(serverId) +
+                database.getDownloadedEpisodesOfServer(serverId)
+        return rows(
+            serverId,
+            WatchRows.continueWatching(downloads) {
+                when (it) {
+                    is MovieEntity -> states[it.id]
+                    is EpisodeEntity -> states[it.id]
+                    else -> null
+                }
+            },
+        )
+    }
+
+    override suspend fun nextUp(serverId: ServerId, userId: UserId): StoredRows<Episode> {
+        val states = playStates(userId)
+        // A special is not part of the run of a show: it is neither next nor what was last played.
+        val shows =
+            database
+                .getDownloadedEpisodesOfServer(serverId)
+                .filter { it.parentIndexNumber != SPECIALS_SEASON }
+                .groupBy { it.seriesId }
+                .values
+                .toList()
+        return RoomStoredRows(WatchRows.nextUp(shows) { states[it.id] }) { episodes, user ->
+            val local = database.getLocalSourcesForItems(episodes.map { it.id }, serverId)
+            episodes.map { it.toEpisode(database, user, local) }
+        }
+    }
+
+    private suspend fun playStates(userId: UserId): Map<ItemId, PlayState> =
+        database.getUserDataOfUser(userId).associate { it.itemId to it.toPlayState() }
 
     /**
      * As the wide card of a real library shows, a backdrop before a poster. Without any, the blank
@@ -243,6 +295,9 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
 
     private companion object {
         val LIKE_SPECIAL = Regex("""[\\%_]""")
+
+        /** The season number Jellyfin gives a show's specials. */
+        const val SPECIALS_SEASON = 0
 
         /** Case does not count, as with the server's sort names. */
         fun sortName(name: String) = name.lowercase(Locale.ROOT)
