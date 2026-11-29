@@ -75,6 +75,11 @@ class PlaybackSourceMappingTest {
         assertEquals(46_587_363L, source.size)
         assertEquals("mkv", source.container, message = "the file's container, not the transcode's")
         assertEquals(3_105_229, source.bitrate)
+        assertEquals(
+            1_000_000_000,
+            source.transcodeBitrate,
+            message = "the URL's VideoBitrate and AudioBitrate together (#1016)",
+        )
         assertEquals(2, source.defaultAudioStreamIndex)
     }
 
@@ -92,6 +97,7 @@ class PlaybackSourceMappingTest {
             message = "the static stream URL",
         )
         assertNull(source.playSessionId, message = "a direct stream has no transcode to end")
+        assertNull(source.transcodeBitrate, message = "the original has no transcode bitrate")
     }
 
     @Test

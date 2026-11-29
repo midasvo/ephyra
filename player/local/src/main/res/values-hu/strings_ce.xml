@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Párbeszéd betöltése…</string>
     <string name="ce_decrease_delay">Késleltetés csökkentése</string>
     <string name="ce_increase_delay">Késleltetés növelése</string>
+    <string name="ce_now_playing_original">Az eredeti lejátszása</string>
+    <string name="ce_now_playing_converted">A szerver átalakította</string>
+    <string name="ce_now_playing_download">A letöltött fájl lejátszása</string>
+    <string name="ce_now_playing_up_to">legfeljebb %1$s</string>
 </resources>

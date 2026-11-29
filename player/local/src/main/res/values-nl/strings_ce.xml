@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Dialoog laden…</string>
     <string name="ce_decrease_delay">Vertraging verminderen</string>
     <string name="ce_increase_delay">Vertraging verhogen</string>
+    <string name="ce_now_playing_original">Origineel wordt afgespeeld</string>
+    <string name="ce_now_playing_converted">Omgezet door de server</string>
+    <string name="ce_now_playing_download">Download wordt afgespeeld</string>
+    <string name="ce_now_playing_up_to">tot %1$s</string>
 </resources>

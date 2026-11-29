@@ -112,6 +112,7 @@ features:
   - id: quality-switch
     area: playback
     title: Change the video quality while playing
+    text: The player says what plays now, the original or a copy the server converts, with its size and bitrate.
     on: [phone, tablet]
   - id: quality-default
     area: playback

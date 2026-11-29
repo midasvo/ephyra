@@ -39,4 +39,8 @@
     <string name="ce_loading_dialogue">セリフを読み込み中…</string>
     <string name="ce_decrease_delay">遅延を減らす</string>
     <string name="ce_increase_delay">遅延を増やす</string>
+    <string name="ce_now_playing_original">オリジナルを再生中</string>
+    <string name="ce_now_playing_converted">サーバーで変換済み</string>
+    <string name="ce_now_playing_download">ダウンロード版を再生中</string>
+    <string name="ce_now_playing_up_to">最大 %1$s</string>
 </resources>

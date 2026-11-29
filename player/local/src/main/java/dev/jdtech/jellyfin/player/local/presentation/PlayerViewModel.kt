@@ -55,6 +55,7 @@ import dev.jdtech.jellyfin.player.local.domain.DebugSegments
 import dev.jdtech.jellyfin.player.local.domain.DisplayRefreshRateManager
 import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
+import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaybackReporter
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ResolvePlayback
@@ -2143,6 +2144,16 @@ constructor(
         pickedBitrateNetwork = resolvePlayback.qualityNetwork()
         // CE (#726): one switch at a time, see StreamSwitches.
         streamSwitches.selectBitrate(bitrate)
+    }
+
+    /**
+     * CE (#1016): what plays now, for the line in the quality dialog: the item in the player with
+     * the video size the engine decodes. Null before an item plays.
+     */
+    fun nowPlaying(): NowPlaying? {
+        val item = currentPlayerItem() ?: return null
+        val size = player.videoSize
+        return NowPlaying.of(item, size.width, size.height)
     }
 
     /** CE (#837): the network the last quality pick is stored for, and a failed one undone for. */

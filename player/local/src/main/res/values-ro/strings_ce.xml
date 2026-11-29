@@ -43,4 +43,8 @@
     <string name="ce_loading_dialogue">Se încarcă dialogul…</string>
     <string name="ce_decrease_delay">Redu decalajul</string>
     <string name="ce_increase_delay">Crește decalajul</string>
+    <string name="ce_now_playing_original">Se redă originalul</string>
+    <string name="ce_now_playing_converted">Convertit de server</string>
+    <string name="ce_now_playing_download">Se redă fișierul descărcat</string>
+    <string name="ce_now_playing_up_to">până la %1$s</string>
 </resources>

@@ -69,6 +69,7 @@ Movie(
         defaultAudioStreamIndex = 1
         playSessionId = null
         defaultSubtitleStreamIndex = null
+        transcodeBitrate = null
       )
   ]
   played = false

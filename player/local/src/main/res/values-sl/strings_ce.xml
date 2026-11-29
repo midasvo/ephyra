@@ -45,4 +45,8 @@
     <string name="ce_loading_dialogue">Nalaganje dialoga…</string>
     <string name="ce_decrease_delay">Zmanjšaj zakasnitev</string>
     <string name="ce_increase_delay">Povečaj zakasnitev</string>
+    <string name="ce_now_playing_original">Predvaja se izvirnik</string>
+    <string name="ce_now_playing_converted">Pretvorjeno na strežniku</string>
+    <string name="ce_now_playing_download">Predvaja se prenesena datoteka</string>
+    <string name="ce_now_playing_up_to">do %1$s</string>
 </resources>

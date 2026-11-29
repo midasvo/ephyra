@@ -45,4 +45,8 @@
     <string name="ce_loading_dialogue">Načítava sa dialóg…</string>
     <string name="ce_decrease_delay">Znížiť oneskorenie</string>
     <string name="ce_increase_delay">Zvýšiť oneskorenie</string>
+    <string name="ce_now_playing_original">Prehráva sa originál</string>
+    <string name="ce_now_playing_converted">Prekódované serverom</string>
+    <string name="ce_now_playing_download">Prehráva sa stiahnutý súbor</string>
+    <string name="ce_now_playing_up_to">až %1$s</string>
 </resources>

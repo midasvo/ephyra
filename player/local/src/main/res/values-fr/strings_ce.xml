@@ -43,4 +43,8 @@
     <string name="ce_loading_dialogue">Chargement du dialogue…</string>
     <string name="ce_decrease_delay">Diminuer le délai</string>
     <string name="ce_increase_delay">Augmenter le délai</string>
+    <string name="ce_now_playing_original">Lecture de l\'original</string>
+    <string name="ce_now_playing_converted">Converti par le serveur</string>
+    <string name="ce_now_playing_download">Lecture du téléchargement</string>
+    <string name="ce_now_playing_up_to">jusqu\'à %1$s</string>
 </resources>

@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Dialoogi laadimine…</string>
     <string name="ce_decrease_delay">Vähenda viivitust</string>
     <string name="ce_increase_delay">Suurenda viivitust</string>
+    <string name="ce_now_playing_original">Esitatakse originaali</string>
+    <string name="ce_now_playing_converted">Serveri teisendatud</string>
+    <string name="ce_now_playing_download">Esitatakse allalaaditud faili</string>
+    <string name="ce_now_playing_up_to">kuni %1$s</string>
 </resources>

@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Diyalog yükleniyor…</string>
     <string name="ce_decrease_delay">Gecikmeyi azalt</string>
     <string name="ce_increase_delay">Gecikmeyi artır</string>
+    <string name="ce_now_playing_original">Orijinal oynatılıyor</string>
+    <string name="ce_now_playing_converted">Sunucu tarafından dönüştürüldü</string>
+    <string name="ce_now_playing_download">İndirilen dosya oynatılıyor</string>
+    <string name="ce_now_playing_up_to">en fazla %1$s</string>
 </resources>

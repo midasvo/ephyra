@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Indlæser dialog…</string>
     <string name="ce_decrease_delay">Formindsk forsinkelse</string>
     <string name="ce_increase_delay">Forøg forsinkelse</string>
+    <string name="ce_now_playing_original">Afspiller originalen</string>
+    <string name="ce_now_playing_converted">Konverteret af serveren</string>
+    <string name="ce_now_playing_download">Afspiller downloaden</string>
+    <string name="ce_now_playing_up_to">op til %1$s</string>
 </resources>
