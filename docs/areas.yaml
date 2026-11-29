@@ -43,7 +43,7 @@ areas:
   - id: player
     title: Player
     summary: "The player as a whole: ExoPlayer and mpv behind `PlayerEngine`, `PlayerViewModel`, the play queue, versions and quality switches, trickplay and the media session."
-    keywords: [player, exoplayer, mpv, engine, backend, decoder, hdr, refresh rate, trickplay, seek preview, scrubbing, seek, quality, version, versions, bitrate, transcode, direct play, queue, playlist, next episode, previous episode, up next, autoplay, shuffle, media session, notification, background audio, picture in picture, pip, sleep timer, still watching, chapters, skip intro, segments, buffering, stall, black screen, PlayerViewModel, PlayerEngine, onMediaItemTransition, PlaylistManager, StreamSwitches, ResolvePlayback, TrickplayLoader, PlaybackService]
+    keywords: [player, exoplayer, mpv, engine, backend, decoder, hdr, refresh rate, trickplay, seek preview, scrubbing, seek, quality, version, versions, bitrate, transcode, direct play, queue, playlist, next episode, previous episode, up next, autoplay, shuffle, media session, notification, background audio, picture in picture, pip, sleep timer, still watching, chapters, skip intro, segments, buffering, stall, black screen, PlayerViewModel, PlayerEngine, onMediaItemTransition, PlaylistManager, StreamSwitches, ResolvePlayback, TrickplayLoader, PlaybackService, device profile, codec profile, av1, bit depth, CodecHelpers, JellyfinDeviceProfiles]
     paths:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/

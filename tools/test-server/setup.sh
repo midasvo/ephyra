@@ -281,6 +281,25 @@ if [ ! -f "$ROOT/media/.generated-extra" ]; then
   touch "$ROOT/media/.generated-extra"
 fi
 
+# --- AV1 8-bit and 10-bit (the AV1 profile and bit depth in the device profile, #1029) -------
+if [ ! -f "$ROOT/media/.generated-av1" ]; then
+  docker run --rm --entrypoint bash -v "$ROOT/media:/media" "$IMAGE" -c '
+    set -e
+    FF=/usr/lib/jellyfin-ffmpeg/ffmpeg
+    av1() { # av1 <title (year)> <pix_fmt> <freq>: a minute of AV1 Main in Matroska
+      d="/media/movies/$1"; mkdir -p "$d"
+      $FF -v error -y -f lavfi -i "testsrc2=size=640x360:rate=24:duration=60" \
+          -f lavfi -i "sine=frequency=$3:duration=60" \
+          -c:v libsvtav1 -preset 10 -crf 40 -g 48 -pix_fmt "$2" -svtav1-params verbosity=0 \
+          -c:a aac -b:a 96k -shortest "$d/$1.mkv"
+    }
+    av1 "Av1 Movie (2025)" yuv420p 470
+    av1 "Av1 Ten Movie (2025)" yuv420p10le 490
+    chmod -R a+rX /media
+  '
+  touch "$ROOT/media/.generated-av1"
+fi
+
 # --- a series with two audio tracks (the per-series track choice on a transcode, #580) -------
 if [ ! -f "$ROOT/media/.generated-tracks-show" ]; then
   docker run --rm --entrypoint bash -v "$ROOT/media:/media" "$IMAGE" -c '

@@ -51,6 +51,7 @@ internal object CodecHelpers {
             "hevc" -> getHEVCProfile(profile)
             "vp8" -> getVP8Profile(profile)
             "vp9" -> getVP9Profile(profile)
+            "av1" -> getAV1Profile(profile)
             else -> null
         }
 
@@ -140,6 +141,20 @@ internal object CodecHelpers {
             else -> null
         }
 
+    /**
+     * CE (#1029): the AV1 profiles by the decoder's names. The server calls 8-bit and 10-bit AV1
+     * both `Main`, so unlike the other codecs these are not the server's names:
+     * `JellyfinDeviceProfiles` turns them into the server's profile and a bit depth.
+     */
+    private fun getAV1Profile(profile: Int): String? =
+        when (profile) {
+            CodecProfileLevel.AV1ProfileMain8 -> "Main 8"
+            CodecProfileLevel.AV1ProfileMain10 -> "Main 10"
+            CodecProfileLevel.AV1ProfileMain10HDR10 -> "Main 10 HDR10"
+            CodecProfileLevel.AV1ProfileMain10HDR10Plus -> "Main 10 HDR10+"
+            else -> null
+        }
+
     fun getVideoLevel(codec: String, level: Int): Int? =
         when (codec) {
             "mpeg2video" -> getMPEG2VideoLevel(level)
@@ -150,6 +165,7 @@ internal object CodecHelpers {
             "hevc" -> getHEVCLevel(level)
             "vp8" -> getVP8Level(level)
             "vp9" -> getVP9Level(level)
+            "av1" -> getAV1Level(level)
             else -> null
         }?.let(Integer::valueOf)
 
@@ -265,6 +281,39 @@ internal object CodecHelpers {
             CodecProfileLevel.VP9Level6 -> "6"
             CodecProfileLevel.VP9Level61 -> "61"
             CodecProfileLevel.VP9Level62 -> "62"
+            else -> null
+        }
+
+    /**
+     * CE (#1029): AV1 levels as `seq_level_idx`, the number the server reports as an AV1 stream's
+     * level: 2.0 is 0, 2.1 is 1, and so on to 7.3, which is 23.
+     */
+    private fun getAV1Level(level: Int): String? =
+        when (level) {
+            CodecProfileLevel.AV1Level2 -> "0"
+            CodecProfileLevel.AV1Level21 -> "1"
+            CodecProfileLevel.AV1Level22 -> "2"
+            CodecProfileLevel.AV1Level23 -> "3"
+            CodecProfileLevel.AV1Level3 -> "4"
+            CodecProfileLevel.AV1Level31 -> "5"
+            CodecProfileLevel.AV1Level32 -> "6"
+            CodecProfileLevel.AV1Level33 -> "7"
+            CodecProfileLevel.AV1Level4 -> "8"
+            CodecProfileLevel.AV1Level41 -> "9"
+            CodecProfileLevel.AV1Level42 -> "10"
+            CodecProfileLevel.AV1Level43 -> "11"
+            CodecProfileLevel.AV1Level5 -> "12"
+            CodecProfileLevel.AV1Level51 -> "13"
+            CodecProfileLevel.AV1Level52 -> "14"
+            CodecProfileLevel.AV1Level53 -> "15"
+            CodecProfileLevel.AV1Level6 -> "16"
+            CodecProfileLevel.AV1Level61 -> "17"
+            CodecProfileLevel.AV1Level62 -> "18"
+            CodecProfileLevel.AV1Level63 -> "19"
+            CodecProfileLevel.AV1Level7 -> "20"
+            CodecProfileLevel.AV1Level71 -> "21"
+            CodecProfileLevel.AV1Level72 -> "22"
+            CodecProfileLevel.AV1Level73 -> "23"
             else -> null
         }
 
