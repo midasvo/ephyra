@@ -12,7 +12,7 @@ Status: built and in use on phones; the TV app has no downloads. No known bug is
 
 ## What it does
 
-A download keeps an item (a movie or an episode) on the device so it plays without the server. The user picks a quality in `DownloadQualityDialog`. `DownloadQueue` schedules the downloads and runs a few at a time. `MediaDownloadEngine` writes each file over OkHttp and can resume a cut-off transfer. A file is written as `<path>.download` and renamed when it is done: the name says whether it is finished (`DownloadState`). Smart downloads keep the next episodes of a show ready and remove the ones you have watched. There is no offline mode ([#281](https://github.com/midasvo/ephyra/issues/281)): when the server fails or takes over 3 s, the repository shows the Room copy of a downloaded item (`StoredFallback.kt`), and playback picks a finished download before it asks the server.
+A download keeps an item (a movie or an episode) on the device so it plays without the server. The user picks a quality in `DownloadQualityDialog`. `DownloadQueue` schedules the downloads and runs a few at a time. `MediaDownloadEngine` writes each file over OkHttp and can resume a cut-off transfer. A file is written as `<path>.download` and renamed when it is done: the name says whether it is finished (`DownloadState`). Smart downloads keep the next episodes of a show ready and remove the ones you have watched. There is no offline mode ([#281](https://github.com/midasvo/ephyra/issues/281)): when the server fails or takes over 3 s, the repository shows the Room copy of a downloaded item (`StoredFallback.kt`), and playback picks a finished download before it asks the server. While the server is away, Home, Media, Favorites and search show what is downloaded ([#775](https://github.com/midasvo/ephyra/issues/775), [#1054](https://github.com/midasvo/ephyra/issues/1054); see [the home and library guide](home-and-library.md)).
 
 ## Where the code is
 
@@ -98,6 +98,7 @@ Then on an emulator: start a download, cut the server off with `iptables` (see a
 - [#116](https://github.com/midasvo/ephyra/issues/116): smart downloads.
 - [#281](https://github.com/midasvo/ephyra/issues/281): no Offline Mode; stored copies while the server is away, reachability banner.
 - [#560](https://github.com/midasvo/ephyra/issues/560): the pump service runs as long as the queue has work.
+- [#1054](https://github.com/midasvo/ephyra/issues/1054): Home shows the downloads while the server is away (rows from `StoredItemLists`; a new DAO query, no schema change).
 - [#718](https://github.com/midasvo/ephyra/issues/718) (open) and [#724](https://github.com/midasvo/ephyra/pull/724): stored copies looked up by the current server.
 - [#848](https://github.com/midasvo/ephyra/issues/848): a failed finalize is not shown as completed.
 - [#850](https://github.com/midasvo/ephyra/issues/850): `If-Range` on resume.
