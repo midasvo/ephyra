@@ -371,10 +371,16 @@ internal constructor(
             // See BUGREPORT_ANALYSIS.md. Each row catches its own failures, so one
             // row can't cancel the others; this stays for whatever gets past that.
             val rows = coroutineScope {
+                // CE (#1054): neither refresh is asked while the server is known to be away. They
+                // could not be answered, and the rows of the downloads, which go on screen once
+                // every row is in, would wait for both requests to time out (seconds, against a
+                // server that drops packets: a private address away from home). The load that
+                // follows the server's return asks them.
+                val refreshed = server?.takeIf { serverAway != true }
                 // The user image only feeds the avatar: it must not hold the rows back.
-                val avatar = server?.let { s -> async { refreshUserImage(s.id) } }
+                val avatar = refreshed?.let { s -> async { refreshUserImage(s.id) } }
                 // CE (#543): neither does the server's name.
-                val name = server?.let { s -> async { refreshServerName(s) } }
+                val name = refreshed?.let { s -> async { refreshServerName(s) } }
                 val results =
                     awaitAll(
                         async {

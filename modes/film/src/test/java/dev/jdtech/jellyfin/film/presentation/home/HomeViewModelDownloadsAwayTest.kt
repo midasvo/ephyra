@@ -16,6 +16,7 @@ import dev.jdtech.jellyfin.models.Library
 import dev.jdtech.jellyfin.models.Server
 import dev.jdtech.jellyfin.models.ServerException
 import dev.jdtech.jellyfin.models.ServerId
+import dev.jdtech.jellyfin.models.ServerInfo
 import dev.jdtech.jellyfin.models.User
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.asString
@@ -95,6 +96,10 @@ class HomeViewModelDownloadsAwayTest {
 
     /** Set to hold what the store answers until the test opens it. */
     private var storeGate: CompletableDeferred<Unit>? = null
+
+    /** The requests for the avatar and the server's name, and a gate to hold them at. */
+    private val refreshes = mutableListOf<String>()
+    private var refreshGate: CompletableDeferred<Unit>? = null
 
     /** Every read of a row, and those of them that went to the server. */
     private val reads = mutableListOf<String>()
@@ -240,6 +245,31 @@ class HomeViewModelDownloadsAwayTest {
             assertEquals(emptyList(), asked)
             // One load: the server is known to be away, so nothing waits to try it once more.
             assertEquals(1, reads.count { it == "suggestions" })
+        }
+
+    @Test
+    fun `the downloads do not wait for the avatar and the server's name`() =
+        runTest(dispatcher) {
+            // Against a server that drops packets, each of the two requests hangs until its
+            // connect timeout. Here they hang until the test lets them go.
+            val gate = CompletableDeferred<Unit>()
+            refreshGate = gate
+            serverGoesAway()
+            viewModel.loadData()
+            runCurrent()
+
+            // The downloads are on screen, and neither was asked: they could not be answered.
+            assertTrue(state.downloadsOnly)
+            assertEquals(downloadsOf(alice), state.shown())
+            assertFalse(state.isLoading)
+            assertEquals(emptyList(), refreshes)
+
+            // The load that follows the server's return asks both.
+            gate.complete(Unit)
+            serverComesBack()
+            advanceUntilIdle()
+            assertEquals(serverRows, state.shown())
+            assertEquals(listOf("getServerInfo", "refreshCurrentUserImage"), refreshes.sorted())
         }
 
     @Test
@@ -641,12 +671,22 @@ class HomeViewModelDownloadsAwayTest {
     }
 
     private val account: CurrentAccount =
-        fakeRole<CurrentAccount> { _, method, _ ->
-            when (method.kotlinName) {
-                "getUserId" -> sessionUser.id
-                "refreshCurrentUserImage" -> Unit
-                "getServerInfo" -> throw IOException("not needed here")
-                else -> notExpected(method.kotlinName)
+        object :
+            CurrentAccount by fakeRole<CurrentAccount>({ _, method, _ ->
+                when (method.kotlinName) {
+                    "getUserId" -> sessionUser.id
+                    else -> notExpected(method.kotlinName)
+                }
+            }) {
+            override suspend fun refreshCurrentUserImage() {
+                refreshes += "refreshCurrentUserImage"
+                refreshGate?.await()
+            }
+
+            override suspend fun getServerInfo(): ServerInfo {
+                refreshes += "getServerInfo"
+                refreshGate?.await()
+                throw IOException("the name is not needed here")
             }
         }
 
