@@ -138,6 +138,13 @@ class MediaRepositoryImpl(
     private suspend fun <T> StoredRows<T>.forCurrentUser(): List<T> =
         if (size == 0) emptyList() else load(currentUserId)
 
+    /**
+     * CE (#1054): as [forCurrentUser], for rows that were read for [userId] (picked by that user's
+     * play states): the caller reads the user once and passes the same one here.
+     */
+    private suspend fun <T> StoredRows<T>.forUser(userId: UserId): List<T> =
+        if (size == 0) emptyList() else load(userId)
+
     private fun currentServerId(): ServerId? = currentServer.get()
 
     /**
@@ -466,7 +473,10 @@ class MediaRepositoryImpl(
     override suspend fun getResumeItems(): ItemsResult<Item> =
         withContext(Dispatchers.IO) {
             val stored = storedHomeRow { id ->
-                storedLists.resumeItems(id, currentUserId).forCurrentUser()
+                // The user read once: the rows are picked by this user's play states and must be
+                // mapped with the same user's data, also when the client switches user in between.
+                val userId = currentUserId
+                storedLists.resumeItems(id, userId).forUser(userId)
             }
             serverOrStoredItems(stored) { server.itemLists.resumeItems().withLocalSources() }
         }
@@ -474,7 +484,9 @@ class MediaRepositoryImpl(
     override suspend fun getNextUpItems(): ItemsResult<Episode> =
         withContext(Dispatchers.IO) {
             val stored = storedHomeRow { id ->
-                storedLists.nextUp(id, currentUserId).forCurrentUser()
+                // The user read once, as for getResumeItems.
+                val userId = currentUserId
+                storedLists.nextUp(id, userId).forUser(userId)
             }
             serverOrStoredItems(stored) { getNextUp(seriesId = null) }
         }

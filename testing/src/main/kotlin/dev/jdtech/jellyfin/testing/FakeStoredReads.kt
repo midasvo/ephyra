@@ -194,14 +194,24 @@ class FakeStoredItemLists : StoredItemLists {
     val resumeItems = mutableMapOf<Pair<ServerId, UserId>, List<Item>>()
     val nextUp = mutableMapOf<Pair<ServerId, UserId>, List<Episode>>()
 
+    /**
+     * Runs after [resumeItems] or [nextUp] has read its rows and before the caller maps them: where
+     * a test switches the client's user, as can happen while Room is being read.
+     */
+    var afterRowsRead: () -> Unit = {}
+
     override suspend fun homeSuggestions(serverId: ServerId, limit: Int): StoredRows<Item> =
         FakeStoredRows(homeSuggestions[serverId].orEmpty().take(limit))
 
     override suspend fun resumeItems(serverId: ServerId, userId: UserId): StoredRows<Item> =
-        FakeStoredRows(resumeItems[serverId to userId].orEmpty(), readFor = userId)
+        FakeStoredRows(resumeItems[serverId to userId].orEmpty(), readFor = userId).also {
+            afterRowsRead()
+        }
 
     override suspend fun nextUp(serverId: ServerId, userId: UserId): StoredRows<Episode> =
-        FakeStoredRows(nextUp[serverId to userId].orEmpty(), readFor = userId)
+        FakeStoredRows(nextUp[serverId to userId].orEmpty(), readFor = userId).also {
+            afterRowsRead()
+        }
 
     /** What each user has played, for [ItemFilter.IS_UNPLAYED]. */
     val played = mutableSetOf<Pair<UserId, ItemId>>()

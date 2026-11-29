@@ -104,13 +104,21 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
     override suspend fun nextUp(serverId: ServerId, userId: UserId): StoredRows<Episode> {
         val states = playStates(userId)
         // A special is not part of the run of a show: it is neither next nor what was last played.
+        // The shows stay in the order of the query (by name). Each show's episodes are put in
+        // watching order here: an episode keeps the show's name of the day it was downloaded, so
+        // after a rename on the server the query, which sorts by that name first, gives the
+        // episodes of one show in two runs.
         val shows =
             database
                 .getDownloadedEpisodesOfServer(serverId)
                 .filter { it.parentIndexNumber != SPECIALS_SEASON }
                 .groupBy { it.seriesId }
                 .values
-                .toList()
+                .map { episodes ->
+                    episodes.sortedWith(
+                        compareBy<EpisodeEntity>({ it.parentIndexNumber }, { it.indexNumber })
+                    )
+                }
         return RoomStoredRows(WatchRows.nextUp(shows) { states[it.id] }) { episodes, user ->
             val local = database.getLocalSourcesForItems(episodes.map { it.id }, serverId)
             episodes.map { it.toEpisode(database, user, local) }

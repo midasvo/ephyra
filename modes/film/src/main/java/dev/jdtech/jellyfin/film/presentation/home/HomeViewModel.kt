@@ -670,9 +670,18 @@ internal constructor(
             }
             val early = logFailure("latest rows") { loadLatest(known, stored, legacy) }
             val now = fresh.await().getOrNull()
-            // CE (#1054): the server went away since the last list: the store's libraries count.
-            if (now?.fromStore == true)
-                return@coroutineScope storedLatest(now.items, stored, legacy)
+            if (now?.fromStore == true) {
+                // CE (#1054): the store answered the library list. When the server has answered a
+                // Latest row of the libraries known from before, that row is on screen and this
+                // load has a server answer: the lost request for the list must not turn Home into
+                // the downloads ([runLoad] shows them only when no row is the server's). Otherwise
+                // the server went away since the last list, and the store's libraries count.
+                return@coroutineScope if (early.getOrNull() == true) {
+                    RowAnswer.FromServer
+                } else {
+                    storedLatest(now.items, stored, legacy)
+                }
+            }
             var anyLatestRequested = early.getOrThrow()
             if (now != null && now.items.map { it.id } != known.map { it.id }) {
                 cachedLibraries = key to now.items

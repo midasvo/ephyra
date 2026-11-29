@@ -376,6 +376,37 @@ class HomeViewModelDownloadsAwayTest {
         }
 
     @Test
+    fun `a Latest row the server answered keeps Home on the server's rows`() =
+        runTest(dispatcher) {
+            viewModel.onServerAwayChanged(false)
+            viewModel.loadData()
+            advanceUntilIdle()
+            assertEquals(serverRows, state.shown())
+
+            // A warm load: the Latest rows start from the libraries known from before, and the
+            // server answers them. Every other request is lost, the library list among them, and
+            // the store answers those.
+            unanswered += listOf("suggestions", "resume", "next up", "libraries")
+            viewModel.loadData(silent = true)
+            runCurrent()
+
+            assertFalse(state.downloadsOnly)
+            assertEquals(serverRows, state.shown())
+            assertEquals(listOf(serverLibrary.id), state.views.map { it.id })
+            assertNull(state.error)
+
+            // The rows the store answered get their one more try.
+            unanswered.clear()
+            val readsBefore = reads.count { it == "suggestions" }
+            advanceTimeBy(ServerAwayReload.STORE_RETRY_DELAY_MS + 1)
+            runCurrent()
+            assertEquals(readsBefore + 1, reads.count { it == "suggestions" })
+            advanceUntilIdle()
+            assertEquals(readsBefore + 1, reads.count { it == "suggestions" })
+            assertEquals(serverRows, state.shown())
+        }
+
+    @Test
     fun `downloads shown before the server is known to be away get one more try`() =
         runTest(dispatcher) {
             // Every request is lost once, but the probe reaches the server: nothing reports it

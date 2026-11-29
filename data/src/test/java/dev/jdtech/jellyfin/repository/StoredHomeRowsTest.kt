@@ -327,6 +327,25 @@ class StoredHomeRowsTest {
     }
 
     @Test
+    fun `next up follows the episodes of a show stored under two names`() = runBlocking {
+        // The show was renamed on the server between two downloads: each episode keeps the name
+        // of its day, and the newer name sorts first.
+        storeShow(1, "Zeta")
+        val e1 = storeEpisode(1, "Zeta", season = 1, episode = 1)
+        val e2 = storeEpisode(1, "Alpha", season = 1, episode = 2)
+        storeEpisode(1, "Zeta", season = 1, episode = 3)
+        userData(e1, played = true, lastPlayed = 1_000L)
+
+        assertEquals(listOf(e2), repository.getNextUpItems().items.map { it.id })
+
+        // And a show never watched starts at its first episode, not at the first of a name.
+        storeShow(2, "Yankee")
+        storeEpisode(2, "Bravo", season = 1, episode = 2)
+        val first = storeEpisode(2, "Yankee", season = 1, episode = 1)
+        assertEquals(setOf(e2, first), repository.getNextUpItems().items.map { it.id }.toSet())
+    }
+
+    @Test
     fun `next up of a show never watched is its first downloaded episode, not a special`() =
         runBlocking {
             storeShow(1, "Bluey")

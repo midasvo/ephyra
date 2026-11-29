@@ -232,6 +232,25 @@ class MediaRepositoryImplTest {
     }
 
     @Test
+    fun `a stored row of Home is read and mapped for one user, also across a switch`() =
+        runBlocking {
+            // The client switches user between the read of the rows and their mapping. The rows
+            // picked by one user's play states are mapped with that user's data, not the other's
+            // (the fake's rows fail when they are loaded for another user than they were read for).
+            val other = "00000000-0000-0000-0000-000000000002".toUserId()
+            storeHomeRows()
+            knownAway = true
+            stores.lists.afterRowsRead = { server.session.userId = other }
+
+            val resume = repository.getResumeItems()
+            server.session.userId = userId
+            val nextUp = repository.getNextUpItems()
+
+            assertEquals(listOf(movie.id), resume.items.map { it.id })
+            assertEquals(listOf(episode.id), nextUp.items.map { it.id })
+        }
+
+    @Test
     fun `with downloads an empty row of Home is an answer`() = runBlocking {
         // Something is downloaded, nothing of it was started: Continue Watching is empty, and Home
         // is the other rows, not an error.
