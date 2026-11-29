@@ -67,7 +67,7 @@ app/phone, app/tv   (composition root, screens)
   decoders and the display, behind `DeviceCodecs` of `domain`, which the device profiles are built
   from) and `NetworkConnectivityImpl` (behind `NetworkConnectivity` of `application`), bound in its
   `DeviceModule`. They were in `data` and `core`; `data` is Room and nothing else since (R20).
-- `downloads`: the download engine and queue, out of `core`.
+- `downloads`: the download engine and queue, out of `core` and only linked by `app/phone` (`core` and `modes/film` use `DownloadQueuePort`, `DownloadDeleter`, and `SmartDownloadChecker` in `application`; `app/tv` binds no-ops, #1048).
 - `player/local`: ExoPlayer and mpv behind `PlayerEngine`; playback logic in
   `player/local/.../domain/` (`PlaybackReporter`, `ResolvePlayback`, `PlaylistManager`, …).
 - `testing`: `FakeMediaServer`, `FakeServerConnector` and the contract suites the Jellyfin adapter
@@ -109,7 +109,7 @@ given in the PR.
 | R19 | `domain` and `application` import only Kotlin, kotlinx, the JDK and their own code, and declare no library but kotlinx (an allowlist, empty since #968 moved the library pagers to `modes/film`) |
 | R20 | `data` is Room and nothing else: of Android it imports only Room, SQLite and `android.content.Context` (an allowlist, empty since #968) |
 | R21 | No port (an interface in `domain/.../ports/` or in `application`) declares more than fifteen functions and properties, inherited ones included (#967: a wide port is split into roles) |
-| R22 | No file of an adapter (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) names a port another adapter implements: what uses two adapters is in `application` (#966; one exception in the test, `DeviceCodecs` in `server/jellyfin`, #1012) |
+| R22 | No file of an adapter (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) names a port another adapter implements: what uses two adapters is in `application` (#966; no exceptions since #1012) |
 
 ## Not done
 
