@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Ladataan vuorosanoja…</string>
     <string name="ce_decrease_delay">Vähennä viivettä</string>
     <string name="ce_increase_delay">Lisää viivettä</string>
+    <string name="ce_now_playing_original">Toistetaan alkuperäinen</string>
+    <string name="ce_now_playing_converted">Palvelimen muuntama</string>
+    <string name="ce_now_playing_download">Toistetaan lataus</string>
+    <string name="ce_now_playing_up_to">enintään %1$s</string>
 </resources>

@@ -39,4 +39,8 @@
     <string name="ce_loading_dialogue">正在載入台詞…</string>
     <string name="ce_decrease_delay">減少延遲</string>
     <string name="ce_increase_delay">增加延遲</string>
+    <string name="ce_now_playing_original">正在播放原始檔案</string>
+    <string name="ce_now_playing_converted">已由伺服器轉換</string>
+    <string name="ce_now_playing_download">正在播放下載的檔案</string>
+    <string name="ce_now_playing_up_to">最高 %1$s</string>
 </resources>

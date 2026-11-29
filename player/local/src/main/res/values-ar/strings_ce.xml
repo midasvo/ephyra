@@ -49,4 +49,8 @@
     <string name="ce_loading_dialogue">جارٍ تحميل الحوار…</string>
     <string name="ce_decrease_delay">تقليل التأخير</string>
     <string name="ce_increase_delay">زيادة التأخير</string>
+    <string name="ce_now_playing_original">تشغيل الملف الأصلي</string>
+    <string name="ce_now_playing_converted">تم التحويل بواسطة الخادم</string>
+    <string name="ce_now_playing_download">تشغيل الملف المُنزَّل</string>
+    <string name="ce_now_playing_up_to">حتى %1$s</string>
 </resources>

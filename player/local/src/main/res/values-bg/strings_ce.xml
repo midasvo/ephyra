@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Зареждане на реплики…</string>
     <string name="ce_decrease_delay">Намаляване на забавянето</string>
     <string name="ce_increase_delay">Увеличаване на забавянето</string>
+    <string name="ce_now_playing_original">Възпроизвежда се оригиналът</string>
+    <string name="ce_now_playing_converted">Преобразувано от сървъра</string>
+    <string name="ce_now_playing_download">Възпроизвежда се изтегленият файл</string>
+    <string name="ce_now_playing_up_to">до %1$s</string>
 </resources>

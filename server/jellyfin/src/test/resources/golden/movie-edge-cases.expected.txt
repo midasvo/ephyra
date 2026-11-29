@@ -119,6 +119,7 @@ Movie(
         defaultAudioStreamIndex = 1
         playSessionId = null
         defaultSubtitleStreamIndex = null
+        transcodeBitrate = null
       )
     - ItemSource(
         id = "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a2"
@@ -134,6 +135,7 @@ Movie(
         defaultAudioStreamIndex = null
         playSessionId = null
         defaultSubtitleStreamIndex = null
+        transcodeBitrate = null
       )
   ]
   played = false

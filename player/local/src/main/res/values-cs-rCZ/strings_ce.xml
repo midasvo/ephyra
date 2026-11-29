@@ -45,4 +45,8 @@
     <string name="ce_loading_dialogue">Načítání dialogu…</string>
     <string name="ce_decrease_delay">Snížit zpoždění</string>
     <string name="ce_increase_delay">Zvýšit zpoždění</string>
+    <string name="ce_now_playing_original">Přehrává se originál</string>
+    <string name="ce_now_playing_converted">Převedeno serverem</string>
+    <string name="ce_now_playing_download">Přehrává se stažený soubor</string>
+    <string name="ce_now_playing_up_to">až %1$s</string>
 </resources>

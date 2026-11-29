@@ -26,6 +26,11 @@ data class ItemSource(
     val playSessionId: String? = null,
     /** CE (#767): the subtitle stream the server picks for this user, -1 or null for none. */
     val defaultSubtitleStreamIndex: Int? = null,
+    /**
+     * CE (#1016): the most a [transcoded] source carries, in bits per second, as the server says it
+     * (video and audio together). Null when the server does not say, and for the original file.
+     */
+    val transcodeBitrate: Int? = null,
 )
 
 enum class ItemSourceType {

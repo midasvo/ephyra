@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">Läser in dialog…</string>
     <string name="ce_decrease_delay">Minska fördröjning</string>
     <string name="ce_increase_delay">Öka fördröjning</string>
+    <string name="ce_now_playing_original">Spelar originalet</string>
+    <string name="ce_now_playing_converted">Konverterad av servern</string>
+    <string name="ce_now_playing_download">Spelar nedladdningen</string>
+    <string name="ce_now_playing_up_to">upp till %1$s</string>
 </resources>

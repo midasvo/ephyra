@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">संवाद लोड हो रहा है…</string>
     <string name="ce_decrease_delay">विलंब कम करें</string>
     <string name="ce_increase_delay">विलंब बढ़ाएं</string>
+    <string name="ce_now_playing_original">मूल फ़ाइल चल रही है</string>
+    <string name="ce_now_playing_converted">सर्वर द्वारा बदला गया</string>
+    <string name="ce_now_playing_download">डाउनलोड की गई फ़ाइल चल रही है</string>
+    <string name="ce_now_playing_up_to">अधिकतम %1$s</string>
 </resources>

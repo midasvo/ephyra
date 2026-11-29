@@ -67,4 +67,10 @@
     <string name="ce_loading_dialogue">Loading dialogue…</string>
     <string name="ce_decrease_delay">Decrease delay</string>
     <string name="ce_increase_delay">Increase delay</string>
+    <!-- CE (#1016): the line in the player's quality dialog that says what plays now, followed by the video size and the bitrate ("Playing the original · 1080p · 5 Mbps"). -->
+    <string name="ce_now_playing_original">Playing the original</string>
+    <string name="ce_now_playing_converted">Converted by the server</string>
+    <string name="ce_now_playing_download">Playing the download</string>
+    <!-- CE (#1016): the most a stream converted by the server carries, such as "up to 4 Mbps". -->
+    <string name="ce_now_playing_up_to">up to %1$s</string>
 </resources>

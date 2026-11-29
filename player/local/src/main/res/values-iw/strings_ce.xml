@@ -43,4 +43,8 @@
     <string name="ce_loading_dialogue">טוען דיאלוג…</string>
     <string name="ce_decrease_delay">הקטנת השהיה</string>
     <string name="ce_increase_delay">הגדלת השהיה</string>
+    <string name="ce_now_playing_original">מנגן את המקור</string>
+    <string name="ce_now_playing_converted">הומר על ידי השרת</string>
+    <string name="ce_now_playing_download">מנגן את ההורדה</string>
+    <string name="ce_now_playing_up_to">עד %1$s</string>
 </resources>

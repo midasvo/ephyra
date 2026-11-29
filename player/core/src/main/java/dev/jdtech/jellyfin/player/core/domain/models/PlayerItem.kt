@@ -27,6 +27,16 @@ data class PlayerItem(
      */
     val streamCap: Int? = null,
     /**
+     * CE (#1016): the bitrate of the file on the server, in bits per second, when the server says
+     * it. Null for a download, which does not keep it.
+     */
+    val sourceBitrate: Int? = null,
+    /**
+     * CE (#1016): the most a transcode carries, in bits per second, as the server says it
+     * (`ItemSource.transcodeBitrate`). Null for a stream that is no transcode.
+     */
+    val transcodeBitrate: Int? = null,
+    /**
      * CE (#596): the file's audio streams when the server transcodes, and the one this stream was
      * requested with ([ServerAudioTrack.index]). Empty for a stream that plays directly: the player
      * lists and selects its tracks itself.

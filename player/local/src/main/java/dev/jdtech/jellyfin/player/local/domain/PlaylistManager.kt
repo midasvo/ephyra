@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Playable
 import dev.jdtech.jellyfin.models.Ticks
@@ -561,6 +562,17 @@ internal constructor(
             isTranscoded = mediaSource.transcoded,
             playSessionId = mediaSource.playSessionId,
             streamCap = if (local != null) null else maxBitrate,
+            sourceBitrate =
+                if (local != null) {
+                    null
+                } else {
+                    mediaSource.bitrate?.takeIf { it > 0 }
+                        ?: mediaSource.mediaStreams
+                            .firstOrNull { it.type == MediaStreamType.VIDEO }
+                            ?.bitRate
+                            ?.takeIf { it > 0 }
+                },
+            transcodeBitrate = mediaSource.transcodeBitrate.takeIf { mediaSource.transcoded },
             audioTracks =
                 if (remote != null && mediaSource.transcoded) {
                     serverAudioTracks(mediaSource.mediaStreams)

@@ -41,4 +41,8 @@
     <string name="ce_loading_dialogue">S\'està carregant el diàleg…</string>
     <string name="ce_decrease_delay">Redueix el retard</string>
     <string name="ce_increase_delay">Augmenta el retard</string>
+    <string name="ce_now_playing_original">Reproduint l\'original</string>
+    <string name="ce_now_playing_converted">Convertit pel servidor</string>
+    <string name="ce_now_playing_download">Reproduint la baixada</string>
+    <string name="ce_now_playing_up_to">fins a %1$s</string>
 </resources>

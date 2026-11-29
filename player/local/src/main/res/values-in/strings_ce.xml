@@ -39,4 +39,8 @@
     <string name="ce_loading_dialogue">Memuat dialog…</string>
     <string name="ce_decrease_delay">Kurangi penundaan</string>
     <string name="ce_increase_delay">Tambah penundaan</string>
+    <string name="ce_now_playing_original">Memutar file asli</string>
+    <string name="ce_now_playing_converted">Dikonversi oleh server</string>
+    <string name="ce_now_playing_download">Memutar file unduhan</string>
+    <string name="ce_now_playing_up_to">hingga %1$s</string>
 </resources>

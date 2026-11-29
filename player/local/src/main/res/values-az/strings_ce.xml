@@ -39,4 +39,8 @@
     <string name="ce_loading_dialogue">Dialoq yüklənir…</string>
     <string name="ce_decrease_delay">Gecikməni azalt</string>
     <string name="ce_increase_delay">Gecikməni artır</string>
+    <string name="ce_now_playing_original">Orijinal oxudulur</string>
+    <string name="ce_now_playing_converted">Server tərəfindən çevrilib</string>
+    <string name="ce_now_playing_download">Yükləmə oxudulur</string>
+    <string name="ce_now_playing_up_to">%1$s-a qədər</string>
 </resources>

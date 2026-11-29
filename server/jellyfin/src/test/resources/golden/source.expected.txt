@@ -214,6 +214,7 @@ ItemSource(
   defaultAudioStreamIndex = 4
   playSessionId = null
   defaultSubtitleStreamIndex = 0
+  transcodeBitrate = null
 )
 
 == direct, includePath = true
@@ -432,6 +433,7 @@ ItemSource(
   defaultAudioStreamIndex = 4
   playSessionId = null
   defaultSubtitleStreamIndex = 0
+  transcodeBitrate = null
 )
 
 == transcode, includePath = false
@@ -650,6 +652,7 @@ ItemSource(
   defaultAudioStreamIndex = 4
   playSessionId = null
   defaultSubtitleStreamIndex = 0
+  transcodeBitrate = 300000
 )
 
 == transcode, includePath = true
@@ -868,4 +871,5 @@ ItemSource(
   defaultAudioStreamIndex = 4
   playSessionId = null
   defaultSubtitleStreamIndex = 0
+  transcodeBitrate = 300000
 )

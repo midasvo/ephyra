@@ -45,4 +45,8 @@
     <string name="ce_loading_dialogue">Загрузка диалога…</string>
     <string name="ce_decrease_delay">Уменьшить задержку</string>
     <string name="ce_increase_delay">Увеличить задержку</string>
+    <string name="ce_now_playing_original">Воспроизводится оригинал</string>
+    <string name="ce_now_playing_converted">Преобразовано сервером</string>
+    <string name="ce_now_playing_download">Воспроизводится загрузка</string>
+    <string name="ce_now_playing_up_to">до %1$s</string>
 </resources>

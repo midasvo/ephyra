@@ -39,4 +39,8 @@
     <string name="ce_loading_dialogue">대사 불러오는 중…</string>
     <string name="ce_decrease_delay">지연 줄이기</string>
     <string name="ce_increase_delay">지연 늘리기</string>
+    <string name="ce_now_playing_original">원본 재생 중</string>
+    <string name="ce_now_playing_converted">서버에서 변환됨</string>
+    <string name="ce_now_playing_download">다운로드한 파일 재생 중</string>
+    <string name="ce_now_playing_up_to">최대 %1$s</string>
 </resources>

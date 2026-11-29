@@ -43,5 +43,20 @@ internal suspend fun MediaSourceInfo.toItemSource(
         bitrate = bitrate,
         defaultAudioStreamIndex = defaultAudioStreamIndex,
         defaultSubtitleStreamIndex = defaultSubtitleStreamIndex,
+        transcodeBitrate = transcodeUrl?.takeIf { transcoded }?.let(::transcodeBitrateOf),
     )
+}
+
+/**
+ * CE (#1016): the bitrate the server encodes a transcode with, from its [transcodingUrl]: the
+ * `VideoBitrate` and `AudioBitrate` parameters together. Null without a video bitrate.
+ */
+internal fun transcodeBitrateOf(transcodingUrl: String): Int? {
+    val query = transcodingUrl.substringAfter('?', "")
+    if (query.isEmpty()) return null
+    val params =
+        query.split('&').associate { it.substringBefore('=').lowercase() to it.substringAfter('=') }
+    val video = params["videobitrate"]?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+    val audio = params["audiobitrate"]?.toLongOrNull()?.takeIf { it > 0 } ?: 0L
+    return (video + audio).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
