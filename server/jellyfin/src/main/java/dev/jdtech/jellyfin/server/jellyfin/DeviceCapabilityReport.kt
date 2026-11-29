@@ -289,9 +289,12 @@ object DeviceCapabilityReportBuilder {
                 HdrInfo(emptyList(), 0f, 0f, 0f)
             }
 
+        // CE (#1029): the panel's resolution, as the About screen shows it, not the app window's
+        // (`displayMetrics`), which leaves out the system bars and changes with split screen.
+        val mode = display.mode
         return DisplayInfo(
-            widthPx = metrics.widthPixels,
-            heightPx = metrics.heightPixels,
+            widthPx = mode.physicalWidth,
+            heightPx = mode.physicalHeight,
             densityDpi = metrics.densityDpi,
             refreshRateHz = display.refreshRate,
             supportedRefreshRatesHz = supportedRates,
