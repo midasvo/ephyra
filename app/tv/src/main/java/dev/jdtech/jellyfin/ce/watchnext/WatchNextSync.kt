@@ -116,7 +116,7 @@ constructor(
         val candidates =
             try {
                 watchNextCandidates(
-                    resume = lists.get().getResumeItems(),
+                    resume = lists.get().getResumeItems().items,
                     nextUp = catalog.get().getNextUp(),
                     hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers),
                 )

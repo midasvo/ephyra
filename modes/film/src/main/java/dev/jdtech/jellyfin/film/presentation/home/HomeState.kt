@@ -21,6 +21,11 @@ data class HomeState(
      * the series' or movie's thumb.
      */
     val useEpisodeImages: Boolean = false,
+    /**
+     * CE (#1054): the rows are the downloads: the store answered them because the server is away.
+     * Rows of the store and rows of the server are never on screen together.
+     */
+    val downloadsOnly: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() =
@@ -28,6 +33,22 @@ data class HomeState(
                 resumeSection == null &&
                 nextUpSection == null &&
                 views.isEmpty()
+
+    /** Without any row, as before a load: for a load that failed, and between the two sources. */
+    fun withoutRows(): HomeState =
+        copy(
+            suggestionsSection = null,
+            resumeSection = null,
+            nextUpSection = null,
+            views = emptyList(),
+            downloadsOnly = false,
+        )
+
+    /**
+     * CE (#1054): the state a row the server answered goes on. The downloads leave when the first
+     * one arrives, so they do not sit between the server's rows while the rest loads.
+     */
+    fun forServerRows(): HomeState = if (downloadsOnly) withoutRows() else this
 
     /**
      * CE (#810): what Home may show while [userId] is signed in. The client switches user before

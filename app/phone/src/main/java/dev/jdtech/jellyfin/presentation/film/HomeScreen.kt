@@ -56,6 +56,7 @@ import dev.jdtech.jellyfin.models.Library
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.presentation.components.ErrorDialog
+import dev.jdtech.jellyfin.presentation.film.components.DownloadsOnlyLine
 import dev.jdtech.jellyfin.presentation.film.components.EmptyState
 import dev.jdtech.jellyfin.presentation.film.components.ErrorCardInitialHeight
 import dev.jdtech.jellyfin.presentation.film.components.ErrorState
@@ -128,6 +129,9 @@ fun HomeScreen(
         },
     )
 }
+
+/** The key of the "Showing downloads only" line in Home's list (#1054). */
+private const val DOWNLOADS_ONLY_KEY = "downloads_only"
 
 /**
  * CE (#872): the user the client acts for, as Home reads it. [ServerSession.userId] is no snapshot
@@ -241,7 +245,13 @@ internal fun HomeScreenLayout(
     // above it. That would leave the carousel out of view, so stay at the top instead.
     // CE (#142): the rows in the order the user chose, hidden ones left out.
     val rows = remember(state) { state.orderedRows() }
-    val listState = rememberLazyListStateAtStart(firstKey = rows.firstOrNull()?.id)
+    // CE (#1054): while the server is away the rows are the downloads, and a line over them says
+    // so, as on Media and Favorites (#775): fewer rows must not read as a library that shrank.
+    val showDownloadsOnly = state.downloadsOnly && rows.isNotEmpty()
+    val listState =
+        rememberLazyListStateAtStart(
+            firstKey = if (showDownloadsOnly) DOWNLOADS_ONLY_KEY else rows.firstOrNull()?.id
+        )
 
     Box(modifier = Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         PullToRefreshBox(
@@ -261,6 +271,13 @@ internal fun HomeScreenLayout(
                     contentPadding = PaddingValues(top = contentPaddingTop, bottom = paddingBottom),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
                 ) {
+                    if (showDownloadsOnly) {
+                        item(key = DOWNLOADS_ONLY_KEY, contentType = DOWNLOADS_ONLY_KEY) {
+                            DownloadsOnlyLine(
+                                modifier = Modifier.padding(itemsPadding).animateItem()
+                            )
+                        }
+                    }
                     items(rows, key = { it.id }, contentType = { it::class }) { row ->
                         when (row) {
                             is HomeItem.Suggestions ->

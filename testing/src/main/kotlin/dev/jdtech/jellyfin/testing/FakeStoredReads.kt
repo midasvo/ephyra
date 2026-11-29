@@ -176,15 +176,42 @@ class FakeStoredItemSources : StoredItemSources {
 /**
  * #966: [StoredItemLists] in memory: a test puts what each list answers, per server and, where Room
  * reads a user's data, per user: the favourites by (server, user), a stored library's contents by
- * (server, library) with [played] for the unplayed filter. A library is sorted by name only, either
- * way, as Room sorts it; another sort fails here rather than being ignored. Rows read for a user
- * fail when loaded for another ([FakeStoredRows]).
+ * (server, library) with [played] for the unplayed filter. A library is sorted by name, either way,
+ * as Room sorts it, or (CE #1054, Home's Latest row) by [downloadedAt]; another sort fails here
+ * rather than being ignored. Rows read for a user fail when loaded for another ([FakeStoredRows]).
  */
 class FakeStoredItemLists : StoredItemLists {
     val favorites = mutableMapOf<Pair<ServerId, UserId>, List<Item>>()
     val searchResults = mutableMapOf<ServerId, List<Item>>()
     val libraries = mutableMapOf<ServerId, List<Library>>()
     val libraryContents = mutableMapOf<Pair<ServerId, ItemId>, List<Item>>()
+
+    /** When each item of a library was downloaded, for [SortBy.DATE_ADDED]. */
+    val downloadedAt = mutableMapOf<ItemId, Long>()
+
+    /** CE (#1054): the rows of Home, as the test puts them: the rules are Room's and `domain`'s. */
+    val homeSuggestions = mutableMapOf<ServerId, List<Item>>()
+    val resumeItems = mutableMapOf<Pair<ServerId, UserId>, List<Item>>()
+    val nextUp = mutableMapOf<Pair<ServerId, UserId>, List<Episode>>()
+
+    /**
+     * Runs after [resumeItems] or [nextUp] has read its rows and before the caller maps them: where
+     * a test switches the client's user, as can happen while Room is being read.
+     */
+    var afterRowsRead: () -> Unit = {}
+
+    override suspend fun homeSuggestions(serverId: ServerId, limit: Int): StoredRows<Item> =
+        FakeStoredRows(homeSuggestions[serverId].orEmpty().take(limit))
+
+    override suspend fun resumeItems(serverId: ServerId, userId: UserId): StoredRows<Item> =
+        FakeStoredRows(resumeItems[serverId to userId].orEmpty(), readFor = userId).also {
+            afterRowsRead()
+        }
+
+    override suspend fun nextUp(serverId: ServerId, userId: UserId): StoredRows<Episode> =
+        FakeStoredRows(nextUp[serverId to userId].orEmpty(), readFor = userId).also {
+            afterRowsRead()
+        }
 
     /** What each user has played, for [ItemFilter.IS_UNPLAYED]. */
     val played = mutableSetOf<Pair<UserId, ItemId>>()
@@ -216,8 +243,13 @@ class FakeStoredItemLists : StoredItemLists {
         sortOrder: SortOrder,
         filters: Set<ItemFilter>,
     ): StoredRows<Item> {
-        check(sortBy == SortBy.NAME) { "FakeStoredItemLists sorts a library by name only: $sortBy" }
-        val sorted = entries(serverId, userId, libraryId, filters)
+        check(sortBy == SortBy.NAME || sortBy == SortBy.DATE_ADDED) {
+            "FakeStoredItemLists sorts a library by name or download date only: $sortBy"
+        }
+        val byName = entries(serverId, userId, libraryId, filters)
+        val sorted =
+            if (sortBy == SortBy.NAME) byName
+            else byName.sortedBy { downloadedAt[it.id] ?: Long.MIN_VALUE }
         return FakeStoredRows(
             if (sortOrder == SortOrder.DESCENDING) sorted.asReversed() else sorted,
             readFor = userId,

@@ -687,6 +687,13 @@ interface ServerDatabaseDao {
     @Query("SELECT * FROM shows WHERE $SHOW_DOWNLOADED ORDER BY name ASC")
     suspend fun getDownloadedShowsOfServer(serverId: ServerId): List<ShowEntity>
 
+    /** CE (#1054): show by show, each in watching order, for Home's rows of the downloads. */
+    @Query(
+        "SELECT * FROM episodes WHERE serverId = :serverId AND $EPISODE_DOWNLOADED " +
+            "ORDER BY seriesName ASC, seriesId ASC, parentIndexNumber ASC, indexNumber ASC"
+    )
+    suspend fun getDownloadedEpisodesOfServer(serverId: ServerId): List<EpisodeEntity>
+
     @Query("SELECT COUNT(*) FROM movies WHERE serverId = :serverId AND $MOVIE_DOWNLOADED")
     suspend fun countDownloadedMoviesOfServer(serverId: ServerId): Int
 

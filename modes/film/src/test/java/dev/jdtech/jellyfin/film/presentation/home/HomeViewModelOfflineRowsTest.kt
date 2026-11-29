@@ -21,6 +21,7 @@ import dev.jdtech.jellyfin.models.toUserId
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.repository.ItemsResult
 import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.repository.StoredUsers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -50,7 +51,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /**
- * Offline / unreachable Home must never keep showing cached or previously loaded online rows:
+ * With nothing downloaded (the repository here never answers from the store), an offline /
+ * unreachable Home must never keep showing cached or previously loaded online rows. With downloads
+ * it shows those instead (CE #1054): `HomeViewModelDownloadsAwayTest`.
  * - Cold start while offline with [HomeCache] populated clears cached rows on failure (or skips
  *   reading the cache when already known away) so `ErrorState` is shown.
  * - Warm transition to offline (`onServerAwayChanged(true)` or a failing reload) clears existing
@@ -335,9 +338,9 @@ class HomeViewModelOfflineRowsTest {
             when (method.kotlinName) {
                 "getSuggestions",
                 "getResumeItems",
-                "getNextUp",
+                "getNextUpItems" -> ItemsResult(listOf(item(method.kotlinName)))
                 "getLatestMedia" -> listOf(item(method.kotlinName))
-                "getUserViews" -> libraries
+                "getHomeLibraries" -> ItemsResult(libraries)
                 "refreshCurrentUserImage" -> Unit
                 "getServerInfo" -> ServerInfo(serverId, "Demo", null, null)
                 else ->

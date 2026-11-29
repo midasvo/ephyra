@@ -17,6 +17,13 @@ data class PlayState(
     val lastPlayedMillis: Long?,
 ) {
     /**
+     * CE (#1054): whether there is a position to resume from, which is what puts an item in
+     * Continue Watching. A stop that counts as played leaves none ([PlayStop.of]).
+     */
+    val hasResumePosition: Boolean
+        get() = positionTicks > 0
+
+    /**
      * A played mark at [at]. CE (#633): the last-played date is set only when unknown, as the
      * server does for a played mark without a date. The position stays as it is.
      */

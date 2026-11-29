@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.repository
 
+import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemFilter
 import dev.jdtech.jellyfin.models.ItemId
@@ -19,6 +20,13 @@ interface ItemLists {
 
     /** The libraries the current user sees, in the server's order, of the supported types only. */
     suspend fun getUserViews(): List<Library>
+
+    /**
+     * CE (#1054): the libraries Home has a Latest row for: [getUserViews], or the stored libraries
+     * (`StoredLibraries`, those that hold a download) while the server is away. Only Home asks
+     * this: the editor of Home's rows keeps to the server's libraries, which are what it stores.
+     */
+    suspend fun getHomeLibraries(): ItemsResult<Library>
 
     suspend fun getItems(
         parentId: ItemId? = null,
@@ -85,11 +93,26 @@ interface ItemLists {
      */
     suspend fun getSearchItems(query: String, itemKinds: List<ItemKind>? = null): ItemsResult<Item>
 
-    suspend fun getSuggestions(): List<Item>
+    /**
+     * A row of Home. CE (#1054): with where it came from, as [getFavoriteItems]: while the server
+     * is away and something of it is downloaded, the store answers Home's rows from the downloads
+     * (here a random pick of them). With nothing downloaded the server's error comes through.
+     */
+    suspend fun getSuggestions(): ItemsResult<Item>
 
-    suspend fun getResumeItems(): List<Item>
+    /** As [getSuggestions]; from the store, the downloads with a resume position. */
+    suspend fun getResumeItems(): ItemsResult<Item>
 
-    /** [includeItemTypes] null leaves the choice to the server. */
+    /**
+     * `ItemCatalog.getNextUp` of every series, for Home's row. As [getSuggestions]; from the store,
+     * the next downloaded episode of each show.
+     */
+    suspend fun getNextUpItems(): ItemsResult<Episode>
+
+    /**
+     * [includeItemTypes] null leaves the choice to the server. CE (#1054): the Latest row of a
+     * stored library (`StoredLibraries`) is its downloads, the newest first, always from the store.
+     */
     suspend fun getLatestMedia(
         parentId: ItemId,
         includeItemTypes: List<ItemKind>? = null,

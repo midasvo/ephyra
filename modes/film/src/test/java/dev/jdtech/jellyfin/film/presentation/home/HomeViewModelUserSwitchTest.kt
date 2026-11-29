@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.repository.ItemsResult
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.repository.StoredUsers
@@ -373,7 +374,7 @@ class HomeViewModelUserSwitchTest {
     private fun rowsOf(user: User?, continuation: Continuation<Any?>): Any? {
         requests += user?.name ?: "nobody"
         if (user == null) throw IOException("signed out")
-        val items = listOf(if (user.id == bob.id) bobItem else aliceItem)
+        val items = ItemsResult(listOf(if (user.id == bob.id) bobItem else aliceItem))
         val gate = if (user.id == bob.id) bobGate else aliceGate
         val resume = continuation.intercepted()
         return if (gate?.hold { resume.resumeWith(Result.success(items)) } == true) {
@@ -387,11 +388,11 @@ class HomeViewModelUserSwitchTest {
         FakeRoles(ItemLists::class, ItemCatalog::class, CurrentAccount::class) { _, method, args ->
             when (method.kotlinName) {
                 "getResumeItems",
-                "getNextUp" ->
+                "getNextUpItems" ->
                     @Suppress("UNCHECKED_CAST")
                     rowsOf(sessionUser, args!!.last() as Continuation<Any?>)
                 "getSuggestions",
-                "getUserViews" -> emptyList<Any>()
+                "getHomeLibraries" -> ItemsResult(emptyList<Any>())
                 "refreshCurrentUserImage" -> Unit
                 "getUserId" -> sessionUser?.id ?: throw IllegalStateException("signed out")
                 "getServerInfo" -> throw IOException("not needed here")

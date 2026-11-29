@@ -14,6 +14,9 @@ import dev.jdtech.jellyfin.domain.ports.ServerSession
  *
  * CE (#779): whether a list holds the downloads only is what the repository answered
  * ([dev.jdtech.jellyfin.repository.ItemsResult.fromStore]), not decided here.
+ *
+ * CE (#1054): synchronized, because Home's load runs off the main thread and asks
+ * [retriesAfterStore] from there.
  */
 class ServerAwayReload {
     private var away: Boolean? = null
@@ -22,18 +25,20 @@ class ServerAwayReload {
     private var storeRetried = false
 
     /** Marks the start of a load, with the state the screen last reported. */
+    @Synchronized
     fun begin() {
         loadedFor = away
         loaded = true
     }
 
     /** Whether a load that is still running was started with the state of now. */
-    fun runningIsCurrent(): Boolean = loaded && away != null && loadedFor == away
+    @Synchronized fun runningIsCurrent(): Boolean = loaded && away != null && loadedFor == away
 
     /**
      * Records [away] and says whether the list needs a load for it. Not on the first report: the
      * screen's own first load runs with it. Not before anything loaded either.
      */
+    @Synchronized
     fun onServerAway(away: Boolean): Boolean {
         val before = this.away
         this.away = away
@@ -49,6 +54,7 @@ class ServerAwayReload {
      * server's. One try that ran per state, so a server that keeps failing requests is not asked in
      * a loop.
      */
+    @Synchronized
     fun retriesAfterStore(fromStore: Boolean): Boolean {
         if (!fromStore) {
             storeRetried = false
@@ -63,6 +69,7 @@ class ServerAwayReload {
      * CE (#779): the retry granted by [retriesAfterStore] was cancelled before it ran (a newer load
      * took its place), so the next stored answer may have it. Only a retry that ran uses it up.
      */
+    @Synchronized
     fun onStoreRetryCancelled() {
         storeRetried = false
     }
