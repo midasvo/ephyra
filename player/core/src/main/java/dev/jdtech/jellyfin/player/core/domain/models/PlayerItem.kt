@@ -37,6 +37,12 @@ data class PlayerItem(
      */
     val transcodeBitrate: Int? = null,
     /**
+     * CE (#1024): the frame rate of the file's video stream as the server says it, for a stream
+     * that plays the file directly. Null for a transcode, a download (which does not keep it) and
+     * when the server does not know it.
+     */
+    val videoFrameRate: Float? = null,
+    /**
      * CE (#596): the file's audio streams when the server transcodes, and the one this stream was
      * requested with ([ServerAudioTrack.index]). Empty for a stream that plays directly: the player
      * lists and selects its tracks itself.

@@ -61,6 +61,7 @@ import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ResolvePlayback
 import dev.jdtech.jellyfin.player.local.domain.SegmentDecision
 import dev.jdtech.jellyfin.player.local.domain.SegmentTracker
+import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.SessionTrackPicks
 import dev.jdtech.jellyfin.player.local.domain.SkipTarget
 import dev.jdtech.jellyfin.player.local.domain.SleepTimer
@@ -822,6 +823,8 @@ constructor(
                         .build()
                 )
                 .setSubtitleConfigurations(mediaSubtitles)
+                // CE (#1024): for ExoPlayer's frame rate vote when it plays an mkv tunneled.
+                .setTag(videoFrameRate?.let(::ServerFrameRate))
                 .apply {
                     // A transcode is delivered as an HLS manifest. Tell ExoPlayer
                     // explicitly so it does not have to infer the type from the URL.

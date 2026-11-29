@@ -573,6 +573,15 @@ internal constructor(
                             ?.takeIf { it > 0 }
                 },
             transcodeBitrate = mediaSource.transcodeBitrate.takeIf { mediaSource.transcoded },
+            videoFrameRate =
+                if (mediaSource.transcoded) {
+                    null
+                } else {
+                    mediaSource.mediaStreams
+                        .firstOrNull { it.type == MediaStreamType.VIDEO }
+                        ?.frameRate
+                        ?.takeIf { it > 0f && !it.isNaN() }
+                },
             audioTracks =
                 if (remote != null && mediaSource.transcoded) {
                     serverAudioTracks(mediaSource.mediaStreams)
