@@ -131,7 +131,7 @@ With neither, no `release` signing config exists, and the `release` and `staging
 
 A release can be built again from its tag without the key and compared with the published APKs (#977). The signature is the only part of a published APK that a rebuild cannot make, so the check copies it over: [apksigcopier](https://github.com/obfusk/apksigcopier) takes the signature of the published APK, puts it on the rebuilt, unsigned one, and `apksigner` verifies the result. That passes only when every signed byte is the same. F-Droid does the same for `ephyra-v<version>-libre-arm64-v8a.apk`.
 
-**In CI.** `reproduce.yml` does it for all twelve APKs of a release, one job per app, and writes a table per app in the run's summary. A difference fails the job and lists the zip entries that differ. It publishes nothing.
+**In CI.** `reproduce.yml` does it for all twelve APKs of a release, one job per app, and writes a table per app in the run's summary. A difference fails the job and lists the zip entries that differ; so does an APK on the release that the build no longer makes. It publishes nothing.
 
 ```bash
 gh workflow run reproduce.yml -f tag=vX.Y.Z   # without a tag: the latest release
@@ -205,7 +205,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - **A change to a build file** (signing, splits, names, version codes): build the staging variant and look at the file names in `app/phone/build/outputs/apk/libre/staging/`. Both workflows copy `*.apk` from that kind of folder and one `mapping.txt`, and the publish job fails when either is missing.
 - **A change to `beta.yml`:** `gh workflow run beta.yml --ref <branch>` runs the workflow file of that branch. It publishes a real prerelease and removes the oldest of the three kept betas, so say so first and do it once.
 - **A change to `play.yml` or the Fastfile:** `gh workflow run play.yml --ref <branch>` runs it with that branch's files. With the Play secrets set it uploads for real, and Play refuses a versionCode it already has, so the upload of a branch that has the released version fails; the build and the artifact still say whether the rest works. Without the secrets, `bundle exec fastlane lanes` checks that the Fastfile loads.
-- **A change to `reproduce.yml`** runs it on its own pull request, against the latest release; `gh workflow run reproduce.yml -f tag=vX.Y.Z` checks another one. A change to a build file can be checked the same way only after a release, since it compares with published APKs.
+- **A change to `reproduce.yml`** runs it on its own pull request, against the latest release; `gh workflow run reproduce.yml --ref <branch> -f tag=vX.Y.Z` runs the branch's version against another one (a manual run needs the workflow on `main` too, which it is since #1070). A change to a build file can be checked the same way only after a release, since it compares with published APKs.
 - **A change to `release.yml`** has no dry run: it only starts on a release tag. Its build matrix and steps are the same as the Beta workflow's apart from the Gradle tasks and `BETA_BUILD`, so keep the two alike and test the shared part through a beta.
 - **A change to the listing:** a store changelog is plain text of at most 500 characters, one file per version code. The Pages workflow builds the site on a PR that touches `docs/`, `site/` or `devsite/`.
 - **Before a release**, the skill's smoke test (step 1b) plays items on the newest beta over http and https, on both player backends.

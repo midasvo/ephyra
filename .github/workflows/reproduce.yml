@@ -36,12 +36,17 @@ jobs:
           - name: phone (libre)
             task: ":app:phone:assembleLibreRelease"
             apks: app/phone/build/outputs/apk/libre/release
+            # The release's APKs of this app, as shell patterns: every one must be rebuilt.
+            assets: "*-libre-*.apk"
+            not_assets: "*-libre-tv-*"
           - name: phone (proprietary)
             task: ":app:phone:assembleProprietaryRelease"
             apks: app/phone/build/outputs/apk/proprietary/release
+            assets: "*-proprietary-*.apk"
           - name: TV (libre)
             task: ":app:tv:assembleLibreRelease"
             apks: app/tv/build/outputs/apk/libre/release
+            assets: "*-libre-tv-*.apk"
 
     steps:
       - name: Pick the release
@@ -80,13 +85,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
           APKS: ${{ matrix.apks }}
+          ASSETS: ${{ matrix.assets }}
+          NOT_ASSETS: ${{ matrix.not_assets }}
         run: |
           mkdir -p published
+          # Every APK of this app on the release, so one the build no longer makes is not missed.
+          missing=0
+          for name in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name'); do
+            # shellcheck disable=SC2254 # the patterns come from the matrix
+            case "$name" in $ASSETS) ;; *) continue ;; esac
+            if [ -n "$NOT_ASSETS" ]; then
+              # shellcheck disable=SC2254
+              case "$name" in $NOT_ASSETS) continue ;; esac
+            fi
+            if [ ! -f "$APKS/$name" ]; then
+              echo "::error::$name is on the release but the build did not make it"
+              missing=1
+            fi
+          done
           for apk in "$APKS"/*.apk; do
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir published \
               --pattern "$(basename "$apk")"
           done
           ls -l "$APKS" published
+          exit $missing
 
       - name: Install apksigcopier
         run: |
