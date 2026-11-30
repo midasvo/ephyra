@@ -152,7 +152,7 @@ apksigcopier compare --unsigned published/ephyra-vX.Y.Z-libre-arm64-v8a.apk \
 
 `compare` says nothing and exits 0 when the two match. The rebuilt APK has the published name, because the build names it (see "Where it is").
 
-**What reproduces.** RESULT_PENDING
+**What reproduces.** All three apps, every ABI: the twelve APKs of v2.9.2 rebuilt from the tag on a fresh runner matched the published ones byte for byte, apart from the signature (the first run of `reproduce.yml`, on #1070). A rebuilt APK is 4096 bytes smaller than the published one: that is the signing block. The proprietary APK reproduces too, although F-Droid never builds it. A change to the build (Gradle, a dependency that embeds a build time or a path, signing, ABI splits) can break this, and only the next release shows it: run `reproduce.yml` after each release.
 
 ## The upstream sync and the ledger
 

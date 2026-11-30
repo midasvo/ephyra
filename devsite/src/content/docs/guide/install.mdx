@@ -78,7 +78,7 @@ changed; the full history is in the
 ### Checking a download
 
 You don't have to, but you can check that a file is the one that was built from the source.
-Releases after 2.9.0 have what the first two checks need; the third works for every release.
+Releases after 2.9.0 have what the first two checks need; the other two work for every release.
 
 - **The checksum.** A release has a file `ephyra-v<version>-sha256sums.txt`. Next to your
   download:
@@ -100,6 +100,11 @@ Releases after 2.9.0 have what the first two checks need; the third works for ev
   `e2d940cbed02a4719a2dc0e54735c4565a7b7b4549b75a820bd723546fd498f3`. Android checks the same
   thing by itself on every update: a file signed with another key does not install over the
   app.
+
+- **Built from the source.** Every APK of a release can be built again from its tag and
+  compared with the published file; for v2.9.2 all twelve match. The developer guide has the
+  commands:
+  [rebuilding a release](https://midasvo.nl/ephyra/dev/areas/releases/#rebuilding-a-release).
 
 ## Stores
 
