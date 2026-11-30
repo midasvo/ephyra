@@ -96,7 +96,7 @@ def get_git_file(ref, rel_path):
 
     try:
         res = subprocess.run([git, "-C", repo_arg, "show", f"{ref}:{rel_path}"],
-                             capture_output=True, text=True, check=True)
+                             capture_output=True, text=True, encoding="utf-8", check=True)
         return res.stdout
     except subprocess.CalledProcessError as e:
         return None

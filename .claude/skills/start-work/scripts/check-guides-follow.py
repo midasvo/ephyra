@@ -111,7 +111,7 @@ def local_files() -> list[dict]:
     """The files of HEAD against origin/main, in the API's shape."""
     names = subprocess.run(
         ["git", "diff", "--name-status", "-M", "origin/main...HEAD"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
     ).stdout.splitlines()
     files = []
     for row in names:
@@ -122,7 +122,7 @@ def local_files() -> list[dict]:
         if parts[-1] == MAP:
             entry["patch"] = subprocess.run(
                 ["git", "diff", "-U0", "origin/main...HEAD", "--", MAP],
-                cwd=ROOT, capture_output=True, text=True, check=True,
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
             ).stdout
         files.append(entry)
     return files
@@ -165,6 +165,7 @@ def main() -> int:
                 cwd=ROOT,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 check=True,
             ).stdout
         except (OSError, subprocess.CalledProcessError) as exc:
