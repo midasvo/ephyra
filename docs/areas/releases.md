@@ -1,6 +1,6 @@
 # Releases, stores and upstream sync
 
-Status: betas and releases are published by workflows, and a release tag also builds the Google Play bundles and uploads them (#1058); the F-Droid merge request is done by hand after each release. The latest release is v2.9.0. As of 2026-11-24 (`main` at `0412c8efc`).
+Status: betas and releases are published by workflows, and a release tag also builds the Google Play bundles and uploads them (#1058); the F-Droid merge request is done by hand after each release. The latest release is v2.9.2. As of 2026-11-30 (`main` at `3759cd82b`).
 
 ## Start here
 
@@ -127,6 +127,33 @@ With neither, no `release` signing config exists, and the `release` and `staging
 
 **What a contributor can build.** Every debug variant, with no key: `./gradlew :app:phone:assembleLibreDebug`, and `:app:phone:assembleProprietaryDebug` or `:app:tv:assembleLibreDebug`. With a keystore of their own in `keystore.properties`, also `release` and `staging` builds, for example to test the minified app. What they cannot build is an APK that updates an installed Ephyra or Ephyra Beta: that needs the release key, which is only in the repository's secrets. For the same reason the Beta workflow never builds a fork's PR.
 
+## Rebuilding a release
+
+A release can be built again from its tag without the key and compared with the published APKs (#977). The signature is the only part of a published APK that a rebuild cannot make, so the check copies it over: [apksigcopier](https://github.com/obfusk/apksigcopier) takes the signature of the published APK, puts it on the rebuilt, unsigned one, and `apksigner` verifies the result. That passes only when every signed byte is the same. F-Droid does the same for `ephyra-v<version>-libre-arm64-v8a.apk`.
+
+**In CI.** `reproduce.yml` does it for all twelve APKs of a release, one job per app, and writes a table per app in the run's summary. A difference fails the job and lists the zip entries that differ. It publishes nothing.
+
+```bash
+gh workflow run reproduce.yml -f tag=vX.Y.Z   # without a tag: the latest release
+```
+
+It also runs on a pull request that changes the workflow itself, against the latest release.
+
+**By hand.** JDK 21 and the Android SDK; Gradle fetches the platform and build tools it names (`Versions.kt`). No NDK: the native libraries come prebuilt from Maven. Move `keystore.properties` away and leave `KEYSTORE_FILE` unset, or the build signs with your key and is no longer comparable.
+
+```bash
+git checkout vX.Y.Z
+./gradlew :app:phone:assembleLibreRelease        # or :app:phone:assembleProprietaryRelease, :app:tv:assembleLibreRelease
+gh release download vX.Y.Z --repo midasvo/ephyra --dir published --pattern 'ephyra-vX.Y.Z-libre-arm64-v8a.apk'
+pip install apksigcopier                          # needs apksigner from the SDK's build-tools on the PATH
+apksigcopier compare --unsigned published/ephyra-vX.Y.Z-libre-arm64-v8a.apk \
+  app/phone/build/outputs/apk/libre/release/ephyra-vX.Y.Z-libre-arm64-v8a.apk
+```
+
+`compare` says nothing and exits 0 when the two match. The rebuilt APK has the published name, because the build names it (see "Where it is").
+
+**What reproduces.** RESULT_PENDING
+
 ## The upstream sync and the ledger
 
 Ephyra stays 0 commits behind Findroid: every Findroid commit is in `main`'s history. That does not mean Ephyra has Findroid's code. A sync is a real merge in a PR, in which only the `strings.xml` files that Findroid's Weblate writes take the merge result; everything else stays on Ephyra's side. Each upstream commit that is not a translation gets a row in [`upstream-ledger.md`](../upstream-ledger.md) with a verdict (taken, re-implement, covered, re-implemented, skipped), and a change worth having is built again in a PR of its own. A sync never changes the version, never tags and never touches the changelog; what it brought is listed under **From Findroid** when the next release is written. The steps are in `.claude/skills/upstream-sync/SKILL.md`; [`upstream-sync.md`](../upstream-sync.md) is the short overview.
@@ -140,6 +167,7 @@ Ephyra stays 0 commits behind Findroid: every Findroid commit is in `main`'s his
 | [`.github/workflows/beta.yml`](../../.github/workflows/beta.yml) | The Beta workflow; its notes come from [`beta-changelog.sh`](../../.github/scripts/beta-changelog.sh) |
 | [`.github/workflows/release.yml`](../../.github/workflows/release.yml) | The Release workflow |
 | [`.github/workflows/play.yml`](../../.github/workflows/play.yml) | The Google Play workflow: the bundles and their upload |
+| [`.github/workflows/reproduce.yml`](../../.github/workflows/reproduce.yml) | Rebuilds a release from its tag and compares every APK with the published one (see "Rebuilding a release") |
 | [`.github/workflows/build.yaml`](../../.github/workflows/build.yaml) | The checks of a PR: translations, debug builds, unit tests |
 | [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) | The site, deployed on a push to `main` that changes it; not part of a release |
 | [`CHANGELOG.md`](../../CHANGELOG.md) | One section per release: a paragraph, then Added, Changed, Fixed, From Findroid, Maintenance |
@@ -177,6 +205,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - **A change to a build file** (signing, splits, names, version codes): build the staging variant and look at the file names in `app/phone/build/outputs/apk/libre/staging/`. Both workflows copy `*.apk` from that kind of folder and one `mapping.txt`, and the publish job fails when either is missing.
 - **A change to `beta.yml`:** `gh workflow run beta.yml --ref <branch>` runs the workflow file of that branch. It publishes a real prerelease and removes the oldest of the three kept betas, so say so first and do it once.
 - **A change to `play.yml` or the Fastfile:** `gh workflow run play.yml --ref <branch>` runs it with that branch's files. With the Play secrets set it uploads for real, and Play refuses a versionCode it already has, so the upload of a branch that has the released version fails; the build and the artifact still say whether the rest works. Without the secrets, `bundle exec fastlane lanes` checks that the Fastfile loads.
+- **A change to `reproduce.yml`** runs it on its own pull request, against the latest release; `gh workflow run reproduce.yml -f tag=vX.Y.Z` checks another one. A change to a build file can be checked the same way only after a release, since it compares with published APKs.
 - **A change to `release.yml`** has no dry run: it only starts on a release tag. Its build matrix and steps are the same as the Beta workflow's apart from the Gradle tasks and `BETA_BUILD`, so keep the two alike and test the shared part through a beta.
 - **A change to the listing:** a store changelog is plain text of at most 500 characters, one file per version code. The Pages workflow builds the site on a PR that touches `docs/`, `site/` or `devsite/`.
 - **Before a release**, the skill's smoke test (step 1b) plays items on the newest beta over http and https, on both player backends.
@@ -196,6 +225,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - [#177](https://github.com/midasvo/ephyra/issues/177): Google Play. [#1058](https://github.com/midasvo/ephyra/issues/1058): the Play bundles built and uploaded in CI, in a workflow of their own.
 - [#733](https://github.com/midasvo/ephyra/issues/733): merges of `refactor/` branches publish no beta.
 - [#960](https://github.com/midasvo/ephyra/issues/960): the smoke test before a release.
+- [#977](https://github.com/midasvo/ephyra/issues/977): checksums and a provenance attestation on every release (#979), and `reproduce.yml` to rebuild a release and compare it.
 
 ## Pitfalls
 
