@@ -90,8 +90,10 @@ jobs:
         run: |
           mkdir -p published
           # Every APK of this app on the release, so one the build no longer makes is not missed.
+          # An assignment, so a failed request stops the step (a substitution in `for` would not).
+          names=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name')
           missing=0
-          for name in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name'); do
+          for name in $names; do
             # shellcheck disable=SC2254 # the patterns come from the matrix
             case "$name" in $ASSETS) ;; *) continue ;; esac
             if [ -n "$NOT_ASSETS" ]; then
@@ -112,7 +114,8 @@ jobs:
 
       - name: Install apksigcopier
         run: |
-          pip install apksigcopier
+          # Pinned: its exit status is the verdict, so a new version comes in through a PR.
+          pip install apksigcopier==1.1.1
           # apksigcopier calls apksigner; take it from the newest build tools on the runner.
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "$tools" >> "$GITHUB_PATH"
