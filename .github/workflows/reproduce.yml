@@ -110,7 +110,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           for rebuilt in "$APKS"/*.apk; do
             name=$(basename "$rebuilt")
-            if apksigcopier compare "published/$name" "$rebuilt"; then
+            if apksigcopier compare --unsigned "published/$name" "$rebuilt"; then
               echo "| \`$name\` | identical |" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
