@@ -15,7 +15,7 @@ The script needs `ffmpeg` on the PATH.
 scripts/make-track-test-series.sh ~/track-test-series
 ```
 
-Copy both series folders into a TV shows library on a Jellyfin server and scan the library. Keep
+Copy the three series folders into a TV shows library on a Jellyfin server and scan the library. Keep
 the folder and file names, so Jellyfin recognises the episodes. There is no online metadata, so the
 series have no poster.
 

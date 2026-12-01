@@ -160,9 +160,9 @@ Rules:
 - Never set text in all caps.
 - Episode codes are written `S03E01`, no spaces.
 
-Phone currently has no `Type.kt`; add `app/phone/.../theme/Type.kt` (CE-owned) and pass
-`typography = Typography` in `FindroidTheme` (one line in an upstream file). TV already has
-`Type.kt`; update it.
+The Outfit roles are in `app/phone/.../theme/Type.kt` (CE-owned, passed as
+`typography = Typography` in `FindroidTheme`, one line in an upstream file) and in the TV app's
+`Type.kt`.
 
 ## 5. Shape
 

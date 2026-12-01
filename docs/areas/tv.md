@@ -46,10 +46,10 @@ Status: The Android TV app (`app/tv`, `libre` flavour only), with CE screens bes
 ## Rules
 
 - **R1, R2, R4, R10, R11**: no Jellyfin SDK types, `JellyfinApi`, or `ServerDatabaseDao` in `app/tv`; use typed IDs (`ItemId`, `MediaSourceId`, `UserId`, `ServerId`) rather than bare `String` IDs outside the adapter; no new `Findroid*` or `Jellyfin*` types (existing `FindroidTheme` is allowlisted in `architecture/baseline/`).
-- **CE screens beside upstream (TV ADR 0001)**: put new TV screens and helpers under `app/tv/.../ce/` and wire routes in `NavigationRoot.kt`; do not delete unused upstream TV files unless an upstream sync conflicts.
-- **Focus restoration (TV ADR 0003)**: never add `LaunchedEffect(true) { focusRequester.requestFocus() }` in a CE screen; use `rememberFocusPosition()` / `focusPosition()` / `RestoreFocus`, show visible focus (ring/scale), and return dialog focus to the element that opened the dialog.
-- **Variant separation & no downloads (TV ADR 0007, TV ADR 0008)**: keep downloads and offline UI out of TV; gate UI differences with `AppVariant.TV` rather than `FEATURE_LEANBACK` (which stays reserved for hardware checks such as decoders, tunneling, and refresh rate).
-- **Flavour & translations**: `app/tv` has only `libre` (no Google Play Services or Cast); use `ce_` string keys translated across all 36 languages (`check-translations.py`) and never edit upstream `values-<lang>/strings.xml` files.
+- CE screens go beside upstream's (TV ADR 0001): put new TV screens and helpers under `app/tv/.../ce/` and wire routes in `NavigationRoot.kt`; do not delete unused upstream TV files unless an upstream sync conflicts.
+- Focus restoration (TV ADR 0003): never add `LaunchedEffect(true) { focusRequester.requestFocus() }` in a CE screen; use `rememberFocusPosition()` / `focusPosition()` / `RestoreFocus`, show visible focus (ring/scale), and return dialog focus to the element that opened the dialog.
+- No downloads on TV, and the variant decides (TV ADR 0007, TV ADR 0008): keep downloads and offline UI out of TV; gate UI differences with `AppVariant.TV` rather than `FEATURE_LEANBACK` (which stays reserved for hardware checks such as decoders, tunneling, and refresh rate).
+- `app/tv` has only `libre` (no Google Play Services or Cast); use `ce_` string keys translated across all 36 languages (`check-translations.py`) and never edit upstream `values-<lang>/strings.xml` files.
 
 ## How to test it
 

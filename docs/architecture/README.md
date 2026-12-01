@@ -119,17 +119,17 @@ given in the PR.
 
 ## Not done
 
-- **Renaming the packages** (`dev.jdtech.jellyfin` → something of Ephyra's own): a possible
+- Renaming the packages (`dev.jdtech.jellyfin` → something of Ephyra's own): a possible
   follow-up, not a task (ADR 0002, Q2). It would lose queued WorkManager work and saved
   navigation state on update unless handled.
-- **Emby itself.** The notes on #733 of 2026-11-22 for the first Emby task, as they stand now:
+- Emby itself. The notes on #733 of 2026-11-22 for the first Emby task, as they stand now:
   - `ServerSession`, `MediaHttpClient` and `DeviceReportSource` are still bound once, to Jellyfin
     (`JellyfinServerModule`); `MediaServer`, `ServerConnector` and the sync ports are maps keyed by
     `ServerType`. The split switch is fixed (#899, R16).
   - Downloads of a server whose type this build does not know could not be listed or played in
     the emulator check of #835; `UnsupportedMediaServer` says they open from Room. Not checked
     again since: decide when Emby starts whether they should stay playable.
-- **Issues filed on the way**, real bugs outside the refactoring: #907 (an unplayed mark during a
-  profile switch may clear the other user's last-played date), #909 (playback reports do not name
-  the chosen version), #912 (a download cut off by an unreachable server does not resume when it
-  returns).
+- The refactoring turned up three bugs outside its scope, filed as issues and fixed since: #907
+  (an unplayed mark during a profile switch could clear the other user's last-played date), #909
+  (playback reports did not name the chosen version), #912 (a download cut off by an unreachable
+  server did not resume when it returned).

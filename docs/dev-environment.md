@@ -2,9 +2,9 @@
 
 Everything you need to try a change without a Jellyfin server or an Android device of your own:
 
-- a **throwaway Jellyfin server** in Docker, with generated media for the edge cases the app has
+- a throwaway Jellyfin server in Docker, with generated media for the edge cases the app has
   to handle, and test users;
-- **emulators** for the phone, the tablet sizes, a foldable and Android TV.
+- emulators for the phone, the tablet sizes, a foldable and Android TV.
 
 Both are scripts in this repository. With Claude Code, ask for it ("set up the development
 environment", "start the test server", "give me a TV emulator"): the `test-server` and
@@ -217,8 +217,8 @@ a strong machine; more makes everything slow.
 ### Older Android versions
 
 `avds.sh` makes API 34 AVDs only. Tests across Android versions have used these as well, made by
-hand with `avdmanager create avd -n <name> -k "<image>" -d pixel_6` (quoted: the image name has semicolons) (`-d tv_1080p` for TV) after
-installing the image with `sdkmanager`:
+hand with `avdmanager create avd -n <name> -k "<image>" -d pixel_6` (`-d tv_1080p` for TV; quote the image
+name, it has semicolons) after installing the image with `sdkmanager`:
 
 | API | Image | Why it is worth a run |
 |---|---|---|
