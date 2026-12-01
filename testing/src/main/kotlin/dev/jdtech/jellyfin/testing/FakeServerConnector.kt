@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.testing
 
 import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.ports.PublicUser
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.ports.ResolvedServer
 import dev.jdtech.jellyfin.domain.ports.ServerConnectException
 import dev.jdtech.jellyfin.domain.ports.ServerConnector
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.flowOf
  * (`FakeMediaServerContractTest`).
  *
  * A Quick Connect request is approved with [approveQuickConnect], as a user would on another
- * device.
+ * device, or with [authorizeQuickConnect] and the token of a login.
  */
 class FakeServerConnector(
     private val library: FakeLibrary = ContractLibrary,
@@ -113,12 +114,28 @@ class FakeServerConnector(
         return quickConnects[secret] ?: throw ServerException.HttpStatus(404)
     }
 
-    /** Approves the Quick Connect request with [code], as the user does on another device. */
-    fun approveQuickConnect(code: String) {
+    /**
+     * Approves the Quick Connect request with [code], as the user does on another device. False
+     * when no request has that code.
+     */
+    fun approveQuickConnect(code: String): Boolean =
         synchronized(quickConnects) {
-            val (secret, state) = quickConnects.entries.first { it.value.code == code }
+            val (secret, state) =
+                quickConnects.entries.firstOrNull { it.value.code == code } ?: return false
             quickConnects[secret] = state.copy(authenticated = true)
+            true
         }
+
+    /** As the server: Quick Connect turned off or a token it did not give out is HTTP 401. */
+    override suspend fun authorizeQuickConnect(
+        address: String,
+        accessToken: String,
+        code: String,
+    ): QuickConnectApproval {
+        if (!quickConnectEnabled(address)) throw ServerException.HttpStatus(401)
+        if (accessToken !in tokens) throw ServerException.HttpStatus(401)
+        return if (approveQuickConnect(code)) QuickConnectApproval.APPROVED
+        else QuickConnectApproval.UNKNOWN_CODE
     }
 
     override suspend fun loginWithQuickConnect(address: String, secret: String): AuthenticatedUser {

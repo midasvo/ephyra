@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s è stato negato. Per usarlo, consenti \"%2$s\" in Autorizzazioni nelle impostazioni di sistema.</string>
     <string name="ce_quick_connect_error_expired">Il codice di Connessione Rapida è scaduto. Premi Connessione Rapida per ottenerne uno nuovo.</string>
     <string name="ce_quick_connect_error_disabled">La Connessione Rapida è disattivata su questo server. Accedi con nome utente e password.</string>
+    <string name="ce_quick_connect_approve">Approva un codice di Connessione Rapida</string>
+    <string name="ce_quick_connect_approve_message">Inserisci il codice mostrato dall\'altro dispositivo. Quel dispositivo accederà con il tuo account.</string>
+    <string name="ce_quick_connect_approve_code">Codice</string>
+    <string name="ce_quick_connect_approve_button">Approva</string>
+    <string name="ce_quick_connect_approve_busy">Approvazione…</string>
+    <string name="ce_quick_connect_approve_done">Approvato. L\'altro dispositivo ha ora effettuato l\'accesso.</string>
+    <string name="ce_quick_connect_approve_unknown">Nessun dispositivo è in attesa con questo codice. Controlla il codice o ottienine uno nuovo sull\'altro dispositivo.</string>
+    <string name="ce_quick_connect_approve_refused">Il server ha rifiutato il codice. La Connessione Rapida potrebbe essere disattivata, oppure questo utente non può approvare codici.</string>
 </resources>

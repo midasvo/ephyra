@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s की अनुमति नहीं दी गई। इसे इस्तेमाल करने के लिए सिस्टम सेटिंग में अनुमतियाँ के अंतर्गत \"%2$s\" की अनुमति दें।</string>
     <string name="ce_quick_connect_error_expired">Quick Connect कोड की समय-सीमा समाप्त हो गई है। नया कोड पाने के लिए Quick Connect दबाएँ।</string>
     <string name="ce_quick_connect_error_disabled">इस सर्वर पर Quick Connect बंद है। अपने उपयोगकर्ता नाम और पासवर्ड से लॉग इन करें।</string>
+    <string name="ce_quick_connect_approve">Quick Connect कोड मंज़ूर करें</string>
+    <string name="ce_quick_connect_approve_message">दूसरे डिवाइस पर दिखा कोड डालें। वह डिवाइस फिर आपके नाम से साइन इन हो जाएगा।</string>
+    <string name="ce_quick_connect_approve_code">कोड</string>
+    <string name="ce_quick_connect_approve_button">मंज़ूर करें</string>
+    <string name="ce_quick_connect_approve_busy">मंज़ूर किया जा रहा है…</string>
+    <string name="ce_quick_connect_approve_done">मंज़ूर हो गया। दूसरा डिवाइस अब साइन इन है।</string>
+    <string name="ce_quick_connect_approve_unknown">इस कोड के साथ कोई डिवाइस इंतज़ार नहीं कर रहा। कोड जाँचें, या दूसरे डिवाइस पर नया कोड लें।</string>
+    <string name="ce_quick_connect_approve_refused">सर्वर ने कोड अस्वीकार कर दिया। हो सकता है Quick Connect बंद हो, या यह उपयोगकर्ता कोड मंज़ूर न कर सकता हो।</string>
 </resources>

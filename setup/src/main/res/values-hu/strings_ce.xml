@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">A(z) %1$s engedély el lett utasítva. A használatához engedélyezd a(z) „%2$s” lehetőséget a rendszerbeállítások Engedélyek részében.</string>
     <string name="ce_quick_connect_error_expired">A Gyors csatlakozás kódja lejárt. Új kódért nyomja meg a Gyors csatlakozás gombot.</string>
     <string name="ce_quick_connect_error_disabled">A Gyors csatlakozás ki van kapcsolva ezen a szerveren. Jelentkezzen be felhasználónévvel és jelszóval.</string>
+    <string name="ce_quick_connect_approve">Gyors csatlakozási kód jóváhagyása</string>
+    <string name="ce_quick_connect_approve_message">Írja be a másik eszközön látható kódot. Az az eszköz ezután az Ön nevében jelentkezik be.</string>
+    <string name="ce_quick_connect_approve_code">Kód</string>
+    <string name="ce_quick_connect_approve_button">Jóváhagyás</string>
+    <string name="ce_quick_connect_approve_busy">Jóváhagyás…</string>
+    <string name="ce_quick_connect_approve_done">Jóváhagyva. A másik eszköz most már be van jelentkezve.</string>
+    <string name="ce_quick_connect_approve_unknown">Egy eszköz sem vár ezzel a kóddal. Ellenőrizze a kódot, vagy kérjen újat a másik eszközön.</string>
+    <string name="ce_quick_connect_approve_refused">A szerver elutasította a kódot. Lehet, hogy a Gyors csatlakozás ki van kapcsolva, vagy ez a felhasználó nem hagyhat jóvá kódokat.</string>
 </resources>

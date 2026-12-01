@@ -25,6 +25,9 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +49,8 @@ import dev.jdtech.jellyfin.presentation.setup.pin.SwitchPinDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.setup.R as SetupR
+import dev.jdtech.jellyfin.setup.presentation.quickconnect.QuickConnectApproveAction
+import dev.jdtech.jellyfin.setup.presentation.quickconnect.QuickConnectApproveViewModel
 import dev.jdtech.jellyfin.setup.presentation.users.UsersAction
 import dev.jdtech.jellyfin.setup.presentation.users.UsersEvent
 import dev.jdtech.jellyfin.setup.presentation.users.UsersState
@@ -64,10 +69,16 @@ fun ProfileBottomSheet(
     onDismissRequest: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     viewModel: UsersViewModel = hiltViewModel(),
+    quickConnectViewModel: QuickConnectApproveViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val quickConnectState by quickConnectViewModel.state.collectAsStateWithLifecycle()
+    var approvingQuickConnect by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(true) { viewModel.loadUsers() }
+    LaunchedEffect(true) {
+        viewModel.loadUsers()
+        quickConnectViewModel.load()
+    }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -84,10 +95,27 @@ fun ProfileBottomSheet(
         onUserClick = { userId -> viewModel.onAction(UsersAction.OnUserClick(userId)) },
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
+        quickConnectAvailable = quickConnectState.available,
+        onApproveQuickConnect = {
+            quickConnectViewModel.onAction(QuickConnectApproveAction.OnReset)
+            approvingQuickConnect = true
+        },
     )
 
     // CE (#299)
     SwitchPinDialog(state = state, onAction = viewModel::onAction)
+
+    // CE (#855)
+    if (approvingQuickConnect) {
+        QuickConnectApproveDialog(
+            state = quickConnectState,
+            onAction = quickConnectViewModel::onAction,
+            onDismiss = {
+                approvingQuickConnect = false
+                quickConnectViewModel.onAction(QuickConnectApproveAction.OnReset)
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,6 +129,9 @@ internal fun ProfileBottomSheetLayout(
     onUserClick: (UserId) -> Unit,
     onDismissRequest: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    /** CE (#855): the server has Quick Connect on, so the sheet offers to approve a code. */
+    quickConnectAvailable: Boolean = false,
+    onApproveQuickConnect: () -> Unit = {},
 ) {
     val currentUser = state.users.firstOrNull { it.id == state.currentUserId }
     val otherUsers = state.users.filter { it.id != state.currentUserId }
@@ -173,6 +204,14 @@ internal fun ProfileBottomSheetLayout(
             OutlinedButton(onClick = onAddUser, modifier = Modifier.fillMaxWidth()) {
                 Text(text = stringResource(SetupR.string.users_btn_add_user))
             }
+            if (quickConnectAvailable) {
+                OutlinedButton(
+                    onClick = onApproveQuickConnect,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(SetupR.string.ce_quick_connect_approve))
+                }
+            }
             OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(text = stringResource(CoreR.string.title_settings))
             }
@@ -233,6 +272,7 @@ private fun ProfileBottomSheetPreview() {
             onUserClick = {},
             onDismissRequest = {},
             sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Expanded),
+            quickConnectAvailable = true,
         )
     }
 }

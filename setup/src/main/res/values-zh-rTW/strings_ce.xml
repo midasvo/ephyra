@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s已遭拒絕。如要使用，請在系統設定的「權限」中允許「%2$s」。</string>
     <string name="ce_quick_connect_error_expired">快速連接代碼已過期。請按「快速連接」取得新代碼。</string>
     <string name="ce_quick_connect_error_disabled">此伺服器已關閉快速連接。請使用使用者名稱和密碼登入。</string>
+    <string name="ce_quick_connect_approve">核准快速連接代碼</string>
+    <string name="ce_quick_connect_approve_message">輸入另一部裝置上顯示的代碼。該裝置隨後會以你的身分登入。</string>
+    <string name="ce_quick_connect_approve_code">代碼</string>
+    <string name="ce_quick_connect_approve_button">核准</string>
+    <string name="ce_quick_connect_approve_busy">正在核准…</string>
+    <string name="ce_quick_connect_approve_done">已核准。另一部裝置現在已登入。</string>
+    <string name="ce_quick_connect_approve_unknown">沒有裝置正在等待此代碼。請檢查代碼，或在另一部裝置上取得新代碼。</string>
+    <string name="ce_quick_connect_approve_refused">伺服器拒絕了此代碼。可能已關閉快速連接，或此使用者無權核准代碼。</string>
 </resources>

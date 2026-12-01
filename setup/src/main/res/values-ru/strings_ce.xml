@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">Разрешение «%1$s» отклонено. Чтобы пользоваться им, разрешите «%2$s» в разделе «Разрешения» в настройках системы.</string>
     <string name="ce_quick_connect_error_expired">Срок действия кода быстрого подключения истёк. Нажмите «Быстрое подключение», чтобы получить новый код.</string>
     <string name="ce_quick_connect_error_disabled">Быстрое подключение отключено на этом сервере. Войдите с именем пользователя и паролем.</string>
+    <string name="ce_quick_connect_approve">Подтвердить код быстрого подключения</string>
+    <string name="ce_quick_connect_approve_message">Введите код, который показывает другое устройство. Оно войдёт под вашей учётной записью.</string>
+    <string name="ce_quick_connect_approve_code">Код</string>
+    <string name="ce_quick_connect_approve_button">Подтвердить</string>
+    <string name="ce_quick_connect_approve_busy">Подтверждение…</string>
+    <string name="ce_quick_connect_approve_done">Подтверждено. Другое устройство теперь вошло в систему.</string>
+    <string name="ce_quick_connect_approve_unknown">Ни одно устройство не ждёт с этим кодом. Проверьте код или получите новый на другом устройстве.</string>
+    <string name="ce_quick_connect_approve_refused">Сервер отклонил код. Возможно, быстрое подключение отключено или этот пользователь не может подтверждать коды.</string>
 </resources>

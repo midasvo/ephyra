@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s keelati. Selle kasutamiseks luba „%2$s“ süsteemi seadete jaotises Load.</string>
     <string name="ce_quick_connect_error_expired">Quick Connecti kood on aegunud. Uue koodi saamiseks vajutage Quick Connect.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect on selles serveris välja lülitatud. Logige sisse oma kasutajanime ja parooliga.</string>
+    <string name="ce_quick_connect_approve">Kinnita Quick Connecti kood</string>
+    <string name="ce_quick_connect_approve_message">Sisestage kood, mida teine seade näitab. See seade logitakse siis sisse teie nimel.</string>
+    <string name="ce_quick_connect_approve_code">Kood</string>
+    <string name="ce_quick_connect_approve_button">Kinnita</string>
+    <string name="ce_quick_connect_approve_busy">Kinnitamine…</string>
+    <string name="ce_quick_connect_approve_done">Kinnitatud. Teine seade on nüüd sisse logitud.</string>
+    <string name="ce_quick_connect_approve_unknown">Selle koodiga ei oota ükski seade. Kontrollige koodi või hankige teises seadmes uus.</string>
+    <string name="ce_quick_connect_approve_refused">Server lükkas koodi tagasi. Quick Connect võib olla välja lülitatud või see kasutaja ei tohi koode kinnitada.</string>
 </resources>

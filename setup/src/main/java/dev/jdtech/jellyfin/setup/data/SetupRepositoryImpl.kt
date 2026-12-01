@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.domain.ports.ActiveServer
 import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.ports.ResolvedServer
 import dev.jdtech.jellyfin.domain.ports.ServerConnectException
 import dev.jdtech.jellyfin.domain.ports.ServerConnector
@@ -121,6 +122,16 @@ class SetupRepositoryImpl(
 
     override suspend fun getQuickConnectState(secret: String): QuickConnectState =
         withContext(Dispatchers.IO) { clientConnector().quickConnectState(clientAddress(), secret) }
+
+    /** #855: the address and the token of one value, so both are the same server's. */
+    override suspend fun authorizeQuickConnect(code: String): QuickConnectApproval {
+        val server = active.value
+        val address = checkNotNull(server.baseUrl) { "No server is set" }
+        val token = checkNotNull(server.accessToken) { "Nobody is signed in" }
+        return withContext(Dispatchers.IO) {
+            connectors.ofStoredType(server.type).authorizeQuickConnect(address, token, code)
+        }
+    }
 
     // CE (#984): under the address lock, so a selection on this server cannot land between the
     // read of its address and the switch, and leave the switch on the address it replaced.

@@ -46,6 +46,15 @@ data class AuthenticatedUser(
     val primaryImageTag: String?,
 )
 
+/** #855: what the server did with a Quick Connect code the user typed in to approve it. */
+enum class QuickConnectApproval {
+    /** The device that shows the code is signed in as the user now. */
+    APPROVED,
+
+    /** No device waits with this code: it was mistyped, or it expired. */
+    UNKNOWN_CODE,
+}
+
 /** #761: a user the server lists on its login screen. */
 data class PublicUser(val id: UserId, val name: String, val primaryImageTag: String?)
 
@@ -94,6 +103,18 @@ interface ServerConnector {
     suspend fun quickConnectState(address: String, secret: String): QuickConnectState
 
     suspend fun loginWithQuickConnect(address: String, secret: String): AuthenticatedUser
+
+    /**
+     * #855: approves the Quick Connect [code] that another device shows, as the user [accessToken]
+     * belongs to: that device is then signed in as them. A refusal for any other reason than the
+     * code (Quick Connect turned off, a token the server does not take) is thrown as a
+     * [dev.jdtech.jellyfin.models.ServerException].
+     */
+    suspend fun authorizeQuickConnect(
+        address: String,
+        accessToken: String,
+        code: String,
+    ): QuickConnectApproval
 
     /** Signs [accessToken] out. Best effort; false when the server could not be reached in time. */
     suspend fun endSession(baseUrl: String, accessToken: String): Boolean

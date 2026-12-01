@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">S\'ha denegat %1$s. Per fer-lo servir, permet «%2$s» a Permisos, a la configuració del sistema.</string>
     <string name="ce_quick_connect_error_expired">El codi de Quick Connect ha caducat. Premeu Quick Connect per obtenir un codi nou.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect està desactivat en aquest servidor. Inicieu la sessió amb el vostre nom d\'usuari i contrasenya.</string>
+    <string name="ce_quick_connect_approve">Aprova un codi de Quick Connect</string>
+    <string name="ce_quick_connect_approve_message">Introduïu el codi que mostra l\'altre dispositiu. Aquest dispositiu iniciarà la sessió amb el vostre compte.</string>
+    <string name="ce_quick_connect_approve_code">Codi</string>
+    <string name="ce_quick_connect_approve_button">Aprova</string>
+    <string name="ce_quick_connect_approve_busy">S\'està aprovant…</string>
+    <string name="ce_quick_connect_approve_done">Aprovat. L\'altre dispositiu ja ha iniciat la sessió.</string>
+    <string name="ce_quick_connect_approve_unknown">Cap dispositiu no espera amb aquest codi. Comproveu el codi o obteniu-ne un de nou a l\'altre dispositiu.</string>
+    <string name="ce_quick_connect_approve_refused">El servidor ha rebutjat el codi. Pot ser que Quick Connect estigui desactivat o que aquest usuari no pugui aprovar codis.</string>
 </resources>

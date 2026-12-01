@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">تم رفض %1$s. لاستخدامه، اسمح بـ «%2$s» ضمن الأذونات في إعدادات النظام.</string>
     <string name="ce_quick_connect_error_expired">انتهت صلاحية رمز الاتصال السريع. اضغط على «إتصال سريع» للحصول على رمز جديد.</string>
     <string name="ce_quick_connect_error_disabled">الاتصال السريع متوقف على هذا الخادم. سجّل الدخول باسم المستخدم وكلمة المرور.</string>
+    <string name="ce_quick_connect_approve">الموافقة على رمز الاتصال السريع</string>
+    <string name="ce_quick_connect_approve_message">أدخل الرمز الذي يعرضه الجهاز الآخر. سيُسجَّل دخول ذلك الجهاز باسمك.</string>
+    <string name="ce_quick_connect_approve_code">الرمز</string>
+    <string name="ce_quick_connect_approve_button">موافقة</string>
+    <string name="ce_quick_connect_approve_busy">جارٍ الموافقة…</string>
+    <string name="ce_quick_connect_approve_done">تمت الموافقة. تم تسجيل دخول الجهاز الآخر الآن.</string>
+    <string name="ce_quick_connect_approve_unknown">لا يوجد جهاز ينتظر بهذا الرمز. تحقق من الرمز، أو احصل على رمز جديد من الجهاز الآخر.</string>
+    <string name="ce_quick_connect_approve_refused">رفض الخادم الرمز. قد يكون الاتصال السريع متوقفًا، أو قد لا يُسمح لهذا المستخدم بالموافقة على الرموز.</string>
 </resources>

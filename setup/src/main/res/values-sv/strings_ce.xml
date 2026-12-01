@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s nekades. Om du vill använda det tillåter du ”%2$s” under Behörigheter i systeminställningarna.</string>
     <string name="ce_quick_connect_error_expired">Koden för Snabbanslutning har gått ut. Tryck på Snabbanslutning för att få en ny kod.</string>
     <string name="ce_quick_connect_error_disabled">Snabbanslutning är avstängd på den här servern. Logga in med ditt användarnamn och lösenord.</string>
+    <string name="ce_quick_connect_approve">Godkänn en kod för snabbanslutning</string>
+    <string name="ce_quick_connect_approve_message">Ange koden som den andra enheten visar. Den enheten loggas sedan in som dig.</string>
+    <string name="ce_quick_connect_approve_code">Kod</string>
+    <string name="ce_quick_connect_approve_button">Godkänn</string>
+    <string name="ce_quick_connect_approve_busy">Godkänner…</string>
+    <string name="ce_quick_connect_approve_done">Godkänt. Den andra enheten är inloggad nu.</string>
+    <string name="ce_quick_connect_approve_unknown">Ingen enhet väntar med den här koden. Kontrollera koden eller hämta en ny på den andra enheten.</string>
+    <string name="ce_quick_connect_approve_refused">Servern avvisade koden. Snabbanslutning kan vara avstängd, eller så får den här användaren inte godkänna koder.</string>
 </resources>

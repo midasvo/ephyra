@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">Oprávnění %1$s bylo zamítnuto. Chcete-li ho používat, povolte „%2$s“ v části Oprávnění v nastavení systému.</string>
     <string name="ce_quick_connect_error_expired">Platnost kódu Rychlého připojení vypršela. Pro nový kód stiskněte Rychlé připojení.</string>
     <string name="ce_quick_connect_error_disabled">Rychlé připojení je na tomto serveru vypnuté. Přihlaste se uživatelským jménem a heslem.</string>
+    <string name="ce_quick_connect_approve">Schválit kód rychlého připojení</string>
+    <string name="ce_quick_connect_approve_message">Zadejte kód, který ukazuje druhé zařízení. To se pak přihlásí jako vy.</string>
+    <string name="ce_quick_connect_approve_code">Kód</string>
+    <string name="ce_quick_connect_approve_button">Schválit</string>
+    <string name="ce_quick_connect_approve_busy">Schvalování…</string>
+    <string name="ce_quick_connect_approve_done">Schváleno. Druhé zařízení je nyní přihlášené.</string>
+    <string name="ce_quick_connect_approve_unknown">S tímto kódem nečeká žádné zařízení. Zkontrolujte kód nebo si na druhém zařízení vyžádejte nový.</string>
+    <string name="ce_quick_connect_approve_refused">Server kód odmítl. Rychlé připojení může být vypnuté, nebo tento uživatel nesmí schvalovat kódy.</string>
 </resources>
