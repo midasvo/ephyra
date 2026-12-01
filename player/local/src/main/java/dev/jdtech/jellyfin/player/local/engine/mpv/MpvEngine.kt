@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import android.app.Application
+import android.os.Build
 import androidx.media3.common.Player
 import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.player.local.engine.EngineDefaults
@@ -10,6 +11,7 @@ import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 /** libmpv through [MPVPlayer] (#764). */
 class MpvEngine
@@ -22,6 +24,25 @@ constructor(private val application: Application, private val appPreferences: Ap
         val trackSelector = EngineDefaults.trackSelector(application, appPreferences)
         val audioAttributes = EngineDefaults.audioAttributes()
 
+        // CE (#1073): a mode known to be broken on this device is replaced (MpvDeviceRules). The
+        // setting keeps its value, and `hwdec` in mpv.conf still overrides what is passed here.
+        val hwdecSetting = appPreferences.getValue(appPreferences.playerMpvHwdec)
+        val hwdec =
+            MpvDeviceRules.hwdec(
+                hwdecSetting,
+                manufacturer = Build.MANUFACTURER.orEmpty(),
+                model = Build.MODEL.orEmpty(),
+            )
+        if (hwdec != hwdecSetting) {
+            Timber.i(
+                "mpv: hwdec '%s' is known to be broken on %s %s, using '%s' (#1073)",
+                hwdecSetting,
+                Build.MANUFACTURER,
+                Build.MODEL,
+                hwdec,
+            )
+        }
+
         val player =
             MPVPlayer.Builder(application)
                 .setAudioAttributes(audioAttributes, true)
@@ -33,7 +54,7 @@ constructor(private val application: Application, private val appPreferences: Ap
                 .setPauseAtEndOfMediaItems(true)
                 .setVideoOutput(appPreferences.getValue(appPreferences.playerMpvVo))
                 .setAudioOutput(appPreferences.getValue(appPreferences.playerMpvAo))
-                .setHwDec(appPreferences.getValue(appPreferences.playerMpvHwdec))
+                .setHwDec(hwdec)
                 .setMatchRefreshRate(
                     appPreferences.getValue(appPreferences.playerTvMatchRefreshRate)
                 )
