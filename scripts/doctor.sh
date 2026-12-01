@@ -87,7 +87,16 @@ check_build() {
   fi
 
   find_sdk
-  if [ -z "$SDK" ]; then
+  # A git worktree has no local.properties of its own: the main checkout's one is the fix.
+  main_props=""
+  if common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+    && [ "$(dirname "$common")" != "$ROOT" ] && [ -f "$(dirname "$common")/local.properties" ]; then
+    main_props="$(dirname "$common")/local.properties"
+  fi
+  if [ -z "$SDK" ] && [ -n "$main_props" ]; then
+    fail android-sdk "not set in this worktree: no local.properties, no ANDROID_HOME" \
+      "cp \"$main_props\" \"$ROOT/\" (the main checkout's), or export ANDROID_HOME"
+  elif [ -z "$SDK" ]; then
     fail android-sdk "not set: no local.properties, no ANDROID_HOME" \
       "install the SDK (Android Studio, or the command-line tools) and export ANDROID_HOME=$(default_sdk); a git worktree has no local.properties of its own"
   elif [ ! -d "$SDK" ]; then

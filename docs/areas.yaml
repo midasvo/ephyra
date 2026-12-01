@@ -81,7 +81,7 @@ areas:
   - id: downloads
     title: Downloads
     summary: "Keeping items on the device: the queue, the engine, smart downloads and playing them without the server."
-    keywords: [download, downloads, downloading, downloaded, queue, smart download, storage, offline, without server, resume download, download quality, failed download, retry, unreachable, cut off, DownloadQueue, DownloaderImpl, MediaDownloadEngine, DownloadState, DownloadStore, StoredFallback]
+    keywords: [download, downloads, downloading, downloaded, queue, smart download, storage, offline, without server, resume download, download quality, failed download, retry, unreachable, cut off, download button, canDownload, cannot download, music video download, home video download, DownloadQueue, DownloaderImpl, MediaDownloadEngine, DownloadState, DownloadStore, StoredFallback]
     paths:
       - downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueue.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
@@ -175,7 +175,7 @@ areas:
   - id: home-and-library
     title: Home and library
     summary: "The home rows, the libraries and collections, and the item screens (movie, show, season, episode, person)."
-    keywords: [home, home screen, home rows, continue watching, next up, latest, carousel, library, libraries, collection, movie, show, series, season, episode, item screen, details, person, actor, director, writer, credits, favorites, favourites screen, my media, extras, trailers, similar, more like this, theme music, theme song, sort, letter index, paging, pager, PagingSource, IndexedItemsPagingSource, poster, artwork, film, HomeViewModel, LibraryViewModel, ShowViewModel, MovieViewModel, SeasonViewModel, EpisodeViewModel, MediaViewModel, FavoritesViewModel, CollectionViewModel, PersonViewModel, HomeRowsViewModel, HomeRows, HomeCache, LetterIndex, RelatedItems, DetailSections, ReloadPolicy, ItemButtonsBar, ItemCatalog, ItemLists, ItemExtras, ItemPort, ItemListPort, ItemExtrasPort, ratings, external ratings, imdb, rotten tomatoes, metacritic, letterboxd, mdblist, beoordelingen, ExternalRatingsLoader, ExternalRatings, MdbListClient, FileRatingsCache]
+    keywords: [home, home screen, home rows, continue watching, next up, latest, carousel, library, libraries, library type, collection, CollectionType, ItemKind, music video, music videos, home video, home videos, movie, show, series, season, episode, item screen, details, person, actor, director, writer, credits, favorites, favourites screen, my media, extras, trailers, similar, more like this, theme music, theme song, sort, letter index, paging, pager, PagingSource, IndexedItemsPagingSource, poster, artwork, film, HomeViewModel, LibraryViewModel, ShowViewModel, MovieViewModel, SeasonViewModel, EpisodeViewModel, MediaViewModel, FavoritesViewModel, CollectionViewModel, PersonViewModel, HomeRowsViewModel, HomeRows, HomeCache, LetterIndex, RelatedItems, DetailSections, ReloadPolicy, ItemButtonsBar, ItemCatalog, ItemLists, ItemExtras, ItemPort, ItemListPort, ItemExtrasPort, ratings, external ratings, imdb, rotten tomatoes, metacritic, letterboxd, mdblist, beoordelingen, ExternalRatingsLoader, ExternalRatings, MdbListClient, FileRatingsCache]
     paths:
       - modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeViewModel.kt
       - modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/library/LibraryViewModel.kt
