@@ -157,7 +157,7 @@ play)
 status)
   pid="$(a shell pidof "$PKG" | tr -d '\r' || true)"
   echo "== log since play (app pid ${pid:-none})"
-  applog | grep -E "Changed player state|Sending (start|playback stop)|No playback (start|stop)|fps, display|mpv END_FILE|SegmentInfo.*Skipping|Using fake media segments|[EF]/(PlayerViewModel|MPVPlayer|ExoPlayerImpl|AndroidRuntime)" |
+  applog | grep -E "Changed player state|Sending (start|playback stop)|No playback (start|stop)|fps, display|Video stream: tunneling|mpv END_FILE|SegmentInfo.*Skipping|Using fake media segments|[EF]/(PlayerViewModel|MPVPlayer|ExoPlayerImpl|AndroidRuntime)" |
     grep -v "$(printf '\t')" | cut -c1-220 | tail -40 || true
   echo "== media session"
   a shell dumpsys media_session | awk -v pkg="package=$PKG" '

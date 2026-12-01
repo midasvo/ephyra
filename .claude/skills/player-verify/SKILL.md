@@ -128,7 +128,9 @@ that touches `ExoEngine.kt`, `MPVPlayer.kt` or `DisplayRefreshRateManager.kt`. T
 the vote but has a single 60 Hz mode, so whether the display follows it needs a real device with
 90 or 120 Hz: there, the log line `Video 24.0fps, display <rate>Hz of [<rates>] after 5s` (in
 `PV status`) and `adb shell dumpsys display | grep mActiveRenderFrameRate` must read 24, 48 or 72,
-not the maximum. mpv logs the `Video …fps` line on every start; ExoPlayer only when the video
+not the maximum. On a TV that tunnels (the layer's composition reads `SIDEBAND`), ExoPlayer's
+direct play of an mkv must vote too (#1024): `PV status` then shows
+`Video stream: tunneling=true, format frame rate=[-1.0], server's=…`. mpv logs the `Video …fps` line on every start; ExoPlayer only when the video
 format carries a frame rate, which the test server's files did not, so its absence on ExoPlayer is
 not a failure.
 
