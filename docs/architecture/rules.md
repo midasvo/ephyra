@@ -30,4 +30,5 @@ The Konsist rules in `architecture/`, read from the names of their tests. Run th
 | R21 | no port declares more than fifteen functions and properties | [PortSizeTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/PortSizeTest.kt) |
 | R22 | no adapter file names a port of another adapter | [AdapterPortsTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/AdapterPortsTest.kt) |
 | R23 | no view model outside settings takes AppPreferences or a Context | [ViewModelSettingsTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/ViewModelSettingsTest.kt) |
+| R24 | the largest files of playback and downloads stay under their line ceilings | [SizeCeilingTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/SizeCeilingTest.kt) |
 | R28 | no production file outside device and the apps asks Android about networks or permissions | [DeviceAdapterTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/DeviceAdapterTest.kt) |
