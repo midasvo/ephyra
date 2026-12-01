@@ -377,8 +377,8 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
 
     override suspend fun runtimeTicks(itemId: ItemId): Long? = database.getRuntimeTicks(itemId)
 
-    override suspend fun correctMovieKind(id: ItemId, kind: ItemKind) {
-        database.setMovieKind(id, kind.serialName)
+    override suspend fun correctMovieKind(id: ItemId, serverId: ServerId, kind: ItemKind) {
+        database.setMovieKind(id, serverId, kind.serialName)
     }
 
     override suspend fun allSourcesOfServer(itemId: ItemId, serverId: ServerId): List<ItemSource> =

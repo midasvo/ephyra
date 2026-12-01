@@ -139,9 +139,9 @@ class FakeStoredItems : StoredItems {
             ?.value
             ?.runtimeTicks
 
-    override suspend fun correctMovieKind(id: ItemId, kind: ItemKind) {
+    override suspend fun correctMovieKind(id: ItemId, serverId: ServerId, kind: ItemKind) {
         items.replaceAll { key, item ->
-            if (key.second == id && item is Movie) item.copy(kind = kind) else item
+            if (key == serverId to id && item is Movie) item.copy(kind = kind) else item
         }
     }
 }

@@ -217,15 +217,17 @@ class MediaRepositoryImpl(
 
     override suspend fun getMovie(itemId: ItemId): Movie =
         withContext(Dispatchers.IO) {
-            val stored = currentServerId()?.let { storedItems.movieOfServer(itemId, it) }
+            val serverId = currentServerId()
+            val stored = serverId?.let { storedItems.movieOfServer(itemId, it) }
             serverOrStored(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
                 log = fallbackLog,
             ) {
                 server.items.movie(itemId).withLocalSources(localSourcesFor(listOf(itemId))).also {
-                    // CE (#1076): a download from before kinds were stored learns its kind here.
-                    if (stored != null && it.kind != ItemKind.MOVIE) {
-                        storedItems.correctMovieKind(it.id, it.kind)
+                    // CE (#1076): a download from before kinds were stored learns its kind here,
+                    // only while the server it was checked for still holds it.
+                    if (stored != null && serverId != null && it.kind != ItemKind.MOVIE) {
+                        storedItems.correctMovieKind(it.id, serverId, it.kind)
                     }
                 }
             }

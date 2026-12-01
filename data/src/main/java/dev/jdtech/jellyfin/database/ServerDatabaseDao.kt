@@ -187,9 +187,13 @@ interface ServerDatabaseDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertMovie(movie: MovieEntity)
 
-    /** CE (#1076): sets the kind of a stored movie; the number of rows it changed. */
-    @Query("UPDATE movies SET kind = :kind WHERE id = :id AND kind != :kind")
-    suspend fun setMovieKind(id: ItemId, kind: String): Int
+    /**
+     * CE (#1076): sets the kind of the movie stored for [serverId]; the number of rows it changed.
+     */
+    @Query(
+        "UPDATE movies SET kind = :kind WHERE id = :id AND serverId = :serverId AND kind != :kind"
+    )
+    suspend fun setMovieKind(id: ItemId, serverId: ServerId, kind: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSource(source: ItemSourceEntity)

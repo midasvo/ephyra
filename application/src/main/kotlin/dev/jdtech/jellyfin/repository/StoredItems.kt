@@ -51,8 +51,9 @@ interface StoredItems {
     suspend fun runtimeTicks(itemId: ItemId): Long?
 
     /**
-     * CE (#1076): gives the stored movie [id] the [kind] the server reports, of every server. A
-     * home video or music video downloaded before kinds were stored is a movie until then.
+     * CE (#1076): gives the movie [id] stored for [serverId] the [kind] that server reports; a row
+     * another server holds by then is left alone. A home video or music video downloaded before
+     * kinds were stored is a movie until then.
      */
-    suspend fun correctMovieKind(id: ItemId, kind: ItemKind)
+    suspend fun correctMovieKind(id: ItemId, serverId: ServerId, kind: ItemKind)
 }

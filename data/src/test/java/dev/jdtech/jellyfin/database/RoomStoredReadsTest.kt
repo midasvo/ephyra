@@ -256,7 +256,9 @@ class RoomStoredReadsTest {
             store.search(serverId, "long", null, 10).load(userId).map { it.id }.toSet(),
         )
 
-        store.correctMovieKind(movie.id, ItemKind.VIDEO)
+        store.correctMovieKind(movie.id, otherServer, ItemKind.MUSIC_VIDEO)
+        assertEquals(listOf(movie.id), contents(StoredLibraries.MOVIES), "another server's word")
+        store.correctMovieKind(movie.id, serverId, ItemKind.VIDEO)
         assertEquals(setOf(movie.id, home.id), contents(StoredLibraries.HOME_VIDEOS).toSet())
         assertTrue(contents(StoredLibraries.MOVIES).isEmpty())
     }

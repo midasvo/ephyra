@@ -144,13 +144,31 @@ def extract_placeholders(text):
     return re.findall(r'%(?:\d+\$)?[a-zA-Z]', text)
 
 def has_unescaped_apostrophe(text):
-    """True when [text] has a ' without a backslash before it, outside a string in double quotes."""
+    """True when aapt would refuse [text] for a ': one outside double quotes and not escaped.
+
+    Read as aapt reads it: a backslash escapes the next character (so `\\\\'` is an escaped
+    backslash and then a bare '), and an unescaped " opens or closes a quoted part, in which a '
+    is fine.
+    """
     if not text:
         return False
-    stripped = text.strip()
-    if len(stripped) >= 2 and stripped.startswith('"') and stripped.endswith('"'):
-        return False
-    return re.search(r"(?<!\\)'", text) is not None
+    quoted = False
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == '\\':
+            i += 2
+            continue
+        if c == '"':
+            quoted = not quoted
+        elif c == "'" and not quoted:
+            return True
+        i += 1
+    return False
+
+def full_text(elem):
+    """The whole text of [elem], the text inside markup such as <b> included."""
+    return ''.join(elem.itertext())
 
 def get_ce_only_items():
     ce_items = {'string': {}, 'plurals': {}}
@@ -193,6 +211,9 @@ def check_translations(report_only=False):
         missing_by_lang[lang] = 0
         lang_strings = {}
         lang_plurals = {}
+        # The whole text, markup included, for the apostrophe check.
+        lang_full = {}
+        lang_plural_full = {}
 
         for mod in MODULES:
             ce_file = os.path.join(REPO_ROOT, f"{mod}/src/main/res/values-{lang}/strings_ce.xml")
@@ -202,8 +223,12 @@ def check_translations(report_only=False):
                 parsed = parse_xml_elements(content)
                 for k, v in parsed['string'].items():
                     lang_strings[(mod, k)] = v['text']
+                    lang_full[(mod, k)] = full_text(v['elem'])
                 for k, v in parsed['plurals'].items():
                     lang_plurals[(mod, k)] = v['items']
+                    lang_plural_full[(mod, k)] = {
+                        item.get('quantity'): full_text(item) for item in v['elem'] if item.get('quantity')
+                    }
 
         # Check strings
         for (mod, name), en_text in ce_items['string'].items():
@@ -216,7 +241,7 @@ def check_translations(report_only=False):
                 tr_ph = sorted(extract_placeholders(tr_text))
                 if en_ph != tr_ph:
                     errors.append(f"[{lang}] Placeholder mismatch in {mod}:{name} - EN: {en_ph} vs TR: {tr_ph}")
-                if has_unescaped_apostrophe(tr_text):
+                if has_unescaped_apostrophe(lang_full[(mod, name)]):
                     errors.append(f"[{lang}] Unescaped apostrophe in {mod}:{name} (write \\')")
 
         # Check plurals
@@ -230,7 +255,7 @@ def check_translations(report_only=False):
                 for q in req_quantities:
                     if q not in tr_items:
                         errors.append(f"[{lang}] Missing quantity '{q}' in plurals {mod}:{name}")
-                for q, tr_text in tr_items.items():
+                for q, tr_text in lang_plural_full[(mod, name)].items():
                     if has_unescaped_apostrophe(tr_text):
                         errors.append(f"[{lang}] Unescaped apostrophe in plurals {mod}:{name} '{q}' (write \\')")
 
