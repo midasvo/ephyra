@@ -1,9 +1,11 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.SharedPreferences
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
+import dev.jdtech.jellyfin.device.StorageVolume
+import dev.jdtech.jellyfin.device.StorageVolumes
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesDownloadSettings
 import dev.jdtech.jellyfin.models.CollectionSection
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -24,6 +26,7 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
+import java.io.File
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -109,7 +112,7 @@ class DownloadsViewModelUserSwitchTest {
             val viewModel = viewModel()
             viewModel.onScreenResumed()
             advanceUntilIdle()
-            // Without a real Context the storage walk fails, which ends each load with an error.
+            // Without storage the walk fails, which ends each load with an error.
             assertNotNull(viewModel.state.value.error)
             assertEquals(listOf<Item>(aliceMovie), items(viewModel.state.value))
 
@@ -163,12 +166,12 @@ class DownloadsViewModelUserSwitchTest {
     private fun viewModel(): DownloadsViewModel {
         val preferences = appPreferences()
         val downloadStore = downloadStore()
-        val context = ContextWrapper(null) as Context
         return DownloadsViewModel(
-            context = context,
+            storage = NoStorage,
             lists = repository.role(),
             account = repository.role(),
-            appPreferences = preferences,
+            currentServer = AppPreferencesCurrentServerId(preferences),
+            downloadSettings = AppPreferencesDownloadSettings(preferences),
             downloadQueue = DownloadQueuePort.None,
             downloadDeleter = DownloadDeleter.None,
             downloadList = downloadStore.role(),
@@ -251,4 +254,12 @@ class DownloadsViewModelUserSwitchTest {
             throw NotImplementedError("${T::class.java.simpleName}.${method.kotlinName}")
         }
             as T
+}
+
+/** No storage at all: the walk fails, as it did with a Context that has none. */
+private object NoStorage : StorageVolumes {
+    override fun downloadVolume(index: Int): StorageVolume? = error("No storage in this test")
+
+    override val internalFiles: File
+        get() = error("No storage in this test")
 }

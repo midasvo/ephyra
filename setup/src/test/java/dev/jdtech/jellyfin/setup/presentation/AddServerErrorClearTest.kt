@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.presentation
 
 import android.app.Application
 import android.content.Context
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.models.ExceptionUiText
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -71,7 +72,12 @@ class AddServerErrorClearTest {
 
     @Test
     fun `typing in the address field clears the error of the address that was tried`() = runTest {
-        val viewModel = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val viewModel =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("10.0.2.2:9"))
         assertSame(notFound, viewModel.state.value.error?.single())
@@ -82,7 +88,12 @@ class AddServerErrorClearTest {
 
     @Test
     fun `a change in the field without an error leaves the state alone`() = runTest {
-        val viewModel = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val viewModel =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
         val before = viewModel.state.value
 
         viewModel.onAction(AddServerAction.OnAddressChange)

@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
 import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeState
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
@@ -153,7 +156,7 @@ class CastAndCrewPreferenceTest {
                 repository.role(),
                 repository.role(),
                 { ServerCapabilities.ALL },
-                preferences,
+                AppPreferencesDetailPageSettings(preferences),
                 VideoMetadataParser,
                 defaultDispatcher = dispatcher,
             )
@@ -170,7 +173,8 @@ class CastAndCrewPreferenceTest {
                 userData = repository.role(),
                 extras = repository.role(),
                 capabilities = { ServerCapabilities.ALL },
-                appPreferences = preferences,
+                detailSettings = AppPreferencesDetailPageSettings(preferences),
+                currentServer = AppPreferencesCurrentServerId(preferences),
                 downloadDeleter = DownloadDeleter.None,
                 downloadQueue = DownloadQueuePort.None,
                 downloadList = noDownloads(),
@@ -189,7 +193,8 @@ class CastAndCrewPreferenceTest {
                 repository.role(),
                 repository.role(),
                 { ServerCapabilities.ALL },
-                preferences,
+                AppPreferencesDetailPageSettings(preferences),
+                AppPreferencesHomeSettings(preferences),
                 VideoMetadataParser,
                 defaultDispatcher = dispatcher,
             )

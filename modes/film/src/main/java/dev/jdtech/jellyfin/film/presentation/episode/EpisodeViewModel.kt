@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.domain.ports.CurrentServerCapabilities
 import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
-import dev.jdtech.jellyfin.film.presentation.detailSections
 import dev.jdtech.jellyfin.film.presentation.shownIn
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
@@ -16,7 +15,8 @@ import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ReloadPolicy
 import dev.jdtech.jellyfin.repository.UserDataUpdates
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.DetailPageSettings
+import dev.jdtech.jellyfin.settings.ports.HomeSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,7 +37,8 @@ internal constructor(
     private val catalog: ItemCatalog,
     private val userData: UserDataUpdates,
     private val capabilities: CurrentServerCapabilities,
-    private val appPreferences: AppPreferences,
+    private val detailSettings: DetailPageSettings,
+    private val homeSettings: HomeSettings,
     private val videoMetadataParser: VideoMetadataParser,
     dataChanges: DataChangeEvents = DataChangeEvents(),
     /** CE (#809): where the actors are sorted out; the tests run it on their own dispatcher. */
@@ -48,14 +49,16 @@ internal constructor(
         catalog: ItemCatalog,
         userData: UserDataUpdates,
         capabilities: CurrentServerCapabilities,
-        appPreferences: AppPreferences,
+        detailSettings: DetailPageSettings,
+        homeSettings: HomeSettings,
         videoMetadataParser: VideoMetadataParser,
         dataChanges: DataChangeEvents = DataChangeEvents(),
     ) : this(
         catalog,
         userData,
         capabilities,
-        appPreferences,
+        detailSettings,
+        homeSettings,
         videoMetadataParser,
         dataChanges,
         Dispatchers.Default,
@@ -94,12 +97,8 @@ internal constructor(
                 val (episode, displayCastAndCrew, useEpisodeImages) =
                     coroutineScope {
                         val episodeAsync = async { catalog.getEpisode(episodeId) }
-                        val castAsync = async {
-                            appPreferences.getValue(appPreferences.displayCastAndCrew)
-                        }
-                        val imagesAsync = async {
-                            appPreferences.getValue(appPreferences.homeEpisodeImages)
-                        }
+                        val castAsync = async { detailSettings.castAndCrew }
+                        val imagesAsync = async { homeSettings.episodeImages }
                         Triple(episodeAsync.await(), castAsync.await(), imagesAsync.await())
                     }
                 val videoMetadata =
@@ -107,7 +106,7 @@ internal constructor(
                 val actors = if (displayCastAndCrew) getActors(episode) else emptyList()
                 _state.emit(
                     _state.value.copy(
-                        episode = episode.shownIn(appPreferences.detailSections()),
+                        episode = episode.shownIn(detailSettings.sections),
                         videoMetadata = videoMetadata,
                         actors = actors,
                         useEpisodeImages = useEpisodeImages,

@@ -3,37 +3,10 @@ package dev.jdtech.jellyfin.film.presentation
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Show
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.DetailSections
 
-/**
- * CE (#332): which parts of the server's metadata the detail pages show, each a switch under
- * Settings > Interface > Detail pages. A part that is off is cleared from the item before it
- * reaches the page, which already hides empty values, and its row is never requested.
- */
-data class DetailSections(
-    val criticRating: Boolean = true,
-    val tagline: Boolean = true,
-    val studios: Boolean = true,
-    val airSchedule: Boolean = true,
-    val watchHistory: Boolean = true,
-    val externalLinks: Boolean = true,
-    val extras: Boolean = true,
-    val collections: Boolean = true,
-    val similar: Boolean = true,
-)
-
-fun AppPreferences.detailSections() =
-    DetailSections(
-        criticRating = getValue(detailCriticRating),
-        tagline = getValue(detailTagline),
-        studios = getValue(detailStudios),
-        airSchedule = getValue(detailAirSchedule),
-        watchHistory = getValue(detailWatchHistory),
-        externalLinks = getValue(detailExternalLinks),
-        extras = getValue(detailExtras),
-        collections = getValue(detailCollections),
-        similar = getValue(detailSimilar),
-    )
+// CE (#332): an item as the detail pages show it, with the parts the settings turn off cleared.
+// The switches themselves are DetailSections, read through DetailPageSettings (#969).
 
 fun Movie.shownIn(sections: DetailSections) =
     copy(

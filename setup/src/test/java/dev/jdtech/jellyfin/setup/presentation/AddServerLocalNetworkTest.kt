@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.presentation
 
 import android.app.Application
 import android.content.Context
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.models.DiscoveredServer
 import dev.jdtech.jellyfin.models.ExceptionUiText
 import dev.jdtech.jellyfin.models.UiText
@@ -88,7 +89,8 @@ class AddServerLocalNetworkTest {
     @Test
     fun `with access denied the screen says so and does not search`() = runTest {
         val access = FakeLocalNetworkAccess(denied = true, settingName = "Nearby devices")
-        val viewModel = AddServerViewModel(repository, appPreferences, access)
+        val viewModel =
+            AddServerViewModel(repository, AppPreferencesCurrentServerId(appPreferences), access)
 
         viewModel.discoverServers()
         viewModel.onAction(AddServerAction.OnResume)
@@ -101,7 +103,8 @@ class AddServerLocalNetworkTest {
     @Test
     fun `the search runs once access has returned`() = runTest {
         val access = FakeLocalNetworkAccess(denied = true)
-        val viewModel = AddServerViewModel(repository, appPreferences, access)
+        val viewModel =
+            AddServerViewModel(repository, AppPreferencesCurrentServerId(appPreferences), access)
         viewModel.discoverServers()
 
         access.denied = false
@@ -117,14 +120,24 @@ class AddServerLocalNetworkTest {
 
     @Test
     fun `with access granted the screen searches once, in either order of opening`() = runTest {
-        val searchFirst = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val searchFirst =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
         searchFirst.discoverServers()
         searchFirst.onAction(AddServerAction.OnResume)
         assertEquals(1, discoveries)
         assertFalse(searchFirst.state.value.localNetworkDenied)
 
         discoveries = 0
-        val resumeFirst = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val resumeFirst =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
         resumeFirst.onAction(AddServerAction.OnResume)
         resumeFirst.discoverServers()
         assertEquals(1, discoveries)
@@ -133,7 +146,8 @@ class AddServerLocalNetworkTest {
     @Test
     fun `access that is taken away again shows the notice again`() = runTest {
         val access = FakeLocalNetworkAccess(denied = false)
-        val viewModel = AddServerViewModel(repository, appPreferences, access)
+        val viewModel =
+            AddServerViewModel(repository, AppPreferencesCurrentServerId(appPreferences), access)
         viewModel.discoverServers()
 
         access.denied = true
@@ -146,7 +160,11 @@ class AddServerLocalNetworkTest {
     @Test
     fun `a local address that fails while access is denied names the permission`() = runTest {
         val viewModel =
-            AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess(denied = true))
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(denied = true),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("10.0.2.2:8096"))
 
@@ -161,7 +179,8 @@ class AddServerLocalNetworkTest {
     @Test
     fun `the error that names the permission goes when access returns`() = runTest {
         val access = FakeLocalNetworkAccess(denied = true)
-        val viewModel = AddServerViewModel(repository, appPreferences, access)
+        val viewModel =
+            AddServerViewModel(repository, AppPreferencesCurrentServerId(appPreferences), access)
         viewModel.onAction(AddServerAction.OnConnectClick("10.0.2.2:8096"))
         assertEquals(SetupR.string.ce_add_server_error_local_network, errorOf(viewModel))
 
@@ -175,7 +194,8 @@ class AddServerLocalNetworkTest {
     @Test
     fun `another error stays when access returns`() = runTest {
         val access = FakeLocalNetworkAccess(denied = true)
-        val viewModel = AddServerViewModel(repository, appPreferences, access)
+        val viewModel =
+            AddServerViewModel(repository, AppPreferencesCurrentServerId(appPreferences), access)
         viewModel.discoverServers()
         viewModel.onAction(AddServerAction.OnConnectClick("8.8.8.8:8096"))
 
@@ -188,7 +208,11 @@ class AddServerLocalNetworkTest {
     @Test
     fun `an internet address that fails while access is denied keeps server not found`() = runTest {
         val viewModel =
-            AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess(denied = true))
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(denied = true),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("8.8.8.8:8096"))
 
@@ -198,7 +222,11 @@ class AddServerLocalNetworkTest {
     @Test
     fun `a local address that fails with access granted keeps server not found`() = runTest {
         val viewModel =
-            AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess(denied = false))
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(denied = false),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("10.0.2.2:8096"))
 

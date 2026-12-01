@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.presentation
 
 import android.app.Application
 import android.content.Context
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.models.Server
 import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -75,7 +76,12 @@ class AddServerAddressTrimTest {
 
     @Test
     fun `an address with spaces around it reaches the repository trimmed`() = runTest {
-        val viewModel = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val viewModel =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("  demo.jellyfin.org/stable  "))
 

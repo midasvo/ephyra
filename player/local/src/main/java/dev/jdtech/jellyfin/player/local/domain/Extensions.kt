@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.player.local.domain
 
-import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -8,12 +7,10 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
-import dev.jdtech.jellyfin.player.local.R
 import java.util.Locale
 
 /** The names of [this] track groups in the track dialogs, as [trackName] gives them. */
-fun List<Tracks.Group>.getTrackNames(context: Context): Array<String> {
-    val forcedLabel = context.getString(R.string.ce_track_forced)
+fun List<Tracks.Group>.getTrackNames(forcedLabel: String): Array<String> {
     return map { group -> trackName(group.mediaTrackGroup.getFormat(0), forcedLabel) }
         .toTypedArray()
 }
@@ -23,8 +20,7 @@ fun List<Tracks.Group>.getTrackNames(context: Context): Array<String> {
  * [serverTrackName] gives them.
  */
 @JvmName("getServerTrackNames")
-fun List<ServerAudioTrack>.getTrackNames(context: Context): List<String> {
-    val forcedLabel = context.getString(R.string.ce_track_forced)
+fun List<ServerAudioTrack>.getTrackNames(forcedLabel: String): List<String> {
     return map { serverTrackName(it, forcedLabel) }
 }
 

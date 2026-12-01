@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
+import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsStore
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemLists
@@ -72,7 +75,17 @@ class HomeViewModelOfflineCrashTest {
                     lists = offlineRepository.role(),
                     catalog = offlineRepository.role(),
                     account = offlineRepository.role(),
-                    appPreferences = AppPreferences(defaultsOnlySharedPreferences()),
+                    homeSettings =
+                        AppPreferencesHomeSettings(AppPreferences(defaultsOnlySharedPreferences())),
+                    currentServer =
+                        AppPreferencesCurrentServerId(
+                            AppPreferences(defaultsOnlySharedPreferences())
+                        ),
+                    homeRowsStore =
+                        HomeRowsStore(
+                            AppPreferences(defaultsOnlySharedPreferences()),
+                            unusedDao.role(),
+                        ),
                     storedServers = unusedDao.role(),
                     storedUsers = unusedDao.role(),
                     loadDispatcher = dispatcher,

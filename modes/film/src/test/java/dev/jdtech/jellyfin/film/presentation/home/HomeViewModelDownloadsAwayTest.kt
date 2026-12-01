@@ -1,9 +1,12 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowConfig
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRows
+import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsStore
 import dev.jdtech.jellyfin.film.presentation.ServerAwayReload
 import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.Episode
@@ -180,7 +183,9 @@ class HomeViewModelDownloadsAwayTest {
                 lists = Lists(),
                 catalog = fakeRole<ItemCatalog> { _, method, _ -> notExpected(method.kotlinName) },
                 account = account,
-                appPreferences = AppPreferences(sharedPreferences()),
+                homeSettings = AppPreferencesHomeSettings(AppPreferences(sharedPreferences())),
+                currentServer = AppPreferencesCurrentServerId(AppPreferences(sharedPreferences())),
+                homeRowsStore = HomeRowsStore(AppPreferences(sharedPreferences()), database.role()),
                 storedServers = database.role(),
                 storedUsers = database.role(),
                 homeCache = cache,

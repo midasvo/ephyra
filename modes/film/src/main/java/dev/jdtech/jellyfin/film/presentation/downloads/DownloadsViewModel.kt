@@ -1,16 +1,13 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
-import android.content.Context
-import android.os.Environment
-import android.os.StatFs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
+import dev.jdtech.jellyfin.device.StorageVolumes
 import dev.jdtech.jellyfin.film.presentation.movieSection
 import dev.jdtech.jellyfin.models.AccountKey
 import dev.jdtech.jellyfin.models.CollectionSection
@@ -25,14 +22,15 @@ import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 import dev.jdtech.jellyfin.repository.DownloadEntry
 import dev.jdtech.jellyfin.repository.DownloadEntryState
 import dev.jdtech.jellyfin.repository.DownloadList
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
+import dev.jdtech.jellyfin.repository.DownloadSettings
 import dev.jdtech.jellyfin.repository.DownloadSources
 import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.toUiText
 import java.io.File
 import javax.inject.Inject
@@ -58,10 +56,11 @@ internal val downloadDeletionScope = CoroutineScope(SupervisorJob() + Dispatcher
 @HiltViewModel
 class DownloadsViewModel
 internal constructor(
-    private val context: Context,
+    private val storage: StorageVolumes,
     private val lists: ItemLists,
     private val account: CurrentAccount,
-    private val appPreferences: AppPreferences,
+    private val currentServer: CurrentServerId,
+    private val downloadSettings: DownloadSettings,
     private val downloadQueue: DownloadQueuePort,
     private val downloadDeleter: DownloadDeleter,
     private val downloadList: DownloadList,
@@ -74,19 +73,21 @@ internal constructor(
 ) : ViewModel() {
     @Inject
     constructor(
-        @ApplicationContext context: Context,
+        storage: StorageVolumes,
         lists: ItemLists,
         account: CurrentAccount,
-        appPreferences: AppPreferences,
+        currentServer: CurrentServerId,
+        downloadSettings: DownloadSettings,
         downloadQueue: DownloadQueuePort,
         downloadDeleter: DownloadDeleter,
         downloadList: DownloadList,
         downloadSources: DownloadSources,
     ) : this(
-        context,
+        storage,
         lists,
         account,
-        appPreferences,
+        currentServer,
+        downloadSettings,
         downloadQueue,
         downloadDeleter,
         downloadList,
@@ -316,7 +317,7 @@ internal constructor(
                 if (item is Show) {
                     val userId = account.getUserId()
                     // CE (#718): this server's episodes; another server's of the same show stay.
-                    val serverId = appPreferences.currentServerId() ?: continue
+                    val serverId = currentServer.get() ?: continue
                     downloadList.episodesOfShow(AccountKey(serverId, userId), item.id).collect {
                         deleteLocalCopy(it)
                     }
@@ -331,7 +332,7 @@ internal constructor(
 
     /** CE (#718): the stored episodes of [showId] that the current server downloaded. */
     private suspend fun storedEpisodes(showId: ItemId): List<ItemId> {
-        val serverId = appPreferences.currentServerId() ?: return emptyList()
+        val serverId = currentServer.get() ?: return emptyList()
         return downloadList.episodeIdsOfShow(showId, serverId)
     }
 
@@ -503,17 +504,11 @@ internal constructor(
 
     private suspend fun calculateStorageInfo(signature: Long): StorageInfo =
         withContext(ioDispatcher) {
-            val storageIndex =
-                appPreferences.getValue(appPreferences.downloadStorageIndex)?.toIntOrNull() ?: 0
-            val dirs = context.getExternalFilesDirs(null)
-            val storageDir =
-                dirs.getOrNull(storageIndex)?.takeIf {
-                    Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED
-                } ?: dirs.getOrNull(0)
-
-            if (storageDir == null) return@withContext StorageInfo(0L, 0L, 0L, false)
-
-            val isExternal = Environment.isExternalStorageRemovable(storageDir)
+            val storageIndex = downloadSettings.downloadStorageIndex?.toIntOrNull() ?: 0
+            val volume =
+                storage.downloadVolume(storageIndex)
+                    ?: return@withContext StorageInfo(0L, 0L, 0L, false)
+            val storageDir = volume.folder
             // Walking the directories (trickplay can be thousands of files) is only worth
             // repeating when a download finished, was deleted, or the files on disk changed.
             val walk = cachedWalk
@@ -526,16 +521,15 @@ internal constructor(
                     // cached images live under the app's internal filesDir. Count both
                     // so the reported usage matches what the user is actually storing.
                     val videoBytes = File(storageDir, "downloads").sizeBytesRecursive()
-                    val trickplayBytes = File(context.filesDir, "trickplay").sizeBytesRecursive()
-                    val imagesBytes = File(context.filesDir, "images").sizeBytesRecursive()
+                    val trickplayBytes =
+                        File(storage.internalFiles, "trickplay").sizeBytesRecursive()
+                    val imagesBytes = File(storage.internalFiles, "images").sizeBytesRecursive()
                     (videoBytes + trickplayBytes + imagesBytes).also {
                         cachedWalk = StorageWalk(signature, it)
                     }
                 }
 
-            val stats = StatFs(storageDir.path)
-
-            StorageInfo(usedBytes, stats.availableBytes, stats.totalBytes, isExternal)
+            StorageInfo(usedBytes, volume.availableBytes, volume.totalBytes, volume.removable)
         }
 
     private fun File.sizeBytesRecursive(): Long {

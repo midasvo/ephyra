@@ -7,7 +7,7 @@ import dev.jdtech.jellyfin.models.DiscoveredServer
 import dev.jdtech.jellyfin.models.ExceptionUiText
 import dev.jdtech.jellyfin.models.ExceptionUiTexts
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.repository.CurrentServerSelection
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.LocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
@@ -27,7 +27,7 @@ class AddServerViewModel
 @Inject
 constructor(
     private val repository: SetupRepository,
-    private val appPreferences: AppPreferences,
+    private val currentServer: CurrentServerSelection,
     private val localNetworkAccess: LocalNetworkAccess,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddServerState())
@@ -88,7 +88,7 @@ constructor(
 
             try {
                 val server = repository.addServer(address)
-                appPreferences.setCurrentServerId(server.id)
+                currentServer.select(server.id)
                 _state.emit(_state.value.copy(isLoading = false, error = null))
                 eventsChannel.send(AddServerEvent.Success)
             } catch (e: CancellationException) {

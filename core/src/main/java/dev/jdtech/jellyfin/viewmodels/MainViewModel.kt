@@ -8,9 +8,11 @@ import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.models.Server
 import dev.jdtech.jellyfin.models.User
 import dev.jdtech.jellyfin.profilelock.ProfileLock
+import dev.jdtech.jellyfin.repository.CurrentServerSelection
 import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.repository.StoredUsers
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.InterfaceSettings
+import dev.jdtech.jellyfin.settings.ports.SignedInUser
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +33,9 @@ import kotlinx.coroutines.launch
 class MainViewModel
 @Inject
 constructor(
-    private val appPreferences: AppPreferences,
+    private val currentServer: CurrentServerSelection,
+    private val interfaceSettings: InterfaceSettings,
+    private val signedInUser: SignedInUser,
     private val storedServers: StoredServers,
     private val storedUsers: StoredUsers,
     private val profileLock: ProfileLock,
@@ -74,7 +78,7 @@ constructor(
 
     private suspend fun hasDownloads(): Boolean =
         try {
-            val serverId = appPreferences.currentServerId()
+            val serverId = currentServer.get()
             serverId != null && storedServers.hasStoredMoviesOrShows(serverId)
         } catch (e: CancellationException) {
             throw e
@@ -103,17 +107,13 @@ constructor(
         }
         // CE (#618): reveals belong to the user who made them.
         viewModelScope.launch {
-            appPreferences
-                .observe(appPreferences.sessionUserId)
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { SpoilerReveals.clear() }
+            signedInUser.observe().distinctUntilChanged().drop(1).collect { SpoilerReveals.clear() }
         }
     }
 
     fun loadServerAndUser() {
         viewModelScope.launch {
-            val serverId = appPreferences.currentServerId()
+            val serverId = currentServer.get()
             serverId?.let { id ->
                 storedServers.serverWithAddressAndUser(id)?.let { data ->
                     _uiState.emit(UiState.Normal(data.server, data.user))
@@ -132,7 +132,7 @@ constructor(
             _state.emit(MainState(isLoading = true))
 
             val setupFlags =
-                appPreferences.observeCurrentServerId().flatMapLatest { serverId ->
+                currentServer.observe().flatMapLatest { serverId ->
                     if (serverId == null) {
                         storedServers.observeServersCount().map { serverCount ->
                             SetupFlags(
@@ -160,8 +160,8 @@ constructor(
             // user on the current server.
             val askUserOnStart =
                 combine(
-                    appPreferences.observe(appPreferences.askUserOnStart),
-                    appPreferences.observeCurrentServerId().flatMapLatest { serverId ->
+                    interfaceSettings.askUserOnStart,
+                    currentServer.observe().flatMapLatest { serverId ->
                         if (serverId == null) flowOf(0) else storedUsers.observeUsersCount(serverId)
                     },
                 ) { enabled, usersCount ->
@@ -170,7 +170,7 @@ constructor(
 
             // CE (#299): the current profile has a PIN that this process has not been given yet.
             val profileLocked =
-                appPreferences.observeCurrentServerId().flatMapLatest { serverId ->
+                currentServer.observe().flatMapLatest { serverId ->
                     if (serverId == null) {
                         flowOf(false)
                     } else {
@@ -185,12 +185,12 @@ constructor(
 
             combine(
                     setupFlags,
-                    appPreferences.observe(appPreferences.dynamicColors),
-                    appPreferences.observe(appPreferences.showFavoritesTab),
+                    interfaceSettings.dynamicColors,
+                    interfaceSettings.showFavoritesTab,
                     askUserOnStart,
                     profileLocked,
-                    appPreferences.observe(appPreferences.hideSpoilers),
-                    appPreferences.observe(appPreferences.sideBackdrop),
+                    interfaceSettings.hideSpoilers,
+                    interfaceSettings.sideBackdrop,
                 ) { values ->
                     val flags = values[0] as SetupFlags
                     val dynamicColors = values[1] as Boolean

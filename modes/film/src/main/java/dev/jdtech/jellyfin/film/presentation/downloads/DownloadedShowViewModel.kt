@@ -8,10 +8,10 @@ import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 import dev.jdtech.jellyfin.repository.DownloadList
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +29,7 @@ constructor(
     private val downloadQueue: DownloadQueuePort,
     private val downloadDeleter: DownloadDeleter,
     private val downloadList: DownloadList,
-    private val appPreferences: AppPreferences,
+    private val currentServer: CurrentServerId,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DownloadedShowState())
     val state = _state.asStateFlow()
@@ -42,7 +42,7 @@ constructor(
                     // Episodes with only a `.download` source are still in progress.
                     // CE (#718): the ones the current server downloaded.
                     val episodes =
-                        (appPreferences.currentServerId()?.let {
+                        (currentServer.get()?.let {
                                 downloadList.downloadedEpisodesOfShow(
                                     AccountKey(it, userId),
                                     showId,

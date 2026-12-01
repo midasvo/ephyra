@@ -768,7 +768,7 @@ fun TvPlayerScreen(
         }
         when (open) {
             PlayerDialog.AUDIO -> {
-                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_AUDIO, context) }
+                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_AUDIO) }
                 TvSelectionDialog(
                     title = stringResource(PlayerR.string.select_audio_track),
                     options = choices.names,
@@ -778,7 +778,7 @@ fun TvPlayerScreen(
                 )
             }
             PlayerDialog.SUBTITLES -> {
-                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_TEXT, context) }
+                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
                 // Observed: the next item starts at 0 also while the dialog is open.
                 val delayMs by viewModel.subtitleDelay.collectAsStateWithLifecycle()
                 TvSubtitleDialog(

@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.setup.presentation
 import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.models.ServerException
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -73,7 +74,12 @@ class AddServerUnexpectedErrorTest {
     @Test
     fun `an unexpected failure says unknown error, not its own text`() = runTest {
         failure = IllegalArgumentException("Unexpected JSON token at offset 0")
-        val viewModel = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val viewModel =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("10.0.2.2:8096"))
 
@@ -83,7 +89,12 @@ class AddServerUnexpectedErrorTest {
     @Test
     fun `a server error gives its status`() = runTest {
         failure = ServerException.HttpStatus(502)
-        val viewModel = AddServerViewModel(repository, appPreferences, FakeLocalNetworkAccess())
+        val viewModel =
+            AddServerViewModel(
+                repository,
+                AppPreferencesCurrentServerId(appPreferences),
+                FakeLocalNetworkAccess(),
+            )
 
         viewModel.onAction(AddServerAction.OnConnectClick("10.0.2.2:8096"))
 

@@ -30,7 +30,7 @@ class TrackSelectionDialogFragment : DialogFragment() {
         return activity?.let { activity ->
             // CE (#596): the view model says what to list: during a transcode the audio tracks
             // are the file's, not the one track the stream carries.
-            val choices = viewModel.trackChoices(type, activity)
+            val choices = viewModel.trackChoices(type)
             val builder = MaterialAlertDialogBuilder(activity)
             builder.setTitle(getString(titleResource)).setSingleChoiceItems(
                 arrayOf(getString(R.string.none)) +
