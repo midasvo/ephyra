@@ -36,14 +36,20 @@ data, decisions, the checks before a PR). The same files are the development sit
    `python3 .claude/skills/start-work/scripts/check-docs.py` (a second, no build). It finds stale
    paths, names, rule numbers, Gradle tasks and test names in the map, the guides and the other
    entry docs. The code is right where they differ; a problem it reports is a finding for the
-   report.
+   report. On Windows, `python3` may be the Microsoft Store alias ("Python was not found"): run
+   it with `python` or `py -3`. In a new git worktree, run `scripts/doctor.sh build` before the
+   first Gradle task: a worktree has no `local.properties`, and Gradle stops with "SDK location
+   not found" (the doctor says what to copy).
 4. **Answer the request** in the shape below. For a bug, look in the guide's pitfalls and
    decisions first: many bugs here have been seen before, and an open issue there is often the
    bug itself. Then search the issues in English words, whatever the request's language
    (`gh issue list --repo midasvo/ephyra --search "<words>" --state all`); the search is loose,
    so read what it returns. When an open issue matches, lead with it: "This is #912." When the
    request is vague ("subtitles jump": in time, on screen, or the track itself?), say
-   which readings there are and make reproducing it the first step of the brief.
+   which readings there are and make reproducing it the first step of the brief. When something
+   is missing or switched off and the guide does not say why, find the change that did it
+   (`git log -S'<the condition>'`, then its pull request): it may be a decision on purpose, with
+   a reason the new work has to answer. Such a decision belongs in the guide: add it.
 5. **Write the brief** if the work should go to a side session or agent (see below).
 
 ## The answer
@@ -83,6 +89,26 @@ commits, PR title names the issue. <Anything else from CLAUDE.md that applies: t
 checklist on both backends, translations, an independent review.>
 Report: the PR number, what you checked yourself, and what is still open.
 ```
+
+## A plan for a larger change
+
+When the user asks for an analysis or a plan first (a migration, a new kind of item, a change
+across modules), write it in this shape, and put it in the issue when the work gets one:
+
+```
+Goal: <what the user gets, per screen or surface>.
+Design: <where the change lives, per module, with the types and ports it touches>.
+  Rejected: <each alternative, with the reason in one line>.
+Risks: a table of risk | impact | mitigation. Always look at: a Room migration (and a downgrade
+  over it), data written before the change, caches with an old format (HomeCache, saved
+  routes), the port size (R21) and the other rules, the TV app, strings in 36 languages, what
+  the server returns for the other user types (tester, nodownload).
+Plan: <the steps in order, each with its test>.
+Done when: <behaviour on a device or emulator, and the checks>.
+```
+
+Name the project rules that apply (an independent review for a Room migration, the player or the
+setup flow; the mpv checklist; translations), and say what you have not checked yet.
 
 ## When the map is wrong
 
