@@ -274,4 +274,5 @@
     <string name="ce_cast_amp_crew">Cast &amp; Crew</string>
     <string name="ce_music_videos_label">Music Videos</string>
     <string name="ce_home_videos_label">Home Videos</string>
+    <string name="ce_videos_label">Videos</string>
 </resources>

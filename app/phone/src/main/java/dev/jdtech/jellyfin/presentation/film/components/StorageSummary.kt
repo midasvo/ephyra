@@ -58,8 +58,25 @@ fun StorageSummary(
     // Running low: turn the free space red so it is noticed before a download fails.
     val lowOnSpace = totalBytes > 0 && freeBytes < totalBytes / 10
     val colors = MaterialTheme.colorScheme
+    // CE (#1076): music videos and home videos share one Videos segment: six colours that differ
+    // in lightness as well as hue are more than the token table has.
+    val videos = parts.filter { it.sectionId in VIDEO_SECTIONS }
+    val videosLabel = stringResource(CoreR.string.ce_videos_label)
     val segments =
-        parts.map { StorageSegment(it.label, it.bytes, storageColor(it.sectionId)) } +
+        parts
+            .filter { it.sectionId !in VIDEO_SECTIONS }
+            .map { StorageSegment(it.label, it.bytes, storageColor(it.sectionId)) } +
+            listOfNotNull(
+                videos
+                    .takeIf { it.isNotEmpty() }
+                    ?.let {
+                        StorageSegment(
+                            videosLabel,
+                            it.sumOf { p -> p.bytes },
+                            colors.inversePrimary,
+                        )
+                    }
+            ) +
             StorageSegment(
                 stringResource(CoreR.string.storage_legend_other),
                 (totalBytes - freeBytes - parts.sumOf { it.bytes }).coerceAtLeast(0L),
@@ -136,16 +153,18 @@ fun StorageSummary(
     }
 }
 
+/** CE (#1076): the sections that share the Videos segment. */
+private val VIDEO_SECTIONS =
+    setOf(Constants.FAVORITE_TYPE_MUSIC_VIDEOS, Constants.FAVORITE_TYPE_HOME_VIDEOS)
+
 /**
- * The colour of a section's segment (docs/identity/VISION.md): movies `primary`, TV `tertiary`, CE
- * (#1076) music videos `onPrimaryContainer` and home videos `onTertiaryContainer`.
+ * The colour of a section's segment (docs/identity/VISION.md): movies `primary`, TV `tertiary`. The
+ * Videos segment (#1076) is `inversePrimary`.
  */
 @Composable
 private fun storageColor(sectionId: Int): Color =
     when (sectionId) {
         Constants.FAVORITE_TYPE_MOVIES -> MaterialTheme.colorScheme.primary
-        Constants.FAVORITE_TYPE_MUSIC_VIDEOS -> MaterialTheme.colorScheme.onPrimaryContainer
-        Constants.FAVORITE_TYPE_HOME_VIDEOS -> MaterialTheme.colorScheme.onTertiaryContainer
         else -> MaterialTheme.colorScheme.tertiary
     }
 

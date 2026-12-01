@@ -162,4 +162,5 @@
     <string name="ce_cast_amp_crew">طاقم العمل و الممثلين</string>
     <string name="ce_music_videos_label">مقاطع الفيديو الموسيقية</string>
     <string name="ce_home_videos_label">الفيديوهات المنزلية</string>
+    <string name="ce_videos_label">مقاطع الفيديو</string>
 </resources>

@@ -142,4 +142,5 @@
     <string name="ce_cast_amp_crew">출연진 및 제작진</string>
     <string name="ce_music_videos_label">뮤직 비디오</string>
     <string name="ce_home_videos_label">홈 비디오</string>
+    <string name="ce_videos_label">동영상</string>
 </resources>

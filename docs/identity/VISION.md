@@ -113,11 +113,12 @@ Defined in a CE-owned `EphyraColors` object next to `ColorDark`/`ColorLight` (sa
   `onSurfaceVariant`; failed `error`.
 - **Watched tick, favourite heart, star rating**: `tertiary`. Unfilled versions use
   `onSurfaceVariant`.
-- **Storage summary segments**: Movies `primary`, TV `tertiary`, Music videos
-  `onPrimaryContainer`, Home videos `onTertiaryContainer` (#1076: each a lighter or darker partner
-  of a colour above), Other `onSurfaceVariant`, Free `surfaceContainerHighest`. Other is a neutral on purpose: `secondary` sat too close to the violet
-  of TV. These four differ in lightness as well as hue, so they still read for deuteranopia and
-  protanopia.
+- **Storage summary segments**: Movies `primary`, TV `tertiary`, Videos `inversePrimary`, Other
+  `onSurfaceVariant`, Free `surfaceContainerHighest`. Other is a neutral on purpose: `secondary`
+  sat too close to the violet of TV. These five differ in lightness as well as hue, so they still
+  read for deuteranopia and protanopia. Videos (#1076) is one segment for music videos and home
+  videos: the same hue as Movies, a clearly other lightness in both schemes; a colour per kind
+  left two near-black (light) or two near-white (dark) segments.
 - **Media segments on the seek bar** (phone, TV and Cast): Intro `secondary`, Recap
   `onSecondaryContainer`, Outro `onSurfaceVariant`, Preview `outline`, Commercial `error`; segments
   of unknown type are not drawn. They tint the part of the track that hasn't played; the played part

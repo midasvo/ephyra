@@ -142,4 +142,5 @@
     <string name="ce_cast_amp_crew">Diễn viên &amp; Êkíp</string>
     <string name="ce_music_videos_label">Video ca nhạc</string>
     <string name="ce_home_videos_label">Video gia đình</string>
+    <string name="ce_videos_label">Video</string>
 </resources>

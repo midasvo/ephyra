@@ -142,4 +142,5 @@
     <string name="ce_cast_amp_crew">演職人員</string>
     <string name="ce_music_videos_label">音樂影片</string>
     <string name="ce_home_videos_label">家庭影片</string>
+    <string name="ce_videos_label">影片</string>
 </resources>

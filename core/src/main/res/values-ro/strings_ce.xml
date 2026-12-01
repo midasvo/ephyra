@@ -150,4 +150,5 @@
     <string name="ce_cast_amp_crew">Distribuție &amp; Echipă tehnică</string>
     <string name="ce_music_videos_label">Videoclipuri muzicale</string>
     <string name="ce_home_videos_label">Videoclipuri personale</string>
+    <string name="ce_videos_label">Videoclipuri</string>
 </resources>
