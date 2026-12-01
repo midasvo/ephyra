@@ -1573,35 +1573,6 @@ class DownloaderImpl(
         }
     }
 
-    /**
-     * Builds a Plex-style relative path for a download.
-     *
-     * Movies: `Movie Name (2024)/Movie Name (2024).mkv` Episodes: `Series Name/S01/S01E05 - Episode
-     * Name.mkv`
-     */
-    private fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: String): String {
-        return when (item) {
-            is Episode -> {
-                val series = sanitize(item.seriesName.ifBlank { "Unknown Series" })
-                val sNum = "S%02d".format(item.parentIndexNumber)
-                val eNum = "E%02d".format(item.indexNumber)
-                val epName = sanitize(item.name)
-                "$series/$sNum/$sNum$eNum - $epName.$extension"
-            }
-            is Movie -> {
-                val year = item.productionYear
-                val title = sanitize(item.name)
-                val folder = if (year != null) "$title ($year)" else title
-                "$folder/$folder.$extension"
-            }
-            else -> "${item.id.asString()}.${sourceId.asString()}.$extension"
-        }
-    }
-
-    /** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */
-    private fun sanitize(name: String): String =
-        name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Unknown" }
-
     /** Extracts the file extension from a stream URL, falling back to "mkv". */
     private fun guessExtension(url: String): String {
         // Jellyfin URLs look like .../stream.mkv?static=true&...
@@ -1628,3 +1599,35 @@ class DownloaderImpl(
             )
     }
 }
+
+/**
+ * Builds a Plex-style relative path for a download.
+ *
+ * Movies: `Movie Name (2024) [<item id>]/Movie Name (2024).mkv`. Episodes: `Series
+ * Name/S01/S01E05 - Episode Name.mkv`. CE (#1068): the item id keeps two items with the same name
+ * and year apart (two home videos called "Clip" without a year, a remake from the same year): with
+ * one path, a new download deleted the other's partial file and its finish replaced the other's
+ * finished one.
+ */
+internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: String): String {
+    return when (item) {
+        is Episode -> {
+            val series = sanitize(item.seriesName.ifBlank { "Unknown Series" })
+            val sNum = "S%02d".format(item.parentIndexNumber)
+            val eNum = "E%02d".format(item.indexNumber)
+            val epName = sanitize(item.name)
+            "$series/$sNum/$sNum$eNum - $epName.$extension"
+        }
+        is Movie -> {
+            val year = item.productionYear
+            val title = sanitize(item.name)
+            val name = if (year != null) "$title ($year)" else title
+            "$name [${item.id.asString()}]/$name.$extension"
+        }
+        else -> "${item.id.asString()}.${sourceId.asString()}.$extension"
+    }
+}
+
+/** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */
+private fun sanitize(name: String): String =
+    name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Unknown" }
