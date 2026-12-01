@@ -8,7 +8,6 @@ import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.film.presentation.ExternalRatingsLoader
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
 import dev.jdtech.jellyfin.film.presentation.RelatedItemsRequest
-import dev.jdtech.jellyfin.film.presentation.detailSections
 import dev.jdtech.jellyfin.film.presentation.keeping
 import dev.jdtech.jellyfin.film.presentation.launchRelatedItems
 import dev.jdtech.jellyfin.film.presentation.ratingsLookup
@@ -25,7 +24,7 @@ import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemExtras
 import dev.jdtech.jellyfin.repository.ReloadPolicy
 import dev.jdtech.jellyfin.repository.UserDataUpdates
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.DetailPageSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -47,7 +46,7 @@ internal constructor(
     private val userData: UserDataUpdates,
     private val extras: ItemExtras,
     private val capabilities: CurrentServerCapabilities,
-    private val appPreferences: AppPreferences,
+    private val detailSettings: DetailPageSettings,
     private val videoMetadataParser: VideoMetadataParser,
     dataChanges: DataChangeEvents = DataChangeEvents(),
     externalRatings: ExternalRatings = ExternalRatings.None,
@@ -63,7 +62,7 @@ internal constructor(
         userData: UserDataUpdates,
         extras: ItemExtras,
         capabilities: CurrentServerCapabilities,
-        appPreferences: AppPreferences,
+        detailSettings: DetailPageSettings,
         videoMetadataParser: VideoMetadataParser,
         dataChanges: DataChangeEvents = DataChangeEvents(),
         externalRatings: ExternalRatings = ExternalRatings.None,
@@ -72,7 +71,7 @@ internal constructor(
         userData,
         extras,
         capabilities,
-        appPreferences,
+        detailSettings,
         videoMetadataParser,
         dataChanges,
         externalRatings,
@@ -126,9 +125,7 @@ internal constructor(
                 val (movie, displayCastAndCrew) =
                     coroutineScope {
                         val movieAsync = async { catalog.getMovie(movieId) }
-                        val castAsync = async {
-                            appPreferences.getValue(appPreferences.displayCastAndCrew)
-                        }
+                        val castAsync = async { detailSettings.castAndCrew }
                         movieAsync.await() to castAsync.await()
                     }
                 val videoMetadata =
@@ -136,11 +133,10 @@ internal constructor(
                 val actors = if (displayCastAndCrew) getActors(movie) else emptyList()
                 // CE (#510): the director and the writers have a switch of their own, off by
                 // default.
-                val displayCredits =
-                    displayCastAndCrew && appPreferences.getValue(appPreferences.detailCredits)
+                val displayCredits = displayCastAndCrew && detailSettings.credits
                 val director = if (displayCredits) getDirector(movie) else null
                 val writers = if (displayCredits) getWriters(movie) else emptyList()
-                val sections = appPreferences.detailSections()
+                val sections = detailSettings.sections
                 _state.emit(
                     _state.value.copy(
                         movie = movie.shownIn(sections),
@@ -175,7 +171,7 @@ internal constructor(
      */
     fun loadRelated(movieId: ItemId) {
         val movie = _state.value.movie?.takeIf { it.id == movieId } ?: return
-        val sections = appPreferences.detailSections()
+        val sections = detailSettings.sections
         // CE (#331): the external ratings, after the first frame like the rows.
         ratingsLoader.load(
             movieId,

@@ -1,14 +1,8 @@
 package dev.jdtech.jellyfin.player.local.presentation
 
-import android.app.Application
-import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.SystemClock
 import android.view.Window
-import android.widget.Toast
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,11 +38,12 @@ import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
 import dev.jdtech.jellyfin.player.core.domain.models.SubtitleSyncCue
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
-import dev.jdtech.jellyfin.player.local.PlaybackService
 import dev.jdtech.jellyfin.player.local.PlaybackSessionStore
+import dev.jdtech.jellyfin.player.local.PlayerDevice
+import dev.jdtech.jellyfin.player.local.PlayerMediaSessions
+import dev.jdtech.jellyfin.player.local.PlayerTexts
 import dev.jdtech.jellyfin.player.local.R
 import dev.jdtech.jellyfin.player.local.domain.AutoSyncSubtitleCueParser
-import dev.jdtech.jellyfin.player.local.domain.DebugSegments
 import dev.jdtech.jellyfin.player.local.domain.DisplayRefreshRateManager
 import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
@@ -93,8 +88,10 @@ import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.QualityNetwork
+import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
+import dev.jdtech.jellyfin.settings.ports.StillWatchingSettings
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.util.Collections
@@ -103,7 +100,6 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.math.abs
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -132,12 +128,16 @@ private const val DISPLAY_RATE_LOG_DELAY_MS = 5_000L
 class PlayerViewModel
 @Inject
 constructor(
-    private val application: Application,
+    private val device: PlayerDevice,
+    private val texts: PlayerTexts,
+    private val mediaSessions: PlayerMediaSessions,
     private val playlistManager: PlaylistManager,
     private val media: PlaybackMedia,
     private val savedTrackPreferences: SeriesTrackPreferences,
     private val account: CurrentAccount,
-    private val appPreferences: AppPreferences,
+    private val playerSettings: PlayerSettings,
+    private val stillWatchingSettings: StillWatchingSettings,
+    private val segmentSettings: MediaSegmentSettings,
     private val savedStateHandle: SavedStateHandle,
     private val playbackEvents: PlaybackEvents,
     private val sessionStore: PlaybackSessionStore,
@@ -165,11 +165,9 @@ constructor(
 
     /** Read once per player session. The setting is only offered on phones. */
     /** CE (#681): the segments on the seek bar. Read once per player session. */
-    private val segmentsOnSeekBar: Boolean =
-        appPreferences.getValue(appPreferences.playerMediaSegmentsOnSeekBar)
+    private val segmentsOnSeekBar: Boolean = segmentSettings.onSeekBar
 
-    val isBackgroundAudioEnabled: Boolean =
-        appPreferences.getValue(appPreferences.playerBackgroundAudio)
+    val isBackgroundAudioEnabled: Boolean = playerSettings.backgroundAudio
 
     private val _uiState =
         MutableStateFlow(
@@ -286,9 +284,7 @@ constructor(
 
     /** The sleep timer choices, with a one-minute one in debuggable builds for testing. */
     val sleepTimerChoices: List<SleepTimerOption> =
-        SleepTimerOption.choices(
-            debug = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        )
+        SleepTimerOption.choices(debug = device.isDebuggable)
 
     /**
      * [remainingMs] is the time until the timer pauses: on the clock for a duration, until the end
@@ -338,7 +334,7 @@ constructor(
     /** CE (#596): the tracks picked by hand in an item without a series, such as a movie. */
     private val sessionTrackPicks = SessionTrackPicks()
 
-    private val displayRefreshRateManager = DisplayRefreshRateManager(appPreferences)
+    private val displayRefreshRateManager = DisplayRefreshRateManager(playerSettings)
     private var loggedDisplayFrameRate: Float? = null
     var playWhenReady = true
     private var currentMediaItemIndex = savedStateHandle["mediaItemIndex"] ?: 0
@@ -391,7 +387,7 @@ constructor(
      * button and remote controls always work, and the queue is the same either way.
      */
     private val autoPlayNext: Deferred<Boolean> = viewModelScope.async {
-        val pref = appPreferences.getValue(appPreferences.playerAutoPlayNext)
+        val pref = playerSettings.autoPlayNext
         val server =
             if (autoPlayNextFollowsServer(pref)) {
                 try {
@@ -632,9 +628,9 @@ constructor(
         maxBitrate = resolvePlayback.maxBitrateSetting()
 
         // CE: the switch turns the whole prompt off, whatever the thresholds say.
-        val enabled = appPreferences.getValue(appPreferences.stillWatchingEnabled)
-        val episodes = appPreferences.getValue(appPreferences.stillWatchingAfterEpisodes)
-        val minutes = appPreferences.getValue(appPreferences.stillWatchingAfterMinutes)
+        val enabled = stillWatchingSettings.enabled
+        val episodes = stillWatchingSettings.afterEpisodes
+        val minutes = stillWatchingSettings.afterMinutes
         stillWatchingTracker =
             StillWatchingTracker(
                 autoAdvanceThreshold =
@@ -644,16 +640,14 @@ constructor(
             )
         stillWatchingTracker.reset(nowMs = System.currentTimeMillis())
         stillWatchingPromptTimeoutSeconds =
-            appPreferences
-                .getValue(appPreferences.stillWatchingPromptTimeoutSeconds)
-                .coerceAtLeast(5)
+            stillWatchingSettings.promptTimeoutSeconds.coerceAtLeast(5)
         _uiState.update { it.copy(stillWatchingTimeoutSeconds = stillWatchingPromptTimeoutSeconds) }
 
-        segmentTracker = segmentTrackerFrom(appPreferences)
+        segmentTracker = segmentTrackerFrom(segmentSettings)
 
         // CE (#764): the engine builds the player, see engine/exo and engine/mpv. An unknown value
         // fails here, as before.
-        val playerBackend = appPreferences.getValue(appPreferences.playerBackend)
+        val playerBackend = playerSettings.backend
         val engine =
             PlayerEngineId.fromPreference(playerBackend)?.let(engines::get)
                 ?: throw RuntimeException("$playerBackend is not a valid player backend")
@@ -669,30 +663,13 @@ constructor(
             )
         player = enginePlayer.player
 
-        // A new player can open while the old one is still alive (a Watch Next link while playing,
-        // #187), so each session needs its own ID: Media3 allows only one session per ID.
-        mediaSession =
-            MediaSession.Builder(application, player).setId(Uuid.random().toString()).build()
+        // Each player gets a session of its own ID (#187), see PlayerMediaSessions.create.
+        val session = mediaSessions.create(player)
+        mediaSession = session
         // PlaybackService keeps the process alive, with a media notification, while the player
         // activity is in the background. Without background audio the player pauses when the
         // activity does, so the service is not needed.
-        if (isBackgroundAudioEnabled) {
-            // Tapping the media notification or lock screen controls brings the player back.
-            mediaSession?.setSessionActivity(
-                PendingIntent.getActivity(
-                    application,
-                    0,
-                    Intent()
-                        .setClassName(
-                            application.packageName,
-                            "dev.jdtech.jellyfin.PlayerActivity",
-                        ),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-            )
-            PlaybackService.mediaSession = mediaSession
-            application.startService(Intent(application, PlaybackService::class.java))
-        }
+        if (isBackgroundAudioEnabled) mediaSessions.startBackground(session)
 
         // CE (#272): the "Up next" card, on both backends and in the background too, so its
         // countdown ends the same way whether or not a screen shows it.
@@ -795,7 +772,7 @@ constructor(
                     if (externalSubtitle.embedded) {
                         externalSubtitle.title.ifBlank { null }
                     } else {
-                        externalSubtitle.title.ifBlank { application.getString(R.string.external) }
+                        externalSubtitle.title.ifBlank { texts.externalSubtitle }
                     }
                 )
                 .setMimeType(externalSubtitle.mimeType)
@@ -888,7 +865,7 @@ constructor(
     /** Downloaded items store their images relative to filesDir; the session needs a file URI. */
     private fun resolveArtworkUri(uri: Uri): Uri =
         if (uri.scheme == null) {
-            Uri.fromFile(application.filesDir.resolve(uri.path.orEmpty().removePrefix("/")))
+            Uri.fromFile(device.internalFiles.resolve(uri.path.orEmpty().removePrefix("/")))
         } else {
             uri
         }
@@ -930,14 +907,7 @@ constructor(
         mediaSession?.release()
         mediaSession = null
         // A newer player may already have handed the service its own session: leave that one.
-        if (isBackgroundAudioEnabled && PlaybackService.mediaSession === released) {
-            PlaybackService.mediaSession = null
-            try {
-                application.stopService(Intent(application, PlaybackService::class.java))
-            } catch (e: Exception) {
-                Timber.e(e)
-            }
-        }
+        if (isBackgroundAudioEnabled) mediaSessions.stopBackground(released)
 
         playbackEvents.onPlaying(null)
         stopped?.let { playbackReporter.reportStopped(it) }
@@ -1204,7 +1174,7 @@ constructor(
 
         viewModelScope.launch {
             try {
-                if (appPreferences.getValue(appPreferences.playerTrickplay)) {
+                if (playerSettings.trickplay) {
                     getTrickplay(item)
                 }
             } catch (e: Exception) {
@@ -1986,19 +1956,19 @@ constructor(
      * position. The player's tracks, except for audio while the server transcodes: that stream
      * carries one track, so the file's audio streams are listed instead.
      */
-    fun trackChoices(trackType: @C.TrackType Int, context: Context): TrackChoices {
+    fun trackChoices(trackType: @C.TrackType Int): TrackChoices {
         val audioTracks = transcodeAudioTracks(trackType)
         if (audioTracks != null) {
             val off = C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes
             val playing = currentPlayerItem()?.audioStreamIndex
             return TrackChoices(
-                names = audioTracks.getTrackNames(context),
+                names = audioTracks.getTrackNames(texts.forcedTrack),
                 selected = if (off) -1 else audioTracks.indexOfFirst { it.index == playing },
             )
         }
         val groups = supportedGroups(trackType)
         return TrackChoices(
-            names = groups.getTrackNames(context).toList(),
+            names = groups.getTrackNames(texts.forcedTrack).toList(),
             selected = groups.indexOfFirst { it.isSelected },
         )
     }
@@ -2209,12 +2179,7 @@ constructor(
                     override fun failed(error: Exception) {
                         Timber.e(error)
                         // #825: the reason in plain words, not the exception's own text.
-                        Toast.makeText(
-                                application,
-                                switchFailureText(error).asString(application.resources),
-                                Toast.LENGTH_LONG,
-                            )
-                            .show()
+                        texts.showMessage(switchFailureText(error))
                     }
                 },
         )
@@ -2224,7 +2189,7 @@ constructor(
         val segments =
             try {
                 // Debuggable builds can fake segments for testing (#271).
-                DebugSegments.read(application) ?: media.getSegments(itemId)
+                device.debugSegments() ?: media.getSegments(itemId)
             } catch (e: Exception) {
                 Timber.e(e)
                 emptyList()
@@ -2297,8 +2262,7 @@ constructor(
                 itemId = item.itemId,
                 mediaSourceId = item.mediaSourceId,
                 tiles = tiles,
-                targetWidth =
-                    (TV_TRICKPLAY_WIDTH_DP * application.resources.displayMetrics.density).toInt(),
+                targetWidth = (TV_TRICKPLAY_WIDTH_DP * device.displayDensity).toInt(),
             )
         _uiState.update {
             it.copy(currentTrickplay = Trickplay(trickplayInfo.interval, loader = loader))

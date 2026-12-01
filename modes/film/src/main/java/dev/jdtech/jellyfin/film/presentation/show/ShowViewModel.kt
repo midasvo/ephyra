@@ -9,7 +9,6 @@ import dev.jdtech.jellyfin.film.presentation.EpisodeDownloadPrompts
 import dev.jdtech.jellyfin.film.presentation.ExternalRatingsLoader
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
 import dev.jdtech.jellyfin.film.presentation.RelatedItemsRequest
-import dev.jdtech.jellyfin.film.presentation.detailSections
 import dev.jdtech.jellyfin.film.presentation.inFlightIds
 import dev.jdtech.jellyfin.film.presentation.keeping
 import dev.jdtech.jellyfin.film.presentation.launchRelatedItems
@@ -27,6 +26,7 @@ import dev.jdtech.jellyfin.models.SeasonEpisodeCounts
 import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.mergeDuplicateRoles
 import dev.jdtech.jellyfin.ratings.ExternalRatings
+import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 import dev.jdtech.jellyfin.repository.DownloadList
@@ -37,7 +37,7 @@ import dev.jdtech.jellyfin.repository.ReloadPolicy
 import dev.jdtech.jellyfin.repository.UserDataUpdates
 import dev.jdtech.jellyfin.repository.serverOrStored
 import dev.jdtech.jellyfin.repository.serverOrStoredList
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.DetailPageSettings
 import dev.jdtech.jellyfin.utils.TimberFallbackLog
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -69,7 +69,8 @@ internal constructor(
     private val userData: UserDataUpdates,
     private val extras: ItemExtras,
     private val capabilities: CurrentServerCapabilities,
-    private val appPreferences: AppPreferences,
+    private val detailSettings: DetailPageSettings,
+    private val currentServer: CurrentServerId,
     private val downloadDeleter: DownloadDeleter,
     private val downloadQueue: DownloadQueuePort,
     private val downloadList: DownloadList,
@@ -89,7 +90,8 @@ internal constructor(
         userData: UserDataUpdates,
         extras: ItemExtras,
         capabilities: CurrentServerCapabilities,
-        appPreferences: AppPreferences,
+        detailSettings: DetailPageSettings,
+        currentServer: CurrentServerId,
         downloadDeleter: DownloadDeleter,
         downloadQueue: DownloadQueuePort,
         downloadList: DownloadList,
@@ -100,7 +102,8 @@ internal constructor(
         userData,
         extras,
         capabilities,
-        appPreferences,
+        detailSettings,
+        currentServer,
         downloadDeleter,
         downloadQueue,
         downloadList,
@@ -207,11 +210,9 @@ internal constructor(
                     }
 
                     val show = showAsync.await()
-                    val displayCastAndCrew =
-                        appPreferences.getValue(appPreferences.displayCastAndCrew)
+                    val displayCastAndCrew = detailSettings.castAndCrew
                     // CE (#510): the director and the writers have a switch of their own.
-                    val displayCredits =
-                        displayCastAndCrew && appPreferences.getValue(appPreferences.detailCredits)
+                    val displayCredits = displayCastAndCrew && detailSettings.credits
                     val castAndCrewAsync =
                         async(defaultDispatcher) {
                             if (displayCastAndCrew) castAndCrew(show) else CastAndCrew()
@@ -222,7 +223,7 @@ internal constructor(
                     // Room answers long before the server does, so whether anything is
                     // downloaded is right in the first emit and the buttons don't flip later.
                     val localCounts = localCountsAsync.await()
-                    val sections = appPreferences.detailSections()
+                    val sections = detailSettings.sections
                     _state.emit(
                         _state.value.copy(
                             show = show.shownIn(sections),
@@ -285,7 +286,7 @@ internal constructor(
     /** Stored and downloaded episodes per season, from Room only, of the current server (#718). */
     private suspend fun getLocalEpisodeCounts(showId: ItemId): Map<ItemId, SeasonEpisodeCounts> =
         withContext(ioDispatcher) {
-            val serverId = appPreferences.currentServerId() ?: return@withContext emptyMap()
+            val serverId = currentServer.get() ?: return@withContext emptyMap()
             downloadList.seasonEpisodeCounts(showId, serverId).associateBy { it.seasonId }
         }
 
@@ -324,7 +325,7 @@ internal constructor(
     fun loadRelated(showId: ItemId) {
         val show = _state.value.show?.takeIf { it.id == showId } ?: return
         if (downloadsOnly) return
-        val sections = appPreferences.detailSections()
+        val sections = detailSettings.sections
         // CE (#331): the external ratings, after the first frame like the rows.
         ratingsLoader.load(
             showId,
@@ -360,7 +361,7 @@ internal constructor(
      * turned on. Separate from [loadShow] so the page never waits for it, and the phone never asks.
      */
     fun loadThemeSong(showId: ItemId) {
-        if (!appPreferences.getValue(appPreferences.tvThemeMusic)) return
+        if (!detailSettings.themeMusic) return
         // #769: a server without theme songs is not asked for one.
         if (!capabilities.get().themeSongs) return
         viewModelScope.launch {

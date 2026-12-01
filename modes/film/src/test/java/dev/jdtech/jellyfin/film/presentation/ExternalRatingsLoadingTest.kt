@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.film.presentation
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
 import dev.jdtech.jellyfin.domain.ratings.ExternalIdType
 import dev.jdtech.jellyfin.domain.ratings.ExternalRating
 import dev.jdtech.jellyfin.domain.ratings.RatedKind
@@ -113,7 +115,7 @@ class ExternalRatingsLoadingTest {
                 repository.role(),
                 repository.role(),
                 { ServerCapabilities.ALL },
-                appPreferences(),
+                AppPreferencesDetailPageSettings(appPreferences()),
                 VideoMetadataParser,
                 externalRatings = ratings,
                 defaultDispatcher = dispatcher,
@@ -394,7 +396,8 @@ class ExternalRatingsLoadingTest {
             userData = repository.role(),
             extras = repository.role(),
             capabilities = { ServerCapabilities.ALL },
-            appPreferences = preferences,
+            detailSettings = AppPreferencesDetailPageSettings(preferences),
+            currentServer = AppPreferencesCurrentServerId(preferences),
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = noDownloads(),

@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.film.presentation.library
 
 import android.content.SharedPreferences
 import androidx.paging.testing.asSnapshot
+import dev.jdtech.jellyfin.di.AppPreferencesLibrarySettings
 import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.SortBy
@@ -113,7 +114,8 @@ class LibraryLoadOnceTest {
         assertEquals(listOf<ItemId?>(movies, shows), requested)
     }
 
-    private fun viewModel() = LibraryViewModel(repository.role(), appPreferences())
+    private fun viewModel() =
+        LibraryViewModel(repository.role(), AppPreferencesLibrarySettings(appPreferences()))
 
     /** The ViewModel set up for [library]: every new pager in its state is a load of [library]. */
     private fun LibraryViewModel.setUpFor(library: ItemId, type: CollectionType) {

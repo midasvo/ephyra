@@ -2,6 +2,8 @@ package dev.jdtech.jellyfin.film.presentation.show
 
 import android.content.SharedPreferences
 import androidx.lifecycle.viewModelScope
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
 import dev.jdtech.jellyfin.models.ServerCapabilities
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
@@ -113,7 +115,8 @@ class ThemeSongPreferenceTest {
             userData = repository,
             extras = repository,
             capabilities = { server.capabilities },
-            appPreferences = preferences,
+            detailSettings = AppPreferencesDetailPageSettings(preferences),
+            currentServer = AppPreferencesCurrentServerId(preferences),
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = unused(),

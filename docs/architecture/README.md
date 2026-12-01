@@ -55,6 +55,11 @@ app/phone, app/tv   (composition root, screens)
 - `application` (pure Kotlin): the repository's roles (#967: `CurrentAccount`, `ItemCatalog`, `ItemLists`, `ItemExtras`, `UserDataUpdates`, `SeriesTrackPreferences`, `PlaybackMedia`, `PlaybackReports`) and, since #966, their implementation `MediaRepositoryImpl`, which composes the server in use with the store roles (stored fallback, local sources, write then report; Hilt binds each role to its one instance in `MediaRepositoryModule` in `core`), the event flows, and the store ports
   of the server store (`StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`, keyed by `ServerId` and `UserId`), of the download store (`DownloadList`, `DownloadedItemRows`, `DownloadSources`, `DownloadMediaStreams`, `DownloadSegmentsAndTrickplay`, `DownloadUserData`, `QueuedDownloads`, and since #966 the stored fallback's reads `StoredItems`, `StoredItemSources`, `StoredItemLists`: source rows by `ServerId`, user queries by `AccountKey(serverId, userId)`), `StoredTrackPreferences`, `DownloadedFiles` (the downloaded images and trickplay sheets) and `PendingUserDataStore` (by `AccountKey`),
   and the settings the adapters read (#918), which `core` implements over `AppPreferences`.
+  Since #969 also the settings the view models read, per area in `settings/ports/`
+  (`PlayerSettings`, `StillWatchingSettings`, `MediaSegmentSettings`, `InterfaceSettings`,
+  `DetailPageSettings`, `HomeSettings`, `LibrarySettings`, `SignedInUser`) and
+  `CurrentServerSelection` (the current server to follow or pick), implemented in the same
+  `AppPreferencesPorts.kt`. Only the view models of `settings` take `AppPreferences` (R23).
 - `data`: Room, the three `Room*Store` behind the store ports, and `DownloadedFilesOnDisk` (the
   downloaded images and trickplay sheets). The repository was here until #966 moved it to
   `application`; no adapter names a port of another adapter (R22).
@@ -72,6 +77,8 @@ app/phone, app/tv   (composition root, screens)
   player's wait for the network) and `RuntimePermissionsImpl` (behind `RuntimePermissions`: a
   permission's state and the system's name for its group, by id; for the setup's permission screen
   and `LocalNetworkAccessImpl`). Outside `device` only the apps ask Android about either (R28).
+  Since #969 also `StorageVolumesImpl` (behind `StorageVolumes`: the storage the downloads are
+  on, and its free space, for the Downloads screen).
 - `downloads`: the download engine and queue, out of `core` and only linked by `app/phone` (`core` and `modes/film` use `DownloadQueuePort`, `DownloadDeleter`, and `SmartDownloadChecker` in `application`; `app/tv` binds no-ops, #1048).
 - `player/local`: ExoPlayer and mpv behind `PlayerEngine`; playback logic in
   `player/local/.../domain/` (`PlaybackReporter`, `ResolvePlayback`, `PlaylistManager`, …).
@@ -115,6 +122,7 @@ given in the PR.
 | R20 | `data` is Room and nothing else: of Android it imports only Room, SQLite and `android.content.Context` (an allowlist, empty since #968) |
 | R21 | No port (an interface in `domain/.../ports/` or in `application`) declares more than fifteen functions and properties, inherited ones included (#967: a wide port is split into roles) |
 | R22 | No file of an adapter (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) names a port another adapter implements: what uses two adapters is in `application` (#966; no exceptions since #1012) |
+| R23 | No view model outside `settings` names `AppPreferences` or takes a `Context` (`Context`, `Application`, `@ApplicationContext`, `AndroidViewModel`): settings come through the ports of `application`, and what a `Context` was for through a port of its own (#969; no exceptions) |
 | R28 | No production file outside `device` and the apps names `ConnectivityManager` (or its `Compat`), `checkSelfPermission`, `checkCallingOrSelfPermission`, `checkPermission` or `getGroupOfPlatformPermission`: the rest takes `NetworkConnectivity`, `NetworkSignals` or `RuntimePermissions` (#998; no exceptions) |
 
 ## Not done

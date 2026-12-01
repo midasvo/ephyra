@@ -1,13 +1,11 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
-import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.MediaSourceId
@@ -24,11 +22,11 @@ import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.Track
+import dev.jdtech.jellyfin.player.local.PlayerDevice
 import dev.jdtech.jellyfin.player.local.R as PlayerLocalR
-import dev.jdtech.jellyfin.player.local.domain.DebugSegments
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -120,8 +118,8 @@ constructor(
     private val sessionManager: CastSessionManager,
     private val playerController: CastPlayerController,
     private val media: PlaybackMedia,
-    private val appPreferences: AppPreferences,
-    @param:ApplicationContext private val context: Context,
+    private val segmentSettings: MediaSegmentSettings,
+    private val device: PlayerDevice,
 ) : ViewModel() {
 
     private class PlayRequest(
@@ -289,7 +287,7 @@ constructor(
             val loaded =
                 try {
                     // Debuggable builds can fake segments for testing (#271, #681).
-                    DebugSegments.read(context) ?: media.getSegments(item.itemId)
+                    device.debugSegments() ?: media.getSegments(item.itemId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -300,7 +298,7 @@ constructor(
             if (segmentSkipper === skipper) {
                 skipper.setSegments(loaded)
                 // CE (#681): the seek bar shows them unless the setting is off.
-                if (appPreferences.getValue(appPreferences.playerMediaSegmentsOnSeekBar)) {
+                if (segmentSettings.onSeekBar) {
                     _state.update { it.copy(segments = loaded) }
                 }
             }
@@ -361,7 +359,7 @@ constructor(
     private fun newSegmentSkipper(item: PlayerItem) =
         CastSegmentSkipper(
             itemId = item.itemId,
-            tracker = segmentTrackerFrom(appPreferences),
+            tracker = segmentTrackerFrom(segmentSettings),
             now = SystemClock::elapsedRealtime,
             resumePositionMs = item.playbackPosition,
         )

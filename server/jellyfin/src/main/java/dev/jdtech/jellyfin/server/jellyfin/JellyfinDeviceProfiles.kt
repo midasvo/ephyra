@@ -368,6 +368,9 @@ class JellyfinDeviceProfiles {
          */
         private val HLS_COPY_VIDEO_CODECS = listOf("hevc")
 
+        /** The video codec the server encodes the HLS transcode to. */
+        private const val HLS_ENCODE_VIDEO_CODEC = "h264"
+
         private val TRANSCODING_PROFILES = transcodingProfiles(emptyList())
 
         /**
@@ -380,7 +383,8 @@ class JellyfinDeviceProfiles {
                 TranscodingProfile(
                     type = DlnaProfileType.VIDEO,
                     container = HLS_CONTAINER,
-                    videoCodec = (listOf("h264") + copyVideoCodecs).joinToString(","),
+                    videoCodec =
+                        (listOf(HLS_ENCODE_VIDEO_CODEC) + copyVideoCodecs).joinToString(","),
                     audioCodec = "mp1,mp2,mp3,aac,ac3,eac3,dts,mlp,truehd",
                     protocol = MediaStreamProtocol.HLS,
                     conditions = emptyList(),
@@ -456,7 +460,7 @@ class JellyfinDeviceProfiles {
                         generateCodecProfile(
                                 container,
                                 videoCodec,
-                                probed.videoCodecProfiles,
+                                probed,
                                 dolbyVision.keys.flatten(),
                             )
                             ?.let(codecProfiles::add)
@@ -490,13 +494,24 @@ class JellyfinDeviceProfiles {
                 probed.videoCodecProfiles.containsKey(it)
             }
             for (videoCodec in hlsCopyVideoCodecs) {
-                generateCodecProfile(
-                        HLS_CONTAINER,
-                        videoCodec,
-                        probed.videoCodecProfiles,
-                        emptyList(),
-                    )
+                generateCodecProfile(HLS_CONTAINER, videoCodec, probed, emptyList())
                     ?.let(codecProfiles::add)
+            }
+            // The server copies an H.264 stream into the HLS transcode too, as the codec it
+            // encodes to, so the level cap has to hold there as well: without it a stream above
+            // the decoder's level is transcoded for its level and then copied as it is (#1061).
+            // Only the level: the profile names would also pick the profile of the server's own
+            // H.264 encode.
+            probed.videoCodecLevels[HLS_ENCODE_VIDEO_CODEC]?.let { level ->
+                codecProfiles.add(
+                    CodecProfile(
+                        type = CodecType.VIDEO,
+                        container = HLS_CONTAINER,
+                        codec = HLS_ENCODE_VIDEO_CODEC,
+                        applyConditions = emptyList(),
+                        conditions = listOf(videoLevelCondition(level)),
+                    )
+                )
             }
 
             return DeviceProfile(
@@ -529,17 +544,19 @@ class JellyfinDeviceProfiles {
         /**
          * Builds the codec profile for one (container, videoCodec) pair. The `VIDEO_PROFILE`
          * condition restricts direct play to decoder-supported profiles (for AV1 with a
-         * `VIDEO_BIT_DEPTH` cap, see [AV1_PROFILE_BIT_DEPTHS]); for codecs that can carry Dolby
-         * Vision an extra `VIDEO_RANGE_TYPE` condition leaves out every DV range except
+         * `VIDEO_BIT_DEPTH` cap, see [AV1_PROFILE_BIT_DEPTHS]); a `VIDEO_LEVEL` cap holds it to the
+         * highest level a decoder advertises, when the probe knows one (#1061); for codecs that can
+         * carry Dolby Vision an extra `VIDEO_RANGE_TYPE` condition leaves out every DV range except
          * [dolbyVisionRangeTypes], so the server transcodes those.
          */
         private fun generateCodecProfile(
             container: String,
             videoCodec: String,
-            videoCodecProfiles: Map<String, Set<String>>,
+            probed: ProbedCodecs,
             dolbyVisionRangeTypes: List<String>,
         ): CodecProfile? {
-            val decoderProfiles = videoCodecProfiles[videoCodec].orEmpty()
+            val decoderProfiles = probed.videoCodecProfiles[videoCodec].orEmpty()
+            val maxLevel = probed.videoCodecLevels[videoCodec]
             val maxBitDepth =
                 if (videoCodec == "av1") {
                     decoderProfiles.mapNotNull(AV1_PROFILE_BIT_DEPTHS::get).maxOrNull()
@@ -553,7 +570,7 @@ class JellyfinDeviceProfiles {
                     else -> emptySet()
                 }
             val isRangeRestricted = videoCodec in DOLBY_VISION_RANGE_TYPES
-            if (profilesSet.isEmpty() && !isRangeRestricted) {
+            if (profilesSet.isEmpty() && maxLevel == null && !isRangeRestricted) {
                 return null
             }
 
@@ -578,6 +595,9 @@ class JellyfinDeviceProfiles {
                         )
                     )
                 }
+                if (maxLevel != null) {
+                    add(videoLevelCondition(maxLevel))
+                }
                 if (isRangeRestricted) {
                     add(
                         ProfileCondition(
@@ -600,6 +620,19 @@ class JellyfinDeviceProfiles {
                 conditions = conditions,
             )
         }
+
+        /**
+         * Holds a video stream to [level] or lower, in the server's numbering (see
+         * [ProbedCodecs.videoCodecLevels]). Not required: a stream whose level the server does not
+         * know still plays.
+         */
+        private fun videoLevelCondition(level: Int) =
+            ProfileCondition(
+                condition = ProfileConditionType.LESS_THAN_EQUAL,
+                property = ProfileConditionValue.VIDEO_LEVEL,
+                value = level.toString(),
+                isRequired = false,
+            )
 
         /**
          * Holds [rangeTypes] to the [limit] of the decoder's Dolby Vision level; the server has no

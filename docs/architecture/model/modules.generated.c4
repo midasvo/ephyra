@@ -76,7 +76,7 @@ model {
       link https://github.com/midasvo/ephyra/tree/main/server/jellyfin 'Source'
     }
     settings = feature 'settings' {
-      description 'AppPreferences (over SharedPreferences), SettingsViewModel and the preference models; the screens are in the apps.'
+      description 'AppPreferences (over SharedPreferences), a view model per settings page over one SettingsTree, and the preference models; the screens are in the apps.'
       link https://github.com/midasvo/ephyra/tree/main/settings 'Source'
     }
     setup = feature 'setup' {

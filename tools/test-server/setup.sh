@@ -300,6 +300,28 @@ if [ ! -f "$ROOT/media/.generated-av1" ]; then
   touch "$ROOT/media/.generated-av1"
 fi
 
+# --- H.264 and HEVC at level 6.0 (above the 5.2 that most decoders advertise, #1061) -----------
+# A small picture with a high level in the header: every decoder can play it, but a device profile
+# with a VideoLevel limit sends it to a transcode.
+if [ ! -f "$ROOT/media/.generated-levels" ]; then
+  docker run --rm --entrypoint bash -v "$ROOT/media:/media" "$IMAGE" -c '
+    set -e
+    FF=/usr/lib/jellyfin-ffmpeg/ffmpeg
+    src() { # src <seconds> <freq>: the two test inputs
+      echo "-f lavfi -i testsrc2=size=640x360:rate=24:duration=$1 -f lavfi -i sine=frequency=$2:duration=$1"
+    }
+    d="/media/movies/Level Six Movie (2025)"; mkdir -p "$d"                    # H.264 level 6.0
+    $FF -v error -y $(src 60 530) -c:v libx264 -preset ultrafast -level:v 6.0 \
+        -pix_fmt yuv420p -g 48 -c:a aac -b:a 96k -shortest "$d/Level Six Movie (2025).mkv"
+    d="/media/movies/Hevc Level Six Movie (2025)"; mkdir -p "$d"               # HEVC Main, level 6.0
+    $FF -v error -y $(src 60 550) -c:v libx265 -pix_fmt yuv420p -g 48 \
+        -x265-params "log-level=error:level-idc=60" \
+        -c:a aac -b:a 96k -shortest "$d/Hevc Level Six Movie (2025).mkv"
+    chmod -R a+rX /media
+  '
+  touch "$ROOT/media/.generated-levels"
+fi
+
 # --- a series with two audio tracks (the per-series track choice on a transcode, #580) -------
 if [ ! -f "$ROOT/media/.generated-tracks-show" ]; then
   docker run --rm --entrypoint bash -v "$ROOT/media:/media" "$IMAGE" -c '

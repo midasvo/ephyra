@@ -95,6 +95,8 @@ data class ProbedCodecsReport(
     val audioCodecs: List<String>,
     /** Dolby Vision profile number -> the highest resolution and frame rate advertised for it. */
     val dolbyVisionProfiles: Map<Int, String>,
+    /** Video codec -> the highest level a decoder advertises, as the server numbers it (#1061). */
+    val videoCodecLevels: Map<String, Int> = emptyMap(),
 )
 
 /**
@@ -185,6 +187,7 @@ object DeviceCapabilityReportBuilder {
                                 "${limit.maxWidth}x${limit.maxHeight}@${limit.maxFramerate}"
                             }
                             .toSortedMap(),
+                    videoCodecLevels = probed.videoCodecLevels.toSortedMap(),
                 ),
             deviceProfile =
                 profiles.profileFor(

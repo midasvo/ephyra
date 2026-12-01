@@ -25,13 +25,14 @@ import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.isUnanswered
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerSelection
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemLists
 import dev.jdtech.jellyfin.repository.ReloadPolicy
 import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.repository.StoredUsers
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.HomeSettings
 import dev.jdtech.jellyfin.utils.toView
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -65,7 +66,9 @@ internal constructor(
     private val lists: ItemLists,
     private val catalog: ItemCatalog,
     private val account: CurrentAccount,
-    private val appPreferences: AppPreferences,
+    private val homeSettings: HomeSettings,
+    private val currentServer: CurrentServerSelection,
+    private val homeRowsStore: HomeRowsStore,
     private val storedServers: StoredServers,
     private val storedUsers: StoredUsers,
     private val dataChanges: DataChangeEvents = DataChangeEvents(),
@@ -81,7 +84,9 @@ internal constructor(
         lists: ItemLists,
         catalog: ItemCatalog,
         account: CurrentAccount,
-        appPreferences: AppPreferences,
+        homeSettings: HomeSettings,
+        currentServer: CurrentServerSelection,
+        homeRowsStore: HomeRowsStore,
         storedServers: StoredServers,
         storedUsers: StoredUsers,
         dataChanges: DataChangeEvents = DataChangeEvents(),
@@ -90,7 +95,9 @@ internal constructor(
         lists,
         catalog,
         account,
-        appPreferences,
+        homeSettings,
+        currentServer,
+        homeRowsStore,
         storedServers,
         storedUsers,
         dataChanges,
@@ -113,8 +120,6 @@ internal constructor(
         private const val CLIENT_SWITCH_WAIT_MS = 3_000L
         private const val CLIENT_SWITCH_POLL_MS = 20L
     }
-
-    private val homeRowsStore = HomeRowsStore(appPreferences, storedServers)
 
     private val reloadPolicy = ReloadPolicy(dataChanges)
     private val serverAwayReload = ServerAwayReload()
@@ -162,7 +167,7 @@ internal constructor(
      * view, so a change in Settings shows without a reload.
      */
     private fun syncPreferences() {
-        val useEpisodeImages = appPreferences.getValue(appPreferences.homeEpisodeImages)
+        val useEpisodeImages = homeSettings.episodeImages
         _state.update { it.copy(useEpisodeImages = useEpisodeImages) }
     }
 
@@ -176,8 +181,8 @@ internal constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun followCurrentUser() {
         viewModelScope.launch {
-            appPreferences
-                .observeCurrentServerId()
+            currentServer
+                .observe()
                 .flatMapLatest { serverId ->
                     if (serverId == null) {
                         flowOf(null to null)
@@ -343,7 +348,7 @@ internal constructor(
         var fromStore = false
         var storeAnswered = false
         try {
-            server = appPreferences.currentServerId()?.let { serverId -> loadServerName(serverId) }
+            server = currentServer.get()?.let { serverId -> loadServerName(serverId) }
             if (server != null) {
                 val user = logFailure("user") { storedUsers.currentUser(server.id) }
                 updateState { it.copy(user = user.getOrNull()) }
@@ -501,7 +506,7 @@ internal constructor(
         val cache = homeCache ?: return
         if (userId == null || cacheChecked || serverAway == true || !_state.value.isEmpty) return
         cacheChecked = true
-        if (!appPreferences.getValue(appPreferences.homeCache)) {
+        if (!homeSettings.cacheRows) {
             // Turned off: whatever an earlier start wrote goes, so nothing stale is kept around.
             cache.clear()
             return
@@ -528,7 +533,7 @@ internal constructor(
         val cache = homeCache ?: return
         val user = _state.value.user ?: return
         if (server == null || _state.value.downloadsOnly) return
-        if (!appPreferences.getValue(appPreferences.homeCache)) return
+        if (!homeSettings.cacheRows) return
         cache.write(server.id, user.id, _state.value)
     }
 

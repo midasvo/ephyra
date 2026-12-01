@@ -86,6 +86,10 @@ class DeviceCodecProbe(context: Context) : DeviceCodecs {
         }
         return ProbedCodecs(
             videoCodecProfiles = videoCodecs.mapValues { (_, codec) -> codec.profiles },
+            videoCodecLevels =
+                videoCodecs
+                    .mapNotNull { (name, codec) -> codec.maxLevel?.let { name to it } }
+                    .toMap(),
             audioCodecs = audioCodecs.keys.toSet(),
             dolbyVisionProfiles =
                 dolbyVisionLevels

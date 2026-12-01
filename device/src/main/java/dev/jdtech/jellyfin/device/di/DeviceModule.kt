@@ -9,6 +9,8 @@ import dev.jdtech.jellyfin.device.NetworkSignals
 import dev.jdtech.jellyfin.device.NetworkSignalsImpl
 import dev.jdtech.jellyfin.device.RuntimePermissions
 import dev.jdtech.jellyfin.device.RuntimePermissionsImpl
+import dev.jdtech.jellyfin.device.StorageVolumes
+import dev.jdtech.jellyfin.device.StorageVolumesImpl
 import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
 import dev.jdtech.jellyfin.player.DeviceCodecProbe
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
@@ -18,7 +20,8 @@ import javax.inject.Singleton
 /**
  * The adapters over the device (#965): the codec probe, moved from `data`'s
  * `MediaRepositoryModule`, and the connectivity check, moved from `core`'s `NetworkModule`.
- * Since #998 also the network callbacks and the permission states.
+ * Since #998 also the network callbacks and the permission states; since #969 the storage of the
+ * downloads.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -37,4 +40,6 @@ object DeviceModule {
     @Singleton
     @Provides
     fun provideRuntimePermissions(impl: RuntimePermissionsImpl): RuntimePermissions = impl
+
+    @Singleton @Provides fun provideStorageVolumes(impl: StorageVolumesImpl): StorageVolumes = impl
 }

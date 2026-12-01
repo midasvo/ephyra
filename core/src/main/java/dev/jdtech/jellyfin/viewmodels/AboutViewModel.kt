@@ -1,12 +1,10 @@
 package dev.jdtech.jellyfin.viewmodels
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.about.AboutInfo
-import dev.jdtech.jellyfin.about.AboutInfoReader
+import dev.jdtech.jellyfin.about.AboutInfoSource
 import dev.jdtech.jellyfin.about.AboutServer
 import dev.jdtech.jellyfin.core.AppVariant
 import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
@@ -14,8 +12,10 @@ import dev.jdtech.jellyfin.domain.ports.DeviceReportSource
 import dev.jdtech.jellyfin.domain.ports.snapshot
 import dev.jdtech.jellyfin.player.ProbedCodecs
 import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerId
+import dev.jdtech.jellyfin.repository.DownloadSettings
 import dev.jdtech.jellyfin.repository.StoredServers
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
@@ -33,10 +33,9 @@ import timber.log.Timber
  * Backs the About screen's "Export device profile" action, and (CE #211) the install, server and
  * device info the TV About screen shows.
  *
- * Lives in `core` because both the device report (the [DeviceReportSource] of the server adapter in
- * `data`) and `AppPreferences` (in `settings`) need to be assembled, and `core` is the lowest
- * module that depends on both. The AboutScreen itself stays in `app/phone` and consumes this VM via
- * `hiltViewModel()`.
+ * Lives in `core`, where the About information is read ([AboutInfoSource]) next to the device
+ * report (the [DeviceReportSource] of the server adapter) and the settings ports (#969). The
+ * AboutScreen itself stays in `app/phone` and consumes this VM via `hiltViewModel()`.
  *
  * Report assembly + JSON encoding runs on [kotlinx.coroutines.Dispatchers.Default] (see
  * [DeviceReportSource.buildJson]) so the UI thread is never blocked while a few KB of
@@ -47,10 +46,12 @@ import timber.log.Timber
 class AboutViewModel
 @Inject
 constructor(
-    @ApplicationContext private val context: Context,
+    private val aboutInfo: AboutInfoSource,
     private val codecs: DeviceCodecs,
     private val deviceReport: DeviceReportSource,
-    private val appPreferences: AppPreferences,
+    private val currentServer: CurrentServerId,
+    private val playerSettings: PlayerSettings,
+    private val downloadSettings: DownloadSettings,
     private val storedServers: StoredServers,
     // A Provider, so the repository is only made when the info loads.
     private val account: Provider<CurrentAccount>,
@@ -79,10 +80,10 @@ constructor(
     private fun loadInfo() {
         if (_state.value.info != null) return
         viewModelScope.launch {
-            val info = withContext(Dispatchers.Default) { AboutInfoReader.read(context, codecs) }
+            val info = withContext(Dispatchers.Default) { aboutInfo.read() }
             _state.update { it.copy(info = info, codecs = codecs.probedCodecsSnapshot()) }
 
-            val serverId = appPreferences.currentServerId() ?: return@launch
+            val serverId = currentServer.get() ?: return@launch
             val data = storedServers.serverWithAddressAndUser(serverId) ?: return@launch
             _state.update {
                 it.copy(
@@ -120,8 +121,7 @@ constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isExporting = true)
             try {
-                val directPlayDolbyVision =
-                    appPreferences.getValue(appPreferences.playerDirectPlayDolbyVision)
+                val directPlayDolbyVision = playerSettings.directPlayDolbyVision
                 val decoders =
                     withContext(Dispatchers.Default) {
                         codecs.snapshot(checkDisplayDolbyVision = directPlayDolbyVision)
@@ -130,8 +130,7 @@ constructor(
                     deviceReport.buildJson(
                         appVersion = findroidVersion,
                         buildType = findroidBuildType,
-                        transcodeDolbyVision =
-                            appPreferences.getValue(appPreferences.downloadTranscodeDolbyVision),
+                        transcodeDolbyVision = downloadSettings.downloadTranscodeDolbyVision,
                         directPlayDolbyVision = directPlayDolbyVision,
                         decoders = decoders,
                     )

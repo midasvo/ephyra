@@ -43,9 +43,7 @@ class SubtitleSyncDialogFragment : DialogFragment() {
                         // its id, and a pick here is only playing once the tracks change.
                         val tracksVersion by viewModel.tracksVersion.collectAsStateWithLifecycle()
                         val choices =
-                            remember(tracksVersion) {
-                                viewModel.trackChoices(C.TRACK_TYPE_TEXT, context)
-                            }
+                            remember(tracksVersion) { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
                         var selectedTrackIndex by
                             remember(choices) { mutableIntStateOf(choices.selected) }
                         val delayMs by viewModel.subtitleDelay.collectAsStateWithLifecycle()

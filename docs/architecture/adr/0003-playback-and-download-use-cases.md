@@ -1,9 +1,12 @@
 # ADR 0003: Use cases for playback and downloads
 
 **Status:** Proposed (2026-11-25, in #970). Refines ADR 0001, decision 1, and ADR 0002, decision 3.
-Nothing is built yet; the PRs are in "The order of the PRs" below. Corrected the same day after a
-second-opinion review on PR #1000, with the overseer's decisions on the order, the rule numbers
-and Q4.
+The PRs are in "The order of the PRs" below. Corrected the same day after a second-opinion review
+on PR #1000, with the overseer's decisions on the order, the rule numbers and Q4.
+
+Progress: PR 1 is done (2026-12-01): every row of the download table has a test against today's
+queue. The table below was brought up to date with the code at the same time: #1002 and #1003 were
+fixed after it was written (rows 5 to 10), and row 29's order was wrong.
 
 ## Context
 
@@ -343,39 +346,39 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 
 | # | From | Event | To | Effects | Pinned by |
 |---|---|---|---|---|---|
-| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row; start the pump | partly: every queue test enqueues; the saved row: none |
-| 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row | none |
-| 3 | Queued, Running or Paused, queued by Smart Downloads | Enqueue by the user | same stage, no longer Smart Downloads' | `clearSmartQueued` on the rows | none |
-| 4 | Queued, Running or Paused | any other Enqueue | unchanged | none | none |
-| 5 | Queued, not starting, `retryAt` passed, online, a slot free (Running and Paused count) | Start | Queued (`starting`) | delete the pending row, then call the downloader (today's order, #1002) | partly: `DownloadQueueNetworkTest` |
-| 6 | Queued (`starting`) | Started (a download id) | Running (`startedAt` now) | none | `DownloadQueueFinalizeTest`, `DownloadQueueHttpErrorTest` (as setup) |
-| 7 | (none: removed while starting) | Started (a download id) | (none) | cancel that download: the engine task, and the source of that id | none |
-| 8 | Queued, not starting (removed and queued again while the old start ran) | Started of the old start | Running with the old start's id (today's behaviour, #1003) | none | none |
+| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row; start the pump | `DownloadQueueCharacterisationTest` |
+| 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row | `DownloadQueueCharacterisationTest` |
+| 3 | Queued, Running or Paused, queued by Smart Downloads | Enqueue by the user | same stage, no longer Smart Downloads' | `clearSmartQueued` on the rows | `DownloadQueueCharacterisationTest` |
+| 4 | Queued, Running or Paused | any other Enqueue | unchanged | none | `DownloadQueueCharacterisationTest` |
+| 5 | Queued, not starting, `retryAt` passed, online, a slot free (Running and Paused count) | Start | Queued (`starting`, with an attempt id of its own, #1003) | call the downloader; the pending row stays until the start succeeds (#1002) | partly: `DownloadQueueNetworkTest`, `DownloadQueuePendingPersistenceTest` |
+| 6 | Queued (`starting`) | Started (a download id) | Running (`startedAt` now) | delete the pending row (#1002) | `DownloadQueueFinalizeTest`, `DownloadQueueHttpErrorTest` (as setup), `DownloadQueuePendingPersistenceTest` |
+| 7 | (none: removed while starting) | Started (a download id) | (none) | cancel that download: the engine task, and the source of that id | `DownloadQueueCharacterisationTest`, `DownloadQueueCancelTest` |
+| 8 | Queued, not starting (removed and queued again while the old start ran) | Started of the old start | unchanged: the start belongs to an attempt that is gone, and the new entry starts on its own (#1003, fixed in #1040) | cancel the old start's download, as row 7 | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest` |
 | 9 | Queued (`starting`) | StartFailed, offline now | Queued (`waitingForNetwork`), retries not counted | save the pending row again | `DownloadQueueNetworkTest` |
-| 10 | Queued (`starting`) | StartFailed, online | Failed (the downloader's reason, or the downloading error when it threw), `resumesWhenServerReturns` set whatever the reason | none from the queue. What the downloader left: the fresh branch deleted what it wrote (`DownloaderImpl` 413 to 436); a failed resume keeps its partial row and file (272 to 277); the early returns wrote nothing. The pending row is gone (#1002) | `DownloadQueueNetworkTest`, `DownloadQueueServerReturnTest` |
+| 10 | Queued (`starting`) | StartFailed, online | Failed (the downloader's reason, or the downloading error when it threw), `resumesWhenServerReturns` set whatever the reason | none from the queue. What the downloader left: the fresh branch deleted what it wrote (`DownloaderImpl` 413 to 436); a failed resume keeps its partial row and file (272 to 277); the early returns wrote nothing. The pending row stays (#1002, fixed in #1044), so a restart queues it again | `DownloadQueueNetworkTest`, `DownloadQueueServerReturnTest`, `DownloadQueuePendingPersistenceTest` |
 | 11 | Queued | NetworkChanged | Queued (`waitingForNetwork` follows) | none | `DownloadQueueNetworkTest` |
-| 12 | Running | EnginePaused | Paused | none | none |
-| 13 | Paused | EngineRunning (or the engine's pending) | Running | none | none |
-| 14 | Running or Paused | EngineProgress | same | publish progress, bytes, speed (an estimated size for a transcode) | partly: `DownloadSpeedTest` |
-| 15 | Running or Paused | the engine has no task for the id | as row 19 to 21, with no status | as there | none |
+| 12 | Running | EnginePaused | Paused | none | `DownloadQueueCharacterisationTest` |
+| 13 | Paused | EngineRunning (or the engine's pending) | Running | none | `DownloadQueueCharacterisationTest` |
+| 14 | Running or Paused | EngineProgress | same | publish progress, bytes, speed (an estimated size for a transcode) | `DownloadSpeedTest`, `DownloadQueueCharacterisationTest` |
+| 15 | Running or Paused | the engine has no task for the id | as row 19 to 21, with no status | as there | `DownloadQueueCharacterisationTest` |
 | 16 | Running or Paused | EngineSucceeded | Finalizing | finalize | `DownloadQueueFinalizeTest` |
 | 17 | Finalizing | Finalized | Finished, progress 100 | publish a data change (#251) | `DownloadQueueFinalizeTest` |
-| 18 | Finalizing | FinalizeFailed (false, or it threw) | Failed (the downloading error), no auto-retry, not resumed when the server returns | the failure notice; the partial file and row stay (#848) | `DownloadQueueFinalizeTest`; the notice: none |
+| 18 | Finalizing | FinalizeFailed (false, or it threw) | Failed (the downloading error), no auto-retry, not resumed when the server returns | the failure notice; the partial file and row stay (#848) | `DownloadQueueFinalizeTest`, `DownloadQueueCharacterisationTest` |
 | 19 | Running or Paused | EngineFailed, not permanent, fewer than 3 retries | Queued (`retryCount` + 1, `retryAt` now + 30 s, 2 min, 10 min), never published as Failed (#560) | save the pending row; the partial file and row stay | `DownloadQueueRetryTransitionTest`, `DownloadQueueHttpErrorTest` |
 | 20 | Running or Paused | EngineFailed, permanent (a 4xx but 408 and 429, #383) | Failed (server refused, with the status), not flagged | the failure notice | `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
-| 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice | `DownloadQueueRetryTransitionTest`; the flag: none |
-| 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | none |
+| 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice; no pending row is saved | `DownloadQueueRetryTransitionTest`, `DownloadQueueCharacterisationTest` |
+| 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | `DownloadQueueCharacterisationTest` |
 | 23 | Failed | Retry | Queued (counters at 0, `addedAt` now) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
 | 24 | Failed, flagged | ServerConfirmed | Queued, as row 23 | save the pending row | `DownloadQueueServerReturnTest` |
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
-| 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | none |
-| 28 | Finished | Remove, or `clearCompleted` | (none) | none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | none |
-| 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued (`addedAt` now − 1, ahead of the pending ones) | none; its pending row, if any, is skipped | `DownloadQueueCancelTest` |
-| 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | none |
-| 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays; dropped after 30 days; a kind other than movie or episode is dropped at once | none |
+| 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | `DownloadQueueCharacterisationTest` |
+| 28 | Finished | Remove, or `clearCompleted` | (none) | none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | `DownloadQueueCharacterisationTest` |
+| 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued (`addedAt` now − 1; the pending rows restored with it are older, so they sort ahead of it, whatever the KDoc of `restoreAll` says) | none; its pending row, if any, is skipped | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
+| 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
+| 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays; dropped after 30 days; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
 | 32 | (process start) | a partial row whose file was renamed before the stop (#848) | not in the queue | the downloader finishes the finalize inside the restore; when that fails the row stays for the next start and is never resumed (the partial file is gone) | `DownloadFinalizeFailureTest` |
-| 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task; the next poll goes on by row 15 | none | none |
+| 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task; the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
 
 Every other pair is not legal: the state stays as it is, there are no effects, and the queue logs
 it. Row 22 is not such a case: today it re-applies a confirmation that arrived while the poll was
@@ -392,8 +395,8 @@ orphan sweep.
 **Room.** No schema change in this series: what Room stores carries every stage that survives a
 restart today, and Failed, Paused and the retry counters are lost at process death today as well.
 Keeping Failed across a restart would change what the user sees after one, so it is its own
-decision (Q3), with a schema version 22. The lost pending row of a start that failed (#1002) needs
-no schema change and is a fix of its own.
+decision (Q3), with a schema version 22. The lost pending row of a start that failed (#1002) needed
+no schema change and was fixed on its own, in #1044.
 
 ## How a use case is shaped
 
@@ -516,7 +519,7 @@ One flow per PR, smallest and best tested first. The marks:
 
 | # | PR | What it does | Must not change | Tests it adds | Marks |
 |---|---|---|---|---|---|
-| 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None |
+| 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None. Done: `DownloadQueueCharacterisationTest`, `PendingDownloadRestoreTest` |
 | 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None |
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade |
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads |
@@ -615,11 +618,11 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
   move; no use case per repository call; no new domain events; no schema change; no change to
   Cast's behaviour, in PR 14 either.
 
-Found while reading, filed to reproduce first rather than fixed in a move:
+Found while reading, filed to reproduce first rather than fixed in a move (both fixed since):
 - #1002: a download whose start fails while online, with the server away, loses its pending row
-  and is gone after a process death.
+  and is gone after a process death. Fixed in #1044.
 - #1003: a cancel and a new enqueue of the same item while a start runs attach the old engine task
-  to the new entry (table row 8).
+  to the new entry (table row 8). Fixed in #1040.
 
 Not filed:
 - Cast asks the server for every item twice, and once more for the chosen audio, and drops the

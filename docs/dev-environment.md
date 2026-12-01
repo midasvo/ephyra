@@ -147,6 +147,7 @@ All of it is a test pattern with a tone, so it is small and free to share.
 | Image Subs Movie | Two image subtitle tracks, a white bar 4 of every 5 seconds: PGS (English) and VobSub (Dutch). At about 1.9 Mbps, so a quality cap of 1.5 Mbps transcodes it: which image subtitles the server delivers as a file during a transcode |
 | Hevc Movie, Hdr Ten Movie | HEVC 10-bit; HEVC 10-bit with PQ and BT.2020 (HDR10 signalling) |
 | Av1 Movie, Av1 Ten Movie | AV1 Main 8-bit; AV1 Main 10-bit (SDR). Both report profile `Main`: only the bit depth tells them apart |
+| Level Six Movie, Hevc Level Six Movie | H.264 at level 6.0 (`60`) and HEVC Main at level 6.0 (`180`), at 640x360: above the 5.2 most decoders advertise, so ExoPlayer's device profile sends them to a transcode (#1061). Any decoder can play the picture itself |
 | Versions Movie | Two versions of one movie (360p, 720p) |
 | Broken Movie | A file that is not a video: playback has to fail cleanly |
 | Test Show | Season 1 (5 episodes), Season 2 (2), an empty Season 3, Specials |

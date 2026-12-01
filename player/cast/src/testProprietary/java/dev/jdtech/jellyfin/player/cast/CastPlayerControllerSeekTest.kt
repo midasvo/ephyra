@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.player.cast
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesMediaSegmentSettings
 import dev.jdtech.jellyfin.models.Segment
 import dev.jdtech.jellyfin.models.SegmentType.INTRO
 import dev.jdtech.jellyfin.models.toItemId
@@ -14,6 +15,7 @@ import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.cast.presentation.CastSegmentSkipper
 import dev.jdtech.jellyfin.player.cast.presentation.CastViewModel
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import dev.jdtech.jellyfin.player.local.AndroidPlayerDevice
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
@@ -83,8 +85,8 @@ class CastPlayerControllerSeekTest {
                     fakeRole<PlaybackMedia> { _, method, _ ->
                         if (method.name.startsWith("getSegments")) listOf(intro) else null
                     },
-                appPreferences = appPreferences,
-                context = RuntimeEnvironment.getApplication(),
+                segmentSettings = AppPreferencesMediaSegmentSettings(appPreferences),
+                device = AndroidPlayerDevice(RuntimeEnvironment.getApplication()),
             )
     }
 
