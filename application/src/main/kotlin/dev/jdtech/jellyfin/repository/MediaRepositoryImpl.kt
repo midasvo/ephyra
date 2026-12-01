@@ -138,7 +138,28 @@ class MediaRepositoryImpl(
     private suspend fun <T> StoredRows<T>.forCurrentUser(): List<T> =
         if (size == 0) emptyList() else load(currentUserId)
 
+    /**
+     * CE (#1054): as [forCurrentUser], for rows that were read for [userId] (picked by that user's
+     * play states): the caller reads the user once and passes the same one here.
+     */
+    private suspend fun <T> StoredRows<T>.forUser(userId: UserId): List<T> =
+        if (size == 0) emptyList() else load(userId)
+
     private fun currentServerId(): ServerId? = currentServer.get()
+
+    /**
+     * CE (#1054): a row of Home from the downloads of the current server, for
+     * [serverOrStoredItems]. Null when nothing of it is downloaded (TV, a phone without downloads):
+     * then the server's error comes through and Home shows its error page, as before. With
+     * downloads an empty row is an answer too (nothing to continue, say): Home is then the rows
+     * that do hold something.
+     */
+    private suspend fun <T> storedHomeRow(
+        read: suspend (ServerId) -> List<T>
+    ): (suspend () -> List<T>)? {
+        val serverId = currentServerId()?.takeIf { storedLists.hasDownloads(it) } ?: return null
+        return suspend { read(serverId) }
+    }
 
     /**
      * CE (#637): reads the server's resume settings once per app run, so stops here and offline
@@ -169,6 +190,16 @@ class MediaRepositoryImpl(
 
     override suspend fun getUserViews(): List<Library> = server.itemLists.userViews()
 
+    override suspend fun getHomeLibraries(): ItemsResult<Library> =
+        withContext(Dispatchers.IO) {
+            // CE (#1054): without the server, the stored libraries, as the Media tab has them
+            // (getLibraries). Without their artwork: a Latest row shows the items, not the card.
+            val stored = storedHomeRow { id ->
+                storedLists.libraries(id, storedLibraryNames) { _, _ -> false }
+            }
+            serverOrStoredItems(stored) { server.itemLists.userViews() }
+        }
+
     // CE (#281): the item getters fall back to the copy in Room (a download, or the show and season
     // of a downloaded episode) when the server fails or is slow, see serverOrStored. CE (#718):
     // only
@@ -186,12 +217,26 @@ class MediaRepositoryImpl(
 
     override suspend fun getMovie(itemId: ItemId): Movie =
         withContext(Dispatchers.IO) {
-            val stored = currentServerId()?.let { storedItems.movieOfServer(itemId, it) }
+            val serverId = currentServerId()
+            val stored = serverId?.let { storedItems.movieOfServer(itemId, it) }
             serverOrStored(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
                 log = fallbackLog,
             ) {
-                server.items.movie(itemId).withLocalSources(localSourcesFor(listOf(itemId)))
+                server.items.movie(itemId).withLocalSources(localSourcesFor(listOf(itemId))).also {
+                    // CE (#1076): a download from before kinds were stored learns its kind here,
+                    // only while the server it was checked for still holds it.
+                    if (stored != null && serverId != null && it.kind != ItemKind.MOVIE) {
+                        // A failed write keeps the server's answer, not the stored copy.
+                        try {
+                            storedItems.correctMovieKind(itemId, serverId, it.kind)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            log.warn(e, "Could not store the kind of ${itemId.asString()}")
+                        }
+                    }
+                }
             }
         }
 
@@ -428,17 +473,59 @@ class MediaRepositoryImpl(
             }
         }
 
-    override suspend fun getSuggestions(): List<Item> =
-        withContext(Dispatchers.IO) { server.itemLists.suggestions().withLocalSources() }
+    // CE (#1054): the rows of Home fall back to the downloads as the favourites do (#775), see
+    // serverOrStoredItems: at once while the server is known to be away, else only when the
+    // request gets no answer. A slow server is waited for.
+    override suspend fun getSuggestions(): ItemsResult<Item> =
+        withContext(Dispatchers.IO) {
+            val stored = storedHomeRow { id ->
+                storedLists.homeSuggestions(id, STORED_SUGGESTIONS_LIMIT).forCurrentUser()
+            }
+            serverOrStoredItems(stored) { server.itemLists.suggestions().withLocalSources() }
+        }
 
-    override suspend fun getResumeItems(): List<Item> =
-        withContext(Dispatchers.IO) { server.itemLists.resumeItems().withLocalSources() }
+    override suspend fun getResumeItems(): ItemsResult<Item> =
+        withContext(Dispatchers.IO) {
+            val stored = storedHomeRow { id ->
+                // The user read once: the rows are picked by this user's play states and must be
+                // mapped with the same user's data, also when the client switches user in between.
+                val userId = currentUserId
+                storedLists.resumeItems(id, userId).forUser(userId)
+            }
+            serverOrStoredItems(stored) { server.itemLists.resumeItems().withLocalSources() }
+        }
+
+    override suspend fun getNextUpItems(): ItemsResult<Episode> =
+        withContext(Dispatchers.IO) {
+            val stored = storedHomeRow { id ->
+                // The user read once, as for getResumeItems.
+                val userId = currentUserId
+                storedLists.nextUp(id, userId).forUser(userId)
+            }
+            serverOrStoredItems(stored) { getNextUp(seriesId = null) }
+        }
 
     override suspend fun getLatestMedia(
         parentId: ItemId,
         includeItemTypes: List<ItemKind>?,
     ): List<Item> =
         withContext(Dispatchers.IO) {
+            // CE (#1054): the server does not know a stored library, so Room answers, as for its
+            // grid (getItemsPage). All of it: the row is what is on the device.
+            if (StoredLibraries.isStored(parentId)) {
+                val serverId = currentServerId() ?: return@withContext emptyList()
+                val userId = currentUserId
+                return@withContext storedLists
+                    .libraryContents(
+                        serverId,
+                        userId,
+                        parentId,
+                        SortBy.DATE_ADDED,
+                        SortOrder.DESCENDING,
+                        emptySet(),
+                    )
+                    .load(userId)
+            }
             server.itemLists.latest(parentId, includeItemTypes).withLocalSources()
         }
 
@@ -905,6 +992,9 @@ private fun Movie.withLocalSources(local: Map<ItemId, List<ItemSource>>): Movie 
 /** CE (#756): as for a movie, the server's sources first, then the downloads of [local]. */
 private fun Episode.withLocalSources(local: Map<ItemId, List<ItemSource>>): Episode =
     local[id]?.let { copy(sources = sources + it) } ?: this
+
+/** CE (#1054): how many downloads Home's suggestions pick while the server is away. */
+private const val STORED_SUGGESTIONS_LIMIT = 10
 
 /**
  * The Home row only shows series watched in the last [maxDays] days, as the web client's "Max days

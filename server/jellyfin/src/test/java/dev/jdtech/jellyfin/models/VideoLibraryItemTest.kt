@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.models
 import android.app.Application
 import dev.jdtech.jellyfin.server.jellyfin.mappers.MapperContext
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toItem
+import dev.jdtech.jellyfin.server.jellyfin.mappers.toMovie
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,6 +54,18 @@ class VideoLibraryItemTest {
     }
 
     @Test
+    fun `a home video and a music video keep their kind, a movie and a trailer are movies`() {
+        assertEquals(ItemKind.VIDEO, (map(BaseItemKind.VIDEO) as Movie).kind)
+        assertEquals(ItemKind.MUSIC_VIDEO, (map(BaseItemKind.MUSIC_VIDEO) as Movie).kind)
+        assertEquals(ItemKind.MOVIE, (map(BaseItemKind.MOVIE) as Movie).kind)
+        val trailer = runBlocking {
+            BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.TRAILER, name = "Trailer")
+                .toMovie(context, emptyMap())
+        }
+        assertEquals(ItemKind.MOVIE, trailer.kind)
+    }
+
+    @Test
     fun `a folder with a photo in it maps to a folder`() {
         assertTrue(map(BaseItemKind.PHOTO_ALBUM) is Folder)
     }
@@ -63,9 +76,29 @@ class VideoLibraryItemTest {
     }
 
     @Test
-    fun `only a real movie can be downloaded`() {
+    fun `a movie, a home video and a music video can be downloaded`() {
         assertTrue(map(BaseItemKind.MOVIE)!!.canDownload)
-        assertFalse(map(BaseItemKind.VIDEO)!!.canDownload)
-        assertFalse(map(BaseItemKind.MUSIC_VIDEO)!!.canDownload)
+        assertTrue(map(BaseItemKind.VIDEO)!!.canDownload)
+        assertTrue(map(BaseItemKind.MUSIC_VIDEO)!!.canDownload)
+    }
+
+    @Test
+    fun `none of them can be downloaded when the server says no`() {
+        assertFalse(map(BaseItemKind.MOVIE, canDownload = false)!!.canDownload)
+        assertFalse(map(BaseItemKind.VIDEO, canDownload = false)!!.canDownload)
+        assertFalse(map(BaseItemKind.MUSIC_VIDEO, canDownload = false)!!.canDownload)
+    }
+
+    @Test
+    fun `a trailer mapped as an extra cannot be downloaded`() = runBlocking {
+        val trailer =
+            BaseItemDto(
+                    id = UUID.randomUUID(),
+                    type = BaseItemKind.TRAILER,
+                    name = "Trailer",
+                    canDownload = true,
+                )
+                .toMovie(context, emptyMap())
+        assertFalse(trailer.canDownload)
     }
 }

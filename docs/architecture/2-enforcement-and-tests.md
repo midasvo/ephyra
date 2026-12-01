@@ -135,7 +135,7 @@ episode. Each implementation has to present that library:
 | `FakeMediaServer` (in the `testing` module) | Holds it in memory. This is the fake every ViewModel test uses, so the contract is what keeps it honest |
 | Jellyfin adapter | Serves recorded JSON for it from a stand-in HTTP server on a `ServerSocket`, the pattern `data/src/test/.../repository/HomeRowFieldsTest.kt` already uses. The JSON is recorded once from the Docker test server (`docs/dev-environment.md`) |
 | Emby adapter, later | The same, with recordings from an Emby server |
-| Jellyfin adapter, live (optional) | Against the Docker test server when `EPHYRA_TEST_SERVER` is set. Not in CI |
+| Jellyfin adapter, live (optional) | Against the Docker test server when `EPHYRA_TEST_SERVER` is set. In CI once a week against the latest Jellyfin image (`live-contracts.yml`), and on a pull request that changes that workflow |
 
 ### The suites
 

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.models
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
@@ -21,7 +22,16 @@ data class MovieEntity(
     val endDate: LocalDateTime?,
     val chapters: List<Chapter>?,
     val genres: List<String>? = null,
+    /**
+     * CE (#1076): the [ItemKind.serialName] of [Movie.kind]. A row from before schema 22 is a
+     * movie; `RoomDownloadStore.correctMovieKind` fixes it when the server says otherwise.
+     */
+    @ColumnInfo(defaultValue = "Movie") val kind: String = ItemKind.MOVIE.serialName,
 )
+
+/** The [Movie.kind] this row holds; anything unknown is a movie. */
+val MovieEntity.itemKind: ItemKind
+    get() = Movie.MOVIE_KINDS.firstOrNull { it.serialName == kind } ?: ItemKind.MOVIE
 
 fun Movie.toMovieEntity(serverId: ServerId? = null): MovieEntity {
     return MovieEntity(
@@ -39,6 +49,7 @@ fun Movie.toMovieEntity(serverId: ServerId? = null): MovieEntity {
         endDate = endDate,
         chapters = chapters,
         genres = genres,
+        kind = kind.serialName,
     )
 }
 
@@ -83,6 +94,7 @@ suspend fun MovieEntity.toMovie(
         images = toLocalItemImages(itemId = id),
         chapters = chapters ?: emptyList(),
         trickplayInfo = trickplayInfos,
+        kind = itemKind,
     )
 }
 

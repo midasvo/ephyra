@@ -115,11 +115,16 @@ private enum class SearchGroup(val kind: ItemKind, @StringRes val title: Int) {
     MOVIES(ItemKind.MOVIE, CoreR.string.movies_label),
     SHOWS(ItemKind.SERIES, CoreR.string.shows_label),
     EPISODES(ItemKind.EPISODE, CoreR.string.episodes_label),
-    COLLECTIONS(ItemKind.BOX_SET, CoreR.string.collections_label);
+    COLLECTIONS(ItemKind.BOX_SET, CoreR.string.collections_label),
+    // CE (#1076): music videos and home videos are rows of their own.
+    MUSIC_VIDEOS(ItemKind.MUSIC_VIDEO, CoreR.string.ce_music_videos_label),
+    HOME_VIDEOS(ItemKind.VIDEO, CoreR.string.ce_home_videos_label);
 
     fun matches(item: Item): Boolean =
         when (this) {
-            MOVIES -> item is Movie
+            MOVIES,
+            MUSIC_VIDEOS,
+            HOME_VIDEOS -> item is Movie && item.kind == kind
             SHOWS -> item is Show
             EPISODES -> item is Episode
             COLLECTIONS -> item is BoxSet

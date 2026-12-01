@@ -2,10 +2,13 @@ package dev.jdtech.jellyfin.presentation.film
 
 import android.app.Application
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.film.presentation.home.HomeCache
 import dev.jdtech.jellyfin.film.presentation.home.HomeState
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.HomeItem
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.models.toUserId
@@ -68,7 +71,34 @@ class HomeCacheIdsTest {
         assertEquals(SEASON, item.getString("seasonId"))
     }
 
+    @Test
+    fun `a music video reads back as a music video, a movie from an older cache as a movie`() =
+        runBlocking {
+            val clip = dummyMovie.copy(id = MOVIE.toItemId(), kind = ItemKind.MUSIC_VIDEO)
+            cache.write(
+                "server".toServerId(),
+                USER.toUserId(),
+                HomeState(
+                    suggestionsSection = HomeItem.Suggestions(SECTION.toItemId(), listOf(clip))
+                ),
+            )
+            val read = cache.read("server".toServerId(), USER.toUserId())!!
+            assertEquals(ItemKind.MUSIC_VIDEO, (read.suggestions!!.items.single() as Movie).kind)
+
+            // CE (#1076): a cache from before the kind was written has no "movieKind".
+            val json = JSONObject(file.readText())
+            json
+                .getJSONObject("suggestions")
+                .getJSONArray("items")
+                .getJSONObject(0)
+                .remove("movieKind")
+            file.writeText(json.toString())
+            val old = cache.read("server".toServerId(), USER.toUserId())!!
+            assertEquals(ItemKind.MOVIE, (old.suggestions!!.items.single() as Movie).kind)
+        }
+
     private companion object {
+        const val MOVIE = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
         const val USER = "0f8fad5b-d9cb-469f-a165-70867728950e"
         const val SECTION = "00000000-0000-0000-0000-000000000001"
         const val EPISODE = "7c9e6679-7425-40de-944b-e07fc1f90ae7"

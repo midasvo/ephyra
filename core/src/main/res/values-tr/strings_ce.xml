@@ -140,4 +140,7 @@
     <string name="ce_spoiler_overview_hidden">Bu bölümü izleyene kadar gizli. Göstermek için basılı tutun.</string>
     <string name="ce_spoiler_reveal">Göster</string>
     <string name="ce_cast_amp_crew">Oyuncular ve Ekip</string>
+    <string name="ce_music_videos_label">Müzik videoları</string>
+    <string name="ce_home_videos_label">Ev videoları</string>
+    <string name="ce_videos_label">Videolar</string>
 </resources>

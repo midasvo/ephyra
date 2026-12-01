@@ -42,6 +42,12 @@ Read it first; `docs/get-started.md` has what to install. This file is how to ac
   parallel agents or emulators: `python3 tools/test-server/user.py add <name>` for each, and
   `python3 tools/test-server/user.py remove <name>` when done (deletes the user, its server data,
   and its `creds.env` entry; refuses built-in setup users).
+- **Ask the API as a test user with `api.py`,** not a script of your own:
+  `python3 tools/test-server/api.py --as tester --pick Name,CanDownload '/Users/{userId}/Items?Recursive=true&IncludeItemTypes=MusicVideo&Fields=CanDownload'`
+  answers what the server tells that user (here: may each music video be downloaded). It signs in
+  with the password from `creds.env` without printing it, with a `DeviceId` of its own, and only
+  reads. Put the command in a script file when it runs through `wsl` from Git Bash: the `{userId}`
+  and `&` survive that way.
 - **Never log in to the app as `admin`,** and give a script of your own its own `DeviceId` in the
   `Authorization` header: a second login with a `DeviceId` ends the first one's session, which
   signs an emulator out in the middle of someone's test.

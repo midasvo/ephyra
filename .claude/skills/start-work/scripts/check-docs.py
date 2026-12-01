@@ -79,6 +79,8 @@ IGNORED_NAMES = {
 NOT_CHECKED = {
     # A table of upstream's paths and names next to ours: most of it is not in this tree.
     ".claude/skills/upstream-sync/SKILL.md",
+    # A copy of a third-party skill about prose: its examples name code that is not ours.
+    ".claude/skills/humanizer/SKILL.md",
 }
 
 AREA_FIELDS = {"id", "title", "summary", "keywords", "paths", "docs", "rules", "tests"}

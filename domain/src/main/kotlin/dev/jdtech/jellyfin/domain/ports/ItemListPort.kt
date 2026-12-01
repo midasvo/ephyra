@@ -42,8 +42,8 @@ interface ItemListPort {
     suspend fun favorites(): List<Item>
 
     /**
-     * Up to [SEARCH_LIMIT] movies and shows when [kinds] is null, else up to
-     * [SEARCH_LIMIT_PER_KIND] of each kind.
+     * Up to [SEARCH_LIMIT] movies, shows, home videos and music videos (#1076) when [kinds] is
+     * null, else up to [SEARCH_LIMIT_PER_KIND] of each kind.
      */
     suspend fun search(query: String, kinds: List<ItemKind>?): List<Item>
 

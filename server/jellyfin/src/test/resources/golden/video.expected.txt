@@ -75,7 +75,7 @@ Movie(
   played = false
   favorite = false
   canPlay = true
-  canDownload = false
+  canDownload = true
   runtimeTicks = 300230000
   playbackPositionTicks = 0
   premiereDate = null
@@ -115,4 +115,5 @@ Movie(
   )
   chapters = []
   trickplayInfo = {}
+  kind = VIDEO
 )

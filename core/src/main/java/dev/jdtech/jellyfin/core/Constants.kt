@@ -23,4 +23,7 @@ object Constants {
     const val FAVORITE_TYPE_MOVIES = 0
     const val FAVORITE_TYPE_SHOWS = 1
     const val FAVORITE_TYPE_EPISODES = 2
+    // CE (#1076): favourites and downloads list these kinds of movie apart.
+    const val FAVORITE_TYPE_MUSIC_VIDEOS = 3
+    const val FAVORITE_TYPE_HOME_VIDEOS = 4
 }

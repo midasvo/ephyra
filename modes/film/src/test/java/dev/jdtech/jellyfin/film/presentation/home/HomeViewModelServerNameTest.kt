@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.repository.ItemsResult
 import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.repository.StoredUsers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -112,8 +113,8 @@ class HomeViewModelServerNameTest {
                 "refreshCurrentUserImage" -> Unit
                 "getSuggestions",
                 "getResumeItems",
-                "getNextUp",
-                "getUserViews" -> emptyList<Any>()
+                "getNextUpItems",
+                "getHomeLibraries" -> ItemsResult(emptyList<Any>())
                 else ->
                     throw NotImplementedError(
                         "${method.declaringClass.simpleName}.${method.kotlinName}"

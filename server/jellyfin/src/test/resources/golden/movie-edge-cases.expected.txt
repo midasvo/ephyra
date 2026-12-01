@@ -246,4 +246,5 @@ Movie(
       bandwidth = 900000
     )
   }
+  kind = MOVIE
 )

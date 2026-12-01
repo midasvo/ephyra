@@ -190,3 +190,9 @@ Season 1, the player with controls). Google Play rejects a side longer than twic
 phone shots are cropped to 1080×2160 (`crop=1080:2160:0:0`; the landscape player to
 `crop=2160:1080:120:0`). The tablet sets crop the taskbar (`2560×1480` on 10-inch, `2048×1160` on
 7-inch); the player shots are full frames. Details per set in [play-store.md](play-store.md).
+
+Google Play asks for JPEG or 24-bit PNG without an alpha channel, and `screencap` and ffmpeg's
+crop both write RGBA. End every listing shot with `-pix_fmt rgb24`
+(`ffmpeg -i in.png -vf "crop=1080:2160:0:0" -pix_fmt rgb24 out.png`). A screenshot has no
+transparent pixel, so nothing is lost; check with `ffprobe -v error -show_entries
+stream=pix_fmt -of csv=p=0 out.png`, which must say `rgb24`.

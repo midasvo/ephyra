@@ -11,7 +11,10 @@ import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -30,12 +33,24 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
     private val eventsChannel = Channel<UsersEvent>()
     val events = eventsChannel.receiveAsFlow()
 
+    /** The load in flight. A new load cancels it, so only the newest one writes the state. */
+    private var loadJob: Job? = null
+
+    /**
+     * Loads the users of the current server. The screen calls it each time it is shown, and
+     * since #1071 the same screen (and this ViewModel) is shown again after another server was
+     * picked: a load of the previous server that is still waiting for its public users is
+     * cancelled, or it would write that server's users over the new one's when it finishes last.
+     */
     fun loadUsers() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val server = repository.getCurrentServer() ?: return@launch
             val users = repository.getUsers(server.id)
             val userIds = users.map { it.id }
 
+            // A call that does not notice the cancellation still must not write.
+            ensureActive()
             _state.emit(
                 UsersState(
                     users = users,
@@ -60,12 +75,15 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
                         user
                     }
                 }
+                ensureActive()
                 _state.emit(
                     _state.value.copy(
                         users = refreshed,
                         publicUsers = publicUsers.filterNot { userIds.contains(it.id) },
                     )
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load public users")
             }

@@ -187,6 +187,14 @@ interface ServerDatabaseDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertMovie(movie: MovieEntity)
 
+    /**
+     * CE (#1076): sets the kind of the movie stored for [serverId]; the number of rows it changed.
+     */
+    @Query(
+        "UPDATE movies SET kind = :kind WHERE id = :id AND serverId = :serverId AND kind != :kind"
+    )
+    suspend fun setMovieKind(id: ItemId, serverId: ServerId, kind: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSource(source: ItemSourceEntity)
 
@@ -686,6 +694,13 @@ interface ServerDatabaseDao {
 
     @Query("SELECT * FROM shows WHERE $SHOW_DOWNLOADED ORDER BY name ASC")
     suspend fun getDownloadedShowsOfServer(serverId: ServerId): List<ShowEntity>
+
+    /** CE (#1054): show by show, each in watching order, for Home's rows of the downloads. */
+    @Query(
+        "SELECT * FROM episodes WHERE serverId = :serverId AND $EPISODE_DOWNLOADED " +
+            "ORDER BY seriesName ASC, seriesId ASC, parentIndexNumber ASC, indexNumber ASC"
+    )
+    suspend fun getDownloadedEpisodesOfServer(serverId: ServerId): List<EpisodeEntity>
 
     @Query("SELECT COUNT(*) FROM movies WHERE serverId = :serverId AND $MOVIE_DOWNLOADED")
     suspend fun countDownloadedMoviesOfServer(serverId: ServerId): Int

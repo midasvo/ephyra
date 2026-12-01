@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.firstTagline
@@ -8,6 +9,10 @@ import dev.jdtech.jellyfin.server.jellyfin.toItemId
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.PlayAccess
+
+/** CE (#1068): the kinds that map to a [Movie] and may be downloaded. */
+private val DOWNLOADABLE_KINDS =
+    setOf(BaseItemKind.MOVIE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO)
 
 /**
  * For lists: [localSources] comes from one `getLocalSourcesForItems` call (in `data`) for all
@@ -29,9 +34,10 @@ internal suspend fun BaseItemDto.toMovie(
         played = userData?.played == true,
         favorite = userData?.isFavorite == true,
         canPlay = playAccess != PlayAccess.NONE,
-        // CE (#671): the download store keeps movies and episodes only, and a home video or a
-        // music video stored as a movie would be listed with the downloaded movies.
-        canDownload = canDownload == true && type == BaseItemKind.MOVIE,
+        // CE (#1068): a home video and a music video can be downloaded too. The download store
+        // keeps them as movies, so for now they are listed with the downloaded movies. A trailer
+        // (also mapped here, as an extra) stays out.
+        canDownload = canDownload == true && type in DOWNLOADABLE_KINDS,
         runtimeTicks = runTimeTicks ?: 0,
         playbackPositionTicks = userData?.playbackPositionTicks ?: 0,
         premiereDate = premiereDate,
@@ -57,5 +63,17 @@ internal suspend fun BaseItemDto.toMovie(
         images = toItemImages(context.baseUrl),
         chapters = toChapters(),
         trickplayInfo = toItemTrickplayInfo(),
+        kind = movieKind(type),
     )
 }
+
+/**
+ * CE (#1076): a home video and a music video keep their kind; anything else that maps to a movie (a
+ * movie, a trailer or other extra) is a movie.
+ */
+internal fun movieKind(type: BaseItemKind?): ItemKind =
+    when (type) {
+        BaseItemKind.VIDEO -> ItemKind.VIDEO
+        BaseItemKind.MUSIC_VIDEO -> ItemKind.MUSIC_VIDEO
+        else -> ItemKind.MOVIE
+    }

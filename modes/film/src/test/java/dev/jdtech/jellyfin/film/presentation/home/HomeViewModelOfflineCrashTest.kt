@@ -105,7 +105,7 @@ class HomeViewModelOfflineCrashTest {
     /**
      * Every repository call throws [IOException] — models a device with no network, which is how
      * the Jellyfin SDK fails. [HomeViewModel] only calls a handful of these (getSuggestions /
-     * getResumeItems / getNextUp / getUserViews); the rest are never reached.
+     * getResumeItems / getNextUpItems / getHomeLibraries); the rest are never reached.
      */
     private val offlineRepository: FakeRoles =
         FakeRoles(ItemLists::class, ItemCatalog::class, CurrentAccount::class) { proxy, method, args

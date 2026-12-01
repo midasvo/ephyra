@@ -203,7 +203,7 @@ class FakeMediaServer(
 
     private fun kindOf(item: Item): ItemKind =
         when (item) {
-            is Movie -> ItemKind.MOVIE
+            is Movie -> item.kind
             is Show -> ItemKind.SERIES
             is Season -> ItemKind.SEASON
             is Episode -> ItemKind.EPISODE
@@ -329,7 +329,14 @@ class FakeMediaServer(
             call("favorites") {
                 library.items.map(::current).filter {
                     it.favorite &&
-                        kindOf(it) in listOf(ItemKind.MOVIE, ItemKind.SERIES, ItemKind.EPISODE)
+                        kindOf(it) in
+                            listOf(
+                                ItemKind.MOVIE,
+                                ItemKind.SERIES,
+                                ItemKind.EPISODE,
+                                ItemKind.VIDEO,
+                                ItemKind.MUSIC_VIDEO,
+                            )
                 }
             }
 
@@ -341,8 +348,8 @@ class FakeMediaServer(
                         .map(::current)
                         .take(limit)
                 if (kinds == null) {
-                    (matching(ItemKind.MOVIE, SEARCH_LIMIT) +
-                            matching(ItemKind.SERIES, SEARCH_LIMIT))
+                    listOf(ItemKind.MOVIE, ItemKind.SERIES, ItemKind.VIDEO, ItemKind.MUSIC_VIDEO)
+                        .flatMap { matching(it, SEARCH_LIMIT) }
                         .take(SEARCH_LIMIT)
                 } else {
                     kinds.flatMap { matching(it, SEARCH_LIMIT_PER_KIND) }

@@ -148,4 +148,7 @@
     <string name="ce_spoiler_overview_hidden">Skryto, dokud tuto epizodu neuvidíte. Podržením odkryjete.</string>
     <string name="ce_spoiler_reveal">Odkrýt</string>
     <string name="ce_cast_amp_crew">Obsazení &amp; štáb</string>
+    <string name="ce_music_videos_label">Hudební videa</string>
+    <string name="ce_home_videos_label">Domácí videa</string>
+    <string name="ce_videos_label">Videa</string>
 </resources>

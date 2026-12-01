@@ -144,4 +144,7 @@
     <string name="ce_spoiler_overview_hidden">Skjult, indtil du ser dette afsnit. Tryk og hold for at vise det.</string>
     <string name="ce_spoiler_reveal">Vis</string>
     <string name="ce_cast_amp_crew">Medvirkende</string>
+    <string name="ce_music_videos_label">Musikvideoer</string>
+    <string name="ce_home_videos_label">Hjemmevideoer</string>
+    <string name="ce_videos_label">Videoer</string>
 </resources>

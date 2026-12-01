@@ -124,6 +124,14 @@ python3 tools/test-server/user.py remove alice           # deletes user, its ser
 Watched state and resume positions belong to a user. When two people or agents test at the same
 time, each takes a user of their own.
 
+To see what the server answers a user (a field, a list, a permission), `api.py` signs in as that
+user and does one GET; `{userId}` in the path becomes the user's id:
+
+```bash
+python3 tools/test-server/api.py --as tester --pick Name,CanDownload '/Users/{userId}/Items?Recursive=true&IncludeItemTypes=MusicVideo&Fields=CanDownload'
+python3 tools/test-server/api.py '/Library/VirtualFolders'   # as admin
+```
+
 ### Media
 
 All of it is a test pattern with a tone, so it is small and free to share.

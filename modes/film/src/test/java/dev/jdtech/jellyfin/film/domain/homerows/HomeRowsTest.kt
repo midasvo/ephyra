@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.CONTINUE_WATCHING
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.LATEST
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.NEXT_UP
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.SUGGESTIONS
+import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.Server
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toServerId
@@ -15,7 +16,9 @@ import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
@@ -266,5 +269,32 @@ internal class MemorySharedPreferences : SharedPreferences {
         override fun commit() = true
 
         override fun apply() = Unit
+    }
+
+    @Test
+    fun `the Latest rows of the downloads follow the old switch while nothing is stored`() {
+        // CE (#1054)
+        assertTrue(HomeRows.showsStoredLatest(null, LegacyHomeSwitches()))
+        assertFalse(HomeRows.showsStoredLatest(null, LegacyHomeSwitches(latest = false)))
+    }
+
+    @Test
+    fun `the Latest rows of the downloads are hidden when every Latest row is`() {
+        val library = "11111111-1111-1111-1111-111111111111".toItemId()
+        val other = "22222222-2222-2222-2222-222222222222".toItemId()
+        val rest =
+            listOf(HomeRowConfig(HomeRowType.SUGGESTIONS), HomeRowConfig(HomeRowType.NEXT_UP))
+        fun latest(id: ItemId, visible: Boolean) = HomeRowConfig(HomeRowType.LATEST, id, visible)
+        // The stored switch no longer counts once a layout is stored.
+        val legacy = LegacyHomeSwitches(latest = false)
+
+        assertTrue(
+            HomeRows.showsStoredLatest(rest + latest(library, false) + latest(other, true), legacy)
+        )
+        assertFalse(
+            HomeRows.showsStoredLatest(rest + latest(library, false) + latest(other, false), legacy)
+        )
+        // A layout stored before any library was known hid none.
+        assertTrue(HomeRows.showsStoredLatest(rest, legacy))
     }
 }

@@ -87,6 +87,18 @@ object HomeRows {
     fun needsLibraries(stored: List<HomeRowConfig>?, legacy: LegacyHomeSwitches): Boolean =
         stored != null || legacy.latest
 
+    /**
+     * CE (#1054): whether Home shows the Latest rows of the stored libraries (the downloads, while
+     * the server is away). The layout knows the server's libraries, not these two, so they follow
+     * its Latest rows as a group: hidden when the user hid every one of them, or the old Latest
+     * switch while nothing is stored. A layout without any Latest row has hidden none.
+     */
+    fun showsStoredLatest(stored: List<HomeRowConfig>?, legacy: LegacyHomeSwitches): Boolean {
+        if (stored == null) return legacy.latest
+        val latest = stored.filter { it.type == HomeRowType.LATEST }
+        return latest.isEmpty() || latest.any { it.visible }
+    }
+
     /** Moves the row with [key] [by] places, staying inside the list. */
     fun move(rows: List<HomeRowConfig>, key: String, by: Int): List<HomeRowConfig> {
         val from = rows.indexOfFirst { it.key == key }

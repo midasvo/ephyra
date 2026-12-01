@@ -33,6 +33,26 @@ Translation commits are not listed: they are always taken.
 Newest sync first. The ledger starts with the sync of 2026-11-22; what earlier syncs brought is
 in the [changelog](../CHANGELOG.md) under **From Findroid**.
 
+### Sync to `956574081` (2026-12-01)
+
+Findroid 1.2.1. Its mpv fixes build on Ephyra's own call queue (#460), which Findroid took over
+in `5365d05b7`.
+
+| Commit | Date | Kind | What it does | Verdict | Where |
+|---|---|---|---|---|---|
+| [`956574081`](https://github.com/jarnedemeulemeester/findroid/commit/956574081) | 2026-11-30 | dependency | ktfmt Gradle plugin 0.29.0 | skipped | As 0.28.0 in the sync of 2026-11-22: it cannot run the 0.62 formatter Ephyra formats with |
+| [`341e1bbe2`](https://github.com/jarnedemeulemeester/findroid/commit/341e1bbe2) | 2026-11-29 | CI/metadata | Version 1.2.1 (code 35) and its store changelog | skipped | Ephyra's version is `EphyraVersion`; Findroid's `APP_NAME` and `APP_CODE` are unused, and the changelog is of a version code Ephyra never ships |
+| [`ae8f50547`](https://github.com/jarnedemeulemeester/findroid/commit/ae8f50547) | 2026-11-29 | dependency | fastlane 2.242.0 | covered | Ephyra's own Renovate had it already |
+| [`817885987`](https://github.com/jarnedemeulemeester/findroid/commit/817885987) | 2026-11-29 | feature | Logs INFO and up in release builds (a `ReleaseTree` in both apps), asks mpv for info and up there, and stops logging the stream URL | skipped | Ephyra's phone release build plants no log tree, the TV app logs warnings and up, and mpv is asked for warnings only, so a release build logs no stream URL. What a release build should record for a bug report is #961 |
+| [`20bf6f536`](https://github.com/jarnedemeulemeester/findroid/commit/20bf6f536) | 2026-11-29 | fix | On the Pixel 11 family mpv decodes with `mediacodec-copy` instead of `mediacodec`: the zero-copy path freezes playback for good when the subtitle track is switched | re-implemented | #1080 (issue #1073): the rule is `MpvDeviceRules` in `player/local/.../engine/mpv/`, plain Kotlin with Findroid's four models; `MpvEngine` reads the manufacturer and model, asks it and logs when it replaced the mode. The setting is not rewritten |
+| [`5506667c6`](https://github.com/jarnedemeulemeester/findroid/commit/5506667c6) | 2026-11-29 | fix | Device rules for mpv (`MPVDeviceWorkarounds`); the first one uses `audiotrack` instead of `aaudio` on Samsung, where a seek freezes playback | covered | Ephyra's default audio output is `audiotrack` on every device (#52, `AppPreferences.playerMpvAo`). The rule table itself came with #1080 |
+| [`625007894`](https://github.com/jarnedemeulemeester/findroid/commit/625007894) | 2026-11-29 | fix | Keeps the video track selected when the surface goes away: deselecting and reselecting it rebuilt mpv's video chain, which rendered black frames on some devices (gpu-next over ANGLE or Vulkan) | re-implement | #1072: Ephyra still deselects (`MPVPlayer.detachVideoSurface`, `MpvVideoSelection.kt`), because keeping it selected hung mpv in #460. To be seen on devices before anything changes |
+| [`5365d05b7`](https://github.com/jarnedemeulemeester/findroid/commit/5365d05b7) | 2026-11-29 | fix | Runs every libmpv call on a thread of its own, so a stuck mpv no longer blocks the main thread; sends the playback state once instead of twice | covered | This is Ephyra's own #460 (`MpvCallQueue` in `player/local/.../engine/mpv/`), and the double playback-state callback is fixed there too. Small leftovers (repeat mode, audio attributes, a `println`) are #1074 |
+| [`e08ce83af`](https://github.com/jarnedemeulemeester/findroid/commit/e08ce83af) | 2026-11-28 | dependency | Gradle 9.9.3, Android Gradle Plugin 9.5.3 | covered (plugin), skipped (Gradle) | The plugin came with Ephyra's own Renovate (#1066). Gradle 9.9.3 is not in Ephyra yet: a sync does not change the wrapper, and Ephyra's Renovate has the update queued (#196) |
+| [`ea2fcf073`](https://github.com/jarnedemeulemeester/findroid/commit/ea2fcf073) | 2026-11-28 | fix | Loads each section of Home on its own, so one failing request no longer leaves Home empty | covered | `HomeViewModel.runLoad` (`modes/film`) loads the rows side by side and each catches its own failure (#251); Home shows an error only when every row failed |
+| [`114ab903b`](https://github.com/jarnedemeulemeester/findroid/commit/114ab903b) | 2026-11-22 | fix | Guards mpv's event and surface callbacks against running after `release()` | covered | `MPVPlayer` checks `released` in every posted callback and surface callback, and drops the queued events before `destroy()` (#318) |
+| [`b27828df5`](https://github.com/jarnedemeulemeester/findroid/commit/b27828df5) | 2026-11-22 | fix | Opens the Users screen with `navigateOrReuse`, so going between Servers and Users no longer stacks a Users screen each time | re-implemented | #1081 (issue #1071): the same four calls in `app/phone` and `app/tv`'s `NavigationRoot.kt` (`navigateToUsers` of `ServersScreen`, `onSuccess` of `AddServerScreen`). On Ephyra the stack held one extra Users screen, not one per round: "change server" already reused the server list |
+
 ### Sync to `cc3423a07` (2026-11-22)
 
 | Commit | Date | Kind | What it does | Verdict | Where |

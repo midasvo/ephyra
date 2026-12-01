@@ -6,8 +6,10 @@ import dev.jdtech.jellyfin.domain.ports.MediaServer
 import dev.jdtech.jellyfin.domain.ports.PlaybackPort
 import dev.jdtech.jellyfin.domain.ports.PlaybackRequest
 import dev.jdtech.jellyfin.domain.userdata.PlayState
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.PlaybackTarget
 import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.models.Segment
@@ -20,6 +22,7 @@ import dev.jdtech.jellyfin.models.toUserId
 import dev.jdtech.jellyfin.player.DeviceDecoders
 import dev.jdtech.jellyfin.player.ProbedCodecs
 import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
 import dev.jdtech.jellyfin.testing.fakeRole
@@ -76,6 +79,40 @@ class MediaRepositoryImplTest {
         stores.items.put(serverId, movie.copy(name = "Stored"))
 
         assertEquals(movie.name, repository.getMovie(movie.id).name)
+    }
+
+    /**
+     * CE (#1076): a music video downloaded before kinds were stored is a movie in the store; the
+     * server's answer gives it its kind, and a stored movie the server calls a movie stays one.
+     */
+    @Test
+    fun `a stored movie takes the kind the server reports`() = runBlocking {
+        val clipServer =
+            FakeMediaServer(
+                object : FakeLibrary by ContractLibrary {
+                    override val items =
+                        ContractLibrary.items.map {
+                            if (it.id == movie.id) (it as Movie).copy(kind = ItemKind.MUSIC_VIDEO)
+                            else it
+                        }
+                }
+            )
+        val clips = stores.repository(clipServer, currentServer = { serverId })
+        stores.items.put(serverId, movie, ContractLibrary.favoriteMovie)
+
+        assertEquals(ItemKind.MUSIC_VIDEO, clips.getMovie(movie.id).kind)
+        assertEquals(
+            ItemKind.MUSIC_VIDEO,
+            stores.items.movieOfServer(movie.id, serverId)!!.load(userId).kind,
+        )
+        clips.getMovie(ContractLibrary.favoriteMovie.id)
+        assertEquals(
+            ItemKind.MOVIE,
+            stores.items
+                .movieOfServer(ContractLibrary.favoriteMovie.id, serverId)!!
+                .load(userId)
+                .kind,
+        )
     }
 
     @Test
@@ -161,6 +198,148 @@ class MediaRepositoryImplTest {
         knownAway = true
 
         assertEquals(listOf(library), repository.getLibraries().items)
+    }
+
+    /** CE (#1054): something of the server is downloaded, and what Home's rows hold of it. */
+    private fun storeHomeRows() {
+        stores.lists.libraries[serverId] = listOf(storedMovies)
+        stores.lists.homeSuggestions[serverId] = listOf(movie)
+        stores.lists.resumeItems[serverId to userId] = listOf(movie)
+        stores.lists.nextUp[serverId to userId] = listOf(episode)
+    }
+
+    private val storedMovies =
+        Library(
+            id = StoredLibraries.MOVIES,
+            name = "Movies",
+            type = ContractLibrary.moviesLibrary.type,
+            images = ContractLibrary.moviesLibrary.images,
+        )
+
+    @Test
+    fun `the rows of Home come from the store without asking a server known to be away`() =
+        runBlocking {
+            storeHomeRows()
+            knownAway = true
+
+            val suggestions = repository.getSuggestions()
+            val resume = repository.getResumeItems()
+            val nextUp = repository.getNextUpItems()
+            val libraries = repository.getHomeLibraries()
+
+            assertTrue(
+                suggestions.fromStore && resume.fromStore && nextUp.fromStore && libraries.fromStore
+            )
+            assertEquals(listOf(movie.id), suggestions.items.map { it.id })
+            assertEquals(listOf(movie.id), resume.items.map { it.id })
+            assertEquals(listOf(episode.id), nextUp.items.map { it.id })
+            assertEquals(listOf(storedMovies), libraries.items)
+            assertTrue(server.calls.isEmpty(), "the server was asked: ${server.calls}")
+        }
+
+    @Test
+    fun `the rows of Home are the server's while it answers`() = runBlocking {
+        storeHomeRows()
+
+        assertFalse(repository.getSuggestions().fromStore)
+        assertFalse(repository.getResumeItems().fromStore)
+        assertFalse(repository.getNextUpItems().fromStore)
+        val libraries = repository.getHomeLibraries()
+        assertFalse(libraries.fromStore)
+        assertEquals(repository.getUserViews(), libraries.items)
+    }
+
+    @Test
+    fun `a row of Home left unanswered comes from the store, a refused one fails`() = runBlocking {
+        storeHomeRows()
+        away()
+        assertTrue(repository.getSuggestions().fromStore)
+        assertTrue(repository.getResumeItems().fromStore)
+        assertTrue(repository.getNextUpItems().fromStore)
+        assertTrue(repository.getHomeLibraries().fromStore)
+        // The editor of Home's rows stores the server's libraries: it never gets the stored ones.
+        assertFailsWith<ServerException> { repository.getUserViews() }
+
+        // The server is there and says no: an error to show, not a reason to show less.
+        server.failWith(ServerException.HttpStatus(500))
+        assertFailsWith<ServerException> { repository.getSuggestions() }
+        assertFailsWith<ServerException> { repository.getResumeItems() }
+        assertFailsWith<ServerException> { repository.getNextUpItems() }
+        assertFailsWith<ServerException> { repository.getHomeLibraries() }
+    }
+
+    @Test
+    fun `a stored row of Home is read and mapped for one user, also across a switch`() =
+        runBlocking {
+            // The client switches user between the read of the rows and their mapping. The rows
+            // picked by one user's play states are mapped with that user's data, not the other's
+            // (the fake's rows fail when they are loaded for another user than they were read for).
+            val other = "00000000-0000-0000-0000-000000000002".toUserId()
+            storeHomeRows()
+            knownAway = true
+            stores.lists.afterRowsRead = { server.session.userId = other }
+
+            val resume = repository.getResumeItems()
+            server.session.userId = userId
+            val nextUp = repository.getNextUpItems()
+
+            assertEquals(listOf(movie.id), resume.items.map { it.id })
+            assertEquals(listOf(episode.id), nextUp.items.map { it.id })
+        }
+
+    @Test
+    fun `with downloads an empty row of Home is an answer`() = runBlocking {
+        // Something is downloaded, nothing of it was started: Continue Watching is empty, and Home
+        // is the other rows, not an error.
+        stores.lists.libraries[serverId] = listOf(storedMovies)
+        knownAway = true
+
+        val resume = repository.getResumeItems()
+
+        assertTrue(resume.fromStore)
+        assertTrue(resume.items.isEmpty())
+    }
+
+    @Test
+    fun `with nothing downloaded the rows of Home are the server's alone`() = runBlocking {
+        // TV, or a phone without downloads: known to be away or not, the server is asked and its
+        // error comes through, so Home shows its error page as before.
+        knownAway = true
+        assertFalse(repository.getSuggestions().fromStore)
+        assertTrue("suggestions" in server.calls)
+
+        away()
+        assertFailsWith<ServerException> { repository.getSuggestions() }
+        assertFailsWith<ServerException> { repository.getResumeItems() }
+        assertFailsWith<ServerException> { repository.getNextUpItems() }
+        assertFailsWith<ServerException> { repository.getHomeLibraries() }
+    }
+
+    @Test
+    fun `the rows of Home are those stored for the current server`() = runBlocking {
+        storeHomeRows()
+        knownAway = true
+        current = otherServer
+
+        // Nothing of this server is downloaded: the server is asked.
+        assertFalse(repository.getResumeItems().fromStore)
+    }
+
+    @Test
+    fun `the Latest row of a stored library is its downloads, the newest first`() = runBlocking {
+        val downloads = ContractLibrary.season1Episodes.take(3)
+        stores.lists.libraryContents[serverId to StoredLibraries.SHOWS] = downloads
+        stores.lists.downloadedAt[downloads[0].id] = 2_000L
+        stores.lists.downloadedAt[downloads[1].id] = 3_000L
+        stores.lists.downloadedAt[downloads[2].id] = 1_000L
+
+        val latest = repository.getLatestMedia(StoredLibraries.SHOWS)
+
+        assertEquals(
+            listOf(downloads[1].id, downloads[0].id, downloads[2].id),
+            latest.map { it.id },
+        )
+        assertTrue(server.calls.isEmpty(), "the server does not know these ids: ${server.calls}")
     }
 
     @Test

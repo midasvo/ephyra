@@ -148,4 +148,7 @@
     <string name="ce_spoiler_overview_hidden">Skryté, kým túto epizódu neuvidíte. Podržaním odkryjete.</string>
     <string name="ce_spoiler_reveal">Odkryť</string>
     <string name="ce_cast_amp_crew">Obsadenie &amp; štáb</string>
+    <string name="ce_music_videos_label">Hudobné videá</string>
+    <string name="ce_home_videos_label">Domáce videá</string>
+    <string name="ce_videos_label">Videá</string>
 </resources>

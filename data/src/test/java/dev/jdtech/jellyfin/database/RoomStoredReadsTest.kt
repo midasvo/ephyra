@@ -3,7 +3,9 @@ package dev.jdtech.jellyfin.database
 import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.ItemFilter
+import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Segment
@@ -11,6 +13,8 @@ import dev.jdtech.jellyfin.models.SegmentType
 import dev.jdtech.jellyfin.models.SeriesTrackPreference
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
+import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.models.toUserId
 import dev.jdtech.jellyfin.repository.StoredLibraries
@@ -174,6 +178,89 @@ class RoomStoredReadsTest {
             1,
             store.libraryCount(serverId, userId, StoredLibraries.MOVIES, emptySet(), "M"),
         )
+    }
+
+    /**
+     * CE (#1076): a music video and a home video are stored with their kind: each kind is a stored
+     * library of its own, its contents are only that kind, and search finds them by kind. A row
+     * stored as a movie takes the kind the server reports.
+     */
+    @Test
+    fun `each kind of movie is a stored library of its own`() = runBlocking {
+        val clip =
+            movie.copy(
+                id = "00000000-0000-0000-0000-00000000c11a".toItemId(),
+                name = "Long Clip",
+                sources =
+                    movie.sources.map {
+                        it.copy(id = "00000000000000000000000000c11a00".toMediaSourceId())
+                    },
+                kind = ItemKind.MUSIC_VIDEO,
+            )
+        val home =
+            movie.copy(
+                id = "00000000-0000-0000-0000-00000000c11b".toItemId(),
+                name = "Long Beach",
+                sources =
+                    movie.sources.map {
+                        it.copy(id = "00000000000000000000000000c11b00".toMediaSourceId())
+                    },
+                kind = ItemKind.VIDEO,
+            )
+        storeMovie(movie)
+        storeMovie(clip)
+        storeMovie(home)
+
+        val libraries = store.libraries(serverId, StoredLibraryNames.ENGLISH) { _, _ -> false }
+        assertEquals(
+            listOf(
+                StoredLibraries.MOVIES,
+                StoredLibraries.MUSIC_VIDEOS,
+                StoredLibraries.HOME_VIDEOS,
+            ),
+            libraries.map { it.id },
+        )
+        assertEquals(
+            listOf(CollectionType.Movies, CollectionType.MusicVideos, CollectionType.HomeVideos),
+            libraries.map { it.type },
+        )
+        fun contents(library: ItemId) = runBlocking {
+            store
+                .libraryContents(
+                    serverId,
+                    userId,
+                    library,
+                    SortBy.NAME,
+                    SortOrder.ASCENDING,
+                    emptySet(),
+                )
+                .load(userId)
+                .map { it.id }
+        }
+        assertEquals(listOf(movie.id), contents(StoredLibraries.MOVIES))
+        assertEquals(listOf(clip.id), contents(StoredLibraries.MUSIC_VIDEOS))
+        assertEquals(listOf(home.id), contents(StoredLibraries.HOME_VIDEOS))
+        assertEquals(
+            ItemKind.MUSIC_VIDEO,
+            (store.movieOfServer(clip.id, serverId)!!.load(userId)).kind,
+        )
+
+        assertEquals(
+            listOf(clip.id),
+            store.search(serverId, "long", listOf(ItemKind.MUSIC_VIDEO), 10).load(userId).map {
+                it.id
+            },
+        )
+        assertEquals(
+            setOf(movie.id, clip.id, home.id),
+            store.search(serverId, "long", null, 10).load(userId).map { it.id }.toSet(),
+        )
+
+        store.correctMovieKind(movie.id, otherServer, ItemKind.MUSIC_VIDEO)
+        assertEquals(listOf(movie.id), contents(StoredLibraries.MOVIES), "another server's word")
+        store.correctMovieKind(movie.id, serverId, ItemKind.VIDEO)
+        assertEquals(setOf(movie.id, home.id), contents(StoredLibraries.HOME_VIDEOS).toSet())
+        assertTrue(contents(StoredLibraries.MOVIES).isEmpty())
     }
 
     @Test

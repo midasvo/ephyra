@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.repository
 
 import dev.jdtech.jellyfin.models.AccountKey
+import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemFilter
 import dev.jdtech.jellyfin.models.ItemId
@@ -13,10 +14,11 @@ import dev.jdtech.jellyfin.models.UserId
 
 /**
  * CE (#775), #966: the lists the store answers while the server is away: downloaded favourites,
- * search results and the stored libraries (`StoredLibraries`). Only the rows of the given server
- * and the user data of the given user (#718), and only what has a finished download: something that
- * can play. The rows are sorted and filtered before they are mapped, so only what a screen shows is
- * made into items ([StoredRows]).
+ * search results, the stored libraries (`StoredLibraries`) and, CE (#1054), the rows of Home
+ * ([homeSuggestions], [resumeItems], [nextUp]). Only the rows of the given server and the user data
+ * of the given user (#718), and only what has a finished download: something that can play. The
+ * rows are sorted and filtered before they are mapped, so only what a screen shows is made into
+ * items ([StoredRows]).
  *
  * Downloads are stored per server (#718): a query that is of one server takes its [ServerId], one
  * of a user on a server an [AccountKey]. One of the roles of the download store;
@@ -39,6 +41,25 @@ interface StoredItemLists {
 
     /** Whether anything of the server is downloaded (finished), favourite or not. */
     suspend fun hasDownloads(serverId: ServerId): Boolean
+
+    /**
+     * CE (#1054): Home's suggestions while the server is away: at most [limit] of the downloaded
+     * movies and shows, picked at random on each read.
+     */
+    suspend fun homeSuggestions(serverId: ServerId, limit: Int): StoredRows<Item>
+
+    /**
+     * CE (#1054): Continue Watching while the server is away: the downloaded movies and episodes
+     * [userId] has a resume position in, the one played last first (`WatchRows` in `domain`).
+     */
+    suspend fun resumeItems(serverId: ServerId, userId: UserId): StoredRows<Item>
+
+    /**
+     * CE (#1054): Next Up while the server is away: of each show with downloaded episodes, the
+     * downloaded episode after the last one [userId] played, or the first when none is played
+     * (`WatchRows` in `domain`). Specials are left out.
+     */
+    suspend fun nextUp(serverId: ServerId, userId: UserId): StoredRows<Episode>
 
     /**
      * Each stored library that holds something, named by [names]. CE (#781): with the artwork of

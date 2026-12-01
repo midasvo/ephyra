@@ -11,11 +11,13 @@ import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
+import dev.jdtech.jellyfin.film.presentation.movieSection
 import dev.jdtech.jellyfin.models.AccountKey
 import dev.jdtech.jellyfin.models.CollectionSection
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.Movie
@@ -251,8 +253,7 @@ internal constructor(
             sections = sections,
             itemSizes = library.itemSizes,
             episodeCounts = library.episodeCounts,
-            moviesBytes = sectionBytes(Constants.FAVORITE_TYPE_MOVIES),
-            showsBytes = sectionBytes(Constants.FAVORITE_TYPE_SHOWS),
+            sectionBytes = sections.associate { it.id to sectionBytes(it.id) },
         )
     }
 
@@ -487,18 +488,16 @@ internal constructor(
                     }
             }
         val sections = mutableListOf<CollectionSection>()
-        CollectionSection(
-                Constants.FAVORITE_TYPE_MOVIES,
-                UiText.StringResource(CoreR.string.movies_label),
-                sortedMovies,
-            )
-            .let { if (it.items.isNotEmpty()) sections.add(it) }
+        movieSection(ItemKind.MOVIE, sortedMovies)?.let(sections::add)
         CollectionSection(
                 Constants.FAVORITE_TYPE_SHOWS,
                 UiText.StringResource(CoreR.string.shows_label),
                 sortedShows,
             )
             .let { if (it.items.isNotEmpty()) sections.add(it) }
+        // CE (#1076): music videos and home videos after the shows.
+        movieSection(ItemKind.MUSIC_VIDEO, sortedMovies)?.let(sections::add)
+        movieSection(ItemKind.VIDEO, sortedMovies)?.let(sections::add)
         return sections
     }
 
