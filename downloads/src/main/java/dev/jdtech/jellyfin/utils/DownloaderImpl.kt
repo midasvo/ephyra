@@ -719,7 +719,7 @@ class DownloaderImpl(
                     File(
                             downloadsDir,
                             DownloadFiles.partialPath(
-                                "${sanitize(item.name)}.${source.id.asString()}.${id.asString()}.$streamExt"
+                                "${sanitize(item.name).takeUtf8Bytes(MAX_SIDECAR_TITLE_BYTES)}.${source.id.asString()}.${id.asString()}.$streamExt"
                             ),
                         )
                         .absolutePath
@@ -1633,6 +1633,12 @@ internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: S
  * `.download` suffix, a folder or file name stays under the 255 bytes of ext4 and most others.
  */
 private const val MAX_TITLE_BYTES = 180
+
+/**
+ * The title in an external track's file name (`<title>.<source id>.<stream id>.<ext>.download`,
+ * about 80 bytes besides the title) is cut to this many bytes, for the same 255.
+ */
+private const val MAX_SIDECAR_TITLE_BYTES = 150
 
 /**
  * The longest start of this string that is at most [max] bytes in UTF-8, never half a character.
