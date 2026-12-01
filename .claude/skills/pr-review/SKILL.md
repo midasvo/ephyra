@@ -104,14 +104,17 @@ A push brings a new review. Go back to step 1 for the new head commit and answer
 The script exits 3 when the bot did not review the latest commit (skipped, rate limited, inactive). Don't
 merge on the green checks alone. What it takes depends on the change:
 
-- **A few lines, outside the areas below.** Whoever merges reads the diff (`gh pr diff <pr>`) and
+- **A few lines, outside the areas below.** Whoever merges reads the diff
+  (`gh pr diff <pr> --repo midasvo/ephyra`) and
   says so in a PR comment: which commit the bot did not review and why, and what they checked.
 - **Anything larger, and anything in the player, a Room migration or the setup flow.** It gets an
   independent review posted on the PR first. The player is `player/`, the player screens and the
   device profile (`JellyfinDeviceProfiles.kt`). A Room migration is a new schema in `data/schemas/`
   or a migration in `data`. The setup flow is `setup/`.
 
-Run the script again with `--allow-unreviewed` once the change was read or reviewed.
+Note the commit that was read or reviewed, and run the script again with
+`--allow-unreviewed <that-sha>`. It accepts only that commit: after a push, the new commit needs
+the bot's review or this step again.
 
 ### Briefing the independent reviewer
 
@@ -123,7 +126,8 @@ session of its own. Give it this brief, filled in:
 Review pull request <pr> of midasvo/ephyra. You did not write it; nobody has reviewed it yet.
 What it is for: <one or two sentences, the issue number>.
 
-1. Get the change: `gh pr diff <pr>`, and `gh pr view <pr>` for the description. For each changed
+1. Get the change: `gh pr diff <pr> --repo midasvo/ephyra`, and
+   `gh pr view <pr> --repo midasvo/ephyra` for the description. For each changed
    file, compare the old version (`git show origin/main:<path>`) with the new one
    (`git show <head-sha>:<path>`, after `git fetch origin pull/<pr>/head`).
 2. Find the area in docs/areas.yaml and read its guide's pitfalls (docs/areas/<id>.md).
@@ -147,12 +151,14 @@ has a reply.
 
 ## 6. Merge
 
-1. The checks are green: `gh pr checks <pr> --repo midasvo/ephyra`. `main` has no required checks, so
-   `gh pr merge --auto` merges at once. Never use it: wait for the checks yourself.
-2. Right before the merge, as a command of its own, run the script once more. A comment can arrive
-   late, and the output has to be read before anything merges. It must exit 0 (with
-   `--allow-unreviewed` only after step 5). Its "Latest commit" line is the commit it checked.
-3. Merge with a merge commit, pinned to that commit. If someone pushed in between, the merge
+1. The checks are green: `gh pr checks <pr> --repo midasvo/ephyra`. `main` has no required
+   checks, so `gh pr merge --auto` merges at once. Never use it: wait for the checks yourself.
+   Note the commit they ran on: `gh pr view <pr> --repo midasvo/ephyra --json headRefOid`.
+2. Right before the merge, as a command of its own, run the script once more with that commit:
+   `unanswered.py <pr> --head <checked-sha>` (and `--allow-unreviewed <sha>` only after step 5).
+   A comment can arrive late, and the output has to be read before anything merges. It must exit
+   0; when the head moved since step 1, it says so and fails: start again at step 1.
+3. Merge with a merge commit, pinned to the same commit. If someone pushed after step 2, the merge
    fails: start again at step 1.
 
    ```bash

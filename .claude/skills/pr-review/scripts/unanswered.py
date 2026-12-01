@@ -2,7 +2,7 @@
 """List the review-bot comments on a pull request that have no answer yet.
 
 Usage:
-    python3 .claude/skills/pr-review/scripts/unanswered.py <pr> [--repo OWNER/NAME] [--allow-unreviewed]
+    python3 .claude/skills/pr-review/scripts/unanswered.py <pr> [--repo OWNER/NAME] [--head SHA] [--allow-unreviewed SHA]
 
 For the PR's latest commit it says, per review bot (CodeRabbit), whether the bot reviewed that
 commit, is still reviewing it, skipped it (rate limited, for example) or has no check on it at all
@@ -13,12 +13,17 @@ commit, is still reviewing it, skipped it (rate limited, for example) or has no 
 - findings a bot put only in its review body (CodeRabbit's nitpicks, outside-diff and
   architecture findings), which have no thread to answer in (they do not block).
 
+--head SHA fails the run when the latest commit is not SHA (the commit whose checks you saw).
+--allow-unreviewed SHA accepts a latest commit that no bot reviewed, when it is SHA: the commit
+that was read by hand or had an independent review (see the pr-review skill).
+
 Exit codes:
     0  nothing left: every bot thread has an answer and a bot reviewed the latest commit
-    1  a bot thread has no answer, or a bot is still reviewing the latest commit
+    1  a bot thread has no answer, a bot is still reviewing the latest commit, or the latest
+       commit is not the one given with --head
     2  the script could not run (bad arguments, gh failed)
-    3  nothing unanswered, but no bot reviewed the latest commit; pass --allow-unreviewed once
-       the change was read by hand or had an independent review (see the pr-review skill)
+    3  nothing unanswered, but no bot reviewed the latest commit (and it is not the commit given
+       with --allow-unreviewed)
 
 Only the Python standard library and the GitHub CLI (`gh`, logged in) are needed.
 """
@@ -236,9 +241,14 @@ def main() -> int:
     parser.add_argument("pr", type=int, help="pull request number")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"OWNER/NAME (default {DEFAULT_REPO})")
     parser.add_argument(
+        "--head",
+        metavar="SHA",
+        help="fail unless the latest commit is SHA (the commit whose checks you saw)",
+    )
+    parser.add_argument(
         "--allow-unreviewed",
-        action="store_true",
-        help="do not fail when no bot reviewed the latest commit (it was read by hand or had an independent review)",
+        metavar="SHA",
+        help="accept a latest commit no bot reviewed when it is SHA, the commit read by hand or reviewed independently",
     )
     args = parser.parse_args()
 
@@ -318,6 +328,10 @@ def main() -> int:
         print("\n".join(body_notes))
         print()
 
+    if args.head is not None and (len(args.head) < 7 or not head.startswith(args.head.lower())):
+        print(f"NOT READY: the latest commit is {short(head)}, not {args.head}: start the review again.")
+        return 1
+
     reviewing = [BOTS[k] for k, s in states.items() if s == "reviewing"]
     reviewed = [BOTS[k] for k, s in states.items() if s == "reviewed"]
     if unanswered or reviewing:
@@ -329,12 +343,18 @@ def main() -> int:
         print(f"NOT READY: {'; '.join(reasons)}.")
         return 1
     if not reviewed:
-        if args.allow_unreviewed:
-            print("READY: no bot reviewed the latest commit; accepted with --allow-unreviewed.")
+        if args.allow_unreviewed and len(args.allow_unreviewed) >= 7 and head.startswith(args.allow_unreviewed.lower()):
+            print(f"READY: no bot reviewed {short(head)}; it was reviewed another way (--allow-unreviewed).")
             return 0
+        if args.allow_unreviewed:
+            print(
+                f"NO BOT REVIEW: --allow-unreviewed names {args.allow_unreviewed}, but the latest commit is "
+                f"{short(head)}: review that commit too."
+            )
+            return 3
         print(
             "NO BOT REVIEW: no bot reviewed the latest commit. Read it by hand (a few lines) or get an "
-            "independent review, then run again with --allow-unreviewed."
+            "independent review of it, then run again with --allow-unreviewed <its sha>."
         )
         return 3
     print(f"READY: every bot comment has an answer; reviewed by {', '.join(reviewed)}.")
