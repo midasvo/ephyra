@@ -102,7 +102,10 @@ Pass: `STATE_BUFFERING`, then `STATE_READY` within a few seconds, and `Sending s
 Then `PV pause $S` and `UI $S exo_ btn_`: `exo_play_pause`, `exo_rew`, `exo_ffwd`, `exo_next`,
 `btn_quality`, `btn_speed`, `btn_audio_track` and `btn_subtitle` all `on`. Trickplay:
 `UI $S scrub <file.png>` drags along the seek bar and takes a screenshot halfway; the preview
-image must be above the bar. `PV resume $S`.
+image must be above the bar. `PV resume $S`. Once per backend, also start an episode from its
+page in the app (the play button): `PV status` must show the same `BUFFERING`, `READY` and
+`Sending start <id> at 0`. `PV play` starts `PlayerActivity` directly, so it does not run the
+page's own way in.
 
 **2. Seek.** Paused, after each step `PV pos $S`: `UI $S tap exo_ffwd` is +15 s, `UI $S tap exo_rew`
 is -5 s, `UI $S seekbar 0.5` is half the runtime (360.0 s here), a double tap at a quarter of the
@@ -136,13 +139,13 @@ crash, and either `No playback stop for <id>: neither loaded nor started` or a s
 
 **6. Resume.** `PV play $S <Resume Show S01E01> Episode resume` after 5. Pass: `Sending start <id>
 at <ticks>` with the position of the stop in 5 (ticks are milliseconds times 10,000), `PV pos`
-there, and the checks of 1. `play` opens the player the way the item page and the Continue
-Watching row do (the `itemId` and `startFromBeginning` extras). When the PR changes the row
-itself, also start the item once from the row by hand.
+there, and the checks of 1. Once per backend, also start the item from the Continue Watching row
+on Home by hand, with the same pass condition: the row has its own way into the player, which
+`PV play` skips.
 
 **7. Next and previous.** `PV play $S <Test Show S01E02> Episode start`, `PV pause $S`,
-`UI $S tap exo_next`. Pass: `description=` says S01E03 within a few seconds. Then pause and tap
-`exo_prev` twice: the first goes back to 0 of S01E03, the second to S01E02. In the first
+`UI $S tap exo_next`. Pass: `description=` says S01E03 within a few seconds. Then `PV resume $S`
+for five seconds, `PV pause $S`, and tap `exo_prev` twice: the first goes back to 0 of S01E03, the second to S01E02. In the first
 seconds of an item a single `exo_prev` already goes to the previous item, so tap it a few seconds
 in.
 
@@ -187,7 +190,9 @@ The TV player is a Compose screen in `MainActivity`, not `PlayerActivity`, and t
 root, so `PV play` and `ui.py` do not work there. Open the item with `scripts/tv-dpad.sh` (the
 `test-devices` skill says why not `input keyevent`), and use `PV backend`, `pause`, `resume`,
 `back`, `status`, `pos`, `vote` and `crashes` as on the phone (they need no root; not yet tried on
-the TV image, so check their output the first time). `status` and `crashes` read the log since the
+the TV image, so check their output the first time). The `player closed since play` count in
+`status` counts `PlayerActivity` and reads 0 on TV: there, item 9 passes on one `STATE_ENDED` in
+`status` and the screen going back to the item page. `status` and `crashes` read the log since the
 last `PV play`: on TV, clear it with `adb -s $S logcat -c` before you open the item instead. Run the TV app when the PR touches
 `app/tv` or the TV player; say in the report when you did not.
 

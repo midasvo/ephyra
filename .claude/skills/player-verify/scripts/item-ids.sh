@@ -8,7 +8,7 @@
 # folder. It asks through tools/test-server/api.py, which signs in without printing a password.
 # Ids are per server, so look them up once per server, never copy them from another run.
 set -eu
-[ $# -eq 1 ] || { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[ $# -eq 1 ] || { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 cd "$(dirname "$0")/../../../.."
 python3 tools/test-server/api.py --as "$1" --pick Id,Type,Name \
   '/Users/{userId}/Items?Recursive=true&IncludeItemTypes=Movie,Episode&SortBy=SortName' |

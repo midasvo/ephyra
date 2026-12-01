@@ -53,6 +53,8 @@ def nodes(serial):
             "x": (x1 + x2) // 2,
             "left": x1,
             "right": x2,
+            "top": y1,
+            "bottom": y2,
             "y": (y1 + y2) // 2,
             "id": rid,
             "desc": desc,
@@ -68,7 +70,10 @@ def show_controls(serial, found):
     # The view says what a tap does: "Hide player controls" means they are up already.
     if view is None or "hide" in view["desc"].lower():
         return
-    adb(serial, "shell", "input", "tap", str(view["x"] * 17 // 10), str(view["y"] * 4 // 5))
+    # From the view's bounds, so the tap stays inside it in a split-screen pane too.
+    x = view["left"] + (view["right"] - view["left"]) * 85 // 100
+    y = view["top"] + (view["bottom"] - view["top"]) * 40 // 100
+    adb(serial, "shell", "input", "tap", str(x), str(y))
     time.sleep(1)  # the controls fade in
 
 
@@ -111,7 +116,8 @@ def main():
             sys.exit(__doc__)
         fraction = float(args[1])
         bar = find_bar(serial)
-        x = bar["left"] + int((bar["right"] - bar["left"]) * fraction)
+        # The right edge is outside the bar's bounds: keep 1.0 a pixel inside.
+        x = bar["left"] + int((bar["right"] - 1 - bar["left"]) * min(max(fraction, 0.0), 1.0))
         adb(serial, "shell", "input", "tap", str(x), str(bar["y"]))
         print(f"tapped the seek bar at {fraction:.0%} ({x},{bar['y']})")
         return
