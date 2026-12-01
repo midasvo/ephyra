@@ -155,7 +155,8 @@ has a reply.
    checks, so `gh pr merge --auto` merges at once. Never use it: wait for the checks yourself.
    Note the commit they ran on: `gh pr view <pr> --repo midasvo/ephyra --json headRefOid`.
 2. Right before the merge, as a command of its own, run the script once more with that commit:
-   `unanswered.py <pr> --head <checked-sha>` (and `--allow-unreviewed <sha>` only after step 5).
+   `python3 .claude/skills/pr-review/scripts/unanswered.py <pr> --head <checked-sha>` (and
+   `--allow-unreviewed <sha>` only after step 5).
    A comment can arrive late, and the output has to be read before anything merges. It must exit
    0; when the head moved since step 1, it says so and fails: start again at step 1.
 3. Merge with a merge commit, pinned to the same commit. If someone pushed after step 2, the merge
