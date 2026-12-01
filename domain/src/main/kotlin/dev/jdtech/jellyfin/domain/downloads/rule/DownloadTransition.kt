@@ -45,7 +45,7 @@ private val RETRY_BACKOFF_MS = longArrayOf(30_000L, 120_000L, 600_000L)
 
 /**
  * An HTTP error that asking again won't change (#383): a 4xx, except 408 (timeout) and 429 (too
- * many requests). The engine has the same rule (`MediaDownloadEngine`) until the queue uses this.
+ * many requests). Those two and every 5xx are worth retrying later.
  */
 fun isPermanentHttpFailure(httpStatus: Int): Boolean =
     httpStatus in 400..499 && httpStatus != 408 && httpStatus != 429
