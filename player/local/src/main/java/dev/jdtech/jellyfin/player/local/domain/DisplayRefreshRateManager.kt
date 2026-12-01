@@ -4,7 +4,7 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Window
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import java.lang.ref.WeakReference
 import timber.log.Timber
 
@@ -19,7 +19,7 @@ data class DisplayModeCandidate(
     ) : this(mode.modeId, mode.physicalWidth, mode.physicalHeight, mode.refreshRate)
 }
 
-class DisplayRefreshRateManager(private val appPreferences: AppPreferences) {
+class DisplayRefreshRateManager(private val settings: PlayerSettings) {
     private var attachedWindow: WeakReference<Window>? = null
     private var lastDetectedFrameRate: Float? = null
     private var appliedModeId: Int? = null
@@ -74,7 +74,7 @@ class DisplayRefreshRateManager(private val appPreferences: AppPreferences) {
     }
 
     private fun applyMatchingDisplayMode(frameRate: Float) {
-        if (!appPreferences.getValue(appPreferences.playerTvMatchRefreshRate)) {
+        if (!settings.matchRefreshRate) {
             return
         }
         val window = attachedWindow?.get() ?: return

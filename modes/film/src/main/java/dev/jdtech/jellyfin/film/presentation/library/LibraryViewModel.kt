@@ -11,7 +11,7 @@ import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
 import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.ports.LibrarySettings
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -27,7 +27,7 @@ import timber.log.Timber
 @HiltViewModel
 class LibraryViewModel
 @Inject
-constructor(private val lists: ItemLists, private val appPreferences: AppPreferences) :
+constructor(private val lists: ItemLists, private val librarySettings: LibrarySettings) :
     ViewModel() {
     private val _state = MutableStateFlow(LibraryState())
     val state = _state.asStateFlow()
@@ -231,9 +231,9 @@ constructor(private val lists: ItemLists, private val appPreferences: AppPrefere
 
     private suspend fun initSorting() {
         if (!::sortBy.isInitialized || !::sortOrder.isInitialized) {
-            sortBy = SortBy.fromString(appPreferences.getValue(appPreferences.sortBy))
-            sortOrder = SortOrder.fromString(appPreferences.getValue(appPreferences.sortOrder))
-            filterWatched = appPreferences.getValue(appPreferences.filterWatched)
+            sortBy = SortBy.fromString(librarySettings.sortBy)
+            sortOrder = SortOrder.fromString(librarySettings.sortOrder)
+            filterWatched = librarySettings.filterWatched
             _state.emit(
                 _state.value.copy(
                     sortBy = sortBy,
@@ -249,8 +249,8 @@ constructor(private val lists: ItemLists, private val appPreferences: AppPrefere
         this.sortOrder = sortOrder
         viewModelScope.launch {
             _state.emit(_state.value.copy(sortBy = sortBy, sortOrder = sortOrder))
-            appPreferences.setValue(appPreferences.sortBy, sortBy.toString())
-            appPreferences.setValue(appPreferences.sortOrder, sortOrder.toString())
+            librarySettings.sortBy = sortBy.toString()
+            librarySettings.sortOrder = sortOrder.toString()
         }
     }
 
@@ -258,7 +258,7 @@ constructor(private val lists: ItemLists, private val appPreferences: AppPrefere
         this.filterWatched = enabled
         viewModelScope.launch {
             _state.emit(_state.value.copy(filterWatched = enabled))
-            appPreferences.setValue(appPreferences.filterWatched, enabled)
+            librarySettings.filterWatched = enabled
             loadItems()
         }
     }

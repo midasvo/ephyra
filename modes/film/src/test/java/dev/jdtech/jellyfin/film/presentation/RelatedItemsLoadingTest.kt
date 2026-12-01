@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.film.presentation
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
 import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
@@ -356,7 +358,7 @@ class RelatedItemsLoadingTest {
             repository.role(),
             repository.role(),
             { capabilities },
-            appPreferences(),
+            AppPreferencesDetailPageSettings(appPreferences()),
             VideoMetadataParser,
             defaultDispatcher = dispatcher,
         )
@@ -370,7 +372,8 @@ class RelatedItemsLoadingTest {
             userData = repository.role(),
             extras = repository.role(),
             capabilities = { capabilities },
-            appPreferences = preferences,
+            detailSettings = AppPreferencesDetailPageSettings(preferences),
+            currentServer = AppPreferencesCurrentServerId(preferences),
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = noDownloads(),

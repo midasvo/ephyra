@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
+import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsStore
 import dev.jdtech.jellyfin.models.Server
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.ServerInfo
@@ -92,7 +95,9 @@ class HomeViewModelServerNameTest {
                 lists = repository.role(),
                 catalog = repository.role(),
                 account = repository.role(),
-                appPreferences = AppPreferences(sharedPreferences()),
+                homeSettings = AppPreferencesHomeSettings(AppPreferences(sharedPreferences())),
+                currentServer = AppPreferencesCurrentServerId(AppPreferences(sharedPreferences())),
+                homeRowsStore = HomeRowsStore(AppPreferences(sharedPreferences()), database.role()),
                 storedServers = database.role(),
                 storedUsers = database.role(),
                 loadDispatcher = dispatcher,

@@ -5,13 +5,30 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Process
 import android.view.Display
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
+import javax.inject.Inject
 import timber.log.Timber
 
-/** CE (#211): reads [AboutInfo] from the package manager, the display and the codec probe. */
-object AboutInfoReader {
+/**
+ * #969: what the About screen shows of the install and the device, so its view model needs no
+ * `Context`.
+ */
+fun interface AboutInfoSource {
+    fun read(): AboutInfo
+}
 
-    fun read(context: Context, codecs: DeviceCodecs): AboutInfo {
+/** CE (#211): reads [AboutInfo] from the package manager, the display and the codec probe. */
+class AboutInfoReader
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val codecs: DeviceCodecs,
+) : AboutInfoSource {
+
+    override fun read(): AboutInfo = read(context, codecs)
+
+    private fun read(context: Context, codecs: DeviceCodecs): AboutInfo {
         val packageManager = context.packageManager
         val packageInfo = packageManager.getPackageInfo(context.packageName, 0)
         val is64Bit = Process.is64Bit()

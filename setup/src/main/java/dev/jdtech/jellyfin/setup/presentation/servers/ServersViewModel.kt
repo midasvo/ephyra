@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.models.ServerAddressId
 import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.repository.CurrentServerSelection
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -17,8 +17,10 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class ServersViewModel
 @Inject
-constructor(private val repository: SetupRepository, private val appPreferences: AppPreferences) :
-    ViewModel() {
+constructor(
+    private val repository: SetupRepository,
+    private val currentServer: CurrentServerSelection,
+) : ViewModel() {
     private val _state = MutableStateFlow(ServersState())
     val state = _state.asStateFlow()
 
@@ -36,7 +38,7 @@ constructor(private val repository: SetupRepository, private val appPreferences:
         viewModelScope.launch {
             repository.setCurrentServer(serverId)
 
-            appPreferences.setCurrentServerId(serverId)
+            currentServer.select(serverId)
 
             eventsChannel.send(ServersEvent.ServerChanged)
         }

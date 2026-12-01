@@ -16,6 +16,8 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
+import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
 import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
@@ -113,7 +115,8 @@ class SeasonWakeReloadTest {
                 catalog = repository.role(),
                 userData = repository.role(),
                 capabilities = { ServerCapabilities.ALL },
-                appPreferences = appPreferences(),
+                detailSettings = AppPreferencesDetailPageSettings(appPreferences()),
+                homeSettings = AppPreferencesHomeSettings(appPreferences()),
                 videoMetadataParser = VideoMetadataParser,
                 dataChanges = dataChanges,
             )

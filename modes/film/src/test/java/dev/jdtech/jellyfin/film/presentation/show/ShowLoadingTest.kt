@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.film.presentation.show
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.EpisodeField
 import dev.jdtech.jellyfin.models.ItemId
@@ -215,7 +217,8 @@ class ShowLoadingTest {
             userData = repository.role(),
             extras = repository.role(),
             capabilities = { ServerCapabilities.ALL },
-            appPreferences = preferences,
+            detailSettings = AppPreferencesDetailPageSettings(preferences),
+            currentServer = AppPreferencesCurrentServerId(preferences),
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = downloadStore(counts.toList()),

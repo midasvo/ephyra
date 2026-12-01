@@ -8,11 +8,14 @@ import dev.jdtech.jellyfin.device.RuntimePermissions
 import dev.jdtech.jellyfin.domain.ports.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
+import dev.jdtech.jellyfin.settings.domain.models.Preference
 import dev.jdtech.jellyfin.setup.domain.LocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.LocalNetworkAccessImpl
 import dev.jdtech.jellyfin.setup.domain.ServerLocalNetworkBlock
+import dev.jdtech.jellyfin.setup.presentation.permission.PermissionDecision
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionRequest
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -24,7 +27,11 @@ object PermissionModule {
         listOf(
             PermissionRequest(
                 permission = PermissionDefinitions.localNetwork,
-                decidedPreference = appPreferences.localNetworkPermissionDecided,
+                decision =
+                    PreferencePermissionDecision(
+                        appPreferences,
+                        appPreferences.localNetworkPermissionDecided,
+                    ),
             )
         )
 
@@ -42,4 +49,17 @@ object PermissionModule {
         serverSession: ServerSession,
     ): ServerLocalNetworkBlock =
         ServerLocalNetworkBlock(access = access, serverAddress = { serverSession.baseUrl })
+}
+
+/** #969: a [PermissionDecision] kept in [preference], read and written on every call. */
+private class PreferencePermissionDecision(
+    private val preferences: AppPreferences,
+    private val preference: Preference<Boolean>,
+) : PermissionDecision {
+    override val decided: Boolean
+        get() = preferences.getValue(preference)
+
+    override fun observe(): Flow<Boolean> = preferences.observe(preference)
+
+    override fun decide() = preferences.setValue(preference, true)
 }

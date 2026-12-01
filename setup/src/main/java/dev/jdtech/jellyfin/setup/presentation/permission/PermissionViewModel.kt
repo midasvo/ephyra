@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.device.RuntimePermissions
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +17,6 @@ import kotlinx.coroutines.launch
 class PermissionViewModel
 @Inject
 constructor(
-    private val appPreferences: AppPreferences,
     private val permissions: RuntimePermissions,
     private val requests: List<PermissionRequest>,
 ) : ViewModel() {
@@ -30,10 +28,7 @@ constructor(
 
         // Re-select when a decided flag changes, including writes from outside this VM.
         requests.forEach { request ->
-            appPreferences
-                .observe(request.decidedPreference)
-                .onEach { selectCurrentRequest() }
-                .launchIn(viewModelScope)
+            request.decision.observe().onEach { selectCurrentRequest() }.launchIn(viewModelScope)
         }
     }
 
@@ -65,7 +60,7 @@ constructor(
         val current = requests.firstOrNull { request ->
             Build.VERSION.SDK_INT >= request.permission.minSdk &&
                 !permissions.isGranted(request.permission.id) &&
-                !appPreferences.getValue(request.decidedPreference)
+                !request.decision.decided
         }
 
         _state.update { state ->
@@ -85,9 +80,7 @@ constructor(
     }
 
     private fun decideCurrent() {
-        _state.value.currentRequest?.let { request ->
-            appPreferences.setValue(request.decidedPreference, true)
-        }
+        _state.value.currentRequest?.let { request -> request.decision.decide() }
         selectCurrentRequest()
     }
 }

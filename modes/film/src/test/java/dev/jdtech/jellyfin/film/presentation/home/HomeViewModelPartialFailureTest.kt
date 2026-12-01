@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
+import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsStore
 import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -57,7 +60,9 @@ class HomeViewModelPartialFailureTest {
             lists = repository.role(),
             catalog = repository.role(),
             account = repository.role(),
-            appPreferences = AppPreferences(sharedPreferences()),
+            homeSettings = AppPreferencesHomeSettings(AppPreferences(sharedPreferences())),
+            currentServer = AppPreferencesCurrentServerId(AppPreferences(sharedPreferences())),
+            homeRowsStore = HomeRowsStore(AppPreferences(sharedPreferences()), unusedDao.role()),
             storedServers = unusedDao.role(),
             storedUsers = unusedDao.role(),
             loadDispatcher = dispatcher,
