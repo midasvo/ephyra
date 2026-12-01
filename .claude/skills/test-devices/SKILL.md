@@ -58,7 +58,8 @@ The server the app logs in to comes from the `test-server` skill.
   work.
 - **A real device decides** anything about decoders, HDR or Dolby Vision output, refresh rate and
   performance. Say "not verified on a device" in the PR when the emulator is all you had.
-- **Player changes** still go through `docs/mpv-checklist.md` on both backends.
+- **Player changes** still go through `docs/mpv-checklist.md` on both backends: the `player-verify`
+  skill has the steps.
 - **Do not replace an AVD** (`create --force`, `delete`) that you did not create in this session
   without asking: it holds a login, downloads and sometimes hours of someone's test state.
 
