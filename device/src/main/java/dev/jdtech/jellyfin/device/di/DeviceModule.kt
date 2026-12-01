@@ -5,6 +5,10 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.device.NetworkSignals
+import dev.jdtech.jellyfin.device.NetworkSignalsImpl
+import dev.jdtech.jellyfin.device.RuntimePermissions
+import dev.jdtech.jellyfin.device.RuntimePermissionsImpl
 import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
 import dev.jdtech.jellyfin.player.DeviceCodecProbe
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
@@ -14,6 +18,7 @@ import javax.inject.Singleton
 /**
  * The adapters over the device (#965): the codec probe, moved from `data`'s
  * `MediaRepositoryModule`, and the connectivity check, moved from `core`'s `NetworkModule`.
+ * Since #998 also the network callbacks and the permission states.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -26,4 +31,10 @@ object DeviceModule {
     @Singleton
     @Provides
     fun provideNetworkConnectivity(impl: NetworkConnectivityImpl): NetworkConnectivity = impl
+
+    @Singleton @Provides fun provideNetworkSignals(impl: NetworkSignalsImpl): NetworkSignals = impl
+
+    @Singleton
+    @Provides
+    fun provideRuntimePermissions(impl: RuntimePermissionsImpl): RuntimePermissions = impl
 }
