@@ -1620,12 +1620,34 @@ internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: S
         }
         is Movie -> {
             val year = item.productionYear
-            val title = sanitize(item.name)
+            val title = sanitize(item.name).takeUtf8Bytes(MAX_TITLE_BYTES)
             val name = if (year != null) "$title ($year)" else title
             "$name [${item.id.asString()}]/$name.$extension"
         }
         else -> "${item.id.asString()}.${sourceId.asString()}.$extension"
     }
+}
+
+/**
+ * A movie title in a path is cut to this many UTF-8 bytes: with the year, the item id and the
+ * `.download` suffix, a folder or file name stays under the 255 bytes of ext4 and most others.
+ */
+private const val MAX_TITLE_BYTES = 180
+
+/**
+ * The longest start of this string that is at most [max] bytes in UTF-8, never half a character.
+ */
+internal fun String.takeUtf8Bytes(max: Int): String {
+    var bytes = 0
+    var end = 0
+    while (end < length) {
+        val codePoint = codePointAt(end)
+        val size = String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8).size
+        if (bytes + size > max) break
+        bytes += size
+        end += Character.charCount(codePoint)
+    }
+    return substring(0, end).trim()
 }
 
 /** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */

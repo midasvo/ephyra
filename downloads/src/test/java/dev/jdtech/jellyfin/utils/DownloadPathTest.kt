@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.junit.Test
 
 /** CE (#1068): where a downloaded movie, home video or music video is written. */
@@ -32,6 +33,24 @@ class DownloadPathTest {
             "Big Movie (2024) [${item.id.asString()}]/Big Movie (2024).mkv",
             buildDownloadPath(item, source, "mkv"),
         )
+    }
+
+    @Test
+    fun `a very long title still gives names that fit in 255 bytes`() {
+        val item = movie("00000000000000000000000000000004", "Ä".repeat(300), year = 2024)
+
+        val (folder, file) = buildDownloadPath(item, source, "mkv").split("/")
+
+        assertTrue(folder.toByteArray(Charsets.UTF_8).size <= 255, folder)
+        assertTrue("$file.download".toByteArray(Charsets.UTF_8).size <= 255, file)
+        assertTrue(folder.endsWith("(2024) [${item.id.asString()}]"))
+    }
+
+    @Test
+    fun `a title is never cut in the middle of a character`() {
+        assertEquals("ab", "abÄ".takeUtf8Bytes(3))
+        assertEquals("abÄ", "abÄ".takeUtf8Bytes(4))
+        assertEquals("a", "a😀".takeUtf8Bytes(4))
     }
 
     private fun movie(id: String, name: String, year: Int?) =
