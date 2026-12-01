@@ -134,7 +134,7 @@ features:
     on: [phone, tablet, tv]
   - id: segments
     area: playback
-    title: Intros, credits and recaps your way
+    title: Skipping intros, credits and recaps
     text: Skip, ask or ignore per kind of media segment, with the segments marked on the seek bar.
     on: [phone, tablet, tv]
   - id: still-watching
@@ -222,7 +222,7 @@ features:
     on: [phone, tablet]
   - id: error-screens
     area: library
-    title: Error screens with Retry, and real empty states
+    title: Error screens with Retry, and empty states
     on: [phone, tablet, tv]
 
   - id: detail-extras

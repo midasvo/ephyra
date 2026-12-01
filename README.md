@@ -22,12 +22,12 @@
 Ephyra plays the movies and series of your own [Jellyfin](https://jellyfin.org/) server on
 Android phones, tablets and Android TV.
 
-- **Downloads worth using.** Resumable, in a quality you choose, whole series at once, and they
-  play when the server can't be reached.
-- **Plays what you have.** Dolby Vision, Atmos, image subtitles and more than one version of a
-  film, without the server converting what your device can play itself.
-- **Made for each screen.** One phone app that lays itself out for a tablet or a foldable, and a
-  separate TV app built for the remote.
+- Downloads that resume, in a quality you choose, a whole series at once, and they play when the
+  server can't be reached.
+- Dolby Vision, Atmos, image subtitles and films with more than one version, without the server
+  converting what your device can play itself.
+- One phone app that lays itself out for a tablet or a foldable, and a separate TV app built for
+  the remote.
 
 Free, GPLv3, and it collects nothing. It is a fork of
 [Findroid](https://github.com/jarnedemeulemeester/findroid) and needs Jellyfin 12.0 or newer and
@@ -46,7 +46,7 @@ Android 10 or newer (Android 9 on TV).
 | **F-Droid** | Not yet: [submitted](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56048), waiting for review | |
 
 Phones and tablets take a `-libre-` file, or `-proprietary-` for Google Cast; Android TV takes a
-`-libre-tv-` file. The **[install guide](https://midasvo.nl/ephyra/guide/install/)** has the
+`-libre-tv-` file. The [install guide](https://midasvo.nl/ephyra/guide/install/) has the
 Obtainium filter per device, the two variants and the stores. Every change is also published as
 a [beta](https://midasvo.nl/ephyra/guide/beta/) that installs next to the stable app. Coming
 from Findroid CE, the update installs over it and
@@ -54,12 +54,12 @@ from Findroid CE, the update installs over it and
 
 ## What you get
 
-### Downloads
+### [Downloads](https://midasvo.nl/ephyra/guide/downloads/)
 
 A quality per download, from the original down to 360p. Whole seasons or only the unwatched
 episodes, to internal storage or an SD card. Smart Downloads keeps the next episodes ready. There
 is no offline mode to switch on: downloads just play, and what you watched is sent to the server
-when it is back. **[More about downloads →](https://midasvo.nl/ephyra/guide/downloads/)**
+when it is back.
 
 <table>
   <tr>
@@ -69,26 +69,23 @@ when it is back. **[More about downloads →](https://midasvo.nl/ephyra/guide/do
   </tr>
 </table>
 
-### Playback
+### [Playback](https://midasvo.nl/ephyra/guide/playback/)
 
 Dolby Vision played directly where the device can, converted where it can't. A version picker
 before playing, a quality switch during it, and a default quality for Wi-Fi and one for mobile
-data. Intros and credits skipped, asked or left alone,
-per kind. An "Up next" card, a sleep timer, and subtitles you can style and put back in sync,
-with your audio and subtitle choice remembered per series.
-**[Playback →](https://midasvo.nl/ephyra/guide/playback/)** ·
-**[Subtitles and audio →](https://midasvo.nl/ephyra/guide/subtitles-and-audio/)**
+data. Intros and credits skipped, asked or left alone, per kind. An "Up next" card, a sleep
+timer, and [subtitles](https://midasvo.nl/ephyra/guide/subtitles-and-audio/) you can style and
+put back in sync, with your audio and subtitle choice remembered per series.
 
 <p align="center">
   <img src="images/screenshots/player-quality.webp" alt="Video quality dialog open over the player" width="49%">
   <img src="images/screenshots/up-next.webp" alt="Up next card in the corner of the player with the next episode, a countdown, Cancel and Play now" width="49%">
 </p>
 
-### Cast
+### [Cast](https://midasvo.nl/ephyra/guide/cast/)
 
 Pick a Chromecast from the top bar and the phone becomes the remote, with a mini player while
 you browse. In the proprietary variant, on phones and tablets.
-**[Cast →](https://midasvo.nl/ephyra/guide/cast/)**
 
 <table>
   <tr>
@@ -98,43 +95,39 @@ you browse. In the proprietary variant, on phones and tablets.
   </tr>
 </table>
 
-### Tablet and foldable
+### [Tablet and foldable](https://midasvo.nl/ephyra/guide/tablet/)
 
 The phone app, laid out for the window: a navigation rail, item pages in two columns, seasons as
 list and detail, an episode panel in the player, keyboard and mouse, and tabletop mode on a
-foldable. **[Tablet →](https://midasvo.nl/ephyra/guide/tablet/)**
+foldable.
 
 <p align="center">
   <img src="images/screenshots/tablet-season.webp" alt="A season on a tablet as list and detail: the episode list on the left with an episode highlighted, that episode's details on the right" width="49%">
   <img src="images/screenshots/tablet-player.webp" alt="The player on a tablet with its controls and an episode panel open on the right" width="49%">
 </p>
 
-### Android TV
+### [Android TV](https://midasvo.nl/ephyra/guide/tv/)
 
 A separate app for the remote: a Home with a hero for the focused item, a library grid with a
 jump bar, trickplay thumbnails while seeking, refresh rate switching, Watch Next on the Android
 TV home screen and a screensaver with your library's artwork.
-**[Android TV →](https://midasvo.nl/ephyra/guide/tv/)**
 
 <p align="center">
   <img src="images/screenshots/tv-season.webp" alt="A season on TV with the details of the focused episode, Resume and Restart buttons, and a row of episodes" width="49%">
   <img src="images/screenshots/tv-trickplay.webp" alt="A trickplay thumbnail above the seek time while skipping forward on TV" width="49%">
 </p>
 
-And more: profiles with a PIN, Home rows you choose, hide watched, hide spoilers, fuller movie and
-show pages, ratings from IMDb, Rotten Tomatoes, Metacritic and Letterboxd (opt-in, with your own
-MDBList key), and a look of its own.
-**[Library and Home →](https://midasvo.nl/ephyra/guide/library/)** ·
-**[Profiles →](https://midasvo.nl/ephyra/guide/profiles/)** ·
-**[Look →](https://midasvo.nl/ephyra/guide/look/)**
+And more: [profiles](https://midasvo.nl/ephyra/guide/profiles/) with a PIN, [Home rows](https://midasvo.nl/ephyra/guide/library/) you choose, hide watched,
+hide spoilers, fuller movie and show pages, ratings from IMDb, Rotten Tomatoes, Metacritic and
+Letterboxd (opt-in, with your own MDBList key), and [a look of its own](https://midasvo.nl/ephyra/guide/look/).
 
 <sub>Screenshots use the public-domain library of the Jellyfin demo server, except the download screens: the demo account can't download, so those come from the maintainer's server. All artwork shown belongs to its respective owners.</sub>
 
 ## What runs where
 
 The number of things Ephyra adds to Findroid, per area, in the phone and tablet app and in the
-TV app. The TV app has no downloads and no Cast; it has the most that is made for its own
-screen.
+TV app. The TV app has no downloads and no Cast, and more that is made for its own screen than
+the phone app has for a tablet.
 
 <p align="center">
   <a href="https://midasvo.nl/ephyra/guide/devices/">
@@ -146,7 +139,7 @@ screen.
 </p>
 
 The chart is drawn from [docs/features.yaml](docs/features.yaml), one entry per feature.
-**[Every feature per device →](https://midasvo.nl/ephyra/guide/devices/)**
+The guide has [every feature per device](https://midasvo.nl/ephyra/guide/devices/).
 
 ## Ephyra and Findroid
 
@@ -156,8 +149,8 @@ Ephyra is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) 
 called Findroid CE until 2.0.0. It stays 0 commits behind Findroid: translations are merged in,
 and each code change is judged and, where it is worth having, built again in Ephyra's own
 structure. The [upstream ledger](docs/upstream-ledger.md) lists every Findroid commit with what
-Ephyra did with it and why; the [changelog](CHANGELOG.md) has every release.
-**[Ephyra and Findroid →](https://midasvo.nl/ephyra/guide/findroid/)**
+Ephyra did with it and why, and the [changelog](CHANGELOG.md) has every release. The guide says
+[how to move over](https://midasvo.nl/ephyra/guide/findroid/#moving-over) from Findroid or Findroid CE.
 
 ## Under the hood
 
@@ -173,20 +166,20 @@ Kotlin and Jetpack Compose, with Hilt, Room, Navigation 3, Coil, Media3 (ExoPlay
 the versions are in [gradle/libs.versions.toml](gradle/libs.versions.toml), and
 [every module](docs/architecture/modules.md) is listed with what it depends on.
 
-- **Ports and adapters, enforced by the build.** [Twenty architecture rules](docs/architecture/rules.md)
-  run with the unit tests; a screen cannot reach the Jellyfin SDK or the database around a port.
-- **[About 2,500 unit tests](docs/testing.md)**, run on every pull request that changes code, with
+- Ports and adapters, enforced by the build: [22 architecture rules](docs/architecture/rules.md)
+  run with the unit tests, so a screen cannot reach the Jellyfin SDK or the database around a port.
+- [About 2,800 unit tests](docs/testing.md), run on every pull request that changes code, with
   contract suites that a server adapter has to pass.
-- **Two player engines**, ExoPlayer and mpv, behind one interface.
-- **Translated in 36 languages**, checked on every pull request
+- Two player engines, ExoPlayer and mpv, behind one interface.
+- Translations in 36 languages, checked on every pull request
   ([how the translations work](https://midasvo.nl/ephyra/guide/findroid/#translations)).
-- **Reproducible builds.** Every APK of a release, phone, TV and the Cast build, can be built
+- Reproducible builds: every APK of a release (phone, TV and the Cast build) can be built
   again from its tag and matches the published file apart from the signature
   ([how to rebuild one](https://midasvo.nl/ephyra/dev/areas/releases/#rebuilding-a-release)); the
   F-Droid recipe checks the same for its APK. A release has checksums and a signed statement of
   where it was built: [checking a download](https://midasvo.nl/ephyra/guide/install/#checking-a-download).
 
-The **[development site](https://midasvo.nl/ephyra/dev/)** has the
+The [development site](https://midasvo.nl/ephyra/dev/) has the
 [architecture model](https://midasvo.nl/ephyra/dev/architecture/model/) to click through, a
 guide per area of the code and every decision record.
 
