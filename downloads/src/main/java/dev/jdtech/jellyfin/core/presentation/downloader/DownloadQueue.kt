@@ -36,6 +36,7 @@ import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.DownloadTexts
 import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
+import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -361,33 +362,32 @@ constructor(
         val claimedIds = mutableSetOf<ItemId>()
         mutex.withLock {
             val before = _entries.value
-            val stages = before.associate { it.id to it.toStage() }
+            val byId = before.groupBy { it.id }
             val base = System.currentTimeMillis()
-            val claimed = mutableMapOf<ItemId, DownloadQueue.Entry>()
+            val claimed = IdentityHashMap<Entry, Entry>()
             val newEntries = mutableListOf<Entry>()
-            // Each item is decided against the queue as it was before the call (rows 1 to 4); new
-            // ones are one millisecond apart, so they keep the order they were given in.
+            // Each item is decided against every entry of it before the call (rows 1 to 4): a
+            // restore can hold two for one item, and each live one is claimed by itself. New ones
+            // are one millisecond apart, so they keep the order they were given in.
             for (item in items) {
-                val stage = stages[item.id]
-                val transition =
-                    decide(
-                        item.id,
-                        stage,
-                        DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued = false),
-                        base + newEntries.size,
-                    )
-                val next = transition.stage
-                if (next == null || next == stage) continue
-                if (DownloadEffect.ClearSmartQueued in transition.effects) {
-                    val existing = before.first { it.id == item.id }
-                    claimed[item.id] = next.toEntry(existing.item, previous = existing)
+                val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued = false)
+                val entries = byId[item.id].orEmpty()
+                val live = entries.filter { it.isDownloadWork() }
+                if (live.isEmpty()) {
+                    val stage = entries.lastOrNull()?.toStage()
+                    val next = decide(item.id, stage, event, base + newEntries.size).stage
+                    if (next != null && next != stage) newEntries.add(next.toEntry(item, null))
+                    continue
+                }
+                for (entry in live) {
+                    val transition = decide(item.id, entry.toStage(), event, base)
+                    if (DownloadEffect.ClearSmartQueued !in transition.effects) continue
+                    claimed[entry] = transition.stage!!.toEntry(entry.item, previous = entry)
                     claimedIds.add(item.id)
-                } else {
-                    newEntries.add(next.toEntry(item, previous = null))
                 }
             }
             if (claimed.isNotEmpty()) {
-                setEntries(_entries.value.map { claimed[it.id] ?: it })
+                setEntries(_entries.value.map { claimed[it] ?: it })
             }
             if (newEntries.isEmpty()) return@withLock
             val newIds = newEntries.map { it.id }.toSet()
@@ -565,11 +565,12 @@ constructor(
     }
 
     /**
-     * What one poll did to a download: the entry before it, with the engine's numbers, and the
-     * transition the engine's report led to.
+     * What one poll did to a download: the entry before it, with the engine's numbers, the engine's
+     * [event] and the transition it led to.
      */
     private class Polled(
         val before: Entry,
+        val event: DownloadEvent,
         val stage: DownloadStage,
         val effects: List<DownloadEffect>,
     )
@@ -671,8 +672,8 @@ constructor(
                             totalBytesEstimated = estimating,
                             bytesPerSecond = speed,
                         )
-                    val transition =
-                        decide(entry.id, stage, engineEvent(dlId, snapshots[dlId], reported), now)
+                    val event = engineEvent(dlId, snapshots[dlId], reported)
+                    val transition = decide(entry.id, stage, event, now)
                     val next = transition.stage ?: continue
                     val bytesChanged =
                         snapshot.bytesDownloaded != entry.bytesDownloaded ||
@@ -691,7 +692,7 @@ constructor(
                                 totalBytes = effectiveTotal,
                                 totalBytesEstimated = estimating,
                             )
-                        polled[entry.id] = Polled(before, next, transition.effects)
+                        polled[entry.id] = Polled(before, event, next, transition.effects)
                     }
                 }
                 if (polled.isNotEmpty()) {
@@ -724,7 +725,17 @@ constructor(
                             else DownloadEvent.FinalizeFailed(finalize.downloadId)
                         val outcome = decide(id, done.stage, event, now)
                         val stage = outcome.stage ?: continue
-                        polled[id] = Polled(done.before, stage, outcome.effects)
+                        polled[id] = Polled(done.before, done.event, stage, outcome.effects)
+                    }
+                    // Row 19: the retry waits from now, after the finalize above, so a slow
+                    // finalize
+                    // does not eat into the backoff.
+                    val afterFinalize = System.currentTimeMillis()
+                    for ((id, done) in polled.entries.toList()) {
+                        if (done.stage !is DownloadStage.Queued) continue
+                        val retry = decide(id, done.before.toStage(), done.event, afterFinalize)
+                        polled[id] =
+                            Polled(done.before, done.event, retry.stage ?: continue, retry.effects)
                     }
                     val updates = mutableMapOf<ItemId, Entry>()
                     val autoRetried = mutableListOf<ItemId>()
@@ -1123,15 +1134,10 @@ constructor(
         private const val TRANSIENT_STATUS = 503
 
         /**
-         * CE (#560): what a download the engine [failed] becomes, as the machine decides it (rows
-         * 19 to 21). With auto-retries left it waits for the next one; with none left, or refused
-         * by the server for good ([permanent], #383), it stays failed. CE (#912): one that stays
-         * failed for want of an answer (the server gave no reason, no HTTP status) goes on when the
-         * server is back.
-         *
-         * The pump sends the engine's report to the machine itself; this states the same rule over
-         * an entry that already failed, for the tests that pin it. A failure with a text stands for
-         * one with an HTTP status, as only those have one.
+         * CE (#560, #912), rows 19 to 21: what a download the engine [failed] becomes, as the
+         * machine decides it: with retries left it waits for the next, else it stays failed, and
+         * goes on when the server is back if it had no reason. [permanent] (#383) stands for a 4xx,
+         * a failure with a text for another status. Kept for the tests; the pump asks the machine.
          */
         internal fun afterFailure(failed: Entry, permanent: Boolean, now: Long): Entry {
             val httpStatus =
@@ -1142,21 +1148,12 @@ constructor(
                 }
             val running = failed.copy(state = EntryState.Downloading).toStage()
             val transfer = (running as DownloadStage.Running).transfer
-            val next =
-                running
-                    .on(
-                        DownloadEvent.EngineFailed(
-                            transfer.downloadId,
-                            httpStatus,
-                            transfer.progress,
-                        ),
-                        now,
-                    )
-                    .stage
-            return if (next is DownloadStage.Failed) {
-                failed.copy(retryWhenServerReturns = next.resumesWhenServerReturns)
-            } else {
-                next!!.toEntry(failed.item, previous = failed)
+            val event =
+                DownloadEvent.EngineFailed(transfer.downloadId, httpStatus, transfer.progress)
+            return when (val next = running.on(event, now).stage) {
+                is DownloadStage.Failed ->
+                    failed.copy(retryWhenServerReturns = next.resumesWhenServerReturns)
+                else -> next!!.toEntry(failed.item, previous = failed)
             }
         }
     }
