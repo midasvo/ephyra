@@ -29,6 +29,7 @@ import dev.jdtech.jellyfin.settings.presentation.settings.SubtitleStyleSettingsV
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -61,12 +62,9 @@ class SettingsPagesTest {
 
     private fun SettingsPageViewModel.rows(): List<Preference> {
         loadPreferences()
-        // The Downloads page reads the storage off the main thread first.
-        var tries = 0
-        while (state.value.preferenceGroups.isEmpty() && tries++ < 100) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
+        // The load runs on the main looper; the Downloads page reads the storage on the
+        // dispatcher it was given, which in these tests runs at once.
+        shadowOf(Looper.getMainLooper()).idle()
         return state.value.preferenceGroups.flatMap { it.preferences }
     }
 
@@ -124,7 +122,7 @@ class SettingsPagesTest {
         player.onAction(SettingsAction.OnUpdate(timeout.copy(value = 0)))
         assertEquals(5, appPreferences.getValue(appPreferences.stillWatchingPromptTimeoutSeconds))
 
-        val downloads = DownloadSettingsViewModel(context, tree())
+        val downloads = DownloadSettingsViewModel(context, tree(), Dispatchers.Unconfined)
         val keep = downloads.row<PreferenceIntInput>(SettingsR.string.pref_download_smart_keep)
         assertEquals(1, keep.value)
         downloads.onAction(SettingsAction.OnUpdate(keep.copy(value = -3)))
@@ -142,7 +140,7 @@ class SettingsPagesTest {
 
     @Test
     fun `turning Smart Downloads on starts it from now, turning it off does not`() {
-        val downloads = DownloadSettingsViewModel(context, tree())
+        val downloads = DownloadSettingsViewModel(context, tree(), Dispatchers.Unconfined)
         val smart = downloads.row<PreferenceSwitch>(SettingsR.string.pref_download_smart)
 
         downloads.onAction(SettingsAction.OnUpdate(smart.copy(value = false)))
@@ -156,7 +154,7 @@ class SettingsPagesTest {
     @Test
     fun `the storage select lists the device's storage`() {
         val storage =
-            DownloadSettingsViewModel(context, tree())
+            DownloadSettingsViewModel(context, tree(), Dispatchers.Unconfined)
                 .row<PreferenceDynamicSelect>(SettingsR.string.pref_download_storage_location)
 
         assertEquals("0", storage.dynamicOptions.first().first)

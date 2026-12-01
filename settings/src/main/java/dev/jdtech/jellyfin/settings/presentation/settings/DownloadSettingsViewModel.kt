@@ -12,15 +12,23 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The Downloads page (phone only). */
 @HiltViewModel
-class DownloadSettingsViewModel
-@Inject
-constructor(@ApplicationContext private val context: Context, tree: SettingsTree) :
-    SettingsPageViewModel(tree) {
+class DownloadSettingsViewModel(
+    private val context: Context,
+    tree: SettingsTree,
+    /** Where the storage is read; a test passes its own, so it knows when the read is done. */
+    private val ioDispatcher: CoroutineDispatcher,
+) : SettingsPageViewModel(tree) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        tree: SettingsTree,
+    ) : this(context, tree, Dispatchers.IO)
 
     override val groups: List<PreferenceGroup> =
         listOf(
@@ -83,7 +91,7 @@ constructor(@ApplicationContext private val context: Context, tree: SettingsTree
 
     /** The storage to download to, with the free space of each. Disk calls: off the main thread. */
     override suspend fun dynamicOptions(): List<Pair<String?, String>> =
-        withContext(Dispatchers.IO) { storageOptions() }
+        withContext(ioDispatcher) { storageOptions() }
 
     private fun storageOptions(): List<Pair<String?, String>> {
         val dirs = context.getExternalFilesDirs(null)

@@ -17,6 +17,7 @@ import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SubtitleStyleSettingsViewModel
+import kotlinx.coroutines.Dispatchers
 
 /** The view model the settings screens pick for [path], as `settingsPageViewModel` does there. */
 internal fun settingsPageViewModel(
@@ -34,7 +35,7 @@ internal fun settingsPageViewModel(
         SettingsPage.PLAYER -> PlayerSettingsViewModel(context, tree, castBuild)
         SettingsPage.SUBTITLE_STYLE -> SubtitleStyleSettingsViewModel(tree)
         SettingsPage.MPV -> MpvSettingsViewModel(tree)
-        SettingsPage.DOWNLOADS -> DownloadSettingsViewModel(context, tree)
+        SettingsPage.DOWNLOADS -> DownloadSettingsViewModel(context, tree, Dispatchers.Unconfined)
         SettingsPage.NETWORK -> NetworkSettingsViewModel(tree)
         SettingsPage.CACHE -> CacheSettingsViewModel(tree, appCaches)
         SettingsPage.PERMISSIONS -> PermissionsSettingsViewModel(tree)
