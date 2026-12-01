@@ -112,7 +112,7 @@ The script exits 3 when the bot did not review the latest commit (skipped, rate 
 merge on the green checks alone. What it takes depends on the change:
 
 - **A few lines, outside the areas below.** Whoever merges reads the diff of one commit, the SHA
-  the script printed: `git fetch origin pull/<pr>/head` and `git diff origin/main...<sha>`. They
+  the script printed: `git fetch origin main pull/<pr>/head` and `git diff origin/main...<sha>`. They
   say so in a PR comment: which commit the bot did not review and why, and what they checked.
 - **Anything larger, and anything in the player, a Room migration or the setup flow.** It gets an
   independent review posted on the PR first. The player is `player/`, the player screens and the
@@ -150,13 +150,16 @@ What it is for: <one or two sentences, the issue number>.
     "body": "Independent review (no review bot reviewed <head-sha>). Checked: <what you checked>.",
     "comments": [{"path": "<path>", "line": <line in the new file>, "side": "RIGHT", "body": "<finding>"}]}
    For a finding on a removed line or a deleted file, use "side": "LEFT" with the line number on
-   the old side of the PR's diff (the `<base>` version). With no findings, post the review with an empty "comments" list and say what you checked.
+   the old side of the PR's diff (the `<base>` version). A finding on code outside the diff (an
+   unchanged caller the change breaks) can't be an inline comment: put it in the review body,
+   with its file and line. With no findings, post the review with an empty "comments" list and
+   say what you checked.
 6. Report back: the review's URL and one line per finding.
 ```
 
-Its comments are answered like the bot's (steps 2 and 3). The script only follows bot threads, and
-the reviewer posts under the same account that answers, so check by hand that each of its comments
-has a reply.
+Its comments are answered like the bot's (steps 2 and 3), and the findings in its review body in
+a PR comment. The script only follows bot threads, and the reviewer posts under the same account
+that answers, so check by hand that each of its comments has a reply.
 
 ## 6. Merge
 
