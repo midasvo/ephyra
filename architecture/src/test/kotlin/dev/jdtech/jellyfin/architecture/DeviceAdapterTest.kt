@@ -7,11 +7,12 @@ import kotlin.test.assertTrue
 /**
  * R28 (#998). What the app asks Android about the networks and the permissions goes through the
  * device adapter: no production file outside `device` and the apps (`app/phone`, `app/tv`) names
- * `ConnectivityManager`, `checkSelfPermission` or `getGroupOfPlatformPermission`. The rest of the
- * app takes the ports of `application` that `device` implements: `NetworkConnectivity` (online,
- * metered, roaming), `NetworkSignals` (is there a network, tell me when it changes) and
- * `RuntimePermissions` (granted, the name of the permission's group). The apps are the composition
- * root and may ask Android themselves, as `MainActivity` and the settings' permission cards do.
+ * `ConnectivityManager` (or its `Compat`), `checkSelfPermission`, `checkCallingOrSelfPermission`,
+ * `checkPermission` or `getGroupOfPlatformPermission`. The rest of the app takes the ports of
+ * `application` that `device` implements: `NetworkConnectivity` (online, metered, roaming),
+ * `NetworkSignals` (is there a network, tell me when it changes) and `RuntimePermissions` (granted,
+ * the name of the permission's group). The apps are the composition root and may ask Android
+ * themselves, as `MainActivity` and the settings' permission cards do.
  *
  * Until #998 the reachability (`core`), the player's wait for the network (`player/local`) and the
  * local network check (`setup`) asked Android directly. A text check, as R17: an import, a call and
@@ -64,6 +65,13 @@ class DeviceAdapterTest {
             askedAndroid("pm.getGroupOfPlatformPermission(id, executor) { }"),
         )
         assertEquals(emptyList(), askedAndroid("// ConnectivityManager\nval a = 1\n"))
+        assertEquals(
+            listOf("ConnectivityManagerCompat", "checkCallingOrSelfPermission", "checkPermission"),
+            askedAndroid(
+                "ConnectivityManagerCompat.isActiveNetworkMetered(cm)\n" +
+                    "context.checkCallingOrSelfPermission(id)\npm.checkPermission(id, pkg)"
+            ),
+        )
     }
 
     private companion object {
@@ -71,7 +79,14 @@ class DeviceAdapterTest {
         val ALLOWED = listOf("device", "app/phone", "app/tv")
 
         val NAMES =
-            listOf("ConnectivityManager", "checkSelfPermission", "getGroupOfPlatformPermission")
+            listOf(
+                "ConnectivityManager",
+                "ConnectivityManagerCompat",
+                "checkSelfPermission",
+                "checkCallingOrSelfPermission",
+                "checkPermission",
+                "getGroupOfPlatformPermission",
+            )
 
         /** The names of [NAMES] that [source] uses in code, in the order of [NAMES]. */
         fun askedAndroid(source: String): List<String> {
