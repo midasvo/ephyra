@@ -32,7 +32,11 @@ class FakeServerConnector(
     /** Addresses where a server answers every request with HTTP 500. */
     private val failingAddresses: Set<String> = emptySet(),
 ) : ServerConnector {
-    private val tokens: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    /** The user name each token was given out to. */
+    private val tokens: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
+
+    /** Who approved each Quick Connect request, by secret: that device signs in as them. */
+    private val approvers: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
 
     /** Quick Connect requests by secret, with whether they were approved. */
     private val quickConnects: MutableMap<String, QuickConnectState> =
@@ -81,7 +85,7 @@ class FakeServerConnector(
 
     private fun user(name: String): AuthenticatedUser {
         val token = Uuid.random().toHexString()
-        tokens += token
+        tokens[token] = name
         return AuthenticatedUser(
             id = library.userId,
             name = name,
@@ -115,14 +119,15 @@ class FakeServerConnector(
     }
 
     /**
-     * Approves the Quick Connect request with [code], as the user does on another device. False
-     * when no request has that code.
+     * Approves the Quick Connect request with [code], as the user [userName] does on another
+     * device: the request then signs in as them. False when no request has that code.
      */
-    fun approveQuickConnect(code: String): Boolean =
+    fun approveQuickConnect(code: String, userName: String = library.users.keys.first()): Boolean =
         synchronized(quickConnects) {
             val (secret, state) =
                 quickConnects.entries.firstOrNull { it.value.code == code } ?: return false
             quickConnects[secret] = state.copy(authenticated = true)
+            approvers[secret] = userName
             true
         }
 
@@ -133,8 +138,8 @@ class FakeServerConnector(
         code: String,
     ): QuickConnectApproval {
         if (!quickConnectEnabled(address)) throw ServerException.HttpStatus(401)
-        if (accessToken !in tokens) throw ServerException.HttpStatus(401)
-        return if (approveQuickConnect(code)) QuickConnectApproval.APPROVED
+        val userName = tokens[accessToken] ?: throw ServerException.HttpStatus(401)
+        return if (approveQuickConnect(code, userName)) QuickConnectApproval.APPROVED
         else QuickConnectApproval.UNKNOWN_CODE
     }
 
@@ -142,9 +147,9 @@ class FakeServerConnector(
         requireServer(address)
         val state = quickConnects[secret] ?: throw ServerException.HttpStatus(404)
         if (!state.authenticated) throw ServerException.HttpStatus(401)
-        return user(library.users.keys.first())
+        return user(approvers[secret] ?: library.users.keys.first())
     }
 
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean =
-        at(baseUrl) && tokens.remove(accessToken)
+        at(baseUrl) && tokens.remove(accessToken) != null
 }
