@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.utils
 
+import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.asString
@@ -10,7 +11,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 
-/** CE (#1068): where a downloaded movie, home video or music video is written. */
+/** CE (#1068, #1079): where a downloaded movie, home video, music video or episode is written. */
 class DownloadPathTest {
     private val source = "0f0e0d0c0b0a09080706050403020100".toMediaSourceId()
 
@@ -47,10 +48,99 @@ class DownloadPathTest {
     }
 
     @Test
+    fun `episodes of two shows with the same name get their own folder`() {
+        val first = episode("00000000000000000000000000000011", seriesId = SERIES_A)
+        val second = episode("00000000000000000000000000000012", seriesId = SERIES_B)
+
+        assertNotEquals(
+            buildDownloadPath(first, source, "mkv"),
+            buildDownloadPath(second, source, "mkv"),
+        )
+    }
+
+    @Test
+    fun `two episodes of one show with the same number and name get their own file`() {
+        val long = "Ö".repeat(300)
+        val first = episode("00000000000000000000000000000015", seriesId = SERIES_A, name = long)
+        val second = episode("00000000000000000000000000000016", seriesId = SERIES_A, name = long)
+
+        assertNotEquals(
+            buildDownloadPath(first, source, "mkv"),
+            buildDownloadPath(second, source, "mkv"),
+        )
+    }
+
+    @Test
+    fun `an episode keeps the readable series, season and episode names`() {
+        val item = episode("00000000000000000000000000000013", seriesId = SERIES_A)
+
+        assertEquals(
+            "Bluey Show [$SERIES_A]/S01/S01E05 - Name [${item.id.asString()}].mkv",
+            buildDownloadPath(item, source, "mkv"),
+        )
+    }
+
+    @Test
+    fun `a very long series or episode name still fits in 255 bytes`() {
+        val item =
+            episode(
+                "00000000000000000000000000000014",
+                seriesId = SERIES_A,
+                seriesName = "Ä".repeat(300),
+                name = "Ö".repeat(300),
+            )
+
+        val (series, _, file) = buildDownloadPath(item, source, "mkv").split("/")
+
+        assertTrue(series.toByteArray(Charsets.UTF_8).size <= 255, series)
+        assertTrue("$file.download".toByteArray(Charsets.UTF_8).size <= 255, file)
+        assertTrue(series.endsWith("[$SERIES_A]"))
+        assertTrue(file.endsWith("[${item.id.asString()}].mkv"), file)
+    }
+
+    @Test
     fun `a title is never cut in the middle of a character`() {
         assertEquals("ab", "abÄ".takeUtf8Bytes(3))
         assertEquals("abÄ", "abÄ".takeUtf8Bytes(4))
         assertEquals("a", "a😀".takeUtf8Bytes(4))
+    }
+
+    private fun episode(
+        id: String,
+        seriesId: String,
+        seriesName: String = "Bluey: Show",
+        name: String = "Name",
+    ) =
+        Episode(
+            id = id.toItemId(),
+            name = name,
+            originalTitle = null,
+            overview = "",
+            indexNumber = 5,
+            indexNumberEnd = null,
+            parentIndexNumber = 1,
+            sources = emptyList(),
+            played = false,
+            favorite = false,
+            canPlay = true,
+            canDownload = true,
+            runtimeTicks = 0L,
+            playbackPositionTicks = 0L,
+            premiereDate = null,
+            seriesId = seriesId.toItemId(),
+            seriesName = seriesName,
+            seasonId = "000000000000000000000000000000ff".toItemId(),
+            seasonName = null,
+            communityRating = null,
+            people = emptyList(),
+            images = ItemImages(),
+            chapters = emptyList(),
+            trickplayInfo = null,
+        )
+
+    private companion object {
+        const val SERIES_A = "000000000000000000000000000000a1"
+        const val SERIES_B = "000000000000000000000000000000b2"
     }
 
     private fun movie(id: String, name: String, year: Int?) =
