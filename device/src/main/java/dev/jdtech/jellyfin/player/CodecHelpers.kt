@@ -155,132 +155,78 @@ internal object CodecHelpers {
             else -> null
         }
 
+    /**
+     * CE (#1061): a decoder's level, numbered the way the server reports a stream's level (FFmpeg's
+     * `level`), so the device profile can compare the two. Only H.264, HEVC and AV1 have one: for
+     * the other codecs the server has no level, or its numbers run the other way (MPEG-2's 4 is its
+     * highest level), and a limit on them would be wrong.
+     */
     fun getVideoLevel(codec: String, level: Int): Int? =
         when (codec) {
-            "mpeg2video" -> getMPEG2VideoLevel(level)
-            "h263" -> getH263Level(level)
-            "mpeg4" -> getMPEG4Level(level)
             "avc",
             "h264" -> getAVCLevel(level)
             "hevc" -> getHEVCLevel(level)
-            "vp8" -> getVP8Level(level)
-            "vp9" -> getVP9Level(level)
             "av1" -> getAV1Level(level)
             else -> null
-        }?.let(Integer::valueOf)
+        }
 
-    /** Level numbers taken from FFmpeg `libavcodec/mpeg12enc.c`. */
-    private fun getMPEG2VideoLevel(level: Int): String? =
+    /**
+     * CE (#1061): H.264 levels as `level_idc`, ten times the level: 3.0 is 30, 5.1 is 51. Level 1b
+     * has no number of its own there and is left out.
+     */
+    private fun getAVCLevel(level: Int): Int? =
         when (level) {
-            CodecProfileLevel.MPEG2LevelLL -> "10"
-            CodecProfileLevel.MPEG2LevelML -> "8"
-            CodecProfileLevel.MPEG2LevelH14 -> "6"
-            CodecProfileLevel.MPEG2LevelHL -> "4"
+            CodecProfileLevel.AVCLevel1 -> 10
+            CodecProfileLevel.AVCLevel11 -> 11
+            CodecProfileLevel.AVCLevel12 -> 12
+            CodecProfileLevel.AVCLevel13 -> 13
+            CodecProfileLevel.AVCLevel2 -> 20
+            CodecProfileLevel.AVCLevel21 -> 21
+            CodecProfileLevel.AVCLevel22 -> 22
+            CodecProfileLevel.AVCLevel3 -> 30
+            CodecProfileLevel.AVCLevel31 -> 31
+            CodecProfileLevel.AVCLevel32 -> 32
+            CodecProfileLevel.AVCLevel4 -> 40
+            CodecProfileLevel.AVCLevel41 -> 41
+            CodecProfileLevel.AVCLevel42 -> 42
+            CodecProfileLevel.AVCLevel5 -> 50
+            CodecProfileLevel.AVCLevel51 -> 51
+            CodecProfileLevel.AVCLevel52 -> 52
+            CodecProfileLevel.AVCLevel6 -> 60
+            CodecProfileLevel.AVCLevel61 -> 61
+            CodecProfileLevel.AVCLevel62 -> 62
             else -> null
         }
 
-    private fun getH263Level(level: Int): String? =
-        when (level) {
-            CodecProfileLevel.H263Level10 -> "10"
-            CodecProfileLevel.H263Level20 -> "20"
-            CodecProfileLevel.H263Level30 -> "30"
-            CodecProfileLevel.H263Level40 -> "40"
-            CodecProfileLevel.H263Level45 -> "45"
-            CodecProfileLevel.H263Level50 -> "50"
-            CodecProfileLevel.H263Level60 -> "60"
-            CodecProfileLevel.H263Level70 -> "70"
-            else -> null
-        }
-
-    private fun getMPEG4Level(level: Int): String? =
-        when (level) {
-            CodecProfileLevel.MPEG4Level0 -> "0"
-            CodecProfileLevel.MPEG4Level1 -> "1"
-            CodecProfileLevel.MPEG4Level2 -> "2"
-            CodecProfileLevel.MPEG4Level3 -> "3"
-            CodecProfileLevel.MPEG4Level4 -> "4"
-            CodecProfileLevel.MPEG4Level5 -> "5"
-            CodecProfileLevel.MPEG4Level6 -> "6"
-            else -> null
-        }
-
-    private fun getAVCLevel(level: Int): String? =
-        when (level) {
-            CodecProfileLevel.AVCLevel1 -> "1"
-            CodecProfileLevel.AVCLevel11 -> "11"
-            CodecProfileLevel.AVCLevel12 -> "12"
-            CodecProfileLevel.AVCLevel13 -> "13"
-            CodecProfileLevel.AVCLevel2 -> "2"
-            CodecProfileLevel.AVCLevel21 -> "21"
-            CodecProfileLevel.AVCLevel22 -> "22"
-            CodecProfileLevel.AVCLevel3 -> "3"
-            CodecProfileLevel.AVCLevel31 -> "31"
-            CodecProfileLevel.AVCLevel32 -> "32"
-            CodecProfileLevel.AVCLevel4 -> "4"
-            CodecProfileLevel.AVCLevel41 -> "41"
-            CodecProfileLevel.AVCLevel42 -> "42"
-            CodecProfileLevel.AVCLevel5 -> "5"
-            CodecProfileLevel.AVCLevel51 -> "51"
-            CodecProfileLevel.AVCLevel52 -> "52"
-            else -> null
-        }
-
-    private fun getHEVCLevel(level: Int): String? =
+    /** HEVC levels as `general_level_idc`, 30 times the level: 5.1 is 153. Both tiers count. */
+    private fun getHEVCLevel(level: Int): Int? =
         when (level) {
             CodecProfileLevel.HEVCMainTierLevel1,
-            CodecProfileLevel.HEVCHighTierLevel1 -> "30"
+            CodecProfileLevel.HEVCHighTierLevel1 -> 30
             CodecProfileLevel.HEVCMainTierLevel2,
-            CodecProfileLevel.HEVCHighTierLevel2 -> "60"
+            CodecProfileLevel.HEVCHighTierLevel2 -> 60
             CodecProfileLevel.HEVCMainTierLevel21,
-            CodecProfileLevel.HEVCHighTierLevel21 -> "63"
+            CodecProfileLevel.HEVCHighTierLevel21 -> 63
             CodecProfileLevel.HEVCMainTierLevel3,
-            CodecProfileLevel.HEVCHighTierLevel3 -> "90"
+            CodecProfileLevel.HEVCHighTierLevel3 -> 90
             CodecProfileLevel.HEVCMainTierLevel31,
-            CodecProfileLevel.HEVCHighTierLevel31 -> "93"
+            CodecProfileLevel.HEVCHighTierLevel31 -> 93
             CodecProfileLevel.HEVCMainTierLevel4,
-            CodecProfileLevel.HEVCHighTierLevel4 -> "120"
+            CodecProfileLevel.HEVCHighTierLevel4 -> 120
             CodecProfileLevel.HEVCMainTierLevel41,
-            CodecProfileLevel.HEVCHighTierLevel41 -> "123"
+            CodecProfileLevel.HEVCHighTierLevel41 -> 123
             CodecProfileLevel.HEVCMainTierLevel5,
-            CodecProfileLevel.HEVCHighTierLevel5 -> "150"
+            CodecProfileLevel.HEVCHighTierLevel5 -> 150
             CodecProfileLevel.HEVCMainTierLevel51,
-            CodecProfileLevel.HEVCHighTierLevel51 -> "153"
+            CodecProfileLevel.HEVCHighTierLevel51 -> 153
             CodecProfileLevel.HEVCMainTierLevel52,
-            CodecProfileLevel.HEVCHighTierLevel52 -> "156"
+            CodecProfileLevel.HEVCHighTierLevel52 -> 156
             CodecProfileLevel.HEVCMainTierLevel6,
-            CodecProfileLevel.HEVCHighTierLevel6 -> "180"
+            CodecProfileLevel.HEVCHighTierLevel6 -> 180
             CodecProfileLevel.HEVCMainTierLevel61,
-            CodecProfileLevel.HEVCHighTierLevel61 -> "183"
+            CodecProfileLevel.HEVCHighTierLevel61 -> 183
             CodecProfileLevel.HEVCMainTierLevel62,
-            CodecProfileLevel.HEVCHighTierLevel62 -> "186"
-            else -> null
-        }
-
-    private fun getVP8Level(level: Int): String? =
-        when (level) {
-            CodecProfileLevel.VP8Level_Version0 -> "0"
-            CodecProfileLevel.VP8Level_Version1 -> "1"
-            CodecProfileLevel.VP8Level_Version2 -> "2"
-            CodecProfileLevel.VP8Level_Version3 -> "3"
-            else -> null
-        }
-
-    private fun getVP9Level(level: Int): String? =
-        when (level) {
-            CodecProfileLevel.VP9Level1 -> "1"
-            CodecProfileLevel.VP9Level11 -> "11"
-            CodecProfileLevel.VP9Level2 -> "2"
-            CodecProfileLevel.VP9Level21 -> "21"
-            CodecProfileLevel.VP9Level3 -> "3"
-            CodecProfileLevel.VP9Level31 -> "31"
-            CodecProfileLevel.VP9Level4 -> "4"
-            CodecProfileLevel.VP9Level41 -> "41"
-            CodecProfileLevel.VP9Level5 -> "5"
-            CodecProfileLevel.VP9Level51 -> "51"
-            CodecProfileLevel.VP9Level52 -> "52"
-            CodecProfileLevel.VP9Level6 -> "6"
-            CodecProfileLevel.VP9Level61 -> "61"
-            CodecProfileLevel.VP9Level62 -> "62"
+            CodecProfileLevel.HEVCHighTierLevel62 -> 186
             else -> null
         }
 
@@ -288,32 +234,32 @@ internal object CodecHelpers {
      * CE (#1029): AV1 levels as `seq_level_idx`, the number the server reports as an AV1 stream's
      * level: 2.0 is 0, 2.1 is 1, and so on to 7.3, which is 23.
      */
-    private fun getAV1Level(level: Int): String? =
+    private fun getAV1Level(level: Int): Int? =
         when (level) {
-            CodecProfileLevel.AV1Level2 -> "0"
-            CodecProfileLevel.AV1Level21 -> "1"
-            CodecProfileLevel.AV1Level22 -> "2"
-            CodecProfileLevel.AV1Level23 -> "3"
-            CodecProfileLevel.AV1Level3 -> "4"
-            CodecProfileLevel.AV1Level31 -> "5"
-            CodecProfileLevel.AV1Level32 -> "6"
-            CodecProfileLevel.AV1Level33 -> "7"
-            CodecProfileLevel.AV1Level4 -> "8"
-            CodecProfileLevel.AV1Level41 -> "9"
-            CodecProfileLevel.AV1Level42 -> "10"
-            CodecProfileLevel.AV1Level43 -> "11"
-            CodecProfileLevel.AV1Level5 -> "12"
-            CodecProfileLevel.AV1Level51 -> "13"
-            CodecProfileLevel.AV1Level52 -> "14"
-            CodecProfileLevel.AV1Level53 -> "15"
-            CodecProfileLevel.AV1Level6 -> "16"
-            CodecProfileLevel.AV1Level61 -> "17"
-            CodecProfileLevel.AV1Level62 -> "18"
-            CodecProfileLevel.AV1Level63 -> "19"
-            CodecProfileLevel.AV1Level7 -> "20"
-            CodecProfileLevel.AV1Level71 -> "21"
-            CodecProfileLevel.AV1Level72 -> "22"
-            CodecProfileLevel.AV1Level73 -> "23"
+            CodecProfileLevel.AV1Level2 -> 0
+            CodecProfileLevel.AV1Level21 -> 1
+            CodecProfileLevel.AV1Level22 -> 2
+            CodecProfileLevel.AV1Level23 -> 3
+            CodecProfileLevel.AV1Level3 -> 4
+            CodecProfileLevel.AV1Level31 -> 5
+            CodecProfileLevel.AV1Level32 -> 6
+            CodecProfileLevel.AV1Level33 -> 7
+            CodecProfileLevel.AV1Level4 -> 8
+            CodecProfileLevel.AV1Level41 -> 9
+            CodecProfileLevel.AV1Level42 -> 10
+            CodecProfileLevel.AV1Level43 -> 11
+            CodecProfileLevel.AV1Level5 -> 12
+            CodecProfileLevel.AV1Level51 -> 13
+            CodecProfileLevel.AV1Level52 -> 14
+            CodecProfileLevel.AV1Level53 -> 15
+            CodecProfileLevel.AV1Level6 -> 16
+            CodecProfileLevel.AV1Level61 -> 17
+            CodecProfileLevel.AV1Level62 -> 18
+            CodecProfileLevel.AV1Level63 -> 19
+            CodecProfileLevel.AV1Level7 -> 20
+            CodecProfileLevel.AV1Level71 -> 21
+            CodecProfileLevel.AV1Level72 -> 22
+            CodecProfileLevel.AV1Level73 -> 23
             else -> null
         }
 

@@ -56,6 +56,7 @@ class DeviceCapabilityReportTest {
                         sortedMapOf("h264" to listOf("high"), "hevc" to listOf("Main", "Main 10")),
                     audioCodecs = listOf("aac", "ac3", "eac3"),
                     dolbyVisionProfiles = sortedMapOf(5 to "3840x2160@60", 8 to "3840x2160@60"),
+                    videoCodecLevels = sortedMapOf("h264" to 52, "hevc" to 153),
                 ),
             deviceProfile =
                 DeviceProfile(
@@ -146,6 +147,7 @@ class DeviceCapabilityReportTest {
                 "supportedTypes",
                 "probedCodecs",
                 "dolbyVisionProfiles",
+                "videoCodecLevels",
                 "deviceProfile",
                 "directPlayProfile",
                 "downloadProfile",

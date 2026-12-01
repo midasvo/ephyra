@@ -8,6 +8,7 @@
 package dev.jdtech.jellyfin.player
 
 import android.media.MediaCodecInfo.CodecCapabilities
+import android.media.MediaFormat
 import android.util.Range
 import dev.jdtech.jellyfin.player.CodecHelpers.getAudioCodec
 import dev.jdtech.jellyfin.player.CodecHelpers.getAudioProfile
@@ -29,6 +30,13 @@ internal sealed class DeviceCodec(
         private val levels: Set<Int>,
         maxBitrate: Int,
     ) : DeviceCodec(name, mimeType, profiles, maxBitrate) {
+
+        /**
+         * CE (#1061): the highest level of any profile, in the server's numbering, or null when
+         * [CodecHelpers.getVideoLevel] has no number for this codec's levels.
+         */
+        val maxLevel: Int?
+            get() = levels.maxOrNull()
 
         fun mergeCodec(codecToMerge: Video): Video =
             Video(
@@ -80,9 +88,16 @@ internal sealed class DeviceCodec(
                 videoCodec != null -> {
                     val profiles = HashSet<String>()
                     val levels = HashSet<Int>()
+                    // CE (#1061): a Dolby Vision decoder counts as HEVC, but its level constants
+                    // are Dolby Vision levels, whose bits read as low HEVC levels. Its limits are
+                    // in ProbedCodecs.dolbyVisionProfiles instead.
+                    val hasCodecLevels =
+                        !mimeType.equals(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION, ignoreCase = true)
                     for (profileLevel in codecCapabilities.profileLevels) {
                         getVideoProfile(videoCodec, profileLevel.profile)?.let(profiles::add)
-                        getVideoLevel(videoCodec, profileLevel.level)?.let(levels::add)
+                        if (hasCodecLevels) {
+                            getVideoLevel(videoCodec, profileLevel.level)?.let(levels::add)
+                        }
                     }
 
                     Video(

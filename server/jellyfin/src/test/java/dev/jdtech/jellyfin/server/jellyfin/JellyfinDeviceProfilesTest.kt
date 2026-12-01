@@ -10,6 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.ProfileConditionType
 import org.jellyfin.sdk.model.api.ProfileConditionValue
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.junit.jupiter.api.Test
@@ -594,6 +595,82 @@ class JellyfinDeviceProfilesTest {
         assertEquals("Direct play all", capped.name)
         assertEquals(MediaStreamProtocol.HTTP, capped.transcodingProfiles.single().protocol)
         assertTrue(capped.subtitleProfiles.none { it.method == SubtitleDeliveryMethod.ENCODE })
+    }
+
+    private fun levelConditions(profile: DeviceProfile, codec: String, container: String) =
+        profile.codecProfiles
+            .filter { it.codec == codec && it.container == container }
+            .flatMap { it.conditions }
+            .filter { it.property == ProfileConditionValue.VIDEO_LEVEL }
+
+    @Test
+    fun `each codec is held to the highest level its decoders advertise`() {
+        // #1061: the probe had the levels, but no codec profile carried them, so the server
+        // direct-played streams above what the decoder takes.
+        val profile =
+            JellyfinDeviceProfiles.buildDeviceProfile(
+                ProbedCodecs(
+                    videoCodecProfiles =
+                        mapOf(
+                            "h264" to setOf("high"),
+                            "hevc" to setOf("Main"),
+                            "av1" to setOf("Main 8"),
+                        ),
+                    audioCodecs = setOf("aac"),
+                    videoCodecLevels = mapOf("h264" to 52, "hevc" to 153, "av1" to 13),
+                )
+            )
+
+        val expected = mapOf("h264" to "52", "hevc" to "153", "av1" to "13")
+        for ((codec, level) in expected) {
+            val condition = levelConditions(profile, codec, "mkv").single()
+            assertEquals(ProfileConditionType.LESS_THAN_EQUAL, condition.condition)
+            assertEquals(level, condition.value, message = codec)
+            assertFalse(condition.isRequired, message = "an unknown level must not transcode")
+        }
+        // A stream copied into the HLS transcode has to decode too. The server copies H.264 as
+        // well; its HLS profile has only the level, so the profile names do not steer the encode.
+        assertEquals("153", levelConditions(profile, "hevc", "ts").single().value)
+        val hlsH264 = profile.codecProfiles.single { it.codec == "h264" && it.container == "ts" }
+        assertEquals(
+            listOf(ProfileConditionValue.VIDEO_LEVEL),
+            hlsH264.conditions.map { it.property },
+        )
+        assertEquals("52", hlsH264.conditions.single().value)
+    }
+
+    @Test
+    fun `a codec without a probed level gets no level condition`() {
+        val profile =
+            JellyfinDeviceProfiles.buildDeviceProfile(
+                ProbedCodecs(
+                    videoCodecProfiles =
+                        mapOf("h264" to setOf("high"), "vp9" to setOf("Profile 0")),
+                    audioCodecs = setOf("aac"),
+                    videoCodecLevels = emptyMap(),
+                )
+            )
+
+        for (codec in listOf("h264", "vp9")) {
+            assertEquals(emptyList(), levelConditions(profile, codec, "mkv"), message = codec)
+        }
+    }
+
+    @Test
+    fun `a level alone still makes a codec profile`() {
+        // A decoder with levels but no profile the helpers name keeps its level cap.
+        val profile =
+            JellyfinDeviceProfiles.buildDeviceProfile(
+                ProbedCodecs(
+                    videoCodecProfiles = mapOf("h264" to emptySet()),
+                    audioCodecs = setOf("aac"),
+                    videoCodecLevels = mapOf("h264" to 41),
+                )
+            )
+
+        val h264 = profile.codecProfiles.single { it.codec == "h264" && it.container == "mp4" }
+        assertEquals(listOf(ProfileConditionValue.VIDEO_LEVEL), h264.conditions.map { it.property })
+        assertEquals("41", h264.conditions.single().value)
     }
 
     @Test
