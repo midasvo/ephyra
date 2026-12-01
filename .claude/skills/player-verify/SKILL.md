@@ -104,7 +104,8 @@ Then `PV pause $S` and `UI $S exo_ btn_`: `exo_play_pause`, `exo_rew`, `exo_ffwd
 `UI $S scrub <file.png>` drags along the seek bar and takes a screenshot halfway; the preview
 image must be above the bar. `PV resume $S`. Once per backend, also start an episode from its
 page in the app (the play button): `PV status` must show the same `BUFFERING`, `READY` and
-`Sending start <id> at 0`. `PV play` starts `PlayerActivity` directly, so it does not run the
+`Sending start <id> at 0`, and the pause, `UI $S exo_ btn_` and scrub checks above must pass on
+that start too. `PV play` starts `PlayerActivity` directly, so it does not run the
 page's own way in.
 
 **2. Seek.** Paused, after each step `PV pos $S`: `UI $S tap exo_ffwd` is +15 s, `UI $S tap exo_rew`
@@ -140,8 +141,9 @@ crash, and either `No playback stop for <id>: neither loaded nor started` or a s
 **6. Resume.** `PV play $S <Resume Show S01E01> Episode resume` after 5. Pass: `Sending start <id>
 at <ticks>` with the position of the stop in 5 (ticks are milliseconds times 10,000), `PV pos`
 there, and the checks of 1. Once per backend, also start the item from the Continue Watching row
-on Home by hand, with the same pass condition: the row has its own way into the player, which
-`PV play` skips.
+on Home by hand: back out of the direct start first, read the position of that stop in
+`PV status`, and the row's start must resume there (not at the stop of item 5). The row has its
+own way into the player, which `PV play` skips.
 
 **7. Next and previous.** `PV play $S <Test Show S01E02> Episode start`, `PV pause $S`,
 `UI $S tap exo_next`. Pass: `description=` says S01E03 within a few seconds. Then `PV resume $S`
@@ -192,7 +194,9 @@ root, so `PV play` and `ui.py` do not work there. Open the item with `scripts/tv
 `back`, `status`, `pos`, `vote` and `crashes` as on the phone (they need no root; not yet tried on
 the TV image, so check their output the first time). The `player closed since play` count in
 `status` counts `PlayerActivity` and reads 0 on TV: there, item 9 passes on one `STATE_ENDED` in
-`status` and the screen going back to the item page. `status` and `crashes` read the log since the
+`status` and the screen going back to the item page it was opened from, not one screen further
+(a second `NavigateBack` pops the item page too). Open the item from a list or Home, so there is a
+screen behind the item page to land on. `status` and `crashes` read the log since the
 last `PV play`: on TV, clear it with `adb -s $S logcat -c` before you open the item instead. Run the TV app when the PR touches
 `app/tv` or the TV player; say in the report when you did not.
 
