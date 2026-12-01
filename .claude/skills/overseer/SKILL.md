@@ -52,14 +52,16 @@ instructions or memory; this skill holds the project's rules only.
 
 ## Merging
 
-Merge a pull request when all of these hold:
+The `pr-review` skill has the steps for points 1, 2 and the merge itself; its script
+(`.claude/skills/pr-review/scripts/unanswered.py <pr>`) does the counting. Merge a pull request
+when all of these hold:
 
-1. The review bots have reviewed it (`CLAUDE.md` says which and how). A review that is still
-   running counts as not reviewed. When no bot reviewed it (out of budget, `skipping`), follow
-   `CLAUDE.md`: a change of a few lines is read by whoever merges it, with a comment on the PR
-   saying so; anything larger gets an independent review on the PR first.
-2. Every inline comment has an answer in its thread. Count the unanswered ones as a step of its
-   own, right before the merge, not in the same command: a comment can arrive late.
+1. The review bot (CodeRabbit) has reviewed it. A review that is still running counts as not
+   reviewed. When it did not review it (skipped or rate limited), a change of a few lines is read
+   by whoever merges it, with a comment on the PR saying so; anything larger gets an independent
+   review on the PR first (`pr-review`, step 5, has the brief).
+2. Every inline comment has an answer in its thread. Run the script as a step of its own, right
+   before the merge, not in the same command: a comment can arrive late.
 3. The checks are green. A test that fails now and then (it has an issue) may be rerun once.
 4. When the branch is behind `main`, test it merged with `main` first: `./gradlew ktfmtCheck
    testDebugUnitTest` (for docs: `check-docs.py` and `./gradlew :architecture:test`). Two pull
@@ -68,7 +70,7 @@ Merge a pull request when all of these hold:
    PR. A change to stored data (Room, preferences, files) has an upgrade check: install the old
    build, upgrade, and see the data survive.
 
-Merge with a merge commit (`CLAUDE.md`).
+Merge with a merge commit (`pr-review`, step 6).
 
 ## Betas
 

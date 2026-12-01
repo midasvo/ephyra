@@ -1,0 +1,160 @@
+---
+name: pr-review
+description: >-
+  Deal with the reviews on an Ephyra pull request and merge it: wait for the CodeRabbit review,
+  check each finding against the code, answer every inline comment in its thread, get an
+  independent review when the bot did not review the latest commit, and merge once nothing is
+  left. Use this after opening a pull request or pushing to one, whenever someone asks to answer,
+  address or reply to review comments ("what did the bot say", "deal with CodeRabbit"), and before
+  every merge, also of a pull request someone else wrote.
+---
+
+# PR review
+
+These are the steps behind the review and merge rules in `AGENTS.md` ("Commits and Pull
+Requests"). The script `scripts/unanswered.py` does the counting: it lists the bot comments
+without an answer and says whether the bot reviewed the latest commit.
+
+```bash
+python3 .claude/skills/pr-review/scripts/unanswered.py <pr>
+```
+
+On Windows without WSL, use `python` or `py -3` if `python3` is the Microsoft Store alias.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Nothing left: every bot comment has an answer and the bot reviewed the latest commit. |
+| 1 | A bot comment has no answer, or the bot is still reviewing the latest commit. |
+| 2 | The script could not run (`gh` missing or not logged in, no such PR). |
+| 3 | Nothing unanswered, but the bot did not review the latest commit: step 5. |
+
+Besides the comments that block a merge, it lists threads where the bot wrote again after your
+answer, and findings that sit only in a review body. Neither blocks, but read both.
+
+## The bot
+
+CodeRabbit (`coderabbitai[bot]`, check "CodeRabbit") reviews every ready-for-review pull request,
+but not a draft. Its review body has a "Prompt to fix all issues" block, and some findings live
+only in the body (nitpicks, outside-diff and architecture findings), with no thread to reply in.
+It often answers your reply in the thread, and sometimes resolves the thread itself. It can skip a
+review, for example when it is rate limited: it says so in a comment, or posts nothing.
+
+Its check passes whatever it finds: a green check only means the bot finished.
+
+The script knows the bot by its login, in `BOTS` at the top of the file. A second review bot
+goes there too.
+
+## 1. Wait for the review
+
+CodeRabbit reviews a pull request a couple of minutes after it opens, and again after each push.
+Run the script. While the bot is `reviewing`, wait in the foreground and run it again;
+`gh pr checks <pr> --watch` waits for every check, the bot's included. When the script says
+`inactive` right after a push, the bot may not have started yet: give it five minutes before you
+treat the commit as unreviewed.
+
+## 2. Check each finding against the code
+
+For every comment the script lists, read the whole comment, not only its title:
+
+```bash
+gh api repos/midasvo/ephyra/pulls/comments/<id> --jq .body
+```
+
+Then open the file at that line on the PR's head and decide. The bot is often wrong or
+theoretical: it misses that a setting only exists on phones, that a value cannot be null there,
+or that the code they worry about runs once. A finding ends in one of three ways:
+
+- **It holds and belongs to this PR.** Fix it, commit, push. Don't add code only to make a
+  comment go away.
+- **It does not apply.** Say why, with the fact the bot missed. Disagreeing with a reason is a
+  complete answer.
+- **It holds but is outside this PR.** File an issue (`gh issue create`) and link it in the reply.
+
+The findings that sit only in a review body get the same check. When one needs an answer (a wrong
+architecture finding, a nitpick you won't take), answer them together in one PR comment
+(`gh pr comment <pr> --body-file <file>`).
+
+## 3. Answer in the thread
+
+```bash
+gh api repos/midasvo/ephyra/pulls/<pr>/comments/<id>/replies -f body='Fixed in 1a2b3c4d5: ...'
+```
+
+- Push before you reply, so the commit you name exists on GitHub. Name it by its short hash.
+- Keep it to what changed or why not, in a sentence or two. Run it through the `humanizer` skill
+  (embedded mode).
+- A body with an apostrophe breaks a single-quoted shell string: write it to a file and pass
+  `-F body=@<file>`.
+- When the bot writes again after your answer, read it. An acknowledgement needs nothing. A new
+  argument gets an answer like any other comment.
+
+## 4. After every push
+
+A push brings a new review. Go back to step 1 for the new head commit and answer that review too.
+
+## 5. When the bot did not review the latest commit
+
+The script exits 3 when the bot did not review the latest commit (skipped, rate limited, inactive). Don't
+merge on the green checks alone. What it takes depends on the change:
+
+- **A few lines, outside the areas below.** Whoever merges reads the diff (`gh pr diff <pr>`) and
+  says so in a PR comment: which commit the bot did not review and why, and what they checked.
+- **Anything larger, and anything in the player, a Room migration or the setup flow.** It gets an
+  independent review posted on the PR first. The player is `player/`, the player screens and the
+  device profile (`JellyfinDeviceProfiles.kt`). A Room migration is a new schema in `data/schemas/`
+  or a migration in `data`. The setup flow is `setup/`.
+
+Run the script again with `--allow-unreviewed` once the change was read or reviewed.
+
+### Briefing the independent reviewer
+
+The reviewer must not be the one that wrote the change. In Claude Code that is an `Agent`
+subagent with a fresh context (not a fork of the writing session); another agent can use a new
+session of its own. Give it this brief, filled in:
+
+```text
+Review pull request <pr> of midasvo/ephyra. You did not write it; nobody has reviewed it yet.
+What it is for: <one or two sentences, the issue number>.
+
+1. Get the change: `gh pr diff <pr>`, and `gh pr view <pr>` for the description. For each changed
+   file, compare the old version (`git show origin/main:<path>`) with the new one
+   (`git show <head-sha>:<path>`, after `git fetch origin pull/<pr>/head`).
+2. Find the area in docs/areas.yaml and read its guide's pitfalls (docs/areas/<id>.md).
+3. For every behaviour the change touches, say what it did before and what it does now, and look
+   for what breaks: wrong results, lost data, a crash, a case the change forgot (no network, an
+   empty list, a second server, TV versus phone, an upgrade from an older database).
+4. Don't change any code.
+5. Post one review with your findings as inline comments, on the lines they are about:
+   write the JSON below to a file and run
+   `gh api repos/midasvo/ephyra/pulls/<pr>/reviews --input <file>`:
+   {"commit_id": "<head-sha>", "event": "COMMENT",
+    "body": "Independent review (no review bot reviewed <head-sha>). Checked: <what you checked>.",
+    "comments": [{"path": "<path>", "line": <line in the new file>, "side": "RIGHT", "body": "<finding>"}]}
+   With no findings, post the review with an empty "comments" list and say what you checked.
+6. Report back: the review's URL and one line per finding.
+```
+
+Its comments are answered like the bot's (steps 2 and 3). The script only follows bot threads, and
+the reviewer posts under the same account that answers, so check by hand that each of its comments
+has a reply.
+
+## 6. Merge
+
+1. The checks are green: `gh pr checks <pr>`. `main` has no required checks, so
+   `gh pr merge --auto` merges at once. Never use it: wait for the checks yourself.
+2. Right before the merge, as a command of its own, run the script once more. A comment can arrive
+   late, and the output has to be read before anything merges. It must exit 0 (with
+   `--allow-unreviewed` only after step 5).
+3. Merge with a merge commit:
+
+   ```bash
+   gh pr merge <pr> --merge
+   ```
+
+   For a pull request that changes only tests or CI, keep the beta back:
+
+   ```bash
+   gh pr merge <pr> --merge --body "[skip beta]"
+   ```
+
+Never chain steps 2 and 3 in one command (`... && gh pr merge`).
