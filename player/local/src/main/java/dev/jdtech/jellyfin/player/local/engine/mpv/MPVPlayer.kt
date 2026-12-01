@@ -379,7 +379,6 @@ class MPVPlayer(
             mpvLib.setOptionString("alang", it.split("-").last())
         }
         trackSelectionParameters.preferredTextLanguages.firstOrNull()?.let {
-            println(it.split("-").last())
             mpvLib.setOptionString("slang", it.split("-").last())
         }
 
@@ -509,7 +508,7 @@ class MPVPlayer(
     @Player.PlaybackSuppressionReason
     private var suppressionReason: Int = PLAYBACK_SUPPRESSION_REASON_NONE
 
-    @Player.RepeatMode private val repeatMode: Int = REPEAT_MODE_OFF
+    @Player.RepeatMode private var repeatMode: Int = REPEAT_MODE_OFF
     private var currentTracks: Tracks = Tracks.EMPTY
     private var playbackParameters: PlaybackParameters = PlaybackParameters.DEFAULT
 
@@ -1794,6 +1793,9 @@ class MPVPlayer(
      * @param repeatMode The repeat mode.
      */
     override fun setRepeatMode(repeatMode: Int) {
+        // CE (#1074, Upstream: 5365d05b7): keep the mode, so getRepeatMode() reports it.
+        val changed = this.repeatMode != repeatMode
+        this.repeatMode = repeatMode
         when (repeatMode) {
             REPEAT_MODE_OFF -> {
                 mpv.setOptionString("loop-file", "no")
@@ -1807,6 +1809,14 @@ class MPVPlayer(
                 mpv.setOptionString("loop-file", "no")
                 mpv.setOptionString("loop-playlist", "inf")
             }
+        }
+        if (changed) {
+            listeners.sendEvent(EVENT_REPEAT_MODE_CHANGED) { listener ->
+                listener.onRepeatModeChanged(repeatMode)
+            }
+            // Repeat all makes the last item's Next available: the media session only hears it
+            // here.
+            notifyAvailableCommandsIfChanged()
         }
     }
 
@@ -2271,7 +2281,7 @@ class MPVPlayer(
 
     /** Returns the attributes for audio playback. */
     override fun getAudioAttributes(): AudioAttributes {
-        return AudioAttributes.DEFAULT
+        return audioAttributes
     }
 
     /**
@@ -2427,10 +2437,7 @@ class MPVPlayer(
 
     /** Gets the device information. */
     override fun getDeviceInfo(): DeviceInfo {
-        return DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_LOCAL)
-            .setMaxVolume(0)
-            .setMaxVolume(100)
-            .build()
+        return DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_LOCAL).setMaxVolume(100).build()
     }
 
     /**
