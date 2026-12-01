@@ -1,7 +1,9 @@
 // CE (#965): the adapters over the device. They implement ports of `domain` and `application` by
 // asking Android: the codec probe (`DeviceCodecs`, the decoders and the display that the device
-// profile is built from) and the connectivity check (`NetworkConnectivity`). It carries its own
-// Hilt module. Like the other adapters, only the two apps depend on it, and it depends on no
+// profile is built from), the connectivity check (`NetworkConnectivity`), and since #998 the
+// network callbacks (`NetworkSignals`) and the permission states (`RuntimePermissions`). It carries
+// its own Hilt module. Like the other adapters, only the two apps depend on it, and it depends on
+// no
 // feature module (R18).
 plugins {
     alias(libs.plugins.android.library)
@@ -29,5 +31,7 @@ dependencies {
     implementation(projects.application)
     implementation(projects.domain)
     implementation(libs.hilt.android)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.timber)
     ksp(libs.hilt.compiler)
 }

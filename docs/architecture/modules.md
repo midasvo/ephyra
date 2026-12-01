@@ -65,7 +65,7 @@ flowchart TD
 | `baselineprofile-tv` | Tests and tooling | Macrobenchmark: the baseline profile and startup benchmark of app/tv. | `app/tv` |  |
 | `core` | Features | Hilt modules, the server in use (CurrentMediaServer), its session keeper and reachability, the sync worker, DownloaderViewModel, MainViewModel and shared Composables. | `application`, `domain`, `player/core`, `settings` | `data`, `testing` |
 | `data` | Adapters | Room: the database and the stores (Room*Store) behind the store ports, and the downloaded files (DownloadedFilesOnDisk); no SDK, and of Android only Room (R20). | `application`, `domain` | `testing` |
-| `device` | Adapters | The adapters over the device: the codec probe (DeviceCodecs, what the device profile is built from) and the connectivity check (NetworkConnectivity), with its own Hilt module. | `application`, `domain` |  |
+| `device` | Adapters | The adapters over the device: the codec probe (DeviceCodecs, what the device profile is built from), the connectivity check (NetworkConnectivity), the network callbacks (NetworkSignals) and the permission states (RuntimePermissions), with its own Hilt module. | `application`, `domain` |  |
 | `domain` | Domain | Pure Kotlin, no Android or SDK: the models (Item, Movie, ItemSource, …), the ids, PlayState, DownloadState, Ticks, ActiveServer and the server ports. |  |  |
 | `downloads` | Features | The download engine (Downloader, DownloaderImpl, MediaDownloadEngine), DownloadQueue, smart downloads and their workers. | `application`, `domain`, `settings` | `data`, `testing` |
 | `http` | Shared contracts | MediaHttpClient, the API's OkHttp client: provided by server/jellyfin, used by the player (ExoPlayer's media, mpv's subtitle files), so they share the API's connections. |  |  |

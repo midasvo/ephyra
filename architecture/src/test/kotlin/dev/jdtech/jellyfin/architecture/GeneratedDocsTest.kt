@@ -196,7 +196,7 @@ object ArchitectureModel {
             "device" to
                 Module(
                     Layer.ADAPTER,
-                    "The adapters over the device: the codec probe (DeviceCodecs, what the device profile is built from) and the connectivity check (NetworkConnectivity), with its own Hilt module.",
+                    "The adapters over the device: the codec probe (DeviceCodecs, what the device profile is built from), the connectivity check (NetworkConnectivity), the network callbacks (NetworkSignals) and the permission states (RuntimePermissions), with its own Hilt module.",
                 ),
             "http" to
                 Module(

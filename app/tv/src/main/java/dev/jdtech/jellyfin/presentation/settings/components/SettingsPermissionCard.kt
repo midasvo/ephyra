@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.presentation.settings.components
 
 import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -39,25 +41,23 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
+import dev.jdtech.jellyfin.settings.domain.models.Permission
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
 import dev.jdtech.jellyfin.settings.presentation.models.PreferencePermission
-import dev.jdtech.jellyfin.utils.isPermissionGranted
 import dev.jdtech.jellyfin.utils.openAppSettings
 import dev.jdtech.jellyfin.utils.shouldShowPermissionRationale
 
 @Composable
 fun SettingsPermissionCard(preference: PreferencePermission, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var isGranted by remember {
-        mutableStateOf(isPermissionGranted(context, preference.permission))
-    }
+    var isGranted by remember { mutableStateOf(isGranted(context, preference.permission)) }
 
     // Refresh the status when returning to the screen, e.g. after visiting the system settings.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                isGranted = isPermissionGranted(context, preference.permission)
+                isGranted = isGranted(context, preference.permission)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -160,3 +160,10 @@ private fun SettingsPermissionCardPreview() {
         )
     }
 }
+
+/**
+ * Whether [permission] is granted. The app asks Android itself: a composable of an app module, as
+ * `MainActivity` does (#998; elsewhere the state comes through `RuntimePermissions`).
+ */
+private fun isGranted(context: Context, permission: Permission): Boolean =
+    context.checkSelfPermission(permission.id) == PackageManager.PERMISSION_GRANTED

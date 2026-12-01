@@ -1,17 +1,12 @@
 package dev.jdtech.jellyfin.setup.domain
 
-import android.content.Context
 import android.os.Build
+import dev.jdtech.jellyfin.device.RuntimePermissions
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
-import dev.jdtech.jellyfin.utils.isPermissionGranted
 import java.net.InetAddress
 import java.net.URI
-import kotlin.coroutines.resume
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * CE (#376): the local network permission of Android 17. While it is denied, discovery and every
@@ -146,42 +141,18 @@ suspend fun LocalNetworkAccess.blocks(
 fun shouldOpenSettingsAfterRefusal(rationaleBefore: Boolean, rationaleAfter: Boolean): Boolean =
     !rationaleBefore && !rationaleAfter
 
-class LocalNetworkAccessImpl(private val context: Context) : LocalNetworkAccess {
-    private val permission = PermissionDefinitions.localNetwork
+/**
+ * [LocalNetworkAccess] over the device's [RuntimePermissions] (#998). The permission is named here,
+ * by its id, so the adapter in `device` needs nothing of `settings`.
+ */
+class LocalNetworkAccessImpl(
+    private val permissions: RuntimePermissions,
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
+) : LocalNetworkAccess {
+    private val permissionId = PermissionDefinitions.localNetwork.id
 
     override fun isDenied(): Boolean =
-        localNetworkAccessDenied(Build.VERSION.SDK_INT, isPermissionGranted(context, permission))
+        localNetworkAccessDenied(sdkInt, permissions.isGranted(permissionId))
 
-    override suspend fun systemSettingName(): String? =
-        systemPermissionGroupLabel(context, permission.id)
-}
-
-/**
- * The label of the group the system settings list [permissionId] under. The platform keeps that
- * mapping in the permission controller and answers through a callback, so this never blocks.
- */
-suspend fun systemPermissionGroupLabel(context: Context, permissionId: String): String? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    val packageManager = context.packageManager
-    return try {
-        val group =
-            withTimeoutOrNull(2_000) {
-                suspendCancellableCoroutine<String?> { continuation ->
-                    packageManager.getGroupOfPlatformPermission(
-                        permissionId,
-                        context.mainExecutor,
-                    ) { group ->
-                        if (continuation.isActive) continuation.resume(group)
-                    }
-                }
-            } ?: return null
-        packageManager
-            .getPermissionGroupInfo(group, 0)
-            .loadLabel(packageManager)
-            .toString()
-            .takeIf { it.isNotBlank() }
-    } catch (e: Exception) {
-        if (e is CancellationException) throw e
-        null
-    }
+    override suspend fun systemSettingName(): String? = permissions.systemGroupLabel(permissionId)
 }

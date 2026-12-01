@@ -5,10 +5,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.net.Uri
 import android.os.SystemClock
 import android.view.Window
@@ -30,6 +26,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.device.NetworkSignals
 import dev.jdtech.jellyfin.http.MediaHttpClient
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -99,6 +96,7 @@ import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.QualityNetwork
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
+import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -150,6 +148,9 @@ constructor(
     private val playbackReporter: PlaybackReporter,
     /** CE (#837): the streaming quality of the network in use. */
     private val resolvePlayback: ResolvePlayback,
+    /** CE (#450, #998): the networks, while waiting for one after the connection was lost. */
+    private val networkSignals: NetworkSignals,
+    private val connectivity: NetworkConnectivity,
 ) : ViewModel(), Player.Listener {
     val player: Player
 
@@ -275,7 +276,7 @@ constructor(
     /** CE (#450): waiting for the network after the connection was lost. */
     private val networkRecovery = NetworkRecovery { SystemClock.elapsedRealtime() }
     private var lastNetworkError: PlaybackException? = null
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var networkWatchJob: Job? = null
     private var networkRetryJob: Job? = null
 
     /** The item the sleep timer stopped at the end of, until playback resumes. */
@@ -1586,33 +1587,18 @@ constructor(
 
     /**
      * CE (#450): show the waiting state and load again when a network with internet access comes
-     * back ([ConnectivityManager.NetworkCallback]) and every [NetworkRecovery.RETRY_INTERVAL_MS]
-     * while one is up. The callback is registered only while waiting.
+     * back ([NetworkSignals.internetNetworkAvailable]) and every
+     * [NetworkRecovery.RETRY_INTERVAL_MS] while one is up. The callback is registered only while
+     * waiting.
      */
     private fun waitForNetwork() {
         _uiState.update { it.copy(waitingForNetwork = true) }
-        val connectivityManager = application.getSystemService(ConnectivityManager::class.java)
-        if (networkCallback == null && connectivityManager != null) {
-            val callback =
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) {
-                        viewModelScope.launch(Dispatchers.Main) {
-                            retryAfterNetworkLoss(onlyWhenOnline = false)
-                        }
-                    }
+        if (networkWatchJob?.isActive != true) {
+            // Ends at once when the system refuses the callback: the timer below still retries.
+            networkWatchJob = viewModelScope.launch {
+                networkSignals.internetNetworkAvailable().collect {
+                    retryAfterNetworkLoss(onlyWhenOnline = false)
                 }
-            try {
-                connectivityManager.registerNetworkCallback(
-                    NetworkRequest.Builder()
-                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                        .build(),
-                    callback,
-                )
-                networkCallback = callback
-                Timber.d("Watching the network")
-            } catch (e: RuntimeException) {
-                // Too many callbacks or no permission: the timer below still retries.
-                Timber.w(e, "Could not watch the network")
             }
         }
         if (networkRetryJob == null) {
@@ -1628,7 +1614,7 @@ constructor(
     private fun retryAfterNetworkLoss(onlyWhenOnline: Boolean) {
         when (networkRecovery.check(player.currentMediaItem?.mediaId)) {
             NetworkRecovery.Check.RETRY -> {
-                if (onlyWhenOnline && !isOnline()) return
+                if (onlyWhenOnline && !connectivity.isOnline()) return
                 if (player.playbackState != Player.STATE_IDLE) return
                 // Keeps the position, and playWhenReady: paused while waiting stays paused.
                 Timber.d("Loading again after the connection was lost")
@@ -1648,32 +1634,14 @@ constructor(
         }
     }
 
-    private fun isOnline(): Boolean {
-        val connectivityManager =
-            application.getSystemService(ConnectivityManager::class.java) ?: return false
-        val network = connectivityManager.activeNetwork ?: return false
-        return connectivityManager
-            .getNetworkCapabilities(network)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }
-
     /** CE (#450): stop waiting for the network: unregister, stop the timer, hide the state. */
     private fun endNetworkWait() {
         networkRecovery.stop()
         lastNetworkError = null
         networkRetryJob?.cancel()
         networkRetryJob = null
-        networkCallback?.let { callback ->
-            try {
-                application
-                    .getSystemService(ConnectivityManager::class.java)
-                    ?.unregisterNetworkCallback(callback)
-                Timber.d("Stopped watching the network")
-            } catch (e: IllegalArgumentException) {
-                Timber.w(e, "Network callback was not registered")
-            }
-        }
-        networkCallback = null
+        networkWatchJob?.cancel()
+        networkWatchJob = null
         if (_uiState.value.waitingForNetwork) {
             _uiState.update { it.copy(waitingForNetwork = false) }
         }
