@@ -13,12 +13,12 @@ see [What the unit tests do not cover](#what-the-unit-tests-do-not-cover).
 | Kind | Where | What it checks |
 |---|---|---|
 | Pure Kotlin | `domain/src/test/`, `application/src/test/` | The rules and the models, with no Android: `PlayStateTest`, `SyncMergeTest`, `TicksTest`, `IdsTest`, `ReloadPolicyTest` |
-| Architecture rules | `architecture/src/test/` | R1 to R17 of [rules.md](architecture/rules.md), read from the source tree with Konsist and plain file reading. Nothing is compiled first |
+| Architecture rules | `architecture/src/test/` | R1 to R23 and R28 of [rules.md](architecture/rules.md), read from the source tree with Konsist and plain file reading. Nothing is compiled first |
 | Generated docs | `GeneratedDocsTest` in `architecture` | That `docs/architecture/modules.md`, `rules.md` and `model/modules.generated.c4` match the build files and the rule tests |
 | Contract suites | `testing/src/main/` | What every implementation of a server port must do: `ItemContract`, `ItemListContract`, `ItemExtrasContract`, `ServerInfoContract` (the catalog's roles, #967), `UserDataContract`, `PlaybackContract` (all extend `MediaServerContract`) and `ServerConnectorContract` |
 | Adapter tests | `server/jellyfin/src/test/` | The Jellyfin adapter: the contract suites, the requests it sends, the mapping of SDK types (`ItemMapperGoldenTest`) |
 | Room and repository | `data/src/test/` | The stores and `MediaRepositoryImpl` on an in-memory database, and the migrations (`ServerDatabaseMigrationTest`) |
-| ViewModel and logic | `modes/film`, `setup`, `settings`, `core`, `downloads`, `player/local`, `player/cast`, `ratings/mdblist` | ViewModels with fakes, the download queue, the playlist, both player engines' own logic |
+| ViewModel and logic | `modes/film`, `setup`, `settings`, `core`, `downloads`, `player/local`, `player/cast`, `ratings/mdblist`, `device` | ViewModels with fakes, the download queue, the playlist, both player engines' own logic |
 | Screens | `app/phone/src/test/`, `app/tv/src/test/` | Compose layouts and TV focus on the JVM, with Robolectric and the Compose test rule |
 | Guard tests | `PlayerInvariantsTest` in `player/local` | Source lines that a compile cannot catch and a device test is easy to skip |
 
@@ -26,27 +26,26 @@ see [What the unit tests do not cover](#what-the-unit-tests-do-not-cover).
 
 ### The libraries
 
-- **JUnit.** Everything runs on the JUnit Platform (the root `build.gradle.kts` sets it for every
+- Everything runs on the JUnit Platform (the root `build.gradle.kts` sets it for every
   Android module). Most tests without Android classes use JUnit Jupiter. A test that needs
   Robolectric is JUnit 4 and runs
   through the Vintage engine, because Robolectric has no Jupiter runner. The contract suites in
   `testing` are JUnit 4 for the same reason.
-- **Assertions** are `kotlin.test` (`assertEquals`, `assertIs`, `assertFailsWith`). They work
+- Assertions are `kotlin.test` (`assertEquals`, `assertIs`, `assertFailsWith`). They work
   under both engines.
-- **Coroutines** are tested with `kotlinx-coroutines-test`: `runTest`, and `setMain` with a test
+- Coroutines are tested with `kotlinx-coroutines-test`: `runTest`, and `setMain` with a test
   dispatcher for a ViewModel. A ViewModel that moves work to `Dispatchers.Default` or `IO` takes
   that dispatcher as a constructor parameter (the `@Inject` constructor passes the real one, as in
   `MovieViewModel` or `DownloadsViewModel`), and its test passes the same `StandardTestDispatcher`
   it gives `setMain` and `runTest`, then `advanceUntilIdle()`. No `runBlocking` with real
-  dispatchers: work a test did not wait for comes back to `Main` after `resetMain()` and fails
-  the next `runTest` in the module ("uncaught exceptions before the test started"), a test that
-  is innocent
-  ([#809](https://github.com/midasvo/ephyra/issues/809)).
-- **Robolectric** where a test needs Android classes: `data`, `core`, `downloads`, `setup`,
+  dispatchers: work a test did not wait for comes back to `Main` after `resetMain()`, and the
+  next `runTest` in the module fails with "uncaught exceptions before the test started" although
+  that test did nothing wrong ([#809](https://github.com/midasvo/ephyra/issues/809)).
+- Robolectric where a test needs Android classes: `data`, `core`, `downloads`, `setup`,
   `server/jellyfin`, `player/local` and both apps.
-- **Room** tests use `inMemoryDatabaseBuilder`; the migration test uses `MigrationTestHelper`.
+- Room tests use `inMemoryDatabaseBuilder`; the migration test uses `MigrationTestHelper`.
   `SyncWorkerRunTest` in `core` uses WorkManager's test artifact.
-- **Konsist** only in `architecture`.
+- Konsist only in `architecture`.
 
 There is no mocking library and no Turbine. A test double is a fake written by hand:
 `FakeMediaServer`, `FakeServerConnector` and `FakeResumeThresholdsStore` in `testing`, and small
@@ -79,7 +78,7 @@ suites against the latest Jellyfin image, and a failure opens or updates an issu
 Each rule is a test named after its number, such as `R8 the testing module is only a test
 dependency`. When one fails, fix the code. `architecture/baseline/` holds allowlists read by
 `Baseline`: the check is exact, so a new violation fails and a listed entry that no longer
-violates fails too. Today the one file, `uuid-imports.txt`, has no entries.
+violates fails too. There are five files today, and none has an entry.
 
 A new module, a module dependency or a rule changes the generated docs. Write them again and
 commit the result:
@@ -90,9 +89,9 @@ EPHYRA_WRITE_GENERATED=1 ./gradlew :architecture:test --rerun --tests '*Generate
 
 ### What does not exist
 
-- **No instrumented tests of what the app does.** No module has an `androidTest` source set, and
+- No instrumented tests of what the app does: no module has an `androidTest` source set, and
   no test in CI runs on a device or an emulator.
-- **No screenshot tests.**
+- No screenshot tests.
 - `baselineprofile` and `baselineprofile-tv` are the exception: Macrobenchmark modules whose
   classes (`StartupBenchmark`, `BaselineProfileGenerator`) are instrumented tests. They record the baseline
   profiles and measure startup on a connected device, by hand: [performance.md](performance.md)
@@ -101,19 +100,20 @@ EPHYRA_WRITE_GENERATED=1 ./gradlew :architecture:test --rerun --tests '*Generate
 
 ### Rough numbers
 
-Counted as `@Test` annotations in tracked files, so about: 2,480 in total. A contract suite runs
+Counted as `@Test` annotations in tracked files: about 2,850 in total. A contract suite runs
 once per subclass, so more tests run than are written.
 
 | Module | About | Module | About |
 |---|---:|---|---:|
-| `player/local` | 490 | `downloads` | 155 |
-| `app/phone` | 300 | `data` | 150 |
-| `app/tv` | 290 | `setup` | 100 |
-| `server/jellyfin` | 260 | `domain` | 90 |
-| `modes/film` | 190 | `player/cast` | 80 |
-| `core` | 170 | `testing` (mostly the suites) | 70 |
-| `architecture` | 40 | `application` | 40 |
+| `player/local` | 560 | `core` | 180 |
+| `app/tv` | 310 | `data` | 145 |
+| `app/phone` | 305 | `player/cast` | 135 |
+| `server/jellyfin` | 290 | `setup` | 130 |
+| `modes/film` | 245 | `domain` | 100 |
+| `downloads` | 180 | `application` | 85 |
+| `testing` (mostly the suites) | 70 | `architecture` | 55 |
 | `settings` | 25 | `ratings/mdblist` | 20 |
+| `device` | 5 | | |
 
 ## Which test for which change
 

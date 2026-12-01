@@ -19,7 +19,7 @@ While an item plays, the app tells the server three things, so its dashboard, "n
 - **Progress** (`.../Progress`): every 5 s while playing, and at once on pause and resume (#674). One at a time; a newer one replaces a waiting one.
 - **Stop** (`.../Stopped`): when the item is left (next, previous, end, close). It carries the play session, so the server ends a transcode at once.
 
-Order matters, in two ways. Between items: the previous item's stop must reach the server before the next item's start, or it can clear the session's now-playing item; `stopJob?.join()` in `PlayerViewModel.onMediaItemTransition` holds the start until then. Within one item: a stop waits up to 5 s for its own start (`START_REPORT_WAIT_MS`), and progress waits for the start.
+The reports keep two orders. Between items: the previous item's stop must reach the server before the next item's start, or it can clear the session's now-playing item; `stopJob?.join()` in `PlayerViewModel.onMediaItemTransition` holds the start until then. Within one item: a stop waits up to 5 s for its own start (`START_REPORT_WAIT_MS`), and progress waits for the start.
 
 Progress and stop also write user data through `reportUserData`: a downloaded item gets its position and a `toBeSynced` mark ([user-data](user-data.md)). The start writes nothing locally.
 
