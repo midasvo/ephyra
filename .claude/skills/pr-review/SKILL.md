@@ -37,7 +37,9 @@ CodeRabbit (`coderabbitai[bot]`, check "CodeRabbit") reviews every ready-for-rev
 but not a draft. Its review body has a "Prompt to fix all issues" block, and some findings live
 only in the body (nitpicks, outside-diff and architecture findings), with no thread to reply in.
 It often answers your reply in the thread, and sometimes resolves the thread itself. It can skip a
-review, for example when it is rate limited: it says so in a comment, or posts nothing.
+review, for example when it is rate limited: it says so in a comment, or posts nothing. After a
+push with nothing new to say, it posts no review either, but its check summary says "Review
+completed"; the script counts that as reviewed.
 
 Its check passes whatever it finds: a green check only means the bot finished.
 

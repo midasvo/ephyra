@@ -205,6 +205,9 @@ def bot_state(key: str, check: dict | None, reviewed_head: bool) -> tuple[str, s
         return "reviewing", f"check '{check['name']}' is {status}: wait for it"
     if reviewed_head:
         return "reviewed", "reviewed the latest commit"
+    if conclusion == "success" and "review completed" in detail.lower():
+        # CodeRabbit finishes a review that has nothing new without posting one.
+        return "reviewed", f"reviewed the latest commit, nothing new to post ({detail})"
     if conclusion in ("skipped", "neutral", "cancelled"):
         return "skipped", f"skipped the latest commit ({conclusion}): {detail}"
     return "no-review", f"check finished ({conclusion}) without a review of the latest commit: {detail}"
