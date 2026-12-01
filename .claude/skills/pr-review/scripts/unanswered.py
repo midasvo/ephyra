@@ -54,12 +54,14 @@ query($owner: String!, $name: String!, $number: Int!, $threads: String, $reviews
       reviewThreads(first: 100, after: $threads) {
         pageInfo { hasNextPage endCursor }
         nodes {
+          id
           isResolved
           isOutdated
           path
           line
           originalLine
           comments(first: 100) {
+            pageInfo { hasNextPage endCursor }
             nodes { databaseId author { login } body createdAt url }
           }
         }
@@ -67,6 +69,20 @@ query($owner: String!, $name: String!, $number: Int!, $threads: String, $reviews
       reviews(first: 100, after: $reviews) {
         pageInfo { hasNextPage endCursor }
         nodes { databaseId author { login } state body submittedAt commit { oid } }
+      }
+    }
+  }
+}
+"""
+
+# The rest of a thread's comments, when it has more than one page.
+THREAD_COMMENTS_QUERY = """
+query($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on PullRequestReviewThread {
+      comments(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { databaseId author { login } body createdAt url }
       }
     }
   }
@@ -109,6 +125,7 @@ def fetch_pr(repo: str, number: int) -> dict:
     threads_cursor = reviews_cursor = None
     threads_done = reviews_done = False
     pr = None
+    head = None
     while not (threads_done and reviews_done):
         args = ["api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}",
                 "-f", f"name={name}", "-F", f"number={number}"]
@@ -122,6 +139,9 @@ def fetch_pr(repo: str, number: int) -> dict:
         pr = data["data"]["repository"]["pullRequest"]
         if pr is None:
             raise GhError(f"no pull request #{number} in {repo}")
+        if head is not None and pr["headRefOid"] != head:
+            raise GhError("the pull request got a new commit while it was being read: run again")
+        head = pr["headRefOid"]
         if not threads_done:
             threads += pr["reviewThreads"]["nodes"]
             page = pr["reviewThreads"]["pageInfo"]
@@ -132,7 +152,17 @@ def fetch_pr(repo: str, number: int) -> dict:
             page = pr["reviews"]["pageInfo"]
             reviews_done = not page["hasNextPage"]
             reviews_cursor = page["endCursor"]
-    return {"title": pr["title"], "head": pr["headRefOid"], "threads": threads, "reviews": reviews}
+    for thread in threads:
+        page = thread["comments"]["pageInfo"]
+        while page["hasNextPage"]:
+            data = json.loads(gh("api", "graphql", "-f", f"query={THREAD_COMMENTS_QUERY}",
+                                 "-f", f"id={thread['id']}", "-f", f"after={page['endCursor']}"))
+            if data.get("errors"):
+                raise GhError(f"GraphQL: {data['errors'][0].get('message')}")
+            more = data["data"]["node"]["comments"]
+            thread["comments"]["nodes"] += more["nodes"]
+            page = more["pageInfo"]
+    return {"title": pr["title"], "head": head, "threads": threads, "reviews": reviews}
 
 
 def bot_checks(repo: str, sha: str) -> dict[str, dict]:
@@ -185,12 +215,15 @@ def location(thread: dict) -> str:
 
 
 def title_of(body: str) -> str:
-    """The finding's title: the first line of a bot comment that is real text."""
-    for line in body.splitlines():
-        line = line.strip()
-        if not line or line.startswith("<") or (line.startswith("_") and line.endswith("_")):
+    """The finding's title: its first wholly bold line, else its first line of real text."""
+    lines = [re.sub(r"<[^>]+>", "", line).strip() for line in body.splitlines()]
+    for line in lines:
+        if re.fullmatch(r"\*\*[^*]+\*\*", line):
+            return line.strip("*").strip()[:110]
+    for line in lines:
+        if not line or (line.startswith("_") and line.endswith("_")):
             continue
-        line = re.sub(r"<[^>]+>", "", line).strip("*# ").strip()
+        line = line.strip("*# ").strip()
         if line:
             return line[:110]
     return "(no text)"
@@ -218,7 +251,7 @@ def main() -> int:
 
     head = pr["head"]
     print(f"PR #{args.pr}: {pr['title']}")
-    print(f"Latest commit: {short(head)}")
+    print(f"Latest commit: {head}")
     print()
 
     # Bots on the latest commit.

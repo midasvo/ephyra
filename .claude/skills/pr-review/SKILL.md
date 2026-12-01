@@ -62,7 +62,7 @@ gh api repos/midasvo/ephyra/pulls/comments/<id> --jq .body
 
 Then open the file at that line on the PR's head and decide. The bot is often wrong or
 theoretical: it misses that a setting only exists on phones, that a value cannot be null there,
-or that the code they worry about runs once. A finding ends in one of three ways:
+or that the code it worries about runs once. A finding ends in one of three ways:
 
 - **It holds and belongs to this PR.** Fix it, commit, push. Don't add code only to make a
   comment go away.
@@ -70,7 +70,14 @@ or that the code they worry about runs once. A finding ends in one of three ways
   complete answer.
 - **It holds but is outside this PR.** File an issue (`gh issue create`) and link it in the reply.
 
-The findings that sit only in a review body get the same check. When one needs an answer (a wrong
+The findings that sit only in a review body get the same check. The script gives the review's id;
+read its body with:
+
+```bash
+gh api repos/midasvo/ephyra/pulls/<pr>/reviews/<review-id> --jq .body
+```
+
+When one needs an answer (a wrong
 architecture finding, a nitpick you won't take), answer them together in one PR comment
 (`gh pr comment <pr> --body-file <file>`).
 
@@ -140,21 +147,22 @@ has a reply.
 
 ## 6. Merge
 
-1. The checks are green: `gh pr checks <pr>`. `main` has no required checks, so
+1. The checks are green: `gh pr checks <pr> --repo midasvo/ephyra`. `main` has no required checks, so
    `gh pr merge --auto` merges at once. Never use it: wait for the checks yourself.
 2. Right before the merge, as a command of its own, run the script once more. A comment can arrive
    late, and the output has to be read before anything merges. It must exit 0 (with
-   `--allow-unreviewed` only after step 5).
-3. Merge with a merge commit:
+   `--allow-unreviewed` only after step 5). Its "Latest commit" line is the commit it checked.
+3. Merge with a merge commit, pinned to that commit. If someone pushed in between, the merge
+   fails: start again at step 1.
 
    ```bash
-   gh pr merge <pr> --merge
+   gh pr merge <pr> --repo midasvo/ephyra --merge --match-head-commit <checked-sha>
    ```
 
    For a pull request that changes only tests or CI, keep the beta back:
 
    ```bash
-   gh pr merge <pr> --merge --body "[skip beta]"
+   gh pr merge <pr> --repo midasvo/ephyra --merge --match-head-commit <checked-sha> --body "[skip beta]"
    ```
 
 Never chain steps 2 and 3 in one command (`... && gh pr merge`).
