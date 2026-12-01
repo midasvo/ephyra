@@ -38,7 +38,7 @@ fun SettingsScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) { viewModel.loadPreferences(emptyList()) }
+    LaunchedEffect(true) { viewModel.loadPreferences() }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -53,7 +53,7 @@ fun SettingsScreen(
             // TV has no custom subtitle-style screen; route through the standard sub-settings
             // list, which renders the subtitle_style category's nestedPreferenceGroups. The
             // subtitle_style category is nested under the player category, so the full path
-            // is needed for SettingsViewModel.loadPreferences to walk down to it.
+            // is needed for SettingsPage.of to find it.
             is SettingsEvent.NavigateToSubtitleStyle ->
                 navigateToSubSettings(
                     listOf(
@@ -88,7 +88,7 @@ fun SettingsScreen(
             when (action) {
                 is SettingsAction.OnUpdate -> {
                     viewModel.onAction(action)
-                    viewModel.loadPreferences(emptyList())
+                    viewModel.loadPreferences()
                 }
                 else -> Unit
             }

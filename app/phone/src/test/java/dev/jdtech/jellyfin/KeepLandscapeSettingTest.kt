@@ -7,7 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Before
@@ -33,8 +34,8 @@ class KeepLandscapeSettingTest {
     }
 
     private fun shown(variant: AppVariant = AppVariant.PHONE): Boolean {
-        val viewModel = SettingsViewModel(context, appPreferences, variant)
-        viewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val viewModel = PlayerSettingsViewModel(context, SettingsTree(appPreferences, variant))
+        viewModel.loadPreferences()
         return viewModel.state.value.preferenceGroups
             .flatMap { it.preferences }
             .any { it.nameStringResource == SettingsR.string.ce_pref_player_keep_landscape }
