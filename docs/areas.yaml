@@ -54,7 +54,7 @@ areas:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/PlaybackService.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
     docs: [docs/mpv-checklist.md, docs/dev-environment.md, docs/tv-research/adr/0004-tv-player-ui.md]
-    rules: [R6, R12, R10, R1, R2, R28]
+    rules: [R6, R12, R10, R1, R2, R24, R28]
     tests:
       - ./gradlew :player:local:testDebugUnitTest
       - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*Trickplay*' --tests '*PlaybackSourceMappingTest'
@@ -92,7 +92,7 @@ areas:
       - modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/downloads/
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/film/DownloadsScreen.kt
     docs: [docs/dev-environment.md, docs/open-decisions.md]
-    rules: [R13, R15, R9, R4, R10, R1, R2]
+    rules: [R13, R15, R9, R4, R10, R1, R2, R24]
     tests:
       - ./gradlew :downloads:testDebugUnitTest
       - ./gradlew :application:test --tests '*StoredFallbackTest' --tests '*MediaRepositoryImplTest'
@@ -293,7 +293,7 @@ areas:
       - architecture/baseline/
       - testing/src/main/kotlin/dev/jdtech/jellyfin/testing/
     docs: [docs/architecture/README.md, docs/architecture/rules.md, docs/architecture/modules.md, docs/architecture/5-hexagonal-ddd.md, docs/architecture/adr/]
-    rules: [R1, R2, R3, R4, R5, R7, R8, R9, R10, R11, R15, R17, R18, R19, R20, R23, R28]
+    rules: [R1, R2, R3, R4, R5, R7, R8, R9, R10, R11, R15, R17, R18, R19, R20, R23, R24, R28]
     tests:
       - ./gradlew :domain:test :application:test :architecture:test
       - ./gradlew :testing:test

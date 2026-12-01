@@ -13,6 +13,12 @@ and `.rule`, `DownloadStage?.on`), with no caller, tested row by row in `Downloa
 Where the table and the code differed, the machine follows the code; the cells were corrected and
 the list is under "What PR 2 found".
 
+PR 3 is done (2026-12-01): `DownloadQueue` sends every event to the machine and carries out its
+effects; `Entry` and `EntryState` are mapped from the stage (`DownloadQueueStages.kt`). The tests
+of PR 1 and the other queue tests pass unchanged. Rule R24 landed with it
+(`architecture/size-ceilings.txt`, `SizeCeilingTest`). Where this ADR and the code differed, the
+code won; the list is under "What PR 3 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -410,6 +416,27 @@ written; none of these is a change of behaviour:
   keep PR 1's tests green, and the fix is one line in the machine and one in the pinned test, in a
   `fix` PR of its own.
 
+**What PR 3 found.** The queue decides through the machine; none of these changes what it does:
+- The entries stay what the queue stores, and the stage is made from an entry before each event
+  (`Entry.toStage`), then the entry from the new stage (`toEntry`). The stages cannot be the store
+  yet: PR 1's tests put an entry in the list directly (`seed`), and the screens read `Entry` until
+  PR 7. PR 6 can make the stage the store.
+- A failed entry's reason is not read back from its text. No event changes a Failed stage in
+  place: it stays as it is (the entry and its text are kept) or leaves Failed.
+- The downloader still returns a text, not a reason, until PR 5. A start that fails (row 10) shows
+  the downloader's text, and its event carries the downloading error when `downloadItem` threw,
+  else no reason.
+- A queued download keeps the byte counts it had, as today: the stage has none, so `toEntry` keeps
+  them from the entry before, and takes a transfer's numbers only from the engine's report. The
+  screens show bytes only while a download runs; after a start, the next poll replaces them.
+- `restoreAll` and `enqueueAll` decide each row or item against the queue as it was before the
+  call, as the code did: two partial rows of one item both come back, as before.
+- `DownloadQueue.afterFailure` stays for the tests that call it, as a wrapper over rows 19 to 21.
+  The engine's copy of `isPermanentHttpFailure` is gone: only the queue used it.
+- A pair that is not legal is logged as a warning, except for the events sent to every entry
+  (`NetworkChanged`, `ServerConfirmed`, `ServerConfirmedDuringPoll`, `ClearFinished`), which apply
+  to some stages only.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -546,7 +573,7 @@ One flow per PR, smallest and best tested first. The marks:
 |---|---|---|---|---|---|
 | 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None. Done: `DownloadQueueCharacterisationTest`, `PendingDownloadRestoreTest` |
 | 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None. Done: `DownloadTransitionTest` |
-| 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade |
+| 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
