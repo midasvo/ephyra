@@ -1,11 +1,10 @@
 package dev.jdtech.jellyfin.setup.di
 
-import android.content.Context
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.device.RuntimePermissions
 import dev.jdtech.jellyfin.domain.ports.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
@@ -32,8 +31,8 @@ object PermissionModule {
     /** CE (#376): the state of the local network permission, for the setup screens. */
     @Provides
     @Singleton
-    fun provideLocalNetworkAccess(@ApplicationContext context: Context): LocalNetworkAccess =
-        LocalNetworkAccessImpl(context)
+    fun provideLocalNetworkAccess(permissions: RuntimePermissions): LocalNetworkAccess =
+        LocalNetworkAccessImpl(permissions)
 
     /** CE (#571): whether the denied permission is what keeps the server in use out of reach. */
     @Provides

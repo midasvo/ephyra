@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Looper
 import dev.jdtech.jellyfin.core.session.FakeServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.testing.FakeNetworkSignals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -29,8 +30,9 @@ class ServerReachabilitySessionTest {
     private val preferences =
         AppPreferences(context.getSharedPreferences("reachability", Context.MODE_PRIVATE))
     private val session = FakeServerSession(baseUrl = "http://127.0.0.1:8096")
+    private val network = FakeNetworkSignals()
 
-    private fun reachability() = ServerReachability(context, session, preferences)
+    private fun reachability() = ServerReachability(network, session, preferences)
 
     private fun waitFor(condition: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
@@ -85,5 +87,37 @@ class ServerReachabilitySessionTest {
         reachability.check()
 
         waitFor { reachability.state.value.unreachable }
+    }
+
+    @Test
+    fun `without a network the server is not probed`() {
+        network.network = false
+        val reachability = reachability()
+
+        reachability.check()
+
+        waitFor { reachability.state.value.reachability != Reachability.Unknown }
+        assertEquals(0, session.probes)
+    }
+
+    @Test
+    fun `a change of the default network starts a probe`() {
+        val reachability = reachability()
+        session.probeAnswer = { false }
+        reachability.start()
+        waitFor { network.defaultNetworkWatchers == 1 }
+        val before = session.probes
+
+        network.changeDefaultNetwork()
+
+        waitFor { session.probes > before }
+        waitFor { reachability.state.value.unreachable }
+    }
+
+    @Test
+    fun `without start, as on TV, the network is not watched`() {
+        reachability()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, network.defaultNetworkWatchers)
     }
 }

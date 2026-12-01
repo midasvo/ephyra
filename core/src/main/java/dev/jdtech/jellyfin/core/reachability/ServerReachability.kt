@@ -1,13 +1,10 @@
 package dev.jdtech.jellyfin.core.reachability
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.device.NetworkSignals
 import dev.jdtech.jellyfin.domain.ports.ServerSession
 import dev.jdtech.jellyfin.repository.KnownServerState
 import dev.jdtech.jellyfin.repository.ServerAvailability
@@ -39,7 +36,7 @@ import timber.log.Timber
 class ServerReachability
 @Inject
 constructor(
-    @ApplicationContext private val context: Context,
+    private val network: NetworkSignals,
     private val serverSession: ServerSession,
     private val appPreferences: AppPreferences,
 ) : KnownServerState, ServerAvailability {
@@ -50,7 +47,7 @@ constructor(
         ServerReachabilityMonitor(
             scope = scope,
             probe = { serverSession.probe() },
-            hasNetwork = ::hasNetwork,
+            hasNetwork = network::hasNetwork,
             now = SystemClock::elapsedRealtime,
             probeTimeoutMs = serverSession.probeTimeoutMs,
         )
@@ -101,26 +98,8 @@ constructor(
                 )
         }
 
-        try {
-            context
-                .getSystemService(ConnectivityManager::class.java)
-                ?.registerDefaultNetworkCallback(
-                    object : ConnectivityManager.NetworkCallback() {
-                        override fun onAvailable(network: Network) = monitor.onNetworkChanged()
-
-                        override fun onLost(network: Network) = monitor.onNetworkChanged()
-                    }
-                )
-        } catch (e: RuntimeException) {
-            // Too many callbacks registered, or a device that refuses: the other signs remain.
-            Timber.w(e, "No network callback for the server reachability")
-        }
+        // The device's own sign (#998: the callback is in `device`). If the system refuses to
+        // register it, the flow ends and the other signs remain.
+        scope.launch { network.defaultNetworkChanges().collect { monitor.onNetworkChanged() } }
     }
-
-    private fun hasNetwork(): Boolean =
-        try {
-            context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
-        } catch (e: RuntimeException) {
-            true
-        }
 }

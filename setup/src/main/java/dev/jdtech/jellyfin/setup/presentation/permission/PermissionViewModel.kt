@@ -1,14 +1,11 @@
 package dev.jdtech.jellyfin.setup.presentation.permission
 
-import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.device.RuntimePermissions
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.setup.domain.systemPermissionGroupLabel
-import dev.jdtech.jellyfin.utils.isPermissionGranted
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +19,7 @@ class PermissionViewModel
 @Inject
 constructor(
     private val appPreferences: AppPreferences,
-    @ApplicationContext private val context: Context,
+    private val permissions: RuntimePermissions,
     private val requests: List<PermissionRequest>,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PermissionState())
@@ -51,7 +48,7 @@ constructor(
                 viewModelScope.launch {
                     val name =
                         _state.value.currentRequest?.let {
-                            systemPermissionGroupLabel(context, it.permission.id)
+                            permissions.systemGroupLabel(it.permission.id)
                         }
                     _state.update { it.copy(permanentlyDenied = true, systemSettingName = name) }
                 }
@@ -67,7 +64,7 @@ constructor(
     private fun selectCurrentRequest() {
         val current = requests.firstOrNull { request ->
             Build.VERSION.SDK_INT >= request.permission.minSdk &&
-                !isPermissionGranted(context, request.permission) &&
+                !permissions.isGranted(request.permission.id) &&
                 !appPreferences.getValue(request.decidedPreference)
         }
 
