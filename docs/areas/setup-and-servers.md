@@ -7,7 +7,7 @@ Status: built, on phone and TV; Jellyfin is the only server type with an adapter
 - Setup is `setup/`: `SetupRepositoryImpl` (servers, addresses, users in Room through the roles of the server store, `StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`, #967) and the ViewModels in `setup/.../presentation/`.
 - It talks to a server through the `ServerConnector` port; Jellyfin's is `JellyfinServerConnector` in `server/jellyfin`.
 - The server in use is one `ActiveServer` on `ActiveServerHolder`, switched whole (rule R16); `CurrentMediaServer` in `core` picks the adapter.
-- Ports: the device's `RuntimePermissions` (the permission screen and `LocalNetworkAccessImpl`) and `NetworkSignals` (`ServerReachability`), both implemented in `device` (#998, R23); `ServerConnector` (before a session), `MediaServer` and its `ServerSession` (after: the session keeper and reachability), the roles of the server store (`StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`: servers, addresses, users and their locks in Room), `ActiveServerHolder`.
+- Ports: the device's `RuntimePermissions` (the permission screen and `LocalNetworkAccessImpl`) and `NetworkSignals` (`ServerReachability`), both implemented in `device` (#998, R28); `ServerConnector` (before a session), `MediaServer` and its `ServerSession` (after: the session keeper and reachability), the roles of the server store (`StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`: servers, addresses, users and their locks in Room), `ActiveServerHolder`.
 - Test fast: `./gradlew :setup:testDebugUnitTest :core:testLibreDebugUnitTest`. On a device: users `tester`, `second`, `nopass`; `forward.py` for a second address.
 - A setup flow PR that no review bot read gets an independent review before it merges.
 
@@ -96,7 +96,7 @@ Then walk the flow on an emulator: add the server, log in, switch user, switch s
 - [#250](https://github.com/midasvo/ephyra/issues/250): the session at start from a copy in preferences, not Room.
 - [#425](https://github.com/midasvo/ephyra/issues/425): adding a saved server again keeps its user signed in.
 - [#376](https://github.com/midasvo/ephyra/issues/376), [#571](https://github.com/midasvo/ephyra/issues/571): say when Android 17's local network permission blocks a server.
-- [#998](https://github.com/midasvo/ephyra/issues/998): the permission checks and the network callbacks move to `device` behind `RuntimePermissions` and `NetworkSignals`; `LocalNetworkAccessImpl` passes the permission's id, as `device` may not take `settings` (R18), and rule R23 keeps `ConnectivityManager` and `checkSelfPermission` in `device` and the apps.
+- [#998](https://github.com/midasvo/ephyra/issues/998): the permission checks and the network callbacks move to `device` behind `RuntimePermissions` and `NetworkSignals`; `LocalNetworkAccessImpl` passes the permission's id, as `device` may not take `settings` (R18), and rule R28 keeps `ConnectivityManager` and `checkSelfPermission` in `device` and the apps.
 - [#606](https://github.com/midasvo/ephyra/issues/606): Quick Connect failures in plain words.
 - [#918](https://github.com/midasvo/ephyra/issues/918): `data`, the adapter and `downloads` read settings through ports, not `AppPreferences` (rule R17); address ids are `ServerAddressId` ([#929](https://github.com/midasvo/ephyra/pull/929)).
 

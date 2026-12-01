@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * R23 (#998). What the app asks Android about the networks and the permissions goes through the
+ * R28 (#998). What the app asks Android about the networks and the permissions goes through the
  * device adapter: no production file outside `device` and the apps (`app/phone`, `app/tv`) names
  * `ConnectivityManager`, `checkSelfPermission` or `getGroupOfPlatformPermission`. The rest of the
  * app takes the ports of `application` that `device` implements: `NetworkConnectivity` (online,
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 class DeviceAdapterTest {
 
     @Test
-    fun `R23 no production file outside device and the apps asks Android about networks or permissions`() {
+    fun `R28 no production file outside device and the apps asks Android about networks or permissions`() {
         val files = ProjectTree.productionKotlinFiles
         assertTrue(
             files.any { (path, file) ->
@@ -39,7 +39,7 @@ class DeviceAdapterTest {
             violations.isEmpty(),
             violations.entries.joinToString("\n") { (path, names) ->
                 "$path names ${names.joinToString()}. Outside device and the apps, ask through " +
-                    "the ports device implements (R23): NetworkConnectivity, NetworkSignals or " +
+                    "the ports device implements (R28): NetworkConnectivity, NetworkSignals or " +
                     "RuntimePermissions; add to one of them if something is missing."
             },
         )
@@ -47,7 +47,7 @@ class DeviceAdapterTest {
 
     /** The rule finds each name in code, and not in a comment or inside a longer name. */
     @Test
-    fun `R23 finds each name in code only`() {
+    fun `R28 finds each name in code only`() {
         val text =
             """
             import android.net.ConnectivityManager

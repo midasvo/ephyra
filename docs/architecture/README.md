@@ -71,7 +71,7 @@ app/phone, app/tv   (composition root, screens)
   when the default one changes or one with internet comes back; for `ServerReachability` and the
   player's wait for the network) and `RuntimePermissionsImpl` (behind `RuntimePermissions`: a
   permission's state and the system's name for its group, by id; for the setup's permission screen
-  and `LocalNetworkAccessImpl`). Outside `device` only the apps ask Android about either (R23).
+  and `LocalNetworkAccessImpl`). Outside `device` only the apps ask Android about either (R28).
 - `downloads`: the download engine and queue, out of `core` and only linked by `app/phone` (`core` and `modes/film` use `DownloadQueuePort`, `DownloadDeleter`, and `SmartDownloadChecker` in `application`; `app/tv` binds no-ops, #1048).
 - `player/local`: ExoPlayer and mpv behind `PlayerEngine`; playback logic in
   `player/local/.../domain/` (`PlaybackReporter`, `ResolvePlayback`, `PlaylistManager`, …).
@@ -115,7 +115,7 @@ given in the PR.
 | R20 | `data` is Room and nothing else: of Android it imports only Room, SQLite and `android.content.Context` (an allowlist, empty since #968) |
 | R21 | No port (an interface in `domain/.../ports/` or in `application`) declares more than fifteen functions and properties, inherited ones included (#967: a wide port is split into roles) |
 | R22 | No file of an adapter (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) names a port another adapter implements: what uses two adapters is in `application` (#966; no exceptions since #1012) |
-| R23 | No production file outside `device` and the apps names `ConnectivityManager`, `checkSelfPermission` or `getGroupOfPlatformPermission`: the rest takes `NetworkConnectivity`, `NetworkSignals` or `RuntimePermissions` (#998; no exceptions) |
+| R28 | No production file outside `device` and the apps names `ConnectivityManager`, `checkSelfPermission` or `getGroupOfPlatformPermission`: the rest takes `NetworkConnectivity`, `NetworkSignals` or `RuntimePermissions` (#998; no exceptions) |
 
 ## Not done
 
