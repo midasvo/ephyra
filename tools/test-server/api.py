@@ -13,6 +13,7 @@ repeatable. Examples:
   api.py --as tester --pick Name,CanDownload '/Users/{userId}/Items?Recursive=true&IncludeItemTypes=MusicVideo&Fields=CanDownload'
   api.py '/Library/VirtualFolders'
 """
+import hashlib
 import json
 import sys
 
@@ -44,8 +45,10 @@ def main():
 
     name, password = credentials(user)
     # A DeviceId of its own per user: signing in again with the DeviceId of another client
-    # (an emulator, configure.py) would end that client's session.
-    jf.AUTH = jf.AUTH.replace('DeviceId="ephyra-test-setup"', f'DeviceId="ephyra-test-api-{name}"')
+    # (an emulator, configure.py) would end that client's session. A digest, not the name: a
+    # header is Latin-1, and a user name need not be.
+    device = hashlib.sha1(name.encode("utf-8")).hexdigest()[:12]
+    jf.AUTH = jf.AUTH.replace('DeviceId="ephyra-test-setup"', f'DeviceId="ephyra-test-api-{device}"')
     login = call("POST", "/Users/AuthenticateByName", {"Username": name, "Pw": password})
     jf.token = login["AccessToken"]
 
