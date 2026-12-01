@@ -33,6 +33,7 @@ constructor(private val application: Application, private val appPreferences: Ap
                 manufacturer = Build.MANUFACTURER.orEmpty(),
                 model = Build.MODEL.orEmpty(),
             )
+        // Only a debug build shows this line: release builds log warnings and up (TV) or nothing.
         if (hwdec != hwdecSetting) {
             Timber.i(
                 "mpv: hwdec '%s' is known to be broken on %s %s, using '%s' (#1073)",
