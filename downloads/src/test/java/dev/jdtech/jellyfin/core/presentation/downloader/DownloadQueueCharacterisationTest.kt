@@ -71,10 +71,18 @@ class DownloadQueueCharacterisationTest {
     private val availability = FakeAvailability()
     private val database = FakeDatabase()
     private val observer = CoroutineScope(Dispatchers.Unconfined)
+    private val queues = mutableListOf<DownloadQueue>()
 
     @After
     fun tearDown() {
         observer.cancel()
+        // The queue has no shutdown: its pump keeps polling the fakes on its own scope while work
+        // is left. Cancel that scope, as reflection reaches `_entries` in [seed] (PR 4 injects it).
+        for (queue in queues) {
+            val field = DownloadQueue::class.java.getDeclaredField("scope")
+            field.isAccessible = true
+            (field.get(queue) as CoroutineScope).cancel()
+        }
     }
 
     // Row 1: an enqueue saves the pending row; enqueueAll adds one entry per item, in order.
@@ -614,14 +622,15 @@ class DownloadQueueCharacterisationTest {
 
     private fun queue(maxConcurrent: Int = 2): DownloadQueue =
         DownloadQueue(
-            downloader = downloader,
-            settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
-            downloadSources = RoomDownloadStore(database.dao),
-            context = RuntimeEnvironment.getApplication(),
-            texts = TestDownloadTexts,
-            connectivity = connectivity,
-            serverAvailability = availability,
-        )
+                downloader = downloader,
+                settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
+                downloadSources = RoomDownloadStore(database.dao),
+                context = RuntimeEnvironment.getApplication(),
+                texts = TestDownloadTexts,
+                connectivity = connectivity,
+                serverAvailability = availability,
+            )
+            .also(queues::add)
 
     private data class Saved(val itemId: ItemId, val maxBitrate: Int?, val smartQueued: Boolean)
 
