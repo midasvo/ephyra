@@ -229,11 +229,11 @@ class MediaRepositoryImpl(
                     if (stored != null && serverId != null && it.kind != ItemKind.MOVIE) {
                         // A failed write keeps the server's answer, not the stored copy.
                         try {
-                            storedItems.correctMovieKind(it.id, serverId, it.kind)
+                            storedItems.correctMovieKind(itemId, serverId, it.kind)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            log.warn(e, "Could not store the kind of ${it.id.asString()}")
+                            log.warn(e, "Could not store the kind of ${itemId.asString()}")
                         }
                     }
                 }
