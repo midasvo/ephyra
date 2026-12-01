@@ -5,21 +5,25 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * R23 (#969). A view model says in its constructor which settings it reads: no view model outside
- * `settings` names `AppPreferences`, and none takes a `Context` (`Context`, `Application`,
- * `@ApplicationContext` or `AndroidViewModel`). Settings come through the ports of `application`
- * (`PlayerSettings`, `DetailPageSettings`, `HomeSettings`, `CurrentServerSelection`, …), which
- * `core` implements over the preferences (`AppPreferencesPorts.kt`). What a view model used a
- * `Context` for becomes a port of its own: a string or a message (`PlayerTexts`), a file
- * (`StorageVolumes`, `PlayerDevice`), a permission (`RuntimePermissions`).
+ * R23 (#969). No view model outside `settings` names `AppPreferences`, and none takes a `Context`
+ * (`Context`, `Application`, `@ApplicationContext` or `AndroidViewModel`). Settings come through
+ * the ports of `application` (`PlayerSettings`, `DetailPageSettings`, `HomeSettings`,
+ * `CurrentServerSelection`, …), which `core` implements over the preferences
+ * (`AppPreferencesPorts.kt`). What a view model used a `Context` for becomes a port of its own: a
+ * string or a message (`PlayerTexts`), a file (`StorageVolumes`, `PlayerDevice`), a permission
+ * (`RuntimePermissions`).
+ *
+ * The rule covers the view model's own file only: a class it takes may still read the preferences
+ * (`HomeRowsStore`, `ResolvePlayback`, the engines), so the constructor does not list every setting
+ * a screen depends on.
  *
  * `settings` is the one place that knows every preference: its screens edit them. Before #969, 14
  * view models outside it took `AppPreferences` and 4 of them a `Context`.
  *
  * A view model file is a production file that declares a class annotated `@HiltViewModel` or
  * extending `ViewModel()`. The whole file is checked, so a `Context` passed to one function counts
- * too. A text check, as R17: an import, the full name and the simple name all count; comments do
- * not. No baseline.
+ * too. A text check, as R17: an import, the full name and the simple name all count; comments and
+ * string literals do not. No baseline.
  */
 class ViewModelSettingsTest {
 
@@ -95,6 +99,14 @@ class ViewModelSettingsTest {
                     "class AppPreferencesHomeSettings\nval flags = ApplicationInfo.FLAG_DEBUGGABLE\n"
             ),
         )
+        assertEquals(
+            emptyList(),
+            forbiddenNames(
+                "Timber.w(\"Application not ready, no Context yet\")\n" +
+                    "val s = \"\"\"AppPreferences\"\"\"\n"
+            ),
+        )
+        assertEquals(listOf("Context"), forbiddenNames("val m = \"a \\\" b\"; val c: Context\n"))
     }
 
     private companion object {
@@ -114,10 +126,16 @@ class ViewModelSettingsTest {
 
         fun declaresViewModel(code: String): Boolean = VIEW_MODEL.containsMatchIn(code)
 
-        /** The names of [NAMES] that [code] uses, in the order of [NAMES]. */
+        /** A string literal: raw (`"""…"""`) or plain, with its escapes. */
+        val STRING_LITERAL = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\\\n])*\"")
+
+        /**
+         * The names of [NAMES] that [code] uses, in the order of [NAMES]. Comments and string
+         * literals are left out, so a log text such as "Application not ready" does not count.
+         */
         fun forbiddenNames(code: String): List<String> {
-            val withoutComments = UuidBoundaryTest.withoutComments(code)
-            return NAMES.filter { Regex("""\b$it\b""").containsMatchIn(withoutComments) }
+            val bare = UuidBoundaryTest.withoutComments(code).replace(STRING_LITERAL, "\"\"")
+            return NAMES.filter { Regex("""\b$it\b""").containsMatchIn(bare) }
         }
     }
 }
