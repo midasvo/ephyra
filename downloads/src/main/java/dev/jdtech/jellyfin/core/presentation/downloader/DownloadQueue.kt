@@ -39,8 +39,7 @@ import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,10 +82,7 @@ private val DownloadEvent.isBroadcast: Boolean
  * next, when it polls and which slots are free. [Entry] and [EntryState] are the published view of
  * each download's stage (`DownloadQueueStages.kt`).
  */
-@Singleton
-class DownloadQueue
-@Inject
-constructor(
+class DownloadQueue(
     private val downloader: Downloader,
     private val settings: DownloadSettings,
     private val downloadSources: DownloadSources,
@@ -97,6 +93,13 @@ constructor(
     private val connectivity: NetworkConnectivity = AlwaysOnline,
     // CE (#912): a download that failed for want of the server goes on when the server is back.
     private val serverAvailability: ServerAvailability = ServerAvailability.NONE,
+    // #970, step 4: injected, so the tests run in virtual time; `DownloaderModule` passes the real
+    // ones. Wall time for what is stored or compared with stored times (`addedAt`, `retryAt`); a
+    // monotonic clock (ns) for the #912 guard, where only the order counts.
+    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val monotonicClock: () -> Long = System::nanoTime,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + io),
 ) : DownloadQueuePort {
     sealed interface EntryState {
         data object Pending : EntryState
@@ -183,7 +186,6 @@ constructor(
     private val _pumpActive = MutableStateFlow(false)
     val pumpActive: StateFlow<Boolean> = _pumpActive.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     // Serializes pending_downloads writes/deletes and reconciles them against _entries (#1002,
     // #1003).
@@ -191,9 +193,9 @@ constructor(
     private val pendingRowMutex = Mutex()
 
     init {
-        scope.launch {
+        scope.launch(io) {
             serverAvailability.serverConfirmed.collect {
-                lastServerConfirmedAt = System.nanoTime()
+                lastServerConfirmedAt = monotonicClock()
                 retryAfterServerReturned()
             }
         }
@@ -224,7 +226,7 @@ constructor(
                     ?: _entries.value.firstOrNull { it.id == item.id }
             val stage = existing?.toStage()
             val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued)
-            val transition = decide(item.id, stage, event, System.currentTimeMillis())
+            val transition = decide(item.id, stage, event, wallClock())
             effects = transition.effects
             val next = transition.stage
             if (next == null || next == stage) return@withLock
@@ -265,7 +267,7 @@ constructor(
             // Row 33: a live download is left alone; a failed or finished one is replaced, so the
             // UI shows the download in flight instead of the old end.
             val event = DownloadEvent.Reattached(item.id, downloadId)
-            val next = decide(item.id, stage, event, System.currentTimeMillis()).stage
+            val next = decide(item.id, stage, event, wallClock()).stage
             if (next == null || next == stage) return@withLock
             val entry = next.toEntry(item, previous = null)
             setEntries(sort(_entries.value.filter { it.id != item.id } + entry))
@@ -306,7 +308,7 @@ constructor(
         if (active.isEmpty() && pending.isEmpty()) return
         mutex.withLock {
             val known = _entries.value.associate { it.id to it.toStage() }
-            val now = System.currentTimeMillis()
+            val now = wallClock()
             // Row 29: restored active partials re-enter as Queued, so the pump drives the resume
             // through downloadItem (which detects the existing source row and does Range resume).
             // Each is decided against the queue as it was before the restore.
@@ -355,7 +357,7 @@ constructor(
         mutex.withLock {
             val before = _entries.value
             val byId = before.groupBy { it.id }
-            val base = System.currentTimeMillis()
+            val base = wallClock()
             val claimed = IdentityHashMap<Entry, Entry>()
             val newEntries = mutableListOf<Entry>()
             // Each item is decided against every entry of it before the call (rows 1 to 4): a
@@ -404,15 +406,13 @@ constructor(
      * completed entry.
      */
     override fun remove(id: ItemId) {
-        scope.launch {
+        scope.launch(io) {
             var target: Entry? = null
             var effects = emptyList<DownloadEffect>()
             mutex.withLock {
                 target = _entries.value.firstOrNull { it.id == id }
                 // Rows 26 to 28: the pending row goes in any case.
-                effects =
-                    decide(id, target?.toStage(), DownloadEvent.Remove, System.currentTimeMillis())
-                        .effects
+                effects = decide(id, target?.toStage(), DownloadEvent.Remove, wallClock()).effects
                 if (target != null) setEntries(_entries.value.filter { it.id != id })
             }
             if (DownloadEffect.DeletePendingRow in effects) syncPendingRow(id)
@@ -453,7 +453,7 @@ constructor(
 
     /** Re-queues a failed entry. */
     override fun retry(id: ItemId) {
-        scope.launch { requeueFailed(DownloadEvent.Retry) { it.id == id } }
+        scope.launch(io) { requeueFailed(DownloadEvent.Retry) { it.id == id } }
     }
 
     /**
@@ -479,7 +479,7 @@ constructor(
     ): Boolean {
         val retried = mutableListOf<ItemId>()
         mutex.withLock {
-            val now = System.currentTimeMillis()
+            val now = wallClock()
             setEntries(
                 sort(
                     _entries.value.map { entry ->
@@ -505,9 +505,9 @@ constructor(
 
     /** Removes all Completed entries from the queue view. */
     fun clearCompleted() {
-        scope.launch {
+        scope.launch(io) {
             mutex.withLock {
-                val now = System.currentTimeMillis()
+                val now = wallClock()
                 // Row 28: a finished download leaves the list; its files stay.
                 setEntries(
                     _entries.value.filter {
@@ -548,16 +548,17 @@ constructor(
             // stops itself once the pump is no longer active.
             _pumpActive.value = true
             DownloadPumpService.start(context)
-            pumpJob = scope.launch {
-                try {
-                    pump()
-                } catch (e: Exception) {
-                    Timber.e(e, "DownloadQueue pump crashed")
-                    // Nothing pumps any more: let the service go. The next ensurePump()
-                    // starts both again.
-                    _pumpActive.value = false
+            pumpJob =
+                scope.launch(io) {
+                    try {
+                        pump()
+                    } catch (e: Exception) {
+                        Timber.e(e, "DownloadQueue pump crashed")
+                        // Nothing pumps any more: let the service go. The next ensurePump()
+                        // starts both again.
+                        _pumpActive.value = false
+                    }
                 }
-            }
         }
     }
 
@@ -589,9 +590,9 @@ constructor(
                 lastMediaStreamRetryCheck.keys.retainAll(activeDlIds)
             }
             if (active.isNotEmpty()) {
-                val now = System.currentTimeMillis()
+                val now = wallClock()
                 val dlIds = active.mapNotNull { it.downloadId }
-                val polledAt = System.nanoTime()
+                val polledAt = monotonicClock()
                 val snapshots = downloader.getProgress(dlIds)
                 val polled = linkedMapOf<ItemId, Polled>()
                 for (entry in active) {
@@ -631,7 +632,7 @@ constructor(
                         if (now - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) {
                             lastMediaStreamRetryCheck[dlId] = now
                             val item = entry.item
-                            scope.launch {
+                            scope.launch(io) {
                                 try {
                                     downloader.retryFailedMediaStreams(item)
                                 } catch (e: Exception) {
@@ -727,7 +728,7 @@ constructor(
                     // Row 19: the retry waits from now, after the finalize above, so a slow
                     // finalize
                     // does not eat into the backoff.
-                    val afterFinalize = System.currentTimeMillis()
+                    val afterFinalize = wallClock()
                     for ((id, done) in polled.entries.toList()) {
                         if (done.stage !is DownloadStage.Queued) continue
                         val retry = decide(id, done.before.toStage(), done.event, afterFinalize)
@@ -800,7 +801,7 @@ constructor(
                 }
             val freeSlots = (maxConcurrent - currentlyActive).coerceAtLeast(0)
             if (online && freeSlots > 0) {
-                val now = System.currentTimeMillis()
+                val now = wallClock()
                 val pending =
                     _entries.value
                         .filter {
@@ -862,7 +863,7 @@ constructor(
                 } ?: return
             val stage = current.toStage()
             val start = DownloadEvent.Start(attemptId)
-            val next = decide(current.id, stage, start, System.currentTimeMillis()).stage
+            val next = decide(current.id, stage, start, wallClock()).stage
             if (next == null || next == stage) return
             val marked = next.toEntry(current.item, previous = current)
             setEntries(_entries.value.map { if (it === current) marked else it })
@@ -914,7 +915,7 @@ constructor(
                     it.id == activeEntry.id && it.startAttemptId == attemptId
                 }
             val stage = current?.toStage()
-            val transition = decide(activeEntry.id, stage, event, System.currentTimeMillis())
+            val transition = decide(activeEntry.id, stage, event, wallClock())
             effects = transition.effects
             val next = transition.stage
             if (current == null || next == null || next == stage) return@withLock
@@ -1029,7 +1030,7 @@ constructor(
             entry.state is EntryState.Pending && entry.waitingForNetwork != waiting
         if (_entries.value.none(::stale)) return
         mutex.withLock {
-            val now = System.currentTimeMillis()
+            val now = wallClock()
             // Row 11: only a queued download follows the network.
             val event = DownloadEvent.NetworkChanged(online = !waiting)
             setEntries(

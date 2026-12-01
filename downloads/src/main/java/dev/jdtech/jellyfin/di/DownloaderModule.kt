@@ -1,10 +1,12 @@
 package dev.jdtech.jellyfin.di
 
 import android.app.Application
+import android.content.Context
 import androidx.work.WorkManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
@@ -23,13 +25,18 @@ import dev.jdtech.jellyfin.repository.DownloadedItemRows
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.repository.QueuedDownloads
+import dev.jdtech.jellyfin.repository.ServerAvailability
 import dev.jdtech.jellyfin.repository.SmartDownloadChecker
 import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.DownloaderImpl
+import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.download.DownloadTexts
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -75,6 +82,37 @@ object DownloaderModule {
             dataChanges,
         )
     }
+
+    /**
+     * #970, ADR 0003 step 4: the queue with the real clocks, `Dispatchers.IO` and a scope of its
+     * own that lives as long as the app. The tests pass virtual ones instead.
+     */
+    @Singleton
+    @Provides
+    fun provideDownloadQueue(
+        downloader: Downloader,
+        settings: DownloadSettings,
+        downloadSources: DownloadSources,
+        @ApplicationContext context: Context,
+        texts: DownloadTexts,
+        dataChanges: DataChangeEvents,
+        connectivity: NetworkConnectivity,
+        serverAvailability: ServerAvailability,
+    ): DownloadQueue =
+        DownloadQueue(
+            downloader = downloader,
+            settings = settings,
+            downloadSources = downloadSources,
+            context = context,
+            texts = texts,
+            dataChanges = dataChanges,
+            connectivity = connectivity,
+            serverAvailability = serverAvailability,
+            wallClock = System::currentTimeMillis,
+            monotonicClock = System::nanoTime,
+            io = Dispatchers.IO,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
 
     @Provides fun provideDownloadDeleter(downloader: Downloader): DownloadDeleter = downloader
 
