@@ -106,7 +106,7 @@ image must be above the bar. `PV resume $S`. Once per backend, also start an epi
 page in the app (the play button): `PV status` must show the same `BUFFERING`, `READY` and
 `Sending start <id> at 0`, and the pause, `UI $S exo_ btn_` and scrub checks above must pass on
 that start too. `PV play` starts `PlayerActivity` directly, so it does not run the
-page's own way in.
+page's own way in. Run `PV mark $S` right before the tap, so `status` shows only this start.
 
 **2. Seek.** Paused, after each step `PV pos $S`: `UI $S tap exo_ffwd` is +15 s, `UI $S tap exo_rew`
 is -5 s, `UI $S seekbar 0.5` is half the runtime (360.0 s here), a double tap at a quarter of the
@@ -142,7 +142,7 @@ crash, and either `No playback stop for <id>: neither loaded nor started` or a s
 at <ticks>` with the position of the stop in 5 (ticks are milliseconds times 10,000), `PV pos`
 there, and the checks of 1. Once per backend, also start the item from the Continue Watching row
 on Home by hand: back out of the direct start first, read the position of that stop in
-`PV status`, and the row's start must resume there (not at the stop of item 5). The row has its
+`PV status`, then `PV mark $S` and start from the row; it must resume there (not at the stop of item 5). The row has its
 own way into the player, which `PV play` skips.
 
 **7. Next and previous.** `PV play $S <Test Show S01E02> Episode start`, `PV pause $S`,
@@ -197,7 +197,7 @@ the TV image, so check their output the first time). The `player closed since pl
 `status` and the screen going back to the item page it was opened from, not one screen further
 (a second `NavigateBack` pops the item page too). Open the item from a list or Home, so there is a
 screen behind the item page to land on. `status` and `crashes` read the log since the
-last `PV play`: on TV, clear it with `adb -s $S logcat -c` before you open the item instead. Run the TV app when the PR touches
+last `PV play` or `PV mark`: on TV, run `PV mark $S` before you open each item. Run the TV app when the PR touches
 `app/tv` or the TV player; say in the report when you did not.
 
 ## Emulator or real device

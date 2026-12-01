@@ -8,6 +8,8 @@
 #   pv.sh backend   <serial> [exoplayer|mpv]  print, or set (stops the app first)
 #   pv.sh play      <serial> <itemId> <Movie|Episode> [start|resume]
 #                                             open PlayerActivity on an item (needs adb root)
+#   pv.sh mark      <serial>                  start the log at now, as `play` does: before a
+#                                             start by hand (the item page, Home, the TV app)
 #   pv.sh status    <serial>                  states, reports and errors since `play`, the media
 #                                             session, the refresh rate vote, player closes
 #   pv.sh pos       <serial>                  the media session's state and position now
@@ -19,7 +21,7 @@
 #
 # PV_PACKAGE overrides the package (default nl.midasvo.findroid.ce.debug).
 # Item ids may be given as the server prints them (32 hex digits): `play` adds the dashes the app
-# needs. `play` remembers the device's clock, and `status` and `crashes` read the log from there.
+# needs. `play` and `mark` remember the device's clock; `status` and `crashes` read from there.
 set -eu
 
 PKG="${PV_PACKAGE:-nl.midasvo.findroid.ce.debug}"
@@ -27,7 +29,7 @@ PREFS="shared_prefs/${PKG}_preferences.xml"
 # Git Bash rewrites arguments that look like paths (/sdcard, /data) for Windows programs.
 export MSYS_NO_PATHCONV=1
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 [ $# -ge 2 ] || usage
 CMD="$1"
 SERIAL="$2"
@@ -82,6 +84,8 @@ pos() {
     }
     END { if (!found) print "no media session for the app" }'
 }
+
+mark() { a shell date +%s.000 | tr -d '\r' >"$(state_file since)"; }
 
 write_prefs() { # write_prefs <file>: the app must be stopped, or it writes its own copy back
   a shell am force-stop "$PKG"
@@ -145,7 +149,7 @@ play)
     exit 1
   fi
   if [ "$(volume)" != "streamVolume:0" ]; then mute; fi
-  a shell date +%s.000 | tr -d '\r' >"$(state_file since)"
+  mark
   a shell am start -W -n "$PKG/dev.jdtech.jellyfin.PlayerActivity" \
     --es itemId "$id" --es itemKind "$2" --ez startFromBeginning "$from" | grep -v '^Starting' || true
   ;;
@@ -163,6 +167,10 @@ status)
   echo "== player closed since play: $(applog -b events | grep -c 'wm_finish_activity.*PlayerActivity' || true) time(s)"
   ;;
 pos) pos ;;
+mark)
+  mark
+  echo "status and crashes now read the log from here"
+  ;;
 vote) vote ;;
 pause) a shell input keyevent 127 ;;
 resume) a shell input keyevent 126 ;;
