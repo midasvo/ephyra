@@ -138,6 +138,17 @@ class FakeStoredItems : StoredItems {
             .firstOrNull { it.key.second == itemId && (it.value is Movie || it.value is Episode) }
             ?.value
             ?.runtimeTicks
+
+    override suspend fun correctMovieKind(id: ItemId, serverId: ServerId, kind: ItemKind) {
+        if (items[serverId to id] !is Movie) return
+        // What a user sees of it takes the kind too: the kind is the item's, not the user's.
+        ofUser.replaceAll { key, item ->
+            if (key.second == id && item is Movie) item.copy(kind = kind) else item
+        }
+        items.replaceAll { key, item ->
+            if (key == serverId to id && item is Movie) item.copy(kind = kind) else item
+        }
+    }
 }
 
 /**

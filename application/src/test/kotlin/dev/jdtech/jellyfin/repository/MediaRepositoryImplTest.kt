@@ -6,8 +6,10 @@ import dev.jdtech.jellyfin.domain.ports.MediaServer
 import dev.jdtech.jellyfin.domain.ports.PlaybackPort
 import dev.jdtech.jellyfin.domain.ports.PlaybackRequest
 import dev.jdtech.jellyfin.domain.userdata.PlayState
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.PlaybackTarget
 import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.models.Segment
@@ -20,6 +22,7 @@ import dev.jdtech.jellyfin.models.toUserId
 import dev.jdtech.jellyfin.player.DeviceDecoders
 import dev.jdtech.jellyfin.player.ProbedCodecs
 import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
 import dev.jdtech.jellyfin.testing.fakeRole
@@ -76,6 +79,40 @@ class MediaRepositoryImplTest {
         stores.items.put(serverId, movie.copy(name = "Stored"))
 
         assertEquals(movie.name, repository.getMovie(movie.id).name)
+    }
+
+    /**
+     * CE (#1076): a music video downloaded before kinds were stored is a movie in the store; the
+     * server's answer gives it its kind, and a stored movie the server calls a movie stays one.
+     */
+    @Test
+    fun `a stored movie takes the kind the server reports`() = runBlocking {
+        val clipServer =
+            FakeMediaServer(
+                object : FakeLibrary by ContractLibrary {
+                    override val items =
+                        ContractLibrary.items.map {
+                            if (it.id == movie.id) (it as Movie).copy(kind = ItemKind.MUSIC_VIDEO)
+                            else it
+                        }
+                }
+            )
+        val clips = stores.repository(clipServer, currentServer = { serverId })
+        stores.items.put(serverId, movie, ContractLibrary.favoriteMovie)
+
+        assertEquals(ItemKind.MUSIC_VIDEO, clips.getMovie(movie.id).kind)
+        assertEquals(
+            ItemKind.MUSIC_VIDEO,
+            stores.items.movieOfServer(movie.id, serverId)!!.load(userId).kind,
+        )
+        clips.getMovie(ContractLibrary.favoriteMovie.id)
+        assertEquals(
+            ItemKind.MOVIE,
+            stores.items
+                .movieOfServer(ContractLibrary.favoriteMovie.id, serverId)!!
+                .load(userId)
+                .kind,
+        )
     }
 
     @Test

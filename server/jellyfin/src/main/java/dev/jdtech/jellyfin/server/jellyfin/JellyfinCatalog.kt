@@ -205,8 +205,15 @@ class JellyfinCatalog(private val api: JellyfinApi, private val pin: ActiveServe
             .getItems(
                 currentUserId,
                 filters = listOf(SdkItemFilter.IS_FAVORITE),
+                // CE (#1076): home videos and music videos are favourites too.
                 includeItemTypes =
-                    listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE),
+                    listOf(
+                        BaseItemKind.MOVIE,
+                        BaseItemKind.SERIES,
+                        BaseItemKind.EPISODE,
+                        BaseItemKind.VIDEO,
+                        BaseItemKind.MUSIC_VIDEO,
+                    ),
                 recursive = true,
                 enableTotalRecordCount = false,
             )
@@ -217,7 +224,12 @@ class JellyfinCatalog(private val api: JellyfinApi, private val pin: ActiveServe
 
     override suspend fun search(query: String, kinds: List<ItemKind>?): List<Item> = call {
         if (kinds == null) {
-            searchItems(query, listOf(ItemKind.MOVIE, ItemKind.SERIES), SEARCH_LIMIT)
+            // CE (#1076): home videos and music videos are found too.
+            searchItems(
+                query,
+                listOf(ItemKind.MOVIE, ItemKind.SERIES, ItemKind.VIDEO, ItemKind.MUSIC_VIDEO),
+                SEARCH_LIMIT,
+            )
         } else {
             kinds
                 .map { kind -> async { searchItems(query, listOf(kind), SEARCH_LIMIT_PER_KIND) } }

@@ -144,4 +144,7 @@
     <string name="ce_spoiler_overview_hidden">Peidetud, kuni oled selle episoodi vaadanud. Näitamiseks vajuta ja hoia.</string>
     <string name="ce_spoiler_reveal">Näita</string>
     <string name="ce_cast_amp_crew">Näitlejad ja tiim</string>
+    <string name="ce_music_videos_label">Muusikavideod</string>
+    <string name="ce_home_videos_label">Koduvideod</string>
+    <string name="ce_videos_label">Videod</string>
 </resources>

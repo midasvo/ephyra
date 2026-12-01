@@ -11,7 +11,12 @@ fun interface StoredLibraryNames {
 
     companion object {
         val ENGLISH = StoredLibraryNames {
-            if (it == CollectionType.Movies) "Movies" else "TV Shows"
+            when (it) {
+                CollectionType.Movies -> "Movies"
+                CollectionType.MusicVideos -> "Music Videos"
+                CollectionType.HomeVideos -> "Home Videos"
+                else -> "TV Shows"
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.Show
@@ -165,7 +166,11 @@ open class HomeCache internal constructor(private val dir: File) {
                 .put("unplayed", item.unplayedItemCount ?: JSONObject.NULL)
                 .put("images", images(item.images))
         when (item) {
-            is Movie -> obj.put("kind", "movie").put("year", item.productionYear ?: JSONObject.NULL)
+            // CE (#1076): "movieKind" is the Movie.kind; a cache written before it has none.
+            is Movie ->
+                obj.put("kind", "movie")
+                    .put("year", item.productionYear ?: JSONObject.NULL)
+                    .put("movieKind", item.kind.serialName)
             is Show -> obj.put("kind", "show").put("year", item.productionYear ?: JSONObject.NULL)
             is Episode ->
                 obj.put("kind", "episode")
@@ -216,6 +221,10 @@ open class HomeCache internal constructor(private val dir: File) {
                     images = images,
                     chapters = emptyList(),
                     trickplayInfo = null,
+                    kind =
+                        Movie.MOVIE_KINDS.firstOrNull {
+                            it.serialName == obj.optString("movieKind")
+                        } ?: ItemKind.MOVIE,
                 )
             "show" ->
                 Show(

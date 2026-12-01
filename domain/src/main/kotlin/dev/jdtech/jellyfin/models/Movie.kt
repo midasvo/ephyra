@@ -45,4 +45,19 @@ data class Movie(
     override val images: ItemImages,
     override val chapters: List<Chapter>,
     override val trickplayInfo: Map<MediaSourceId, ItemTrickplayInfo>?,
-) : Item, Playable
+    /**
+     * CE (#1076): what the server calls it: [ItemKind.MOVIE], or a home video ([ItemKind.VIDEO]) or
+     * a music video ([ItemKind.MUSIC_VIDEO]), which open and play as a movie. Kept with a download,
+     * so the downloads of each kind are listed apart.
+     */
+    val kind: ItemKind = ItemKind.MOVIE,
+) : Item, Playable {
+    init {
+        require(kind in MOVIE_KINDS) { "Not a kind of movie: $kind" }
+    }
+
+    companion object {
+        /** The kinds a [Movie] can be. */
+        val MOVIE_KINDS = setOf(ItemKind.MOVIE, ItemKind.VIDEO, ItemKind.MUSIC_VIDEO)
+    }
+}

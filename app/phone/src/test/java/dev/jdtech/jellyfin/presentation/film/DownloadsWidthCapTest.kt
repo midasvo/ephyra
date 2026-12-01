@@ -122,7 +122,7 @@ class DownloadsWidthCapTest {
                                         items = movies,
                                     )
                                 ),
-                            moviesBytes = 1_500_000_000L,
+                            sectionBytes = mapOf(Constants.FAVORITE_TYPE_MOVIES to 1_500_000_000L),
                             storageUsedBytes = 1_500_000_000L,
                             storageFreeBytes = 10_000_000_000L,
                             storageTotalBytes = 64_000_000_000L,
