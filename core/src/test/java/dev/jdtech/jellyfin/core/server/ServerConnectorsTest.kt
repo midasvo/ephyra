@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.core.server
 
 import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.ports.PublicUser
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.ports.ResolvedServer
 import dev.jdtech.jellyfin.domain.ports.ServerConnectException
 import dev.jdtech.jellyfin.domain.ports.ServerConnector
@@ -198,6 +199,12 @@ class ServerConnectorsTest {
             address: String,
             secret: String,
         ): AuthenticatedUser = unused()
+
+        override suspend fun authorizeQuickConnect(
+            address: String,
+            accessToken: String,
+            code: String,
+        ): QuickConnectApproval = unused()
 
         override suspend fun endSession(baseUrl: String, accessToken: String): Boolean = unused()
 

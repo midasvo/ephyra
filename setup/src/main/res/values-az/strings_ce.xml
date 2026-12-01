@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s rədd edildi. İstifadə etmək üçün sistem ayarlarında İcazələr altında \"%2$s\" icazəsini verin.</string>
     <string name="ce_quick_connect_error_expired">Quick Connect kodunun vaxtı bitib. Yeni kod üçün Quick Connect düyməsini basın.</string>
     <string name="ce_quick_connect_error_disabled">Bu serverdə Quick Connect söndürülüb. İstifadəçi adı və şifrə ilə daxil olun.</string>
+    <string name="ce_quick_connect_approve">Quick Connect kodunu təsdiqlə</string>
+    <string name="ce_quick_connect_approve_message">Digər cihazın göstərdiyi kodu daxil edin. Həmin cihaz sizin adınızla daxil olacaq.</string>
+    <string name="ce_quick_connect_approve_code">Kod</string>
+    <string name="ce_quick_connect_approve_button">Təsdiqlə</string>
+    <string name="ce_quick_connect_approve_busy">Təsdiqlənir…</string>
+    <string name="ce_quick_connect_approve_done">Təsdiqləndi. Digər cihaz indi daxil olub.</string>
+    <string name="ce_quick_connect_approve_unknown">Bu kodla gözləyən cihaz yoxdur. Kodu yoxlayın və ya digər cihazda yeni kod alın.</string>
+    <string name="ce_quick_connect_approve_refused">Server kodu rədd etdi. Quick Connect söndürülmüş ola bilər, ya da bu istifadəçi kodları təsdiqləyə bilməz.</string>
 </resources>

@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s blev afvist. Hvis du vil bruge den, skal du tillade \"%2$s\" under Tilladelser i systemindstillingerne.</string>
     <string name="ce_quick_connect_error_expired">Quick Connect-koden er udløbet. Tryk på Quick Connect for at få en ny kode.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect er slået fra på denne server. Log ind med dit brugernavn og din adgangskode.</string>
+    <string name="ce_quick_connect_approve">Godkend en Quick Connect-kode</string>
+    <string name="ce_quick_connect_approve_message">Indtast koden, som den anden enhed viser. Den enhed bliver så logget ind som dig.</string>
+    <string name="ce_quick_connect_approve_code">Kode</string>
+    <string name="ce_quick_connect_approve_button">Godkend</string>
+    <string name="ce_quick_connect_approve_busy">Godkender…</string>
+    <string name="ce_quick_connect_approve_done">Godkendt. Den anden enhed er nu logget ind.</string>
+    <string name="ce_quick_connect_approve_unknown">Ingen enhed venter med denne kode. Tjek koden, eller hent en ny på den anden enhed.</string>
+    <string name="ce_quick_connect_approve_refused">Serveren afviste koden. Quick Connect er måske slået fra, eller denne bruger må ikke godkende koder.</string>
 </resources>

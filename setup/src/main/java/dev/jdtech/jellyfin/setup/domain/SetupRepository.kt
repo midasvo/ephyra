@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.setup.domain
 
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.models.DiscoveredServer
 import dev.jdtech.jellyfin.models.QuickConnectState
 import dev.jdtech.jellyfin.models.Server
@@ -29,6 +30,12 @@ interface SetupRepository {
     suspend fun initiateQuickConnect(): QuickConnectState
 
     suspend fun getQuickConnectState(secret: String): QuickConnectState
+
+    /**
+     * #855: approves the Quick Connect [code] another device shows, as the user signed in to the
+     * current server.
+     */
+    suspend fun authorizeQuickConnect(code: String): QuickConnectApproval
 
     suspend fun setCurrentServer(serverId: ServerId)
 

@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.domain.ports.ActiveServer
 import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.ports.PublicUser
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.ports.ResolvedServer
 import dev.jdtech.jellyfin.domain.ports.ServerConnector
 import dev.jdtech.jellyfin.models.DiscoveredServer
@@ -73,6 +74,12 @@ class FakeServerConnector(
 
     override suspend fun loginWithQuickConnect(address: String, secret: String): AuthenticatedUser =
         unexpected()
+
+    override suspend fun authorizeQuickConnect(
+        address: String,
+        accessToken: String,
+        code: String,
+    ): QuickConnectApproval = unexpected()
 
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean {
         calls += "endSession" to baseUrl

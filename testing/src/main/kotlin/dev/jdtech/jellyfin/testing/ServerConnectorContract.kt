@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.ports.ServerConnectException
 import dev.jdtech.jellyfin.domain.ports.ServerConnector
 import dev.jdtech.jellyfin.models.ServerException
@@ -106,6 +107,39 @@ abstract class ServerConnectorContract {
     }
 
     @Test
+    fun `a signed in user approves the Quick Connect code of another device`() = runTest {
+        val connector = connector()
+        assumeTrue(connector.capabilities.quickConnect)
+        assumeTrue("Quick Connect is off", connector.quickConnectEnabled(address))
+        val started = connector.startQuickConnect(address)
+        val user = connector.login(address, library.USER_NAME, library.PASSWORD)
+
+        val approval = connector.authorizeQuickConnect(address, user.accessToken, started.code)
+
+        assertEquals(QuickConnectApproval.APPROVED, approval)
+        assertTrue(connector.quickConnectState(address, started.secret).authenticated)
+        val other = connector.loginWithQuickConnect(address, started.secret)
+        assertEquals(library.USER_NAME, other.name)
+        assertTrue(connector.endSession(address, other.accessToken))
+        // Not asserted: in this test both "devices" are one client, and Jellyfin keeps one token
+        // per device, so the approval may already have replaced this one.
+        connector.endSession(address, user.accessToken)
+    }
+
+    @Test
+    fun `a Quick Connect code no device waits with is unknown`() = runTest {
+        val connector = connector()
+        assumeTrue(connector.capabilities.quickConnect)
+        assumeTrue("Quick Connect is off", connector.quickConnectEnabled(address))
+        val user = connector.login(address, library.USER_NAME, library.PASSWORD)
+
+        val approval = connector.authorizeQuickConnect(address, user.accessToken, UNKNOWN_CODE)
+
+        assertEquals(QuickConnectApproval.UNKNOWN_CODE, approval)
+        assertTrue(connector.endSession(address, user.accessToken))
+    }
+
+    @Test
     fun `a server type without Quick Connect says it is off`() = runTest {
         val connector = connector()
         assumeFalse(connector.capabilities.quickConnect)
@@ -127,5 +161,10 @@ abstract class ServerConnectorContract {
         assumeFalse(connector.capabilities.loginDisclaimer)
 
         assertNull(connector.loginDisclaimer(address))
+    }
+
+    private companion object {
+        /** No code a server gives out: the fake counts up from 000001, Jellyfin draws at random. */
+        const val UNKNOWN_CODE = "999999"
     }
 }

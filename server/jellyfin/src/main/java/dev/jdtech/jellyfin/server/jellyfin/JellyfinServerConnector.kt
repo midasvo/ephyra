@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.server.jellyfin
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.ports.PublicUser
+import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.ports.ResolvedServer
 import dev.jdtech.jellyfin.domain.ports.ServerConnectException
 import dev.jdtech.jellyfin.domain.ports.ServerConnector
@@ -10,6 +11,7 @@ import dev.jdtech.jellyfin.domain.ports.ServerIssue
 import dev.jdtech.jellyfin.models.DiscoveredServer
 import dev.jdtech.jellyfin.models.QuickConnectState
 import dev.jdtech.jellyfin.models.ServerCapabilities
+import dev.jdtech.jellyfin.models.ServerException
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.ServerInfo
 import dev.jdtech.jellyfin.models.asString
@@ -135,18 +137,40 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
                 .toAuthenticatedUser()
         }
 
+    /**
+     * #855: the server answers an unknown code with 404 (Jellyfin 10.9 and later) or with false
+     * (before), and Quick Connect turned off or a refused token with 401 or 403.
+     */
+    override suspend fun authorizeQuickConnect(
+        address: String,
+        accessToken: String,
+        code: String,
+    ): QuickConnectApproval =
+        try {
+            val approved =
+                call({ clientFor(address, accessToken) }) {
+                    it.authenticationApi.authorizeQuickConnect(code = code).content
+                }
+            if (approved) QuickConnectApproval.APPROVED else QuickConnectApproval.UNKNOWN_CODE
+        } catch (e: ServerException.HttpStatus) {
+            if (e.status == HTTP_NOT_FOUND) QuickConnectApproval.UNKNOWN_CODE else throw e
+        }
+
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean =
         api.endSession(baseUrl = baseUrl, accessToken = accessToken)
 
-    /**
-     * Runs [block] on a client for [address]. A failure the SDK can tell (a status, a timeout, TLS)
-     * is thrown as a [dev.jdtech.jellyfin.models.ServerException]; anything else as it is, so the
-     * screens tell it apart as before.
-     */
     private suspend fun <T> call(address: String, block: suspend (ApiClient) -> T): T =
+        call({ clientFor(address) }, block)
+
+    /**
+     * Runs [block] on the client [client] gives. A failure the SDK can tell (a status, a timeout,
+     * TLS) is thrown as a [ServerException]; anything else as it is, so the screens tell it apart
+     * as before.
+     */
+    private suspend fun <T> call(client: () -> ApiClient, block: suspend (ApiClient) -> T): T =
         withContext(Dispatchers.IO) {
             try {
-                block(clientFor(address))
+                block(client())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -167,6 +191,28 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
         } else {
             api.jellyfin.createApi(baseUrl = address, httpClientOptions = api.api.httpClientOptions)
         }
+    }
+
+    /**
+     * #855: a client for [address] that sends [accessToken]: the shared one when it is at that
+     * address with that token, so a revoked token is noticed as on any other request of the
+     * session; otherwise one of its own.
+     */
+    private fun clientFor(address: String, accessToken: String): ApiClient {
+        val current = api.snapshot()
+        return if (current.baseUrl == address && current.accessToken == accessToken) {
+            api.clientAt(current)
+        } else {
+            api.jellyfin.createApi(
+                baseUrl = address,
+                accessToken = accessToken,
+                httpClientOptions = api.api.httpClientOptions,
+            )
+        }
+    }
+
+    private companion object {
+        const val HTTP_NOT_FOUND = 404
     }
 }
 

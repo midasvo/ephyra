@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s a été refusé. Pour l\'utiliser, autorisez « %2$s » sous Autorisations dans les paramètres système.</string>
     <string name="ce_quick_connect_error_expired">Le code de Connexion rapide a expiré. Appuyez sur « Connexion rapide » pour obtenir un nouveau code.</string>
     <string name="ce_quick_connect_error_disabled">La Connexion rapide est désactivée sur ce serveur. Connectez-vous avec votre nom d\'utilisateur et votre mot de passe.</string>
+    <string name="ce_quick_connect_approve">Approuver un code de Connexion rapide</string>
+    <string name="ce_quick_connect_approve_message">Saisissez le code affiché par l\'autre appareil. Cet appareil sera alors connecté avec votre compte.</string>
+    <string name="ce_quick_connect_approve_code">Code</string>
+    <string name="ce_quick_connect_approve_button">Approuver</string>
+    <string name="ce_quick_connect_approve_busy">Approbation…</string>
+    <string name="ce_quick_connect_approve_done">Approuvé. L\'autre appareil est maintenant connecté.</string>
+    <string name="ce_quick_connect_approve_unknown">Aucun appareil n\'attend avec ce code. Vérifiez le code ou obtenez-en un nouveau sur l\'autre appareil.</string>
+    <string name="ce_quick_connect_approve_refused">Le serveur a refusé le code. La Connexion rapide est peut-être désactivée, ou cet utilisateur ne peut pas approuver de codes.</string>
 </resources>

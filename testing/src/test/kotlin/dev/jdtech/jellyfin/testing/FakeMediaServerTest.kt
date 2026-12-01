@@ -33,4 +33,19 @@ class FakeMediaServerTest {
 
         assertEquals(FakeMediaServer.TOKEN, refused.await())
     }
+
+    @Test
+    fun `quick connect signs in as the user who approved it, not the first one`() = runTest {
+        val twoUsers =
+            object : FakeLibrary by library {
+                override val users = mapOf("alice" to "a", "bob" to "b")
+            }
+        val connector = FakeServerConnector(twoUsers)
+        val bob = connector.login(library.address, "bob", "b")
+        val request = connector.startQuickConnect(library.address)
+
+        connector.authorizeQuickConnect(library.address, bob.accessToken, request.code)
+
+        assertEquals("bob", connector.loginWithQuickConnect(library.address, request.secret).name)
+    }
 }

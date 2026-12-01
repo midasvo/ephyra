@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">Dovoljenje %1$s je bilo zavrnjeno. Če ga želite uporabljati, dovolite »%2$s« pod Dovoljenja v sistemskih nastavitvah.</string>
     <string name="ce_quick_connect_error_expired">Koda za hitro povezavo je potekla. Za novo kodo pritisnite Hitra povezava.</string>
     <string name="ce_quick_connect_error_disabled">Hitra povezava je na tem strežniku izklopljena. Prijavite se z uporabniškim imenom in geslom.</string>
+    <string name="ce_quick_connect_approve">Odobri kodo za hitro povezavo</string>
+    <string name="ce_quick_connect_approve_message">Vnesite kodo, ki jo prikazuje druga naprava. Ta naprava se bo nato prijavila kot vi.</string>
+    <string name="ce_quick_connect_approve_code">Koda</string>
+    <string name="ce_quick_connect_approve_button">Odobri</string>
+    <string name="ce_quick_connect_approve_busy">Odobravanje…</string>
+    <string name="ce_quick_connect_approve_done">Odobreno. Druga naprava je zdaj prijavljena.</string>
+    <string name="ce_quick_connect_approve_unknown">Nobena naprava ne čaka s to kodo. Preverite kodo ali pridobite novo na drugi napravi.</string>
+    <string name="ce_quick_connect_approve_refused">Strežnik je zavrnil kodo. Hitra povezava je morda izklopljena ali pa ta uporabnik ne sme odobravati kod.</string>
 </resources>

@@ -60,4 +60,12 @@
     <string name="ce_permission_permanently_denied">%1$s foi negado. Para usar, permita \"%2$s\" em Permissões nas configurações do sistema.</string>
     <string name="ce_quick_connect_error_expired">O código da Conexão Rápida expirou. Toque em \"Conexão Rápida\" para receber um novo código.</string>
     <string name="ce_quick_connect_error_disabled">A Conexão Rápida está desativada neste servidor. Entre com seu nome de usuário e senha.</string>
+    <string name="ce_quick_connect_approve">Aprovar um código de Conexão Rápida</string>
+    <string name="ce_quick_connect_approve_message">Digite o código que o outro dispositivo mostra. Esse dispositivo então entra com a sua conta.</string>
+    <string name="ce_quick_connect_approve_code">Código</string>
+    <string name="ce_quick_connect_approve_button">Aprovar</string>
+    <string name="ce_quick_connect_approve_busy">Aprovando…</string>
+    <string name="ce_quick_connect_approve_done">Aprovado. O outro dispositivo já está conectado.</string>
+    <string name="ce_quick_connect_approve_unknown">Nenhum dispositivo está esperando com este código. Confira o código ou obtenha um novo no outro dispositivo.</string>
+    <string name="ce_quick_connect_approve_refused">O servidor recusou o código. A Conexão Rápida pode estar desativada, ou este usuário não pode aprovar códigos.</string>
 </resources>
