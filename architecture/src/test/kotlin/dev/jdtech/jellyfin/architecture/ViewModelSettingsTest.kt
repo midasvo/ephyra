@@ -107,13 +107,27 @@ class ViewModelSettingsTest {
             ),
         )
         assertEquals(listOf("Context"), forbiddenNames("val m = \"a \\\" b\"; val c: Context\n"))
+        assertEquals(
+            listOf("Context"),
+            forbiddenNames("val mode = \"\${android.content.Context.MODE_PRIVATE}\"\n"),
+        )
+        assertEquals(
+            true,
+            declaresViewModel(
+                "class P(private val context: android.content.Context) : " +
+                    "androidx.lifecycle.ViewModel()\n"
+            ),
+        )
     }
 
     private companion object {
         /** The module whose view models edit the preferences. */
         const val ALLOWED = "settings"
 
-        val VIEW_MODEL = Regex("""@HiltViewModel\b|:\s*(Android)?ViewModel\s*\(""")
+        /**
+         * `@HiltViewModel`, or a superclass `ViewModel(` / `AndroidViewModel(`, qualified or not.
+         */
+        val VIEW_MODEL = Regex("""@HiltViewModel\b|:\s*(?:[\w.]+\.)?(?:Android)?ViewModel\s*\(""")
 
         val NAMES =
             listOf(
@@ -129,12 +143,20 @@ class ViewModelSettingsTest {
         /** A string literal: raw (`"""…"""`) or plain, with its escapes. */
         val STRING_LITERAL = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\\\n])*\"")
 
+        /** A template in a string literal: `${…}` (without nested braces) or `$name`. */
+        val TEMPLATE = Regex("""\$\{[^}]*\}|\$[A-Za-z_]\w*""")
+
         /**
-         * The names of [NAMES] that [code] uses, in the order of [NAMES]. Comments and string
-         * literals are left out, so a log text such as "Application not ready" does not count.
+         * The names of [NAMES] that [code] uses, in the order of [NAMES]. Comments and the text of
+         * string literals are left out, so a log text such as "Application not ready" does not
+         * count; the templates in them are code and stay. A string inside a template (`"${if (a)
+         * "Context" else ""}"`) is not handled: such a file fails the rule loudly.
          */
         fun forbiddenNames(code: String): List<String> {
-            val bare = UuidBoundaryTest.withoutComments(code).replace(STRING_LITERAL, "\"\"")
+            val bare =
+                UuidBoundaryTest.withoutComments(code).replace(STRING_LITERAL) { literal ->
+                    TEMPLATE.findAll(literal.value).joinToString(" ", "\"", "\"") { it.value }
+                }
             return NAMES.filter { Regex("""\b$it\b""").containsMatchIn(bare) }
         }
     }
