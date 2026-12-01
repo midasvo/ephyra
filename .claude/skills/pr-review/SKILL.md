@@ -148,7 +148,8 @@ What it is for: <one or two sentences, the issue number>.
    {"commit_id": "<head-sha>", "event": "COMMENT",
     "body": "Independent review (no review bot reviewed <head-sha>). Checked: <what you checked>.",
     "comments": [{"path": "<path>", "line": <line in the new file>, "side": "RIGHT", "body": "<finding>"}]}
-   With no findings, post the review with an empty "comments" list and say what you checked.
+   For a finding on a removed line or a deleted file, use "side": "LEFT" with the line in the old
+   file. With no findings, post the review with an empty "comments" list and say what you checked.
 6. Report back: the review's URL and one line per finding.
 ```
 
