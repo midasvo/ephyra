@@ -158,7 +158,13 @@ class DownloadQueueMachineReviewTest {
 
         runBlocking { queue.enqueue(first) }
 
-        assertEquals(listOf(failed, queued.copy(smartQueued = false)), queue.entries.value)
+        // Not the whole entry: the pump may mark the queued one as waiting for the network
+        // meanwhile, which this test is not about.
+        val entries = queue.entries.value
+        assertEquals(failed, entries[0])
+        assertEquals(listOf(failed.state, queued.state), entries.map { it.state })
+        assertEquals(listOf(failed.addedAt, queued.addedAt), entries.map { it.addedAt })
+        assertEquals(listOf(false, false), entries.map { it.smartQueued })
         assertEquals(
             listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
             database.cleared(first.id),
