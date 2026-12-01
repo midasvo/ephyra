@@ -69,7 +69,7 @@ class MpvStallWatchTest {
 
     @Test
     fun `while mpv buffers, new data is progress`() {
-        // Sourcery on #691: mpv's own buffering must time out too, but not while data arrives.
+        // mpv's own buffering must time out too, but not while data arrives.
         var buffered = 620_000L
         watch.check(617_000L, now, buffered)
         repeat(120) {
