@@ -112,8 +112,9 @@ jobs:
             server/jellyfin/build/test-results/
           retention-days: 7
 
-      - name: Open or update issue on scheduled failure
-        if: failure() && github.event_name == 'schedule'
+      # A run by hand reports too, so a failure before a release is not lost in the run list (#952).
+      - name: Open or update issue on failure
+        if: failure() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           JF_VERSION: ${{ steps.server-version.outputs.version }}
@@ -128,7 +129,7 @@ jobs:
           run_url = os.environ["RUN_URL"]
           title = "ci: weekly live contract suites failed"
           body = (
-              f"The weekly live contract suites run failed against Jellyfin `{version}`.\n\n"
+              f"The live contract suites ({os.environ['GITHUB_EVENT_NAME']} run) failed against Jellyfin `{version}`.\n\n"
               f"- Run: {run_url}\n"
               f"- Failing tests:\n```\n{failing}\n```\n"
           )
