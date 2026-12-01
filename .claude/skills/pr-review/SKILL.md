@@ -135,7 +135,7 @@ What it is for: <one or two sentences, the issue number>.
 
 1. Get the change: `gh pr diff <pr> --repo midasvo/ephyra`, and
    `gh pr view <pr> --repo midasvo/ephyra` for the description. For each changed
-   file, compare the old version with the new one, after `git fetch origin pull/<pr>/head`:
+   file, compare the old version with the new one, after `git fetch origin main pull/<pr>/head`:
    `git show <base>:<path>` and `git show <head-sha>:<path>`, where `<base>` is
    `git merge-base origin/main <head-sha>`, the commit the PR's diff starts from.
 2. Find the area in docs/areas.yaml and read its guide's pitfalls (docs/areas/<id>.md).
