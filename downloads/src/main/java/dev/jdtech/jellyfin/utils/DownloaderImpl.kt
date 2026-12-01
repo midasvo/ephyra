@@ -719,7 +719,7 @@ class DownloaderImpl(
                     File(
                             downloadsDir,
                             DownloadFiles.partialPath(
-                                "${sanitize(item.name)}.${source.id.asString()}.${id.asString()}.$streamExt"
+                                "${sanitize(item.name).takeUtf8Bytes(MAX_SIDECAR_TITLE_BYTES)}.${source.id.asString()}.${id.asString()}.$streamExt"
                             ),
                         )
                         .absolutePath
@@ -1573,35 +1573,6 @@ class DownloaderImpl(
         }
     }
 
-    /**
-     * Builds a Plex-style relative path for a download.
-     *
-     * Movies: `Movie Name (2024)/Movie Name (2024).mkv` Episodes: `Series Name/S01/S01E05 - Episode
-     * Name.mkv`
-     */
-    private fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: String): String {
-        return when (item) {
-            is Episode -> {
-                val series = sanitize(item.seriesName.ifBlank { "Unknown Series" })
-                val sNum = "S%02d".format(item.parentIndexNumber)
-                val eNum = "E%02d".format(item.indexNumber)
-                val epName = sanitize(item.name)
-                "$series/$sNum/$sNum$eNum - $epName.$extension"
-            }
-            is Movie -> {
-                val year = item.productionYear
-                val title = sanitize(item.name)
-                val folder = if (year != null) "$title ($year)" else title
-                "$folder/$folder.$extension"
-            }
-            else -> "${item.id.asString()}.${sourceId.asString()}.$extension"
-        }
-    }
-
-    /** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */
-    private fun sanitize(name: String): String =
-        name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Unknown" }
-
     /** Extracts the file extension from a stream URL, falling back to "mkv". */
     private fun guessExtension(url: String): String {
         // Jellyfin URLs look like .../stream.mkv?static=true&...
@@ -1628,3 +1599,63 @@ class DownloaderImpl(
             )
     }
 }
+
+/**
+ * Builds a Plex-style relative path for a download.
+ *
+ * Movies: `Movie Name (2024) [<item id>]/Movie Name (2024).mkv`. Episodes: `Series
+ * Name/S01/S01E05 - Episode Name.mkv`. CE (#1068): the item id keeps two items with the same name
+ * and year apart (two home videos called "Clip" without a year, a remake from the same year): with
+ * one path, a new download deleted the other's partial file and its finish replaced the other's
+ * finished one.
+ */
+internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: String): String {
+    return when (item) {
+        is Episode -> {
+            val series = sanitize(item.seriesName.ifBlank { "Unknown Series" })
+            val sNum = "S%02d".format(item.parentIndexNumber)
+            val eNum = "E%02d".format(item.indexNumber)
+            val epName = sanitize(item.name)
+            "$series/$sNum/$sNum$eNum - $epName.$extension"
+        }
+        is Movie -> {
+            val year = item.productionYear
+            val title = sanitize(item.name).takeUtf8Bytes(MAX_TITLE_BYTES)
+            val name = if (year != null) "$title ($year)" else title
+            "$name [${item.id.asString()}]/$name.$extension"
+        }
+        else -> "${item.id.asString()}.${sourceId.asString()}.$extension"
+    }
+}
+
+/**
+ * A movie title in a path is cut to this many UTF-8 bytes: with the year, the item id and the
+ * `.download` suffix, a folder or file name stays under the 255 bytes of ext4 and most others.
+ */
+private const val MAX_TITLE_BYTES = 180
+
+/**
+ * The title in an external track's file name (`<title>.<source id>.<stream id>.<ext>.download`,
+ * about 80 bytes besides the title) is cut to this many bytes, for the same 255.
+ */
+private const val MAX_SIDECAR_TITLE_BYTES = 150
+
+/**
+ * The longest start of this string that is at most [max] bytes in UTF-8, never half a character.
+ */
+internal fun String.takeUtf8Bytes(max: Int): String {
+    var bytes = 0
+    var end = 0
+    while (end < length) {
+        val codePoint = codePointAt(end)
+        val size = String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8).size
+        if (bytes + size > max) break
+        bytes += size
+        end += Character.charCount(codePoint)
+    }
+    return substring(0, end).trim()
+}
+
+/** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */
+private fun sanitize(name: String): String =
+    name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Unknown" }

@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.models
 import android.app.Application
 import dev.jdtech.jellyfin.server.jellyfin.mappers.MapperContext
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toItem
+import dev.jdtech.jellyfin.server.jellyfin.mappers.toMovie
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -63,9 +64,29 @@ class VideoLibraryItemTest {
     }
 
     @Test
-    fun `only a real movie can be downloaded`() {
+    fun `a movie, a home video and a music video can be downloaded`() {
         assertTrue(map(BaseItemKind.MOVIE)!!.canDownload)
-        assertFalse(map(BaseItemKind.VIDEO)!!.canDownload)
-        assertFalse(map(BaseItemKind.MUSIC_VIDEO)!!.canDownload)
+        assertTrue(map(BaseItemKind.VIDEO)!!.canDownload)
+        assertTrue(map(BaseItemKind.MUSIC_VIDEO)!!.canDownload)
+    }
+
+    @Test
+    fun `none of them can be downloaded when the server says no`() {
+        assertFalse(map(BaseItemKind.MOVIE, canDownload = false)!!.canDownload)
+        assertFalse(map(BaseItemKind.VIDEO, canDownload = false)!!.canDownload)
+        assertFalse(map(BaseItemKind.MUSIC_VIDEO, canDownload = false)!!.canDownload)
+    }
+
+    @Test
+    fun `a trailer mapped as an extra cannot be downloaded`() = runBlocking {
+        val trailer =
+            BaseItemDto(
+                    id = UUID.randomUUID(),
+                    type = BaseItemKind.TRAILER,
+                    name = "Trailer",
+                    canDownload = true,
+                )
+                .toMovie(context, emptyMap())
+        assertFalse(trailer.canDownload)
     }
 }

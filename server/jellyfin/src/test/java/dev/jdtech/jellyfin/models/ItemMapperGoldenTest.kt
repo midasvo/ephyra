@@ -44,8 +44,8 @@ import org.robolectric.annotation.Config
  * item reaches. `source*.json` are the first media source of a PlaybackInfo response.
  *
  * The expected files pin what the mappers do today, also where that looks odd. Changing a mapper on
- * purpose means regenerating them and reading the diff: `./gradlew :data:testDebugUnitTest --tests
- * "*ItemMapperGoldenTest" -Dgolden.update=true`.
+ * purpose means regenerating them and reading the diff: `./gradlew
+ * :server:jellyfin:testDebugUnitTest --tests "*ItemMapperGoldenTest" -Dgolden.update=true`.
  */
 // Robolectric for android.net.Uri, which the mappers build the image URLs with.
 @RunWith(RobolectricTestRunner::class)
