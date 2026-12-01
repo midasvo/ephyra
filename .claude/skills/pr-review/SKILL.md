@@ -104,16 +104,16 @@ A push brings a new review. Go back to step 1 for the new head commit and answer
 The script exits 3 when the bot did not review the latest commit (skipped, rate limited, inactive). Don't
 merge on the green checks alone. What it takes depends on the change:
 
-- **A few lines, outside the areas below.** Whoever merges reads the diff
-  (`gh pr diff <pr> --repo midasvo/ephyra`) and
-  says so in a PR comment: which commit the bot did not review and why, and what they checked.
+- **A few lines, outside the areas below.** Whoever merges reads the diff of one commit, the SHA
+  the script printed: `git fetch origin pull/<pr>/head` and `git diff origin/main...<sha>`. They
+  say so in a PR comment: which commit the bot did not review and why, and what they checked.
 - **Anything larger, and anything in the player, a Room migration or the setup flow.** It gets an
   independent review posted on the PR first. The player is `player/`, the player screens and the
   device profile (`JellyfinDeviceProfiles.kt`). A Room migration is a new schema in `data/schemas/`
   or a migration in `data`. The setup flow is `setup/`.
 
-Note the commit that was read or reviewed, and run the script again with
-`--allow-unreviewed <that-sha>`. It accepts only that commit: after a push, the new commit needs
+Run the script again with `--allow-unreviewed <sha>`, the commit that was read or reviewed (the
+independent reviewer reviews `<head-sha>` from its brief). It accepts only that commit: after a push, the new commit needs
 the bot's review or this step again.
 
 ### Briefing the independent reviewer
