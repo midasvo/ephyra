@@ -194,9 +194,10 @@ root, so `PV play` and `ui.py` do not work there. Open the item with `scripts/tv
 `back`, `status`, `pos`, `vote` and `crashes` as on the phone (they need no root; not yet tried on
 the TV image, so check their output the first time). The `player closed since play` count in
 `status` counts `PlayerActivity` and reads 0 on TV: there, item 9 passes on one `STATE_ENDED` in
-`status` and the screen going back to the item page it was opened from, not one screen further
-(a second `NavigateBack` pops the item page too). Open the item from a list or Home, so there is a
-screen behind the item page to land on. `status` and `crashes` read the log since the
+`status` and the screen going back to the item page. How many `NavigateBack` events came cannot be
+seen on TV: the TV navigation pops the player's route only while it is on top, so a second one
+changes nothing on screen, and nothing logs it. Write "NavigateBack count: not verified on TV" in
+the report's notes. `status` and `crashes` read the log since the
 last `PV play` or `PV mark`: on TV, run `PV mark $S` before you open each item. Run the TV app when the PR touches
 `app/tv` or the TV player; say in the report when you did not.
 

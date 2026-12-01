@@ -85,7 +85,8 @@ pos() {
     END { if (!found) print "no media session for the app" }'
 }
 
-mark() { a shell date +%s.000 | tr -d '\r' >"$(state_file since)"; }
+# To the millisecond: a whole second would let in the last lines of a start a moment before.
+mark() { a shell date +%s.%3N | tr -d '\r' >"$(state_file since)"; }
 
 write_prefs() { # write_prefs <file>: the app must be stopped, or it writes its own copy back
   a shell am force-stop "$PKG"
