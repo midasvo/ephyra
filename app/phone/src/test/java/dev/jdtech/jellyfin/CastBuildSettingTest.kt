@@ -7,7 +7,8 @@ import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.settings.CastBuild
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Before
@@ -32,8 +33,9 @@ class CastBuildSettingTest {
     }
 
     private fun shown(variant: AppVariant, castBuild: CastBuild): Boolean {
-        val viewModel = SettingsViewModel(context, appPreferences, variant, castBuild = castBuild)
-        viewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val viewModel =
+            PlayerSettingsViewModel(context, SettingsTree(appPreferences, variant), castBuild)
+        viewModel.loadPreferences()
         return viewModel.state.value.preferenceGroups
             .flatMap { it.preferences }
             .any { it.nameStringResource == SettingsR.string.ce_pref_cast_enabled }

@@ -9,7 +9,9 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -43,31 +45,35 @@ class SettingsCapabilitiesTest {
             AppPreferences(context.getSharedPreferences("capabilities", Context.MODE_PRIVATE))
     }
 
-    private fun viewModel(variant: AppVariant) =
-        SettingsViewModel(context, appPreferences, variant, serverCapabilities = { capabilities })
+    private fun tree(variant: AppVariant) = SettingsTree(appPreferences, variant) { capabilities }
 
-    private fun SettingsViewModel.playerGroups(): List<Int?> {
-        loadPreferences(listOf(SettingsR.string.settings_category_player))
+    private fun player(variant: AppVariant) = PlayerSettingsViewModel(context, tree(variant))
+
+    private fun interfacePage(variant: AppVariant) =
+        InterfaceSettingsViewModel(context, tree(variant))
+
+    private fun PlayerSettingsViewModel.playerGroups(): List<Int?> {
+        loadPreferences()
         return state.value.preferenceGroups.map { it.nameStringResource }
     }
 
-    private fun SettingsViewModel.autoPlayNext(): PreferenceSelect {
-        loadPreferences(listOf(SettingsR.string.settings_category_player))
+    private fun PlayerSettingsViewModel.autoPlayNext(): PreferenceSelect {
+        loadPreferences()
         return state.value.preferenceGroups
             .flatMap { it.preferences }
             .filterIsInstance<PreferenceSelect>()
             .first { it.nameStringResource == SettingsR.string.pref_player_autoplay_next }
     }
 
-    private fun SettingsViewModel.interfaceSettings(): List<Int> {
-        loadPreferences(listOf(SettingsR.string.settings_category_interface))
+    private fun InterfaceSettingsViewModel.interfaceSettings(): List<Int> {
+        loadPreferences()
         return state.value.preferenceGroups.flatMap { it.preferences }.map { it.nameStringResource }
     }
 
     @Test
     fun `Jellyfin shows the segment and trickplay settings on both variants`() = runTest {
         for (variant in AppVariant.entries) {
-            val groups = viewModel(variant).playerGroups()
+            val groups = player(variant).playerGroups()
 
             assertTrue(groups.contains(SettingsR.string.media_segments), "$variant")
             assertTrue(groups.contains(SettingsR.string.trickplay), "$variant")
@@ -78,7 +84,7 @@ class SettingsCapabilitiesTest {
     fun `without media segments or trickplay their settings are gone on both variants`() = runTest {
         for (variant in AppVariant.entries) {
             capabilities = ServerCapabilities.ALL.copy(mediaSegments = false)
-            val viewModel = viewModel(variant)
+            val viewModel = player(variant)
             var groups = viewModel.playerGroups()
             assertFalse(groups.contains(SettingsR.string.media_segments), "$variant")
             assertTrue(groups.contains(SettingsR.string.trickplay), "$variant")
@@ -94,7 +100,7 @@ class SettingsCapabilitiesTest {
     @Test
     fun `Jellyfin's auto-play select keeps its server choice and summary`() = runTest {
         for (variant in AppVariant.entries) {
-            val select = viewModel(variant).autoPlayNext()
+            val select = player(variant).autoPlayNext()
 
             assertEquals(SettingsR.array.player_autoplay_next, select.options)
             assertEquals(SettingsR.array.player_autoplay_next_values, select.optionValues)
@@ -110,7 +116,7 @@ class SettingsCapabilitiesTest {
     fun `without the server setting auto-play offers Always and Never`() = runTest {
         capabilities = ServerCapabilities.ALL.copy(autoPlayNextSetting = false)
         for (variant in AppVariant.entries) {
-            val select = viewModel(variant).autoPlayNext()
+            val select = player(variant).autoPlayNext()
 
             assertEquals(SettingsR.array.ce_player_autoplay_next_local, select.options)
             assertEquals(
@@ -131,13 +137,13 @@ class SettingsCapabilitiesTest {
     @Test
     fun `without theme songs the TV has no theme music switch`() = runTest {
         assertTrue(
-            viewModel(AppVariant.TV)
+            interfacePage(AppVariant.TV)
                 .interfaceSettings()
                 .contains(SettingsR.string.pref_tv_theme_music)
         )
 
         capabilities = ServerCapabilities.ALL.copy(themeSongs = false)
-        val names = viewModel(AppVariant.TV).interfaceSettings()
+        val names = interfacePage(AppVariant.TV).interfaceSettings()
 
         assertFalse(names.contains(SettingsR.string.pref_tv_theme_music))
         // The rest of its group stays.

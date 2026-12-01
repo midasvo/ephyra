@@ -141,7 +141,7 @@ object ArchitectureModel {
             "settings" to
                 Module(
                     Layer.FEATURE,
-                    "AppPreferences (over SharedPreferences), SettingsViewModel and the preference models; the screens are in the apps.",
+                    "AppPreferences (over SharedPreferences), a view model per settings page over one SettingsTree, and the preference models; the screens are in the apps.",
                 ),
             "player/local" to
                 Module(

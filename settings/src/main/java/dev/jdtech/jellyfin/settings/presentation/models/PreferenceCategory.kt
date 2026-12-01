@@ -13,5 +13,4 @@ data class PreferenceCategory(
     override val dependencies: List<PreferenceBackend<Boolean>> = emptyList(),
     override val supportedDeviceTypes: List<DeviceType> = listOf(DeviceType.PHONE, DeviceType.TV),
     val onClick: (Preference) -> Unit = {},
-    val nestedPreferenceGroups: List<PreferenceGroup> = emptyList(),
 ) : Preference

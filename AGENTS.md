@@ -99,7 +99,7 @@ Events that fire once (navigation, toasts) use a `Channel<FooEvent>` exposed as 
 - **version** in the UI, **source** in code: one file or transcode of an item (`ItemSource`, `MediaSourceId`); **stream**: an audio, video or subtitle part of a source (`MediaStream`; a track in the player).
 - **download**: an item kept on the device, a `LOCAL` source with a `DownloadState` (there is no "offline mode", #281); **resume position** `PlayState.positionTicks`; **played** `played` ("watched" only in UI text).
 
-**AppVariant:** an `AppVariant` enum (`PHONE`, `TV`) is provided by Hilt modules in `app/phone` and `app/tv`, so shared ViewModels (e.g. `SettingsViewModel`) tailor behaviour per variant instead of inspecting device hardware.
+**AppVariant:** an `AppVariant` enum (`PHONE`, `TV`) is provided by Hilt modules in `app/phone` and `app/tv`, so shared ViewModels (e.g. the settings pages, through `SettingsTree`) tailor behaviour per variant instead of inspecting device hardware.
 
 ## Project facts
 

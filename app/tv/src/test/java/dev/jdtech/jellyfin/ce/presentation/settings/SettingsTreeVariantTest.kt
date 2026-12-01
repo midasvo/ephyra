@@ -8,7 +8,8 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -35,10 +36,15 @@ class SettingsTreeVariantTest {
         appPreferences = AppPreferences(sp)
     }
 
+    /** The settings page at [path], loaded. */
+    private fun page(variant: AppVariant, path: List<Int>) =
+        settingsPageViewModel(context, SettingsTree(appPreferences, variant), path).apply {
+            loadPreferences()
+        }
+
     @Test
     fun `TV variant hides gestures, pip, and background playback in player settings`() = runTest {
-        val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-        tvViewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val tvViewModel = page(AppVariant.TV, listOf(SettingsR.string.settings_category_player))
 
         val groups = tvViewModel.state.value.preferenceGroups
         val groupTitles = groups.mapNotNull { it.nameStringResource }
@@ -65,8 +71,7 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `TV variant shows the trickplay switch but not the gesture one`() = runTest {
-        val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-        tvViewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val tvViewModel = page(AppVariant.TV, listOf(SettingsR.string.settings_category_player))
 
         val trickplayGroup =
             tvViewModel.state.value.preferenceGroups.first {
@@ -86,8 +91,8 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `Phone variant shows both trickplay switches`() = runTest {
-        val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-        phoneViewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val phoneViewModel =
+            page(AppVariant.PHONE, listOf(SettingsR.string.settings_category_player))
 
         val trickplayGroup =
             phoneViewModel.state.value.preferenceGroups.first {
@@ -102,8 +107,8 @@ class SettingsTreeVariantTest {
     @Test
     fun `Phone variant shows gestures, trickplay, pip, and background playback in player settings`() =
         runTest {
-            val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-            phoneViewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+            val phoneViewModel =
+                page(AppVariant.PHONE, listOf(SettingsR.string.settings_category_player))
 
             val groups = phoneViewModel.state.value.preferenceGroups
             val groupTitles = groups.mapNotNull { it.nameStringResource }
@@ -128,8 +133,7 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `TV variant hides downloads category at top level`() = runTest {
-        val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-        tvViewModel.loadPreferences(emptyList())
+        val tvViewModel = page(AppVariant.TV, emptyList())
 
         val preferences = tvViewModel.state.value.preferenceGroups.flatMap { it.preferences }
         val names = preferences.map { it.nameStringResource }
@@ -142,8 +146,7 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `Phone variant shows downloads category at top level`() = runTest {
-        val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-        phoneViewModel.loadPreferences(emptyList())
+        val phoneViewModel = page(AppVariant.PHONE, emptyList())
 
         val preferences = phoneViewModel.state.value.preferenceGroups.flatMap { it.preferences }
         val names = preferences.map { it.nameStringResource }
@@ -178,8 +181,7 @@ class SettingsTreeVariantTest {
         )
 
     private suspend fun mediaSegmentSettings(variant: AppVariant): List<Int> {
-        val viewModel = SettingsViewModel(context, appPreferences, variant)
-        viewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val viewModel = page(variant, listOf(SettingsR.string.settings_category_player))
         return viewModel.state.value.preferenceGroups
             .first { it.nameStringResource == SettingsR.string.media_segments }
             .preferences
@@ -216,8 +218,7 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `TV variant shows match refresh rate switch and Phone variant hides it`() = runTest {
-        val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-        tvViewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val tvViewModel = page(AppVariant.TV, listOf(SettingsR.string.settings_category_player))
         val tvPrefs =
             tvViewModel.state.value.preferenceGroups
                 .flatMap { it.preferences }
@@ -227,8 +228,8 @@ class SettingsTreeVariantTest {
             message = "Match refresh rate switch must be present on TV",
         )
 
-        val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-        phoneViewModel.loadPreferences(listOf(SettingsR.string.settings_category_player))
+        val phoneViewModel =
+            page(AppVariant.PHONE, listOf(SettingsR.string.settings_category_player))
         val phonePrefs =
             phoneViewModel.state.value.preferenceGroups
                 .flatMap { it.preferences }
@@ -242,8 +243,7 @@ class SettingsTreeVariantTest {
     @Test
     fun `TV variant shows the Watch Next switch and Phone variant hides it`() = runTest {
         val path = listOf(SettingsR.string.settings_category_interface)
-        val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-        tvViewModel.loadPreferences(path)
+        val tvViewModel = page(AppVariant.TV, path)
         val tvPrefs =
             tvViewModel.state.value.preferenceGroups
                 .flatMap { it.preferences }
@@ -253,8 +253,7 @@ class SettingsTreeVariantTest {
             message = "Watch Next switch must be present on TV",
         )
 
-        val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-        phoneViewModel.loadPreferences(path)
+        val phoneViewModel = page(AppVariant.PHONE, path)
         val phonePrefs =
             phoneViewModel.state.value.preferenceGroups
                 .flatMap { it.preferences }
@@ -274,8 +273,7 @@ class SettingsTreeVariantTest {
                 SettingsR.string.ce_settings_detail_pages,
             )
         for (variant in AppVariant.entries) {
-            val viewModel = SettingsViewModel(context, appPreferences, variant)
-            viewModel.loadPreferences(path)
+            val viewModel = page(variant, path)
             val names =
                 viewModel.state.value.preferenceGroups
                     .flatMap { it.preferences }
@@ -293,8 +291,7 @@ class SettingsTreeVariantTest {
     fun `TV variant shows the theme music switch, off by default, and Phone variant hides it`() =
         runTest {
             val path = listOf(SettingsR.string.settings_category_interface)
-            val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-            tvViewModel.loadPreferences(path)
+            val tvViewModel = page(AppVariant.TV, path)
             val tvPrefs =
                 tvViewModel.state.value.preferenceGroups
                     .flatMap { it.preferences }
@@ -308,8 +305,7 @@ class SettingsTreeVariantTest {
                 message = "Theme music must be off by default",
             )
 
-            val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-            phoneViewModel.loadPreferences(path)
+            val phoneViewModel = page(AppVariant.PHONE, path)
             val phonePrefs =
                 phoneViewModel.state.value.preferenceGroups
                     .flatMap { it.preferences }
@@ -326,8 +322,7 @@ class SettingsTreeVariantTest {
             // #421: the TV has no file editor, so its group heading stood alone.
             val path =
                 listOf(SettingsR.string.settings_category_player, SettingsR.string.mpv_options)
-            val tvViewModel = SettingsViewModel(context, appPreferences, AppVariant.TV)
-            tvViewModel.loadPreferences(path)
+            val tvViewModel = page(AppVariant.TV, path)
             val tvGroups = tvViewModel.state.value.preferenceGroups
             assertTrue(tvGroups.isNotEmpty(), message = "mpv options must have settings on TV")
             assertFalse(
@@ -339,8 +334,7 @@ class SettingsTreeVariantTest {
                 message = "No file editor on TV",
             )
 
-            val phoneViewModel = SettingsViewModel(context, appPreferences, AppVariant.PHONE)
-            phoneViewModel.loadPreferences(path)
+            val phoneViewModel = page(AppVariant.PHONE, path)
             val advanced =
                 phoneViewModel.state.value.preferenceGroups.single {
                     it.nameStringResource == SettingsR.string.advanced
@@ -354,12 +348,10 @@ class SettingsTreeVariantTest {
     @Test
     fun `dump phone and tv settings trees`() = runTest {
         fun dumpTree(variant: AppVariant): String {
-            val vm = SettingsViewModel(context, appPreferences, variant)
             val sb = StringBuilder()
 
             fun printGroups(path: List<Int>, indent: String) {
-                vm.loadPreferences(path)
-                val groups = vm.state.value.preferenceGroups
+                val groups = page(variant, path).state.value.preferenceGroups
                 for (group in groups) {
                     val groupTitle =
                         group.nameStringResource?.let { context.resources.getResourceEntryName(it) }
@@ -369,10 +361,12 @@ class SettingsTreeVariantTest {
                         val prefName =
                             context.resources.getResourceEntryName(pref.nameStringResource)
                         sb.appendLine("${indent}  - $prefName (${pref::class.simpleName})")
+                        val below = path + pref.nameStringResource
                         if (
-                            pref is PreferenceCategory && pref.nestedPreferenceGroups.isNotEmpty()
+                            pref is PreferenceCategory &&
+                                SettingsPage.of(below) != SettingsPage.of(path)
                         ) {
-                            printGroups(path + pref.nameStringResource, "$indent    ")
+                            printGroups(below, "$indent    ")
                         }
                     }
                 }
