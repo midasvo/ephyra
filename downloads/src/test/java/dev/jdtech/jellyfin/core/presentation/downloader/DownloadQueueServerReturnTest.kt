@@ -22,13 +22,13 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -44,10 +44,10 @@ class DownloadQueueServerReturnTest {
     private val downloader = FakeDownloader()
 
     @Test
-    fun `a download that could not start without the server goes on when it returns`() {
+    fun `a download that could not start without the server goes on when it returns`() = runTest {
         downloader.startResult = -1L to UiText.StringResource(TestDownloadTexts.START_ERROR)
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         assertEquals(1, downloader.starts)
 
@@ -60,77 +60,77 @@ class DownloadQueueServerReturnTest {
     }
 
     @Test
-    fun `a download the server refused stays failed when it returns`() {
+    fun `a download the server refused stays failed when it returns`() = runTest {
         downloader.startResult = DOWNLOAD_ID to null
         downloader.progress =
             Downloader.Progress(DownloadStatus.FAILED, 0, 0L, -1L, httpStatus = 403)
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         assertFalse(entry(queue).retryWhenServerReturns)
 
         availability.confirm()
 
-        Thread.sleep(500)
+        letQueueRun(500)
         assertTrue(entry(queue).state is DownloadQueue.EntryState.Failed)
         assertEquals(1, downloader.starts)
     }
 
     @Test
-    fun `a download the user removed does not come back when the server returns`() {
+    fun `a download the user removed does not come back when the server returns`() = runTest {
         downloader.startResult = -1L to UiText.StringResource(TestDownloadTexts.START_ERROR)
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         queue.remove(item.id)
         awaitGone(queue)
 
         availability.confirm()
 
-        Thread.sleep(500)
+        letQueueRun(500)
         assertTrue(queue.entries.value.isEmpty())
         assertEquals(1, downloader.starts)
     }
 
-    private fun awaitGone(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (queue.entries.value.none { it.id == item.id }) return
-            Thread.sleep(20)
+    private fun TestScope.awaitGone(queue: DownloadQueue) {
+        runQueueUntil({ "Entry never left the queue: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.none { it.id == item.id }
         }
-        fail("Entry never left the queue: ${queue.entries.value}")
     }
 
     private fun entry(queue: DownloadQueue) = queue.entries.value.first { it.id == item.id }
 
-    private fun awaitEntry(queue: DownloadQueue, matches: (DownloadQueue.Entry) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val entry = queue.entries.value.firstOrNull { it.id == item.id }
-            if (entry != null && matches(entry)) return
-            Thread.sleep(20)
+    private fun TestScope.awaitEntry(
+        queue: DownloadQueue,
+        matches: (DownloadQueue.Entry) -> Boolean,
+    ) {
+        runQueueUntil({ "Entry never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.firstOrNull { it.id == item.id }?.let(matches) == true
         }
-        fail("Entry never reached the state: ${queue.entries.value}")
     }
 
-    private fun queue(): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(): DownloadQueue =
+        queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
             serverAvailability = availability,
         )
-    }
 
+    /**
+     * No source rows. A remove reads them, and the NotImplementedError it met before ended the
+     * remove's coroutine on the queue's own scope, where no test saw it; on the test's scope it
+     * fails the test.
+     */
     private fun database() =
         fakeProxy(
             ServerDatabaseDao::class.java.classLoader,
             arrayOf(ServerDatabaseDao::class.java),
         ) { _, method, _ ->
-            throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
+            when (method.kotlinName) {
+                "getSources" -> emptyList<Any>()
+                else -> throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
+            }
         }
             as ServerDatabaseDao
 
@@ -139,14 +139,9 @@ class DownloadQueueServerReturnTest {
         override val serverConfirmed = confirmed
 
         /** Waits for the queue to listen, as the app's server watcher starts before it does. */
-        fun confirm() {
-            val deadline = System.currentTimeMillis() + TIMEOUT_MS
-            while (
-                confirmed.subscriptionCount.value == 0 && System.currentTimeMillis() < deadline
-            ) {
-                Thread.sleep(10)
-            }
-            confirmed.tryEmit(Unit)
+        suspend fun confirm() {
+            confirmed.subscriptionCount.first { it > 0 }
+            confirmed.emit(Unit)
         }
     }
 

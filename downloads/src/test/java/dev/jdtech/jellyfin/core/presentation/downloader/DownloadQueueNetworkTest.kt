@@ -22,12 +22,11 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.fail
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -42,13 +41,13 @@ class DownloadQueueNetworkTest {
     private val downloader = FakeDownloader()
 
     @Test
-    fun `a download queued offline waits for the network and starts when it returns`() {
+    fun `a download queued offline waits for the network and starts when it returns`() = runTest {
         connectivity.online = false
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
 
         awaitEntry(queue) { it.waitingForNetwork }
-        Thread.sleep(500)
+        letQueueRun(500)
         val waiting = entry(queue)
         assertTrue(waiting.state is DownloadQueue.EntryState.Pending)
         assertEquals(0, downloader.starts)
@@ -62,12 +61,12 @@ class DownloadQueueNetworkTest {
     }
 
     @Test
-    fun `a start that fails because the network went away waits instead of failing`() {
+    fun `a start that fails because the network went away waits instead of failing`() = runTest {
         val unreachable = UiText.StringResource(TestDownloadTexts.START_ERROR)
         downloader.onStart = { connectivity.online = false }
         downloader.startResult = -1L to unreachable
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
 
         awaitEntry(queue) { it.waitingForNetwork }
         val waiting = entry(queue)
@@ -83,11 +82,11 @@ class DownloadQueueNetworkTest {
     }
 
     @Test
-    fun `a start that fails while online still fails with its reason`() {
+    fun `a start that fails while online still fails with its reason`() = runTest {
         val unreachable = UiText.StringResource(TestDownloadTexts.START_ERROR)
         downloader.startResult = -1L to unreachable
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         assertEquals(unreachable, (entry(queue).state as DownloadQueue.EntryState.Failed).error)
@@ -96,27 +95,22 @@ class DownloadQueueNetworkTest {
 
     private fun entry(queue: DownloadQueue) = queue.entries.value.first { it.id == item.id }
 
-    private fun awaitEntry(queue: DownloadQueue, matches: (DownloadQueue.Entry) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val entry = queue.entries.value.firstOrNull { it.id == item.id }
-            if (entry != null && matches(entry)) return
-            Thread.sleep(20)
+    private fun TestScope.awaitEntry(
+        queue: DownloadQueue,
+        matches: (DownloadQueue.Entry) -> Boolean,
+    ) {
+        runQueueUntil({ "Entry never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.firstOrNull { it.id == item.id }?.let(matches) == true
         }
-        fail("Entry never reached the state: ${queue.entries.value}")
     }
 
-    private fun queue(): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(): DownloadQueue =
+        queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
             connectivity = connectivity,
         )
-    }
 
     private fun database() =
         fakeProxy(
