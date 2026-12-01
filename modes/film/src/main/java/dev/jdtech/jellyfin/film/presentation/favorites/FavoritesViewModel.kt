@@ -7,8 +7,10 @@ import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.film.presentation.ServerAwayReload
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
+import dev.jdtech.jellyfin.film.presentation.movieSection
 import dev.jdtech.jellyfin.models.CollectionSection
 import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.UiText
@@ -132,16 +134,8 @@ internal constructor(
             val sections = mutableListOf<CollectionSection>()
 
             withContext(sectionsDispatcher) {
-                CollectionSection(
-                        Constants.FAVORITE_TYPE_MOVIES,
-                        UiText.StringResource(CoreR.string.movies_label),
-                        items.filterIsInstance<Movie>(),
-                    )
-                    .let {
-                        if (it.items.isNotEmpty()) {
-                            sections.add(it)
-                        }
-                    }
+                val movies = items.filterIsInstance<Movie>()
+                movieSection(ItemKind.MOVIE, movies)?.let(sections::add)
                 CollectionSection(
                         Constants.FAVORITE_TYPE_SHOWS,
                         UiText.StringResource(CoreR.string.shows_label),
@@ -162,6 +156,9 @@ internal constructor(
                             sections.add(it)
                         }
                     }
+                // CE (#1076): music videos and home videos after the episodes.
+                movieSection(ItemKind.MUSIC_VIDEO, movies)?.let(sections::add)
+                movieSection(ItemKind.VIDEO, movies)?.let(sections::add)
             }
 
             // CE (#775): a failed load keeps the list on screen, and with it what it was. CE

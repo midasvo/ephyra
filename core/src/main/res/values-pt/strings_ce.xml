@@ -144,4 +144,6 @@
     <string name="ce_spoiler_overview_hidden">Oculto até ver este episódio. Mantenha premido para mostrar.</string>
     <string name="ce_spoiler_reveal">Mostrar</string>
     <string name="ce_cast_amp_crew">Elenco &amp; Equipa</string>
+    <string name="ce_music_videos_label">Vídeos musicais</string>
+    <string name="ce_home_videos_label">Vídeos caseiros</string>
 </resources>

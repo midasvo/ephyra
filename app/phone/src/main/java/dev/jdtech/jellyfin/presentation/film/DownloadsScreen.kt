@@ -90,6 +90,7 @@ import dev.jdtech.jellyfin.presentation.film.components.ActiveDownloadRow
 import dev.jdtech.jellyfin.presentation.film.components.DownloadRow
 import dev.jdtech.jellyfin.presentation.film.components.EmptyState
 import dev.jdtech.jellyfin.presentation.film.components.ErrorState
+import dev.jdtech.jellyfin.presentation.film.components.StoragePart
 import dev.jdtech.jellyfin.presentation.film.components.StorageSummary
 import dev.jdtech.jellyfin.presentation.film.components.SwipeActionBackground
 import dev.jdtech.jellyfin.presentation.film.components.canPlayDirectly
@@ -331,8 +332,14 @@ internal fun DownloadsScreenLayout(
                 ) {
                     RowWidth(modifier = Modifier.animateItem()) { capped ->
                         StorageSummary(
-                            moviesBytes = state.moviesBytes,
-                            showsBytes = state.showsBytes,
+                            parts =
+                                state.sections.map {
+                                    StoragePart(
+                                        it.id,
+                                        it.name.asString(),
+                                        state.sectionBytes[it.id] ?: 0L,
+                                    )
+                                },
                             usedBytes = state.storageUsedBytes,
                             freeBytes = state.storageFreeBytes,
                             totalBytes = state.storageTotalBytes,
@@ -721,7 +728,7 @@ private fun DownloadsScreenLayoutPreview() {
                                 items = dummyMovies,
                             )
                         ),
-                    moviesBytes = 1_500_000_000L,
+                    sectionBytes = mapOf(Constants.FAVORITE_TYPE_MOVIES to 1_500_000_000L),
                     storageUsedBytes = 1_500_000_000L,
                     storageFreeBytes = 10_000_000_000L,
                     storageTotalBytes = 64_000_000_000L,
@@ -777,7 +784,7 @@ private fun DownloadsScreenLayoutTabletPreview() {
                                 items = movies,
                             )
                         ),
-                    moviesBytes = 9_000_000_000L,
+                    sectionBytes = mapOf(Constants.FAVORITE_TYPE_MOVIES to 9_000_000_000L),
                     storageUsedBytes = 9_000_000_000L,
                     storageFreeBytes = 10_000_000_000L,
                     storageTotalBytes = 64_000_000_000L,

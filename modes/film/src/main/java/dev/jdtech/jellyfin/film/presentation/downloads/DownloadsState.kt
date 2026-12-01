@@ -51,9 +51,11 @@ data class DownloadsState(
     val itemSizes: Map<ItemId, Long> = emptyMap(),
     /** Number of downloaded episodes per show id. */
     val episodeCounts: Map<ItemId, Int> = emptyMap(),
-    /** Bytes taken by downloaded movies and shows, for the storage bar segments. */
-    val moviesBytes: Long = 0L,
-    val showsBytes: Long = 0L,
+    /**
+     * Bytes taken by the downloads of each section ([CollectionSection.id]), for the storage bar
+     * segments. CE (#1076): one per kind, music videos and home videos included.
+     */
+    val sectionBytes: Map<Int, Long> = emptyMap(),
     val storageUsedBytes: Long = 0L,
     val storageFreeBytes: Long = 0L,
     /** Size of the volume downloads are stored on, or 0 if unknown. */

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,19 +28,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 
 private class StorageSegment(val label: String, val bytes: Long, val color: Color)
 
 /**
- * Storage card for the top of the Downloads screen: one segmented bar (movies, shows, everything
- * else, free space) and a single line saying how much downloads take.
+ * One section of the downloads in the storage bar: its [CollectionSection] id, which picks the
+ * colour, its name and the bytes it takes.
+ */
+class StoragePart(val sectionId: Int, val label: String, val bytes: Long)
+
+/**
+ * Storage card for the top of the Downloads screen: one segmented bar (a segment per section of
+ * downloads, everything else, free space) and a single line saying how much downloads take.
  */
 @Composable
 fun StorageSummary(
-    moviesBytes: Long,
-    showsBytes: Long,
+    parts: List<StoragePart>,
     usedBytes: Long,
     freeBytes: Long,
     totalBytes: Long,
@@ -50,24 +57,14 @@ fun StorageSummary(
     val context = LocalContext.current
     // Running low: turn the free space red so it is noticed before a download fails.
     val lowOnSpace = totalBytes > 0 && freeBytes < totalBytes / 10
+    val colors = MaterialTheme.colorScheme
     val segments =
-        listOf(
-            StorageSegment(
-                stringResource(CoreR.string.movies_label),
-                moviesBytes,
-                MaterialTheme.colorScheme.primary,
-            ),
-            StorageSegment(
-                stringResource(CoreR.string.shows_label),
-                showsBytes,
-                MaterialTheme.colorScheme.tertiary,
-            ),
+        parts.map { StorageSegment(it.label, it.bytes, storageColor(it.sectionId)) } +
             StorageSegment(
                 stringResource(CoreR.string.storage_legend_other),
-                (totalBytes - freeBytes - moviesBytes - showsBytes).coerceAtLeast(0L),
-                MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-        )
+                (totalBytes - freeBytes - parts.sumOf { it.bytes }).coerceAtLeast(0L),
+                colors.onSurfaceVariant,
+            )
 
     Surface(
         onClick = onClick ?: {},
@@ -121,7 +118,11 @@ fun StorageSummary(
             )
             if (totalBytes > 0) {
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // CE (#1076): up to six entries, so they wrap on a narrow phone.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     segments
                         .filter { it.bytes > 0 }
                         .forEach { LegendEntry(label = it.label, color = it.color) }
@@ -134,6 +135,19 @@ fun StorageSummary(
         }
     }
 }
+
+/**
+ * The colour of a section's segment (docs/identity/VISION.md): movies `primary`, TV `tertiary`, CE
+ * (#1076) music videos `onPrimaryContainer` and home videos `onTertiaryContainer`.
+ */
+@Composable
+private fun storageColor(sectionId: Int): Color =
+    when (sectionId) {
+        Constants.FAVORITE_TYPE_MOVIES -> MaterialTheme.colorScheme.primary
+        Constants.FAVORITE_TYPE_MUSIC_VIDEOS -> MaterialTheme.colorScheme.onPrimaryContainer
+        Constants.FAVORITE_TYPE_HOME_VIDEOS -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.tertiary
+    }
 
 @Composable
 private fun LegendEntry(label: String, color: Color) {
@@ -153,8 +167,13 @@ private fun LegendEntry(label: String, color: Color) {
 private fun StorageSummaryPreview() {
     FindroidTheme {
         StorageSummary(
-            moviesBytes = 4_000_000_000L,
-            showsBytes = 9_000_000_000L,
+            parts =
+                listOf(
+                    StoragePart(Constants.FAVORITE_TYPE_MOVIES, "Movies", 4_000_000_000L),
+                    StoragePart(Constants.FAVORITE_TYPE_SHOWS, "TV Shows", 9_000_000_000L),
+                    StoragePart(Constants.FAVORITE_TYPE_MUSIC_VIDEOS, "Music Videos", 800_000_000L),
+                    StoragePart(Constants.FAVORITE_TYPE_HOME_VIDEOS, "Home Videos", 400_000_000L),
+                ),
             usedBytes = 13_200_000_000L,
             freeBytes = 38_000_000_000L,
             totalBytes = 128_000_000_000L,

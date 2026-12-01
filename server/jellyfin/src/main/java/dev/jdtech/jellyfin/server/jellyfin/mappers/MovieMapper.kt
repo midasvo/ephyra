@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.firstTagline
@@ -62,5 +63,17 @@ internal suspend fun BaseItemDto.toMovie(
         images = toItemImages(context.baseUrl),
         chapters = toChapters(),
         trickplayInfo = toItemTrickplayInfo(),
+        kind = movieKind(type),
     )
 }
+
+/**
+ * CE (#1076): a home video and a music video keep their kind; anything else that maps to a movie (a
+ * movie, a trailer or other extra) is a movie.
+ */
+internal fun movieKind(type: BaseItemKind?): ItemKind =
+    when (type) {
+        BaseItemKind.VIDEO -> ItemKind.VIDEO
+        BaseItemKind.MUSIC_VIDEO -> ItemKind.MUSIC_VIDEO
+        else -> ItemKind.MOVIE
+    }

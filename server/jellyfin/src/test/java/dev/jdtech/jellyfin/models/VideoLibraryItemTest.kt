@@ -54,6 +54,18 @@ class VideoLibraryItemTest {
     }
 
     @Test
+    fun `a home video and a music video keep their kind, a movie and a trailer are movies`() {
+        assertEquals(ItemKind.VIDEO, (map(BaseItemKind.VIDEO) as Movie).kind)
+        assertEquals(ItemKind.MUSIC_VIDEO, (map(BaseItemKind.MUSIC_VIDEO) as Movie).kind)
+        assertEquals(ItemKind.MOVIE, (map(BaseItemKind.MOVIE) as Movie).kind)
+        val trailer = runBlocking {
+            BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.TRAILER, name = "Trailer")
+                .toMovie(context, emptyMap())
+        }
+        assertEquals(ItemKind.MOVIE, trailer.kind)
+    }
+
+    @Test
     fun `a folder with a photo in it maps to a folder`() {
         assertTrue(map(BaseItemKind.PHOTO_ALBUM) is Folder)
     }

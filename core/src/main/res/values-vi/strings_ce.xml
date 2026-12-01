@@ -140,4 +140,6 @@
     <string name="ce_spoiler_overview_hidden">Được ẩn cho đến khi bạn xem tập này. Nhấn giữ để hiện.</string>
     <string name="ce_spoiler_reveal">Hiện</string>
     <string name="ce_cast_amp_crew">Diễn viên &amp; Êkíp</string>
+    <string name="ce_music_videos_label">Video ca nhạc</string>
+    <string name="ce_home_videos_label">Video gia đình</string>
 </resources>

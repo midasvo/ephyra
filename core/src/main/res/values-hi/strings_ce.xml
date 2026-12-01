@@ -144,4 +144,6 @@
     <string name="ce_spoiler_overview_hidden">यह एपिसोड देखने तक छिपा है। दिखाने के लिए दबाकर रखें।</string>
     <string name="ce_spoiler_reveal">दिखाएँ</string>
     <string name="ce_cast_amp_crew">कलाकार और क्रू</string>
+    <string name="ce_music_videos_label">म्यूज़िक वीडियो</string>
+    <string name="ce_home_videos_label">होम वीडियो</string>
 </resources>

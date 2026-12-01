@@ -64,8 +64,13 @@ object RepositoryModule {
     fun provideStoredLibraryNames(application: Application): StoredLibraryNames =
         StoredLibraryNames { type ->
             application.getString(
-                if (type == CollectionType.Movies) CoreR.string.movies_label
-                else CoreR.string.shows_label
+                when (type) {
+                    CollectionType.Movies -> CoreR.string.movies_label
+                    // CE (#1076): the stored libraries of the other kinds of movie.
+                    CollectionType.MusicVideos -> CoreR.string.ce_music_videos_label
+                    CollectionType.HomeVideos -> CoreR.string.ce_home_videos_label
+                    else -> CoreR.string.shows_label
+                }
             )
         }
 }

@@ -144,4 +144,6 @@
     <string name="ce_spoiler_overview_hidden">Скрито, докато не гледате този епизод. Задръжте, за да го покажете.</string>
     <string name="ce_spoiler_reveal">Показване</string>
     <string name="ce_cast_amp_crew">Актьори и снимачен екип</string>
+    <string name="ce_music_videos_label">Музикални видеоклипове</string>
+    <string name="ce_home_videos_label">Домашни видеоклипове</string>
 </resources>

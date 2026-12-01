@@ -222,7 +222,12 @@ class MediaRepositoryImpl(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
                 log = fallbackLog,
             ) {
-                server.items.movie(itemId).withLocalSources(localSourcesFor(listOf(itemId)))
+                server.items.movie(itemId).withLocalSources(localSourcesFor(listOf(itemId))).also {
+                    // CE (#1076): a download from before kinds were stored learns its kind here.
+                    if (stored != null && it.kind != ItemKind.MOVIE) {
+                        storedItems.correctMovieKind(it.id, it.kind)
+                    }
+                }
             }
         }
 

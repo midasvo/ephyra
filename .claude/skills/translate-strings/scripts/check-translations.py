@@ -12,6 +12,8 @@ that does NOT exist in upstream/main for that module.
 Also verifies:
 1. Format specifiers / placeholders (%s, %1$d, %d, etc.) match English source.
 2. Plurals contain the required quantity forms for each language.
+3. No apostrophe is left unescaped (`'` must be `\\'`): aapt refuses the whole build for one
+   (it says "Invalid unicode escape sequence"), and the rest of this check would pass it (#1076).
 """
 
 import os
@@ -141,6 +143,15 @@ def extract_placeholders(text):
     # matches %1$s, %2$d, %s, %d, etc.
     return re.findall(r'%(?:\d+\$)?[a-zA-Z]', text)
 
+def has_unescaped_apostrophe(text):
+    """True when [text] has a ' without a backslash before it, outside a string in double quotes."""
+    if not text:
+        return False
+    stripped = text.strip()
+    if len(stripped) >= 2 and stripped.startswith('"') and stripped.endswith('"'):
+        return False
+    return re.search(r"(?<!\\)'", text) is not None
+
 def get_ce_only_items():
     ce_items = {'string': {}, 'plurals': {}}
 
@@ -205,6 +216,8 @@ def check_translations(report_only=False):
                 tr_ph = sorted(extract_placeholders(tr_text))
                 if en_ph != tr_ph:
                     errors.append(f"[{lang}] Placeholder mismatch in {mod}:{name} - EN: {en_ph} vs TR: {tr_ph}")
+                if has_unescaped_apostrophe(tr_text):
+                    errors.append(f"[{lang}] Unescaped apostrophe in {mod}:{name} (write \\')")
 
         # Check plurals
         for (mod, name), en_items in ce_items['plurals'].items():
@@ -217,6 +230,9 @@ def check_translations(report_only=False):
                 for q in req_quantities:
                     if q not in tr_items:
                         errors.append(f"[{lang}] Missing quantity '{q}' in plurals {mod}:{name}")
+                for q, tr_text in tr_items.items():
+                    if has_unescaped_apostrophe(tr_text):
+                        errors.append(f"[{lang}] Unescaped apostrophe in plurals {mod}:{name} '{q}' (write \\')")
 
     if errors:
         print(f"\nFAILED: Found {len(errors)} translation issues across {len(LANGUAGES)} languages.")

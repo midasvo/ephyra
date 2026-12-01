@@ -404,4 +404,5 @@ Movie(
   )
   chapters = []
   trickplayInfo = {}
+  kind = MOVIE
 )

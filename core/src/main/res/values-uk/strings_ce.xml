@@ -152,4 +152,6 @@
     <string name="ce_spoiler_overview_hidden">Приховано, доки ви не переглянете цю серію. Натисніть і утримуйте, щоб показати.</string>
     <string name="ce_spoiler_reveal">Показати</string>
     <string name="ce_cast_amp_crew">Актори та команда</string>
+    <string name="ce_music_videos_label">Музичні кліпи</string>
+    <string name="ce_home_videos_label">Домашні відео</string>
 </resources>

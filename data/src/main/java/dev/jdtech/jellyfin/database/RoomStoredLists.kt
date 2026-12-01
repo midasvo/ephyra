@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.ShowEntity
@@ -19,6 +20,7 @@ import dev.jdtech.jellyfin.models.SortOrder
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.getLocalSourcesForItems
+import dev.jdtech.jellyfin.models.itemKind
 import dev.jdtech.jellyfin.models.localImagePath
 import dev.jdtech.jellyfin.models.toEpisode
 import dev.jdtech.jellyfin.models.toMovie
@@ -53,10 +55,13 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
         limitPerKind: Int,
     ): StoredRows<Item> {
         val pattern = "%" + query.trim().replace(LIKE_SPECIAL) { "\\" + it.value } + "%"
-        val wanted = kinds ?: listOf(ItemKind.MOVIE, ItemKind.SERIES)
+        // CE (#1076): as the server, music videos and home videos too when no kind is asked for.
+        val wanted =
+            kinds ?: listOf(ItemKind.MOVIE, ItemKind.SERIES, ItemKind.VIDEO, ItemKind.MUSIC_VIDEO)
         val found = buildList {
-            if (ItemKind.MOVIE in wanted) {
-                addAll(database.searchMoviesOfServer(serverId, pattern).take(limitPerKind))
+            val movies = database.searchMoviesOfServer(serverId, pattern)
+            for (kind in Movie.MOVIE_KINDS.filter { it in wanted }) {
+                addAll(movies.filter { it.itemKind == kind }.take(limitPerKind))
             }
             if (ItemKind.SERIES in wanted) {
                 addAll(database.searchShowsOfServer(serverId, pattern).take(limitPerKind))
@@ -137,9 +142,10 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
         names: StoredLibraryNames,
         storedImage: (itemId: ItemId, image: String) -> Boolean,
     ): List<Library> {
-        val movies = database.getDownloadedMoviesOfServer(serverId).map { it.id }
+        val moviesByKind =
+            database.getDownloadedMoviesOfServer(serverId).groupBy({ it.itemKind }, { it.id })
         val shows = database.getDownloadedShowsOfServer(serverId).map { it.id }
-        if (movies.isEmpty() && shows.isEmpty()) return emptyList()
+        if (moviesByKind.isEmpty() && shows.isEmpty()) return emptyList()
         val downloaded =
             database.getDownloadDatesOfServer(serverId).associate { it.itemId to it.date }
         fun artwork(ids: List<ItemId>): ItemImages {
@@ -151,14 +157,21 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
             }
             return ItemImages(primary = image)
         }
-        return buildList {
-            if (movies.isNotEmpty()) {
-                add(library(StoredLibraries.MOVIES, CollectionType.Movies, names, artwork(movies)))
+        fun movies(kind: ItemKind, type: CollectionType) =
+            moviesByKind[kind]?.let { ids ->
+                library(StoredLibraries.OF_MOVIE_KIND.getValue(kind), type, names, artwork(ids))
             }
-            if (shows.isNotEmpty()) {
-                add(library(StoredLibraries.SHOWS, CollectionType.TvShows, names, artwork(shows)))
-            }
-        }
+        // CE (#1076): in the order of the kinds, music videos and home videos after the shows.
+        return listOfNotNull(
+            movies(ItemKind.MOVIE, CollectionType.Movies),
+            shows
+                .takeIf { it.isNotEmpty() }
+                ?.let {
+                    library(StoredLibraries.SHOWS, CollectionType.TvShows, names, artwork(it))
+                },
+            movies(ItemKind.MUSIC_VIDEO, CollectionType.MusicVideos),
+            movies(ItemKind.VIDEO, CollectionType.HomeVideos),
+        )
     }
 
     private fun library(
@@ -241,11 +254,22 @@ internal class RoomStoredLists(private val database: ServerDatabaseDao) : Stored
         filters: Set<ItemFilter>,
     ): List<Entry> {
         val userData = database.getUserDataOfUser(userId).associateBy { it.itemId }
+        val movieKind = StoredLibraries.OF_MOVIE_KIND.entries.firstOrNull { it.value == libraryId }
         val entries =
-            if (libraryId == StoredLibraries.MOVIES) {
-                database.getDownloadedMoviesOfServer(serverId).map {
-                    Entry(it, it.id, it.name, it.communityRating, it.premiereDate, userData[it.id])
-                }
+            if (movieKind != null) {
+                database
+                    .getDownloadedMoviesOfServer(serverId)
+                    .filter { it.itemKind == movieKind.key }
+                    .map {
+                        Entry(
+                            it,
+                            it.id,
+                            it.name,
+                            it.communityRating,
+                            it.premiereDate,
+                            userData[it.id],
+                        )
+                    }
             } else {
                 database.getDownloadedShowsOfServer(serverId).map {
                     Entry(

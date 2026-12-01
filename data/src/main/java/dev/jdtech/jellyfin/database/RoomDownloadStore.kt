@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemTrickplayInfo
@@ -375,6 +376,10 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         }
 
     override suspend fun runtimeTicks(itemId: ItemId): Long? = database.getRuntimeTicks(itemId)
+
+    override suspend fun correctMovieKind(id: ItemId, kind: ItemKind) {
+        database.setMovieKind(id, kind.serialName)
+    }
 
     override suspend fun allSourcesOfServer(itemId: ItemId, serverId: ServerId): List<ItemSource> =
         database.getSourcesOfServer(itemId, serverId).map { it.toItemSource(database) }

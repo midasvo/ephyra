@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.repository
 import dev.jdtech.jellyfin.models.AccountKey
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Season
 import dev.jdtech.jellyfin.models.ServerId
@@ -48,4 +49,10 @@ interface StoredItems {
 
     /** The runtime of the stored movie or episode [itemId], or null when none is stored. */
     suspend fun runtimeTicks(itemId: ItemId): Long?
+
+    /**
+     * CE (#1076): gives the stored movie [id] the [kind] the server reports, of every server. A
+     * home video or music video downloaded before kinds were stored is a movie until then.
+     */
+    suspend fun correctMovieKind(id: ItemId, kind: ItemKind)
 }

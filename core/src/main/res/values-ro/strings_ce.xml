@@ -148,4 +148,6 @@
     <string name="ce_spoiler_overview_hidden">Ascuns până când vezi acest episod. Ține apăsat pentru a-l afișa.</string>
     <string name="ce_spoiler_reveal">Afișează</string>
     <string name="ce_cast_amp_crew">Distribuție &amp; Echipă tehnică</string>
+    <string name="ce_music_videos_label">Videoclipuri muzicale</string>
+    <string name="ce_home_videos_label">Videoclipuri personale</string>
 </resources>

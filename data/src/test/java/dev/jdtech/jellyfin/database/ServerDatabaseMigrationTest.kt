@@ -57,7 +57,7 @@ import org.robolectric.annotation.Config
  * column, and the tables keep their keys and indexes.
  *
  * Released schemas: 12 (v1.2.0-ce.0 to ce.3), 14 (v1.2.0-ce.4 to 2.1.0), 16 (2.2.0), 18 (2.3.0 to
- * 2.5.0), 19 (2.6.0, 2.7.0), 20 (2.8.0).
+ * 2.5.0), 19 (2.6.0, 2.7.0), 20 (2.8.0), 21 (2.9.0 to 2.9.2).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -133,12 +133,41 @@ class ServerDatabaseMigrationTest {
                 // The description does see the foreign keys and indexes it is compared on.
                 assertTrue(before.any { "users foreign key servers serverId id" in it }, "$before")
                 assertTrue(before.any { "users index index_users_serverId" in it }, "$before")
+                // Later migrations add their own columns (#1076: movies.kind).
                 assertEquals(
                     before,
-                    after - SERVER_TYPE_COLUMN,
+                    after - SERVER_TYPE_COLUMN - MOVIE_KIND_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
+                close()
+            }
+        }
+
+    /**
+     * CE (#1076): the downloaded movies of schema 21 are movies after the migration that stores the
+     * kind of a movie, and that column is the only change.
+     */
+    @Test
+    fun `schema 21 movies migrate as movies`() =
+        runBlocking<Unit> {
+            val before =
+                helper.createDatabase(21).run {
+                    insertRows(21)
+                    val described = describeSchema()
+                    close()
+                    described
+                }
+
+            helper.runMigrationsAndValidate(latest, MIGRATIONS).apply {
+                assertEquals(listOf(MOVIE to "Movie"), rows("SELECT id, kind FROM movies"))
+                val after = describeSchema()
+                assertEquals(
+                    before,
+                    after - MOVIE_KIND_COLUMN,
+                    message = "the migration changed more than the movies table's new column",
+                )
+                assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
                 close()
             }
         }
@@ -209,6 +238,7 @@ class ServerDatabaseMigrationTest {
                 18 to "8f1beae8cd83dda5184f02488860efa0",
                 19 to "4cf93f4ec8d7317665467ea0a098e807",
                 20 to "122265e99eedfa45c1c8afde729e82b1",
+                21 to "30df034d2df21d6faa690a617e9ec231",
             )
         for ((version, hash) in pinned) {
             val json =
@@ -767,5 +797,6 @@ class ServerDatabaseMigrationTest {
 
         /** The one line [describeSchema] gains from #770. */
         const val SERVER_TYPE_COLUMN = "servers column type TEXT 1 'jellyfin' 0"
+        const val MOVIE_KIND_COLUMN = "movies column kind TEXT 1 'Movie' 0"
     }
 }

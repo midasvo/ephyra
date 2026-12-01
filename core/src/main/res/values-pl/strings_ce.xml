@@ -152,4 +152,6 @@
     <string name="ce_spoiler_overview_hidden">Ukryte, dopóki nie obejrzysz tego odcinka. Przytrzymaj, aby odsłonić.</string>
     <string name="ce_spoiler_reveal">Odsłoń</string>
     <string name="ce_cast_amp_crew">Obsada i ekipa</string>
+    <string name="ce_music_videos_label">Teledyski</string>
+    <string name="ce_home_videos_label">Filmy domowe</string>
 </resources>

@@ -227,7 +227,7 @@
         }
     },
     {
-        "request": "GET /Items?userId=00000000-0000-0000-0000-000000000001&recursive=true&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&filters=IsFavorite&enableTotalRecordCount=false&enableImages=true",
+        "request": "GET /Items?userId=00000000-0000-0000-0000-000000000001&recursive=true&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&filters=IsFavorite&enableTotalRecordCount=false&enableImages=true",
         "status": 200,
         "contentType": "application/json; charset=utf-8",
         "json": {

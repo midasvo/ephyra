@@ -152,4 +152,6 @@
     <string name="ce_spoiler_overview_hidden">Skrito, dokler si te epizode ne ogledate. Pridržite, da razkrijete.</string>
     <string name="ce_spoiler_reveal">Razkrij</string>
     <string name="ce_cast_amp_crew">Igralska zasedba &amp; Filmska ekipa</string>
+    <string name="ce_music_videos_label">Glasbeni videoposnetki</string>
+    <string name="ce_home_videos_label">Domači videoposnetki</string>
 </resources>

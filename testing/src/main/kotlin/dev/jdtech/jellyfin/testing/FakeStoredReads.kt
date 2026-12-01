@@ -138,6 +138,12 @@ class FakeStoredItems : StoredItems {
             .firstOrNull { it.key.second == itemId && (it.value is Movie || it.value is Episode) }
             ?.value
             ?.runtimeTicks
+
+    override suspend fun correctMovieKind(id: ItemId, kind: ItemKind) {
+        items.replaceAll { key, item ->
+            if (key.second == id && item is Movie) item.copy(kind = kind) else item
+        }
+    }
 }
 
 /**
