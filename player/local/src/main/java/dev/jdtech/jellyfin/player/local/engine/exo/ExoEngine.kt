@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -11,7 +12,10 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.player.local.engine.EngineDefaults
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
@@ -69,6 +73,36 @@ constructor(private val application: Application, private val appPreferences: Ap
                                     subtitleDelayUsProvider = config.subtitleDelayUs,
                                     itemDurationUsProvider = config.itemDurationUs,
                                 )
+                        }
+                    }
+
+                    // CE (#1024): a tunneled mkv gets the server's frame rate to vote with.
+                    override fun buildVideoRenderers(
+                        context: Context,
+                        extensionRendererMode: Int,
+                        mediaCodecSelector: MediaCodecSelector,
+                        enableDecoderFallback: Boolean,
+                        eventHandler: Handler,
+                        eventListener: VideoRendererEventListener,
+                        allowedVideoJoiningTimeMs: Long,
+                        out: ArrayList<Renderer>,
+                    ) {
+                        val startIndex = out.size
+                        super.buildVideoRenderers(
+                            context,
+                            extensionRendererMode,
+                            mediaCodecSelector,
+                            enableDecoderFallback,
+                            eventHandler,
+                            eventListener,
+                            allowedVideoJoiningTimeMs,
+                            out,
+                        )
+                        for (index in startIndex until out.size) {
+                            val renderer = out[index]
+                            if (renderer is MediaCodecVideoRenderer) {
+                                out[index] = TunneledFrameRateRenderer(renderer)
+                            }
                         }
                     }
                 }
