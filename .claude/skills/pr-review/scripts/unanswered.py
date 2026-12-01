@@ -213,6 +213,11 @@ def bot_state(key: str, check: dict | None, reviewed_head: bool) -> tuple[str, s
     return "no-review", f"check finished ({conclusion}) without a review of the latest commit: {detail}"
 
 
+def is_review(review: dict) -> bool:
+    """A real review, not the empty COMMENTED review GitHub records when a bot answers in a thread."""
+    return review.get("state") in ("APPROVED", "CHANGES_REQUESTED") or bool((review.get("body") or "").strip())
+
+
 def short(sha: str) -> str:
     return sha[:9]
 
@@ -274,6 +279,7 @@ def main() -> int:
         reviewed_head = any(
             bot_name((r.get("author") or {}).get("login")) == key
             and (r.get("commit") or {}).get("oid") == head
+            and is_review(r)
             for r in pr["reviews"]
         )
         state, detail = bot_state(key, checks.get(key), reviewed_head)

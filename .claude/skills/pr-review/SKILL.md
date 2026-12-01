@@ -54,6 +54,11 @@ Run the script. While the bot is `reviewing`, wait in the foreground and run it 
 `inactive` right after a push, the bot may not have started yet: give it five minutes before you
 treat the commit as unreviewed.
 
+After many pushes in a row, CodeRabbit pauses: its check says "Review paused" and the script says
+`skipped`. Ask for a review of the latest commit with a PR comment, `@coderabbitai review`
+(`@coderabbitai resume` turns its automatic reviews back on), and wait again. Only when it
+still doesn't review the commit, go to step 5.
+
 ## 2. Check each finding against the code
 
 For every comment the script lists, read the whole comment, not only its title:
@@ -153,9 +158,10 @@ has a reply.
 
 ## 6. Merge
 
-1. The checks are green: `gh pr checks <pr> --repo midasvo/ephyra`. `main` has no required
-   checks, so `gh pr merge --auto` merges at once. Never use it: wait for the checks yourself.
-   Note the commit they ran on: `gh pr view <pr> --repo midasvo/ephyra --json headRefOid`.
+1. Note the head commit first: `gh pr view <pr> --repo midasvo/ephyra --json headRefOid`. Then
+   check that the checks are green: `gh pr checks <pr> --repo midasvo/ephyra`. `main` has no
+   required checks, so `gh pr merge --auto` merges at once. Never use it: wait for the checks
+   yourself.
 2. Right before the merge, as a command of its own, run the script once more with that commit:
    `python3 .claude/skills/pr-review/scripts/unanswered.py <pr> --head <checked-sha>` (and
    `--allow-unreviewed <sha>` only after step 5).
