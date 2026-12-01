@@ -59,7 +59,7 @@ Unit tests:
 ./gradlew :app:tv:testLibreDebugUnitTest                       # LoginKeyboardTest, LoginServerButtonFocusTest, UsersFocusRestoreTest
 ```
 
-The connector contract tests replay recordings in `server/jellyfin/src/test/resources/contract/`. With `EPHYRA_TEST_SERVER=http://localhost:8096` they run against the test server instead, as `EPHYRA_TEST_USER` (default `contract`, which `setup.sh` does not create) and `EPHYRA_TEST_PASSWORD`; `-Dcontract.record=true` records again. Pull requests only replay; `.github/workflows/live-contracts.yml` runs the suites live once a week against the latest Jellyfin image.
+The connector contract tests replay recordings in `server/jellyfin/src/test/resources/contract/`. With `EPHYRA_TEST_SERVER=http://localhost:8096` they run against the test server instead, as `EPHYRA_TEST_USER` (default `contract`, which `setup.sh` does not create) and `EPHYRA_TEST_PASSWORD`; `-Dcontract.record=true` records again. `.github/workflows/live-contracts.yml` runs the suites live once a week against the latest Jellyfin image, and on a pull request that changes it; other pull requests only replay.
 
 On a device: the test server (`docs/dev-environment.md`, `tools/test-server/setup.sh`, `test-server` skill). From an emulator the address is `http://10.0.2.2:8096`.
 

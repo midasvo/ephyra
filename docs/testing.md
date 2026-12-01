@@ -70,8 +70,8 @@ Two implementations run the suites:
 A request without a recording fails the test. With the environment variable
 `EPHYRA_TEST_SERVER` set to the address of the Docker test server, the adapter's suites talk to
 that server instead, and `-Dcontract.record=true` writes its answers as the new recordings (see
-the comment on `ContractServer`, and [setup-and-servers](areas/setup-and-servers.md)). Pull
-requests only replay. Once a week (and by hand, before a release) `live-contracts.yml` runs the
+the comment on `ContractServer`, and [setup-and-servers](areas/setup-and-servers.md)). A pull
+request only replays, unless it changes `live-contracts.yml`. Once a week (and by hand, before a release) `live-contracts.yml` runs the
 suites against the latest Jellyfin image, and a failure opens or updates an issue. `ContractRecordingsTest` checks that no recording holds a token or a host name.
 
 ### The architecture rules and their baseline

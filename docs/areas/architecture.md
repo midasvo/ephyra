@@ -135,7 +135,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py        # docs and model 
 - One rule: `./gradlew :architecture:test --tests '*DomainPurityTest*'`.
 - The rules read source files and build files, so nothing is compiled first. The task runs again when a Kotlin or build file, a baseline or a generated doc changes.
 - Hilt bindings are only checked when an app is built: `./gradlew :app:phone:assembleLibreDebug :app:tv:assembleLibreDebug`.
-- The adapter against a live server: `EPHYRA_TEST_SERVER`, see recipe 1, step 5. CI runs it every Monday against the latest Jellyfin image (`.github/workflows/live-contracts.yml`, also by hand); a failure opens or updates the issue "ci: weekly live contract suites failed". Pull requests only replay.
+- The adapter against a live server: `EPHYRA_TEST_SERVER`, see recipe 1, step 5. CI runs it every Monday against the latest Jellyfin image (`.github/workflows/live-contracts.yml`, also by hand); a failure opens or updates the issue "ci: weekly live contract suites failed". Other pull requests only replay; one that changes the workflow runs it live.
 - A migration is also checked on an emulator, as the upgrade checks of ADR 0002 were (its answer Q5): the previous build with data, then the new build over it, and the database compared.
 
 ## Before a PR
