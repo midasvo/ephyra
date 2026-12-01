@@ -116,6 +116,10 @@ Events that fire once (navigation, toasts) use a `Channel<FooEvent>` exposed as 
 
 **Player PRs:** anything under `player/local`, the player screens or the device profile (`JellyfinDeviceProfiles.kt`) runs `docs/mpv-checklist.md` on both backends before merge. It includes the display refresh-rate vote check: ExoPlayer must keep its default frame-rate strategy and mpv must hint the surface on every device, or phones play at their maximum refresh rate (#338). `player/local`'s `PlayerInvariantsTest` fails the build if either is undone.
 
+## Writing
+
+Run everything you write for people through the humanizer skill (`.claude/skills/humanizer/SKILL.md`, plain Markdown for any agent) before it leaves your hands. That covers commit messages, pull request titles and descriptions, issues, comments and review replies on GitHub, the changelog and release notes, docs, area guides, skills, code comments and KDoc, the English text of user-visible strings, store listings, and reports to the user or to another session. Use its embedded mode: rewrite, check, and keep only the final text. It edits prose only: code, commands, paths, names, quoted text, and the fixed lines a check looks for (`Docs: no change needed — <reason>`, `[skip beta]`) stay exactly as they are. Upstream's files and Weblate's translations are not ours to rewrite.
+
 ## Commits and Pull Requests
 
 - **Conventional commits**, on every commit: `type(scope): summary`, such as `fix(player): …` or `feat(profiles): …`. The release steps pick the next version from them: `feat` is a minor release, `type!:` or a `BREAKING CHANGE` footer a major one, anything else a patch. Use `feat` only for something a user gets.
