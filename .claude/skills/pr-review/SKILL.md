@@ -135,8 +135,9 @@ What it is for: <one or two sentences, the issue number>.
 
 1. Get the change: `gh pr diff <pr> --repo midasvo/ephyra`, and
    `gh pr view <pr> --repo midasvo/ephyra` for the description. For each changed
-   file, compare the old version (`git show origin/main:<path>`) with the new one
-   (`git show <head-sha>:<path>`, after `git fetch origin pull/<pr>/head`).
+   file, compare the old version with the new one, after `git fetch origin pull/<pr>/head`:
+   `git show <base>:<path>` and `git show <head-sha>:<path>`, where `<base>` is
+   `git merge-base origin/main <head-sha>`, the commit the PR's diff starts from.
 2. Find the area in docs/areas.yaml and read its guide's pitfalls (docs/areas/<id>.md).
 3. For every behaviour the change touches, say what it did before and what it does now, and look
    for what breaks: wrong results, lost data, a crash, a case the change forgot (no network, an
@@ -148,8 +149,8 @@ What it is for: <one or two sentences, the issue number>.
    {"commit_id": "<head-sha>", "event": "COMMENT",
     "body": "Independent review (no review bot reviewed <head-sha>). Checked: <what you checked>.",
     "comments": [{"path": "<path>", "line": <line in the new file>, "side": "RIGHT", "body": "<finding>"}]}
-   For a finding on a removed line or a deleted file, use "side": "LEFT" with the line in the old
-   file. With no findings, post the review with an empty "comments" list and say what you checked.
+   For a finding on a removed line or a deleted file, use "side": "LEFT" with the line number on
+   the old side of the PR's diff (the `<base>` version). With no findings, post the review with an empty "comments" list and say what you checked.
 6. Report back: the review's URL and one line per finding.
 ```
 
