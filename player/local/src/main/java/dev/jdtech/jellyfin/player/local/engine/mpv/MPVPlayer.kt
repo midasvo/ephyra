@@ -1814,6 +1814,9 @@ class MPVPlayer(
             listeners.sendEvent(EVENT_REPEAT_MODE_CHANGED) { listener ->
                 listener.onRepeatModeChanged(repeatMode)
             }
+            // Repeat all makes the last item's Next available: the media session only hears it
+            // here.
+            notifyAvailableCommandsIfChanged()
         }
     }
 
