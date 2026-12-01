@@ -8,6 +8,11 @@ Progress: PR 1 is done (2026-12-01): every row of the download table has a test 
 queue. The table below was brought up to date with the code at the same time: #1002 and #1003 were
 fixed after it was written (rows 5 to 10), and row 29's order was wrong.
 
+PR 2 is done (2026-12-01): the machine is in `domain` (`dev.jdtech.jellyfin.domain.downloads.model`
+and `.rule`, `DownloadStage?.on`), with no caller, tested row by row in `DownloadTransitionTest`.
+Where the table and the code differed, the machine follows the code; the cells were corrected and
+the list is under "What PR 2 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -346,14 +351,14 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 
 | # | From | Event | To | Effects | Pinned by |
 |---|---|---|---|---|---|
-| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row; start the pump | `DownloadQueueCharacterisationTest` |
+| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row | `DownloadQueueCharacterisationTest` |
 | 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row | `DownloadQueueCharacterisationTest` |
-| 3 | Queued, Running or Paused, queued by Smart Downloads | Enqueue by the user | same stage, no longer Smart Downloads' | `clearSmartQueued` on the rows | `DownloadQueueCharacterisationTest` |
-| 4 | Queued, Running or Paused | any other Enqueue | unchanged | none | `DownloadQueueCharacterisationTest` |
+| 3 | Queued, Running, Paused or Finalizing, queued by Smart Downloads | Enqueue by the user | same stage, no longer Smart Downloads' | `clearSmartQueued` on the rows | `DownloadQueueCharacterisationTest` |
+| 4 | Queued, Running, Paused or Finalizing | any other Enqueue | unchanged | none | `DownloadQueueCharacterisationTest` |
 | 5 | Queued, not starting, `retryAt` passed, online, a slot free (Running and Paused count) | Start | Queued (`starting`, with an attempt id of its own, #1003) | call the downloader; the pending row stays until the start succeeds (#1002) | partly: `DownloadQueueNetworkTest`, `DownloadQueuePendingPersistenceTest` |
 | 6 | Queued (`starting`) | Started (a download id) | Running (`startedAt` now) | delete the pending row (#1002) | `DownloadQueueFinalizeTest`, `DownloadQueueHttpErrorTest` (as setup), `DownloadQueuePendingPersistenceTest` |
 | 7 | (none: removed while starting) | Started (a download id) | (none) | cancel that download: the engine task, and the source of that id | `DownloadQueueCharacterisationTest`, `DownloadQueueCancelTest` |
-| 8 | Queued, not starting (removed and queued again while the old start ran) | Started of the old start | unchanged: the start belongs to an attempt that is gone, and the new entry starts on its own (#1003, fixed in #1040) | cancel the old start's download, as row 7 | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest` |
+| 8 | any stage but Queued with this attempt: Queued, not starting or with an attempt of its own (removed and queued again while the old start ran) | Started of the old start | unchanged: the start belongs to an attempt that is gone, and the new entry starts on its own (#1003, fixed in #1040) | cancel the old start's download, as row 7 | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest` |
 | 9 | Queued (`starting`) | StartFailed, offline now | Queued (`waitingForNetwork`), retries not counted | save the pending row again | `DownloadQueueNetworkTest` |
 | 10 | Queued (`starting`) | StartFailed, online | Failed (the downloader's reason, or the downloading error when it threw), `resumesWhenServerReturns` set whatever the reason | none from the queue. What the downloader left: the fresh branch deleted what it wrote (`DownloaderImpl` 413 to 436); a failed resume keeps its partial row and file (272 to 277); the early returns wrote nothing. The pending row stays (#1002, fixed in #1044), so a restart queues it again | `DownloadQueueNetworkTest`, `DownloadQueueServerReturnTest`, `DownloadQueuePendingPersistenceTest` |
 | 11 | Queued | NetworkChanged | Queued (`waitingForNetwork` follows) | none | `DownloadQueueNetworkTest` |
@@ -373,7 +378,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | `DownloadQueueCharacterisationTest` |
-| 28 | Finished | Remove, or `clearCompleted` | (none) | none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | `DownloadQueueCharacterisationTest` |
+| 28 | Finished | Remove, or `clearCompleted` | (none) | a Remove deletes the pending row (there is none); otherwise none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | `DownloadQueueCharacterisationTest` |
 | 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued (`addedAt` now − 1; the pending rows restored with it are older, so they sort ahead of it, whatever the KDoc of `restoreAll` says) | none; its pending row, if any, is skipped | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
 | 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
 | 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays; dropped after 30 days; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
@@ -384,6 +389,26 @@ Every other pair is not legal: the state stays as it is, there are no effects, a
 it. Row 22 is not such a case: today it re-applies a confirmation that arrived while the poll was
 still deciding (`DownloadQueue` 760 to 768, `lastServerConfirmedAt` against `polledAt`, a
 monotonic clock). The machine keeps it as an event of its own, with the confirmation's time.
+
+**What PR 2 found.** The machine follows the code where it differs from the cells as first
+written; none of these is a change of behaviour:
+- Starting the pump is not an effect. The queue starts it after every enqueue, retry, remove and
+  restore, not only in row 1, and the pump runs while a stage is work (`DownloadStage.isWork`).
+- A download that is finalizing is live for an enqueue (rows 3 and 4): today it is still
+  Downloading while the poll finalizes it.
+- A start whose attempt is gone cancels its download at any stage (rows 7 and 8): the queue looks
+  for the attempt, not for a stage.
+- Every remove deletes the pending row, also of a finished download and of an item the queue does
+  not hold (row 28 and `remove` on no stage).
+- A restore of an item the queue already holds is skipped (rows 29 and 30), and `restore(item,
+  downloadId)` of a live download is left alone (row 33): both legal, without effects.
+- An engine status the stage already has (running while Running, paused while Paused) is a
+  progress report, row 14. A change of stage clears the speed, as the poll does today.
+- Row 5's online and free slot are the queue's choice before it sends Start; the machine checks
+  the stage, the attempt and `retryAt`. Rows 31 and 32 send no event: the queue never sees them.
+- Row 29 keeps today's order (`addedAt` now − 1), not the one the KDoc means (#1098): PR 3 must
+  keep PR 1's tests green, and the fix is one line in the machine and one in the pinned test, in a
+  `fix` PR of its own.
 
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
@@ -520,7 +545,7 @@ One flow per PR, smallest and best tested first. The marks:
 | # | PR | What it does | Must not change | Tests it adds | Marks |
 |---|---|---|---|---|---|
 | 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None. Done: `DownloadQueueCharacterisationTest`, `PendingDownloadRestoreTest` |
-| 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None |
+| 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None. Done: `DownloadTransitionTest` |
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade |
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads |
