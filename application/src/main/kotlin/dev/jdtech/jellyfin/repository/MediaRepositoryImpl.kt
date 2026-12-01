@@ -227,7 +227,14 @@ class MediaRepositoryImpl(
                     // CE (#1076): a download from before kinds were stored learns its kind here,
                     // only while the server it was checked for still holds it.
                     if (stored != null && serverId != null && it.kind != ItemKind.MOVIE) {
-                        storedItems.correctMovieKind(it.id, serverId, it.kind)
+                        // A failed write keeps the server's answer, not the stored copy.
+                        try {
+                            storedItems.correctMovieKind(it.id, serverId, it.kind)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            log.warn(e, "Could not store the kind of ${it.id.asString()}")
+                        }
                     }
                 }
             }
