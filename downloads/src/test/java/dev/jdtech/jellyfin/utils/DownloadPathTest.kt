@@ -59,11 +59,23 @@ class DownloadPathTest {
     }
 
     @Test
+    fun `two episodes of one show with the same number and name get their own file`() {
+        val long = "Ö".repeat(300)
+        val first = episode("00000000000000000000000000000015", seriesId = SERIES_A, name = long)
+        val second = episode("00000000000000000000000000000016", seriesId = SERIES_A, name = long)
+
+        assertNotEquals(
+            buildDownloadPath(first, source, "mkv"),
+            buildDownloadPath(second, source, "mkv"),
+        )
+    }
+
+    @Test
     fun `an episode keeps the readable series, season and episode names`() {
         val item = episode("00000000000000000000000000000013", seriesId = SERIES_A)
 
         assertEquals(
-            "Bluey Show [$SERIES_A]/S01/S01E05 - Name.mkv",
+            "Bluey Show [$SERIES_A]/S01/S01E05 - Name [${item.id.asString()}].mkv",
             buildDownloadPath(item, source, "mkv"),
         )
     }
@@ -83,6 +95,7 @@ class DownloadPathTest {
         assertTrue(series.toByteArray(Charsets.UTF_8).size <= 255, series)
         assertTrue("$file.download".toByteArray(Charsets.UTF_8).size <= 255, file)
         assertTrue(series.endsWith("[$SERIES_A]"))
+        assertTrue(file.endsWith("[${item.id.asString()}].mkv"), file)
     }
 
     @Test

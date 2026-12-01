@@ -1604,10 +1604,11 @@ class DownloaderImpl(
  * Builds a Plex-style relative path for a download.
  *
  * Movies: `Movie Name (2024) [<item id>]/Movie Name (2024).mkv`. Episodes: `Series Name [<series
- * id>]/S01/S01E05 - Episode Name.mkv`. CE (#1068, #1079): the id keeps two items with the same name
- * apart (two home videos called "Clip" without a year, a remake from the same year, two shows with
- * one name in different libraries): with one path, a new download deleted the other's partial file
- * and its finish replaced the other's finished one.
+ * id>]/S01/S01E05 - Episode Name [<item id>].mkv`. CE (#1068, #1079): the ids keep two items with
+ * the same name apart (two home videos called "Clip" without a year, a remake from the same year,
+ * two shows with one name in different libraries, episodes without a number, which are all S00E00,
+ * or whose long names are the same up to the cut): with one path, a new download deleted the
+ * other's partial file and its finish replaced the other's finished one.
  */
 internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: String): String {
     return when (item) {
@@ -1618,7 +1619,7 @@ internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: S
             val sNum = "S%02d".format(item.parentIndexNumber)
             val eNum = "E%02d".format(item.indexNumber)
             val epName = sanitize(item.name).takeUtf8Bytes(MAX_TITLE_BYTES)
-            "$series [${item.seriesId.asString()}]/$sNum/$sNum$eNum - $epName.$extension"
+            "$series [${item.seriesId.asString()}]/$sNum/$sNum$eNum - $epName [${item.id.asString()}].$extension"
         }
         is Movie -> {
             val year = item.productionYear
