@@ -218,15 +218,13 @@ constructor(
     override suspend fun enqueue(item: Item, maxBitrate: Int?, smartQueued: Boolean) {
         var effects = emptyList<DownloadEffect>()
         mutex.withLock {
-            val existing = _entries.value.firstOrNull { it.id == item.id }
+            // A live entry of the item first: a restore can also have kept an ended one.
+            val existing =
+                _entries.value.firstOrNull { it.id == item.id && it.isDownloadWork() }
+                    ?: _entries.value.firstOrNull { it.id == item.id }
             val stage = existing?.toStage()
-            val transition =
-                decide(
-                    item.id,
-                    stage,
-                    DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued),
-                    System.currentTimeMillis(),
-                )
+            val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued)
+            val transition = decide(item.id, stage, event, System.currentTimeMillis())
             effects = transition.effects
             val next = transition.stage
             if (next == null || next == stage) return@withLock
@@ -266,14 +264,8 @@ constructor(
             val stage = existing?.toStage()
             // Row 33: a live download is left alone; a failed or finished one is replaced, so the
             // UI shows the download in flight instead of the old end.
-            val next =
-                decide(
-                        item.id,
-                        stage,
-                        DownloadEvent.Reattached(item.id, downloadId),
-                        System.currentTimeMillis(),
-                    )
-                    .stage
+            val event = DownloadEvent.Reattached(item.id, downloadId)
+            val next = decide(item.id, stage, event, System.currentTimeMillis()).stage
             if (next == null || next == stage) return@withLock
             val entry = next.toEntry(item, previous = null)
             setEntries(sort(_entries.value.filter { it.id != item.id } + entry))
@@ -383,8 +375,13 @@ constructor(
                     val transition = decide(item.id, entry.toStage(), event, base)
                     if (DownloadEffect.ClearSmartQueued !in transition.effects) continue
                     claimed[entry] = transition.stage!!.toEntry(entry.item, previous = entry)
-                    claimedIds.add(item.id)
                 }
+                // The claim is the item's: its ended entries lose the mark too, as its rows do.
+                if (entries.none { it.smartQueued }) continue
+                claimedIds.add(item.id)
+                entries
+                    .filter { it.smartQueued && !it.isDownloadWork() }
+                    .forEach { claimed[it] = it.copy(smartQueued = false) }
             }
             if (claimed.isNotEmpty()) {
                 setEntries(_entries.value.map { claimed[it] ?: it })
@@ -858,17 +855,14 @@ constructor(
     private suspend fun startDownload(entry: Entry) {
         val attemptId = nextStartAttemptId.incrementAndGet()
         val activeEntry = mutex.withLock {
-            val current = _entries.value.firstOrNull { it.id == entry.id } ?: return
             // Row 5: the slot and the network were checked by the pump.
+            val current =
+                _entries.value.firstOrNull {
+                    it.id == entry.id && it.state is EntryState.Pending && it.startAttemptId == null
+                } ?: return
             val stage = current.toStage()
-            val next =
-                decide(
-                        current.id,
-                        stage,
-                        DownloadEvent.Start(attemptId),
-                        System.currentTimeMillis(),
-                    )
-                    .stage
+            val start = DownloadEvent.Start(attemptId)
+            val next = decide(current.id, stage, start, System.currentTimeMillis()).stage
             if (next == null || next == stage) return
             val marked = next.toEntry(current.item, previous = current)
             setEntries(_entries.value.map { if (it === current) marked else it })
@@ -915,7 +909,10 @@ constructor(
             }
         var effects = emptyList<DownloadEffect>()
         mutex.withLock {
-            val current = _entries.value.firstOrNull { it.id == activeEntry.id }
+            val current =
+                _entries.value.firstOrNull {
+                    it.id == activeEntry.id && it.startAttemptId == attemptId
+                }
             val stage = current?.toStage()
             val transition = decide(activeEntry.id, stage, event, System.currentTimeMillis())
             effects = transition.effects

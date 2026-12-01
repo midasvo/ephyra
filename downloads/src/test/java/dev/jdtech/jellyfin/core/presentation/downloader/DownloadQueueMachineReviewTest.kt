@@ -22,12 +22,14 @@ import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -37,8 +39,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * #970, ADR 0003, step 3: two places where the queue first decided differently through the machine
- * than it did before (review of #1102). Both hold the code before step 3.
+ * #970, ADR 0003, step 3: where the queue first decided differently through the machine than it did
+ * before (review of #1102), mostly with two entries for one item, as a restore can leave. Each
+ * holds the code before step 3.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -127,6 +130,79 @@ class DownloadQueueMachineReviewTest {
         )
     }
 
+    @Test
+    fun `a user enqueue clears the mark on an ended entry of an item it claims`() {
+        connectivity.online = false
+        val queue = queue()
+        val failedSmart = entry(DownloadQueue.EntryState.Failed(null), smart = true)
+        val queued = entry(DownloadQueue.EntryState.Pending, smart = false)
+        seed(queue, failedSmart, queued)
+
+        runBlocking { queue.enqueueAll(listOf(first)) }
+
+        assertEquals(2, queue.entries.value.size)
+        assertEquals(listOf(false, false), queue.entries.value.map { it.smartQueued })
+        assertEquals(
+            listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
+            database.cleared(first.id),
+        )
+    }
+
+    @Test
+    fun `a user enqueue of an item takes over its live entry, not an ended one before it`() {
+        connectivity.online = false
+        val queue = queue()
+        val failed = entry(DownloadQueue.EntryState.Failed(null), smart = false)
+        val queued = entry(DownloadQueue.EntryState.Pending, smart = true)
+        seed(queue, failed, queued)
+
+        runBlocking { queue.enqueue(first) }
+
+        assertEquals(listOf(failed, queued.copy(smartQueued = false)), queue.entries.value)
+        assertEquals(
+            listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
+            database.cleared(first.id),
+        )
+    }
+
+    @Test
+    fun `two restored entries of one item both start, each with its own download`() {
+        downloader.active =
+            listOf(
+                Downloader.ActiveDownload(first, 1L, maxBitrate = null, smartQueued = false),
+                Downloader.ActiveDownload(first, 2L, maxBitrate = null, smartQueued = false),
+            )
+        val queue = queue()
+        runBlocking { queue.restoreAll() }
+
+        await(queue) { entries ->
+            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+        }
+        assertEquals(
+            downloader.starts.toSet(),
+            queue.entries.value.mapNotNull { it.downloadId }.toSet(),
+        )
+        assertEquals(2, downloader.starts.size)
+        assertEquals(emptyList(), downloader.cancelled.toList())
+    }
+
+    private fun entry(state: DownloadQueue.EntryState, smart: Boolean) =
+        DownloadQueue.Entry(
+            id = first.id,
+            item = first,
+            addedAt = 0L,
+            state = state,
+            smartQueued = smart,
+        )
+
+    /** Puts [entries] in the queue's list as they are, in this order, as a restore can leave it. */
+    @Suppress("UNCHECKED_CAST")
+    private fun seed(queue: DownloadQueue, vararg entries: DownloadQueue.Entry) {
+        val field = DownloadQueue::class.java.getDeclaredField("_entries")
+        field.isAccessible = true
+        (field.get(queue) as MutableStateFlow<List<DownloadQueue.Entry>>).value = entries.toList()
+    }
+
     private fun await(queue: DownloadQueue, matches: (List<DownloadQueue.Entry>) -> Boolean) {
         val deadline = System.currentTimeMillis() + TIMEOUT_MS
         while (System.currentTimeMillis() < deadline) {
@@ -179,8 +255,9 @@ class DownloadQueueMachineReviewTest {
     }
 
     /**
-     * Each item starts with an id of its own. [progress] is swapped as a whole, so one poll sees
-     * every change at once; an id it does not name is running.
+     * Every start gets an id of its own, also a second start of one item ([idOf] keeps the last).
+     * [progress] is swapped as a whole, so one poll sees every change at once; an id it does not
+     * name is running.
      */
     private class FakeDownloader : Downloader {
         @Volatile var progress = emptyMap<Long, Downloader.Progress>()
@@ -188,9 +265,16 @@ class DownloadQueueMachineReviewTest {
         @Volatile var finalizedAt = 0L
         @Volatile var active = emptyList<Downloader.ActiveDownload>()
         val idOf = ConcurrentHashMap<ItemId, Long>()
+        val starts = CopyOnWriteArrayList<Long>()
+        val cancelled = CopyOnWriteArrayList<Long>()
+        private val nextId = AtomicLong(100L)
 
-        private fun start(item: Item): Pair<Long, UiText?> =
-            idOf.getOrPut(item.id) { 100L + idOf.size } to null
+        private fun start(item: Item): Pair<Long, UiText?> {
+            val id = nextId.incrementAndGet()
+            idOf[item.id] = id
+            starts.add(id)
+            return id to null
+        }
 
         override suspend fun downloadItem(
             item: Item,
@@ -207,7 +291,9 @@ class DownloadQueueMachineReviewTest {
             smartQueued: Boolean,
         ) = start(item)
 
-        override suspend fun cancelDownload(item: Item, downloadId: Long) = Unit
+        override suspend fun cancelDownload(item: Item, downloadId: Long) {
+            cancelled.add(downloadId)
+        }
 
         override suspend fun retryFailedMediaStreams(item: Item) = Unit
 
