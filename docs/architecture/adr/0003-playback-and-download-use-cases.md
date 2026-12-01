@@ -22,8 +22,10 @@ code won; the list is under "What PR 3 found".
 PR 4 is done (2026-12-01): `DownloadQueue` takes its wall clock, its monotonic clock, its dispatcher
 and its scope as constructor parameters, and `DownloaderModule.provideDownloadQueue` passes the real
 ones. The `DownloadQueue*Test` classes run under `runTest` in virtual time (`QueueVirtualTime.kt`),
-with no `Thread.sleep` and no reflection; three tests were added for the backoff, the #912 guard and
-the server's return. The queue is 11 lines shorter, and its R24 ceiling went down with it, to 1149.
+with no `Thread.sleep`; three tests were added for the backoff, the #912 guard and the server's
+return. Only `DownloadQueueMachineReviewTest` still writes the queue's list by reflection, for a
+failed and a queued entry of one item that no short run of events reaches. The queue grew by one
+line, and its R24 ceiling went down from 1163 to 1158.
 R26 did not land with it; why is under "What PR 4 found".
 
 ## Context
