@@ -12,8 +12,11 @@ import kotlin.test.assertTrue
  * `java.time` types, `Clock.system…`, `TimeSource.Monotonic`), and a file of `application` names
  * them only as the default value of a constructor parameter. So every service takes its dispatcher
  * and its clock from the one who builds it, and a test runs it under `runTest`, in virtual time,
- * with a clock of its own. `delay` and `withTimeout` are fine: virtual time covers them. Imports,
- * comments and strings do not count. No baseline: it starts at zero.
+ * with a clock of its own. `delay` and `withTimeout` are fine: virtual time covers them. Comments
+ * and the text of strings do not count; a `${…}` template in a string does. An import of the type
+ * (`kotlinx.coroutines.Dispatchers`) does not count, its uses do; an import of a member
+ * (`java.lang.System.currentTimeMillis`, `kotlinx.coroutines.Dispatchers.IO`) or an alias of one of
+ * the types always counts, since its uses no longer name the type. No baseline: it starts at zero.
  *
  * `MediaRepositoryImpl` named `Dispatchers.IO` and the system clock itself until #1104; it takes
  * both now, and `MediaRepositoryModule` in `core` passes them.
@@ -39,8 +42,9 @@ class HiddenTimeTest {
     }
 
     /**
-     * The rule reads the code, not its imports, comments or strings, and in `application` it passes
-     * a name in a constructor default and nothing else.
+     * The rule reads the code and the templates in strings, not the comments or the text of the
+     * strings, and a member import or an alias. In `application` it passes a name in a constructor
+     * default and nothing else.
      */
     @Test
     fun `R26 finds a dispatcher and a clock outside a constructor default`() {
@@ -51,6 +55,9 @@ class HiddenTimeTest {
 
             import kotlinx.coroutines.Dispatchers
             import java.time.LocalDateTime
+            import java.lang.System.currentTimeMillis
+            import java.time.Instant as Moment
+            import kotlinx.coroutines.Dispatchers.IO
 
             // Dispatchers.IO in a comment
             /* System.currentTimeMillis() in a block comment */
@@ -61,8 +68,12 @@ class HiddenTimeTest {
             ) {
                 constructor(other: Int, at: () -> Long = { Instant.now().toEpochMilli() }) : this()
 
-                val label = "Dispatchers.Default"
+                val label = "Dispatchers.Default, '$'{x} and \" Instant.now()"
                 val raw = ${tripleQuote}LocalDateTime.now()${tripleQuote}
+                val stamped = "at ${'$'}{System.currentTimeMillis()}, not Instant.now()"
+                val nested = ${tripleQuote}${'$'}{listOf("${'$'}{TimeSource.Monotonic}").map { "}" }}${tripleQuote}
+                val quote = '"'
+                fun `the user's "clock"`() = Unit
 
                 suspend fun load() = withContext(Dispatchers.IO) { delay(10) }
 
@@ -86,6 +97,11 @@ class HiddenTimeTest {
             }
         val outsideDefaults =
             listOf(
+                "import java.lang.System.currentTimeMillis",
+                "import java.time.Instant as Moment",
+                "import kotlinx.coroutines.Dispatchers.IO",
+                "System.currentTimeMillis",
+                "TimeSource.Monotonic",
                 "Dispatchers",
                 "Dispatchers",
                 "System.currentTimeMillis",
@@ -100,9 +116,10 @@ class HiddenTimeTest {
             violationsIn(mapOf("fixture" to file), defaultsAllowed = true).map { it.second },
         )
         // In domain the constructor defaults count too.
+        val inDefaults =
+            listOf("Dispatchers", "System.currentTimeMillis", "System.nanoTime", "Instant.now")
         assertEquals(
-            listOf("Dispatchers", "System.currentTimeMillis", "System.nanoTime", "Instant.now") +
-                outsideDefaults,
+            outsideDefaults.take(3) + inDefaults + outsideDefaults.drop(3),
             violationsIn(mapOf("fixture" to file), defaultsAllowed = false).map { it.second },
         )
     }
@@ -128,28 +145,145 @@ class HiddenTimeTest {
                     """(?<!\w)(TimeSource)\s*\.\s*(Monotonic)\b"""
             )
 
-        /** A triple-quoted string, which may span lines. */
-        val RAW_STRING = Regex("\"\"\"[\\s\\S]*?\"\"\"")
+        /** The types whose alias hides a dispatcher or a clock. */
+        val TIME_TYPES =
+            setOf(
+                "Dispatchers",
+                "System",
+                "Instant",
+                "LocalDateTime",
+                "LocalDate",
+                "LocalTime",
+                "ZonedDateTime",
+                "OffsetDateTime",
+                "OffsetTime",
+                "Year",
+                "YearMonth",
+                "MonthDay",
+                "Clock",
+                "TimeSource",
+            )
 
-        val STRING = Regex(""""(?:[^"\\\n]|\\.)*"""")
+        val IMPORT = Regex("""(?m)^\s*import\s+([\w.`]+)(?:\s+as\s+(\w+))?""")
 
         val IMPORT_OR_PACKAGE = Regex("""(?m)^\s*(?:import|package)\s.*$""")
 
-        /** The names of hidden time in [code], as `Type.member` (`Dispatchers` alone). */
-        fun hiddenTimeIn(code: String): List<String> =
-            HIDDEN_TIME.findAll(sanitized(code))
-                .map { match ->
-                    val parts = match.groupValues.drop(1).filter { it.isNotEmpty() }
-                    parts.joinToString(".")
-                }
-                .toList()
+        /**
+         * The names of hidden time in [code], as `Type.member` (`Dispatchers` alone), after the
+         * imports that hide one (see the class).
+         */
+        fun hiddenTimeIn(code: String): List<String> {
+            val withoutComments = UuidBoundaryTest.withoutComments(code)
+            val imports =
+                IMPORT.findAll(withoutComments)
+                    .filter { match ->
+                        val name = match.groupValues[1].replace("`", "")
+                        val alias = match.groupValues[2]
+                        val hidden = HIDDEN_TIME.find(name)
+                        // A member import: the match is the name's last part, or Dispatchers.<x>.
+                        (hidden != null &&
+                            (hidden.range.last == name.lastIndex && hidden.value.contains('.') ||
+                                name.substringAfter("Dispatchers.", "").isNotEmpty())) ||
+                            (alias.isNotEmpty() && name.substringAfterLast('.') in TIME_TYPES)
+                    }
+                    .map { it.value.trim() }
+            val inCode =
+                HIDDEN_TIME.findAll(
+                        withoutStringText(withoutComments).replace(IMPORT_OR_PACKAGE, "")
+                    )
+                    .map { match ->
+                        match.groupValues.drop(1).filter { it.isNotEmpty() }.joinToString(".")
+                    }
+            return (imports + inCode).toList()
+        }
 
-        /** [source] without comments, strings, imports and the package line. */
-        fun sanitized(source: String): String =
-            UuidBoundaryTest.withoutComments(source)
-                .replace(RAW_STRING, "\"\"")
-                .replace(STRING, "\"\"")
-                .replace(IMPORT_OR_PACKAGE, "")
+        /**
+         * [code] with the text of its strings and character literals blanked out, names in
+         * backticks kept as they are, and the expressions of the strings' `${…}` templates kept as
+         * code.
+         */
+        fun withoutStringText(code: String): String {
+            val out = StringBuilder(code.length)
+            var i = 0
+            while (i < code.length) {
+                when {
+                    code.startsWith(TRIPLE_QUOTE, i) -> i = string(code, i + 3, raw = true, out)
+                    code[i] == '"' -> i = string(code, i + 1, raw = false, out)
+                    code[i] == '\'' -> {
+                        val from = if (code.getOrNull(i + 1) == '\\') i + 3 else i + 2
+                        val close = code.indexOf('\'', from)
+                        out.append("' '")
+                        i = if (close < 0) code.length else close + 1
+                    }
+                    // A name in backticks (a test's name) may hold a quote.
+                    code[i] == '`' -> {
+                        val close = code.indexOf('`', i + 1).let { if (it < 0) code.length else it }
+                        out.append(code, i, minOf(close + 1, code.length))
+                        i = close + 1
+                    }
+                    else -> out.append(code[i++])
+                }
+            }
+            return out.toString()
+        }
+
+        private const val TRIPLE_QUOTE = "\"\"\""
+
+        /**
+         * Reads the string whose text starts at [start] and appends its templates' expressions to
+         * [out]; returns the index after its closing quote.
+         */
+        private fun string(code: String, start: Int, raw: Boolean, out: StringBuilder): Int {
+            out.append('"')
+            var i = start
+            while (i < code.length) {
+                when {
+                    raw && code.startsWith(TRIPLE_QUOTE, i) -> {
+                        // A raw string may end in more quotes than three: they are its text.
+                        var end = i + 3
+                        while (code.getOrNull(end) == '"') end++
+                        out.append('"')
+                        return end
+                    }
+                    !raw && code[i] == '"' -> {
+                        out.append('"')
+                        return i + 1
+                    }
+                    !raw && code[i] == '\\' -> i += 2
+                    code.startsWith("\${", i) -> {
+                        val end = templateEnd(code, i + 2)
+                        out.append(' ').append(withoutStringText(code.substring(i + 2, end)))
+                        out.append(' ')
+                        i = end + 1
+                    }
+                    else -> i++
+                }
+            }
+            return i
+        }
+
+        /** The index of the brace that closes the template whose expression starts at [start]. */
+        private fun templateEnd(code: String, start: Int): Int {
+            var depth = 1
+            var i = start
+            while (i < code.length) {
+                when {
+                    code.startsWith(TRIPLE_QUOTE, i) ->
+                        i = string(code, i + 3, raw = true, StringBuilder())
+                    code[i] == '"' -> i = string(code, i + 1, raw = false, StringBuilder())
+                    code[i] == '{' -> {
+                        depth++
+                        i++
+                    }
+                    code[i] == '}' -> {
+                        if (--depth == 0) return i
+                        i++
+                    }
+                    else -> i++
+                }
+            }
+            return code.length
+        }
 
         /**
          * (path, name) for each hidden time in [files]. With [defaultsAllowed], a name that a
