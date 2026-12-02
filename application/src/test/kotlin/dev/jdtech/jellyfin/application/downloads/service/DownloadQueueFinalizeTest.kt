@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
@@ -61,13 +62,13 @@ class DownloadQueueFinalizeTest {
         downloader.finalize = { false }
         val queue = queue()
         queue.enqueue(item)
-        await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
+        await(queue) { it.single().stage is DownloadStage.Running }
         downloader.progress = FakeDownloader.SUCCEEDED
-        await(queue) { it.single().state is DownloadQueue.EntryState.Failed }
+        await(queue) { it.single().stage is DownloadStage.Failed }
 
         downloader.finalize = { true }
         queue.retry(item.id)
-        await(queue) { it.single().state == DownloadQueue.EntryState.Completed }
+        await(queue) { it.single().stage is DownloadStage.Finished }
 
         assertEquals(2, downloader.starts.size)
         assertEquals(100, queue.entries.value.single().progress)
@@ -78,9 +79,9 @@ class DownloadQueueFinalizeTest {
         downloader.finalize = { true }
         val queue = queue()
         queue.enqueue(item)
-        await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
+        await(queue) { it.single().stage is DownloadStage.Running }
         downloader.progress = FakeDownloader.SUCCEEDED
-        await(queue) { it.single().state == DownloadQueue.EntryState.Completed }
+        await(queue) { it.single().stage is DownloadStage.Finished }
 
         val entry = queue.entries.value.single()
         assertEquals(100, entry.progress)
@@ -93,18 +94,18 @@ class DownloadQueueFinalizeTest {
         val published = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
         queue.entries.onEach { published.add(it) }.launchIn(observer)
         queue.enqueue(item)
-        await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
+        await(queue) { it.single().stage is DownloadStage.Running }
 
         downloader.progress = FakeDownloader.SUCCEEDED
-        await(queue) { it.single().state is DownloadQueue.EntryState.Failed }
+        await(queue) { it.single().stage is DownloadStage.Failed }
         awaitIdle(queue)
 
         val completed = published.filter { entries ->
-            entries.any { it.state == DownloadQueue.EntryState.Completed }
+            entries.any { it.stage is DownloadStage.Finished }
         }
         assertEquals(0, completed.size, message = "Published as completed: $completed")
         val entry = queue.entries.value.single()
-        val error = (entry.state as DownloadQueue.EntryState.Failed).error
+        val error = entry.failure
         assertEquals(TestQueueTexts.DOWNLOADING_ERROR, (error as DownloadText.Resource).resId)
         // A local failure the queue cannot fix by itself waits for the user's Retry: no auto-retry
         // that downloads the file again behind their back.

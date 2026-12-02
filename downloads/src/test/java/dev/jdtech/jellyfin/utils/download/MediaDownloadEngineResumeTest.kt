@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.utils.download
 
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.io.File
 import java.io.IOException
@@ -138,7 +139,7 @@ class MediaDownloadEngineResumeTest {
         // The resume is answered with one, and is interrupted again.
         server.lastModified = LAST_MODIFIED
         server.cutAfter = CUT
-        assertEquals(DownloadStatus.FAILED, engine().run())
+        assertEquals(EngineStatus.FAILED, engine().run())
         server.cutAfter = null
         assertEquals(ResumeValidator(LAST_MODIFIED, OLD.size.toLong()), store.get(dest))
         // The file changes, at the same length: only the validator shows it.
@@ -161,7 +162,7 @@ class MediaDownloadEngineResumeTest {
             }
         val engine = MediaDownloadEngine(server.client(), Online, failing)
 
-        assertEquals(DownloadStatus.FAILED, engine.run())
+        assertEquals(EngineStatus.FAILED, engine.run())
         assertEquals(0L, if (dest.exists()) dest.length() else 0L)
     }
 
@@ -180,19 +181,19 @@ class MediaDownloadEngineResumeTest {
     private fun interruptedDownload() {
         server.cutAfter = CUT
         val status = engine().run()
-        assertEquals(DownloadStatus.FAILED, status)
+        assertEquals(EngineStatus.FAILED, status)
         assertEquals(CUT.toLong(), dest.length())
         server.cutAfter = null
     }
 
     /** The next start: a new engine, with what the store kept. */
     private fun finish() {
-        assertEquals(DownloadStatus.SUCCESSFUL, engine().run())
+        assertEquals(EngineStatus.SUCCEEDED, engine().run())
     }
 
     private fun engine() = MediaDownloadEngine(server.client(), Online, store)
 
-    private fun MediaDownloadEngine.run(): Int {
+    private fun MediaDownloadEngine.run(): EngineStatus {
         start(
             MediaDownloadEngine.Request(
                 id = ID,
@@ -205,7 +206,7 @@ class MediaDownloadEngineResumeTest {
         val deadline = System.currentTimeMillis() + 10_000L
         while (System.currentTimeMillis() < deadline) {
             val status = snapshot(ID)?.status
-            if (status == DownloadStatus.SUCCESSFUL || status == DownloadStatus.FAILED) {
+            if (status == EngineStatus.SUCCEEDED || status == EngineStatus.FAILED) {
                 return status
             }
             Thread.sleep(10)

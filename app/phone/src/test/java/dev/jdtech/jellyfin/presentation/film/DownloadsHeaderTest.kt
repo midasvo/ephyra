@@ -7,8 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.film.presentation.downloads.ActiveDownload
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsState
 import dev.jdtech.jellyfin.models.toItemId
@@ -34,7 +34,7 @@ class DownloadsHeaderTest {
 
     @Test
     fun `every download failed`() {
-        show(List(7) { DownloadStatus.FAILED })
+        show(List(7) { DownloadStageView.FAILED })
 
         rule.onNodeWithText("7 failed").assertIsDisplayed()
     }
@@ -43,11 +43,11 @@ class DownloadsHeaderTest {
     fun `running, waiting and failed downloads`() {
         show(
             listOf(
-                DownloadStatus.DOWNLOADING,
-                DownloadStatus.PAUSED,
-                DownloadStatus.FAILED,
-                DownloadStatus.FAILED,
-                DownloadStatus.FAILED,
+                DownloadStageView.RUNNING,
+                DownloadStageView.PAUSED,
+                DownloadStageView.FAILED,
+                DownloadStageView.FAILED,
+                DownloadStageView.FAILED,
             )
         )
 
@@ -56,7 +56,7 @@ class DownloadsHeaderTest {
 
     @Test
     fun `nothing failed`() {
-        show(List(5) { DownloadStatus.DOWNLOADING })
+        show(List(5) { DownloadStageView.RUNNING })
 
         rule.onNodeWithText("$downloading · 5").assertIsDisplayed()
     }
@@ -64,12 +64,12 @@ class DownloadsHeaderTest {
     @Test
     @Config(qualifiers = "w1280dp-h800dp-land")
     fun `the tablet's header reads the same`() {
-        show(listOf(DownloadStatus.QUEUED, DownloadStatus.FAILED))
+        show(listOf(DownloadStageView.QUEUED, DownloadStageView.FAILED))
 
         rule.onNodeWithText("$downloading · 1 · 1 failed").assertIsDisplayed()
     }
 
-    private fun show(statuses: List<DownloadStatus>) {
+    private fun show(statuses: List<DownloadStageView>) {
         rule.setContent {
             FindroidTheme {
                 DownloadsScreenLayout(
@@ -82,7 +82,7 @@ class DownloadsHeaderTest {
                                             dummyEpisode.copy(
                                                 id = UUID.randomUUID().toString().toItemId()
                                             ),
-                                        progress = DownloadProgress(status = status),
+                                        progress = DownloadProgress(stage = status),
                                         downloadId = 1L,
                                     )
                                 }

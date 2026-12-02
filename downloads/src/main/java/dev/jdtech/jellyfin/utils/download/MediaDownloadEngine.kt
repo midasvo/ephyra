@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.utils.download
 
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.di.DownloadHttpClient
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.io.File
@@ -135,7 +136,7 @@ constructor(
     // Public API types ---------------------------------------------------------
 
     data class Snapshot(
-        val status: Int,
+        val status: EngineStatus,
         val bytesDownloaded: Long,
         val totalBytes: Long,
         /** The HTTP status the server failed the download with, or null. */
@@ -173,7 +174,7 @@ constructor(
 
     /** Per-task mutable state held in the registry. */
     private inner class TaskState(val request: Request) {
-        @Volatile var status: Int = DownloadStatus.PENDING
+        @Volatile var status: EngineStatus = EngineStatus.PENDING
         @Volatile var bytesDownloaded: Long = 0L
         @Volatile var totalBytes: Long = -1L
         @Volatile var httpStatus: Int? = null
@@ -196,7 +197,7 @@ constructor(
      * Start or resume the transfer for [request.id].
      *
      * Idempotent while the task is ACTIVE (PENDING / RUNNING / PAUSED). If the existing task is
-     * TERMINAL (SUCCESSFUL / FAILED) or absent, (re)starts, picking up from the partial file on
+     * TERMINAL (SUCCEEDED / FAILED) or absent, (re)starts, picking up from the partial file on
      * disk.
      */
     @Synchronized
@@ -205,9 +206,9 @@ constructor(
         if (existing != null) {
             val status = existing.status
             if (
-                status == DownloadStatus.PENDING ||
-                    status == DownloadStatus.RUNNING ||
-                    status == DownloadStatus.PAUSED
+                status == EngineStatus.PENDING ||
+                    status == EngineStatus.RUNNING ||
+                    status == EngineStatus.PAUSED
             ) {
                 // Already active -- idempotent no-op.
                 return
@@ -283,20 +284,20 @@ constructor(
         )
 
     private suspend fun runTask(state: TaskState) {
-        state.status = DownloadStatus.PENDING
+        state.status = EngineStatus.PENDING
         val req = state.request
 
         while (true) {
             if (pausedForNetwork(req)) {
-                state.status = DownloadStatus.PAUSED
+                state.status = EngineStatus.PAUSED
                 delay(2_000)
                 continue
             }
 
-            state.status = DownloadStatus.RUNNING
+            state.status = EngineStatus.RUNNING
             try {
                 httpTransfer(state)
-                state.status = DownloadStatus.SUCCESSFUL
+                state.status = EngineStatus.SUCCEEDED
                 return
             } catch (e: CancellationException) {
                 throw e
@@ -311,7 +312,7 @@ constructor(
                 // of showing "Waiting for network" (#383). The queue decides whether to retry.
                 Timber.w(e, "Server refused download id=${req.id}")
                 state.httpStatus = e.code
-                state.status = DownloadStatus.FAILED
+                state.status = EngineStatus.FAILED
                 return
             } catch (e: IOException) {
                 // Connectivity dropping (or turning metered/roaming-disallowed) under an
@@ -329,18 +330,18 @@ constructor(
                 // The socket error can race ahead of ConnectivityManager updating its state,
                 // so isOnline() may still report true for a moment after Wi-Fi drops. Give it
                 // a brief grace window and re-check before treating this as a real failure.
-                state.status = DownloadStatus.PAUSED
+                state.status = EngineStatus.PAUSED
                 delay(1_500)
                 if (pausedForNetwork(req)) {
                     Timber.i("Download id=${req.id} paused after connectivity dropped; will resume")
                     continue
                 }
                 Timber.w(e, "Download failed for id=${req.id}; partial file kept for resume")
-                state.status = DownloadStatus.FAILED
+                state.status = EngineStatus.FAILED
                 return
             } catch (e: Exception) {
                 Timber.e(e, "Unexpected download error for id=${req.id}")
-                state.status = DownloadStatus.FAILED
+                state.status = EngineStatus.FAILED
                 return
             }
         }

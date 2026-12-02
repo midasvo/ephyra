@@ -71,7 +71,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderEvent
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderViewModel
@@ -79,6 +78,8 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisodes
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeName
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.film.domain.withMediaInfo
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeAction
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
@@ -312,9 +313,7 @@ fun SeasonWideLayout(
     val snackbarHostState = remember { SnackbarHostState() }
     val undo = rememberUndoController(snackbarHostState)
     LaunchedEffect(state.episodeDownloadProgress) {
-        undo.retainHidden(
-            state.episodeDownloadProgress.filterValues { it.status != DownloadStatus.NONE }.keys
-        )
+        undo.retainHidden(state.episodeDownloadProgress.filterValues { it.stage != null }.keys)
     }
     val hiddenIds = undo.hiddenIds
     val episodeProgress =
@@ -344,11 +343,7 @@ fun SeasonWideLayout(
     var revealedSelection by rememberSaveable { mutableStateOf(false) }
     val downloadSummaryShown =
         state.episodeDownloadProgress.values.any {
-            it.status == DownloadStatus.COMPLETED ||
-                it.status == DownloadStatus.DOWNLOADING ||
-                it.status == DownloadStatus.PENDING ||
-                it.status == DownloadStatus.QUEUED ||
-                it.status == DownloadStatus.PAUSED
+            it.stage == DownloadStageView.FINISHED || it.stage?.isWork == true
         }
     LaunchedEffect(episodes.isNotEmpty(), selectedEpisodeId) {
         if (revealedSelection || episodes.isEmpty() || selectedEpisodeId == null)
@@ -437,9 +432,7 @@ fun SeasonWideLayout(
                                     isDownloaded = hasDownloads,
                                     hasMoreToDownload =
                                         episodes.any {
-                                            it.canDownload &&
-                                                (episodeProgress[it.id]?.status
-                                                    ?: DownloadStatus.NONE) == DownloadStatus.NONE
+                                            it.canDownload && episodeProgress[it.id]?.stage == null
                                         },
                                 )
                                 Spacer(Modifier.height(MaterialTheme.spacings.default))
@@ -624,14 +617,8 @@ private fun SeasonListHeader(
 @Composable
 private fun DownloadSummary(state: SeasonState, totalCount: Int, modifier: Modifier) {
     val downloadedCount =
-        state.episodeDownloadProgress.values.count { it.status == DownloadStatus.COMPLETED }
-    val downloadingCount =
-        state.episodeDownloadProgress.values.count {
-            it.status == DownloadStatus.DOWNLOADING ||
-                it.status == DownloadStatus.PENDING ||
-                it.status == DownloadStatus.QUEUED ||
-                it.status == DownloadStatus.PAUSED
-        }
+        state.episodeDownloadProgress.values.count { it.stage == DownloadStageView.FINISHED }
+    val downloadingCount = state.episodeDownloadProgress.values.count { it.stage?.isWork == true }
     val summaryText =
         if (downloadingCount > 0) {
             stringResource(

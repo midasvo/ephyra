@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
@@ -34,13 +35,13 @@ class DownloadQueueServerReturnTest {
         downloader.startResult = START_FAILED
         val queue = queue()
         queue.enqueue(item)
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
         assertEquals(1, downloader.starts.size)
 
         downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
         availability.confirm()
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+        awaitEntry(queue) { it.stage is DownloadStage.Running }
         assertEquals(2, downloader.starts.size)
         assertFalse(entry(queue).retryWhenServerReturns)
     }
@@ -51,13 +52,13 @@ class DownloadQueueServerReturnTest {
         downloader.progress = Downloader.Progress(EngineStatus.FAILED, 0, 0L, -1L, httpStatus = 403)
         val queue = queue()
         queue.enqueue(item)
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
         assertFalse(entry(queue).retryWhenServerReturns)
 
         availability.confirm()
 
         letQueueRun(500)
-        assertTrue(entry(queue).state is DownloadQueue.EntryState.Failed)
+        assertTrue(entry(queue).stage is DownloadStage.Failed)
         assertEquals(1, downloader.starts.size)
     }
 
@@ -66,7 +67,7 @@ class DownloadQueueServerReturnTest {
         downloader.startResult = START_FAILED
         val queue = queue()
         queue.enqueue(item)
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
         queue.remove(item.id)
         awaitGone(queue)
 

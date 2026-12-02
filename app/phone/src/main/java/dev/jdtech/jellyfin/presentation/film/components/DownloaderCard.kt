@@ -26,10 +26,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import kotlin.math.roundToInt
 
 @Composable
@@ -41,30 +41,32 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
         )
 
     val textColor =
-        when (state.status) {
-            DownloadStatus.PAUSED -> MaterialTheme.colorScheme.tertiary
-            DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
+        when (state.stage) {
+            DownloadStageView.WAITING_FOR_NETWORK,
+            DownloadStageView.PAUSED -> MaterialTheme.colorScheme.tertiary
+            DownloadStageView.FAILED -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         }
 
     // CE (#558): the same words as the Downloads row, "Waiting for network" rather than "Paused".
     val statusText =
         stringResource(
-            downloadStatusTextRes(downloadStatusOf(state.status))
+            downloadStageTextRes(state.stage, onItemPage = true)
                 ?: CoreR.string.download_downloading
         )
 
     val progressIndicatorColor =
-        when (state.status) {
-            DownloadStatus.PAUSED -> MaterialTheme.colorScheme.tertiary
-            DownloadStatus.SUCCESSFUL -> MaterialTheme.colorScheme.primary
-            DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
+        when (state.stage) {
+            DownloadStageView.WAITING_FOR_NETWORK,
+            DownloadStageView.PAUSED -> MaterialTheme.colorScheme.tertiary
+            DownloadStageView.FINISHED -> MaterialTheme.colorScheme.primary
+            DownloadStageView.FAILED -> MaterialTheme.colorScheme.error
             else -> ProgressIndicatorDefaults.linearColor
         }
 
     val progressTrackColor =
-        when (state.status) {
-            DownloadStatus.FAILED -> MaterialTheme.colorScheme.errorContainer
+        when (state.stage) {
+            DownloadStageView.FAILED -> MaterialTheme.colorScheme.errorContainer
             else -> ProgressIndicatorDefaults.linearTrackColor
         }
 
@@ -90,8 +92,8 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
                     )
                 }
                 Spacer(Modifier.height(MaterialTheme.spacings.small))
-                when (state.status) {
-                    DownloadStatus.PENDING -> {
+                when (state.stage) {
+                    DownloadStageView.QUEUED -> {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     else -> {
@@ -113,10 +115,11 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
                 }
             }
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                when (state.status) {
-                    DownloadStatus.PENDING,
-                    DownloadStatus.RUNNING,
-                    DownloadStatus.PAUSED -> {
+                when (state.stage) {
+                    DownloadStageView.QUEUED,
+                    DownloadStageView.WAITING_FOR_NETWORK,
+                    DownloadStageView.RUNNING,
+                    DownloadStageView.PAUSED -> {
                         FilledTonalIconButton(onClick = onCancelClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_x),
@@ -125,7 +128,7 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
                             )
                         }
                     }
-                    DownloadStatus.FAILED -> {
+                    DownloadStageView.FAILED -> {
                         FilledTonalIconButton(onClick = onRetryClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_rotate_ccw),
@@ -133,6 +136,8 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
                             )
                         }
                     }
+                    DownloadStageView.FINISHED,
+                    null -> Unit
                 }
             }
         }
@@ -144,7 +149,7 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
 private fun DownloaderCardPendingPreview() {
     FindroidTheme {
         DownloaderCard(
-            state = DownloaderState(status = DownloadStatus.PENDING),
+            state = DownloaderState(stage = DownloadStageView.QUEUED),
             onCancelClick = {},
             onRetryClick = {},
         )
@@ -156,7 +161,7 @@ private fun DownloaderCardPendingPreview() {
 private fun DownloaderCardDownloadingPreview() {
     FindroidTheme {
         DownloaderCard(
-            state = DownloaderState(status = DownloadStatus.RUNNING, progress = 0.5f),
+            state = DownloaderState(stage = DownloadStageView.RUNNING, progress = 0.5f),
             onCancelClick = {},
             onRetryClick = {},
         )
@@ -170,7 +175,7 @@ private fun DownloaderCardFailedPreview() {
         DownloaderCard(
             state =
                 DownloaderState(
-                    status = DownloadStatus.FAILED,
+                    stage = DownloadStageView.FAILED,
                     progress = 0.5f,
                     errorText = UiText.DynamicString("Not enough storage space"),
                 ),
