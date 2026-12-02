@@ -106,8 +106,8 @@ class MpvSubtitleFilesTest {
     fun `a forced file in another language than the audio is not picked (#1134)`() {
         // Tracks Movie during a transcode: English audio, the stream's forced Dutch track as a
         // file, nothing marked default.
-        val forcedDutch = srt.copy(url = "forced", forced = true)
-        val english = srt.copy(url = "english", language = "eng")
+        val forcedDutch = srt.copy(url = "$server/4/0/Stream.srt?ApiKey=k", forced = true)
+        val english = srt.copy(url = "$server/5/0/Stream.srt?ApiKey=k", language = "eng")
 
         assertNull(
             MpvSubtitleFiles.defaultSubtitleFile(listOf(english, forcedDutch), null, "eng"),
@@ -122,6 +122,8 @@ class MpvSubtitleFilesTest {
                 reset(listOf(english, forcedDutch), null, audioLanguage = "eng")
             }
         assertEquals(emptyList(), files.toFetch(), "nothing fetched, nothing shown")
+        files.reset(listOf(english, forcedDutch), null, audioLanguage = "nld")
+        assertEquals(listOf(forcedDutch.url), files.toFetch(), "Dutch audio: the forced file")
     }
 
     @Test
