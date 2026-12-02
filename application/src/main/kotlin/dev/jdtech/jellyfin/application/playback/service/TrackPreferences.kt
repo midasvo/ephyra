@@ -1,6 +1,7 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
-import androidx.media3.common.C
+import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
 import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
@@ -14,7 +15,66 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
-import timber.log.Timber
+
+/**
+ * The kinds of track a choice is kept for.
+ *
+ * @property storedType the number a saved choice has for it ([SeriesTrackPreference.trackType]):
+ *   media3's `C.TRACK_TYPE_AUDIO` and `C.TRACK_TYPE_TEXT`, which the rows saved before #970 hold.
+ */
+enum class TrackKind(val storedType: Int) {
+    AUDIO(1),
+    SUBTITLE(3);
+
+    companion object {
+        /** The kind a saved choice of [storedType] is for, or null for a type no choice keeps. */
+        fun ofStored(storedType: Int): TrackKind? = entries.firstOrNull {
+            it.storedType == storedType
+        }
+    }
+}
+
+/**
+ * A track picked by hand, to apply again when an item's stream is loaded: the track [choice]
+ * describes, or, when it is null, the [kind] turned off.
+ */
+data class TrackPick(val kind: TrackKind, val choice: StoredChoice?)
+
+/** A saved choice as a pick; null for a track type no choice keeps. */
+internal fun SeriesTrackPreference.toTrackPick(): TrackPick? =
+    TrackKind.ofStored(trackType)?.let {
+        TrackPick(it, if (disabled) null else StoredChoice(language, title, positionInLanguage))
+    }
+
+/**
+ * Names the tracks a choice was applied to: the item, and how many audio and subtitle tracks it
+ * had. The choice is applied once per key, so again when the item gets more tracks: mpv lists an
+ * item's subtitle files after the tracks of its stream.
+ */
+internal fun trackPreferenceKey(itemId: String, selectableTracks: Int): String =
+    "$itemId:$selectableTracks"
+
+/**
+ * CE (#596): the tracks picked by hand in items without a series, such as a movie, for as long as
+ * the player is open. A series has its saved choice ([SeriesTrackPreference]); a movie had nothing,
+ * so it went back to its default tracks whenever its stream was loaded again: on a quality switch,
+ * and on an audio switch while the server transcodes.
+ */
+internal class SessionTrackPicks {
+    private val picks = HashMap<ItemId, MutableMap<TrackKind, TrackPick>>()
+
+    /** Keeps [pick] for [itemId], in place of an earlier pick of the same kind. */
+    fun remember(itemId: ItemId, pick: TrackPick) {
+        picks.getOrPut(itemId) { LinkedHashMap() }[pick.kind] = pick
+    }
+
+    /** Drops the pick of [kind] for [itemId]: the item's own default applies again. */
+    fun forget(itemId: ItemId, kind: TrackKind) {
+        picks[itemId]?.remove(kind)
+    }
+
+    fun of(itemId: ItemId): List<TrackPick> = picks[itemId]?.values?.toList().orEmpty()
+}
 
 /** An item as the track choice sees it: a series' episode, or an item without one. */
 data class TrackedItem(val itemId: ItemId, val seriesId: ItemId?)
@@ -37,36 +97,37 @@ sealed interface TracksChoice {
         val ready: Boolean = series?.isCompleted ?: true
 
         /** The series' saved choice, read back from the store, or the picks of this session. */
-        suspend fun picks(): List<TrackPick> = series?.await()?.map { it.toTrackPick() } ?: session
+        suspend fun picks(): List<TrackPick> =
+            series?.await()?.mapNotNull { it.toTrackPick() } ?: session
     }
 }
 
 /** How a pick is applied to an item's tracks, see [trackSelections]. */
 sealed interface TrackSelection {
-    val trackType: Int
+    val kind: TrackKind
 
-    /** Turn [trackType] off. */
-    data class Off(override val trackType: Int) : TrackSelection
+    /** Turn [kind] off. */
+    data class Off(override val kind: TrackKind) : TrackSelection
 
-    /** Select the track at [index] of the item's candidates of [trackType], and turn it on. */
-    data class Select(override val trackType: Int, val index: Int) : TrackSelection
+    /** Select the track at [index] of the item's candidates of [kind], and turn it on. */
+    data class Select(override val kind: TrackKind, val index: Int) : TrackSelection
 }
 
 /**
- * What [picks] select among the tracks [candidates] lists per track type, in the order of [picks]:
- * a pick of no track turns subtitles off (never audio); a choice selects the track it matches, and
- * one that matches none is left out. [candidates] is asked when a pick needs it.
+ * What [picks] select among the tracks [candidates] lists per kind, in the order of [picks]: a pick
+ * of no track turns subtitles off (never audio); a choice selects the track it matches, and one
+ * that matches none is left out. [candidates] is asked when a pick needs it.
  */
 fun trackSelections(
     picks: List<TrackPick>,
-    candidates: (trackType: Int) -> List<TrackCandidate>,
+    candidates: (TrackKind) -> List<TrackCandidate>,
 ): List<TrackSelection> = picks.mapNotNull { pick ->
     val choice = pick.choice
     if (choice == null) {
-        if (pick.trackType == C.TRACK_TYPE_TEXT) TrackSelection.Off(pick.trackType) else null
+        if (pick.kind == TrackKind.SUBTITLE) TrackSelection.Off(pick.kind) else null
     } else {
-        matchSeriesTrack(choice, candidates(pick.trackType))?.let {
-            TrackSelection.Select(pick.trackType, it)
+        matchSeriesTrack(choice, candidates(pick.kind))?.let {
+            TrackSelection.Select(pick.kind, it)
         }
     }
 }
@@ -74,7 +135,9 @@ fun trackSelections(
 /**
  * #970 (step 16): the audio and subtitle tracks a player chooses on its own, and what it remembers
  * of a track picked by hand: for the rest of a series, saved per user (#296, #580), or, in an item
- * without a series, for as long as the player is open (#596).
+ * without a series, for as long as the player is open (#596). The player resets its track selection
+ * and applies the picks ([onTracks], [trackSelections]); matching media3's track groups to
+ * candidates stays in the player. The audio a transcode is asked for is [TranscodeAudio]'s.
  *
  * Called on the main thread only, like the player: its state has no lock. [scope] is the player's;
  * the saves and reads run in it on [io].
@@ -84,6 +147,7 @@ class TrackPreferences(
     private val account: CurrentAccount,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    private val log: AppLog,
 ) {
     /**
      * The item whose audio and subtitle choice was last applied, and how many audio and subtitle
@@ -136,35 +200,35 @@ class TrackPreferences(
     }
 
     /**
-     * Remembers the track at [index] of [candidates] of [trackType], picked by hand in [item]: for
-     * the rest of the series, or, in an item without a series (CE, #596), for as long as the player
-     * is open. Without that a movie fell back to its default tracks on every reload of the stream:
-     * a quality switch, or an audio switch while the server transcodes. -1 is the track type off.
+     * Remembers the track of [kind] at [index] of [candidates], picked by hand in [item]: for the
+     * rest of the series, or, in an item without a series (CE, #596), for as long as the player is
+     * open. Without that a movie fell back to its default tracks on every reload of the stream: a
+     * quality switch, or an audio switch while the server transcodes. -1 is the kind turned off.
      */
-    fun remember(item: TrackedItem, trackType: Int, candidates: List<TrackCandidate>, index: Int) {
+    fun remember(item: TrackedItem, kind: TrackKind, candidates: List<TrackCandidate>, index: Int) {
         // Only subtitles can be remembered as off. Silent audio for a whole series is never wanted.
-        if (index == -1 && trackType != C.TRACK_TYPE_TEXT) return
+        if (index == -1 && kind != TrackKind.SUBTITLE) return
         val choice = if (index == -1) null else seriesTrackChoice(candidates, index)
         val seriesId = item.seriesId
         if (seriesId == null) {
             // A track with neither a language nor a title cannot be found again after a reload.
             if (index != -1 && choice == null) {
-                sessionPicks.forget(item.itemId, trackType)
+                sessionPicks.forget(item.itemId, kind)
             } else {
-                sessionPicks.remember(item.itemId, TrackPick(trackType, choice))
+                sessionPicks.remember(item.itemId, TrackPick(kind, choice))
             }
             return
         }
         val userId = signedInUserId() ?: return
         val preference =
             if (index == -1) {
-                SeriesTrackPreference(userId, seriesId, trackType, disabled = true)
+                SeriesTrackPreference(userId, seriesId, kind.storedType, disabled = true)
             } else {
                 if (choice == null) return
                 SeriesTrackPreference(
                     userId,
                     seriesId,
-                    trackType,
+                    kind.storedType,
                     disabled = false,
                     language = choice.language,
                     title = choice.title,
@@ -178,7 +242,7 @@ class TrackPreferences(
                     try {
                         saved.saveSeriesTrackPreference(preference)
                     } catch (e: Exception) {
-                        Timber.e(e)
+                        log.error(e)
                     }
                     read(seriesId)
                 }
@@ -221,7 +285,7 @@ class TrackPreferences(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.e(e)
+            log.error(e)
             emptyList()
         }
 }

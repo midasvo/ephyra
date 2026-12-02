@@ -52,6 +52,13 @@ model {
       description 'What to play: a download first, else the server\'s sources, with the target and the cap the player settings have (#970: a use case of application since step 15; it gives a ResolvedStream). application/playback/service/ResolvePlayback.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlayback.kt 'Source'
     }
+    trackPreferences = component 'Track choice' {
+      description 'Which audio and subtitle tracks play, and a track picked by hand remembered per series or for the open player (#970: a service of application since step 16, TrackPreferences; the audio a transcode is asked for is TranscodeAudio). application/playback/service/TrackPreferences.kt, TranscodeAudio.kt; the matching is a rule in the domain module, playback/rule/SeriesTrackPreference.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt 'Source: TrackPreferences.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TranscodeAudio.kt 'Source: TranscodeAudio.kt'
+      link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt 'Source: SeriesTrackPreference.kt'
+      link https://midasvo.nl/ephyra/dev/areas/subtitles-and-tracks/ 'Guide: subtitles and tracks'
+    }
     downloadQueue = component 'DownloadQueue' {
       description 'The download scheduler (#970, ADR 0003 step 6: a service in application): entries, slots, retries, restore after process death. application/downloads/service/DownloadQueue.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt 'Source'
@@ -126,12 +133,6 @@ model {
       description 'The play queue: next and previous episodes. domain/PlaylistManager.kt'
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt 'Source'
     }
-    trackPicks = component 'Track choice' {
-      description 'Audio and subtitle choice, remembered per series. domain/TrackPicks.kt, domain/ServerAudioTracks.kt; the matching is a rule in the domain module, playback/rule/SeriesTrackPreference.kt'
-      link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrackPicks.kt 'Source: TrackPicks.kt'
-      link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt 'Source: SeriesTrackPreference.kt'
-      link https://midasvo.nl/ephyra/dev/areas/subtitles-and-tracks/ 'Guide: subtitles and tracks'
-    }
     playerEngine = port 'PlayerEngine' {
       description 'The engine port: builds a media3 Player. engine/PlayerEngine.kt; rule R6 keeps the engines apart'
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt 'Source'
@@ -152,14 +153,16 @@ model {
     }
 
     playerViewModel -> playlistManager 'next, previous'
-    playerViewModel -> trackPicks 'picks tracks'
     playerViewModel -> playerEngine 'builds the player'
     playerViewModel -> playbackService 'hands it the media session'
     exoEngine -> playerEngine 'implements'
     mpvEngine -> playerEngine 'implements'
   }
 
-  ephyra.playerLocal.playerViewModel -> ephyra.application.seriesTrackPreferences 'series track choices'
+  ephyra.playerLocal.playerViewModel -> ephyra.application.trackPreferences 'which tracks play, a pick by hand'
+  ephyra.playerLocal.playlistManager -> ephyra.application.trackPreferences 'the audio of a transcode'
+  ephyra.application.trackPreferences -> ephyra.application.seriesTrackPreferences 'series track choices'
+  ephyra.application.trackPreferences -> ephyra.application.resolvePlayback 'asks again with the audio'
   ephyra.playerLocal.playerViewModel -> ephyra.application.playbackMedia 'segments, trickplay, chapters'
   ephyra.playerLocal.playerViewModel -> ephyra.application.resolvePlayback 'the cap of the network in use'
   ephyra.playerLocal.playlistManager -> ephyra.application.resolvePlayback 'opens an item'

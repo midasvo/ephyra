@@ -1,6 +1,5 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
-import androidx.media3.common.C
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.models.SeriesTrackPreference
 import dev.jdtech.jellyfin.models.toItemId
@@ -8,6 +7,7 @@ import dev.jdtech.jellyfin.models.toUserId
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 
 /**
@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test
  */
 class SessionTrackPicksTest {
     private val movie = UUID.randomUUID().toString().toItemId()
-    private val dutch = TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("nld", "Dutch 5.1", 0))
-    private val german = TrackPick(C.TRACK_TYPE_TEXT, StoredChoice("deu", "External", 0))
+    private val dutch = TrackPick(TrackKind.AUDIO, StoredChoice("nld", "Dutch 5.1", 0))
+    private val german = TrackPick(TrackKind.SUBTITLE, StoredChoice("deu", "External", 0))
 
     @Test
     fun `an item nothing was picked in has no picks`() {
@@ -37,7 +37,7 @@ class SessionTrackPicksTest {
     fun `a later pick of the same kind replaces the earlier one`() {
         val picks = SessionTrackPicks()
         picks.remember(movie, german)
-        val off = TrackPick(C.TRACK_TYPE_TEXT, null)
+        val off = TrackPick(TrackKind.SUBTITLE, null)
         picks.remember(movie, off)
 
         assertEquals(listOf(off), picks.of(movie))
@@ -56,8 +56,8 @@ class SessionTrackPicksTest {
         val picks = SessionTrackPicks()
         picks.remember(movie, dutch)
         picks.remember(movie, german)
-        picks.forget(movie, C.TRACK_TYPE_AUDIO)
-        picks.forget(UUID.randomUUID().toString().toItemId(), C.TRACK_TYPE_TEXT)
+        picks.forget(movie, TrackKind.AUDIO)
+        picks.forget(UUID.randomUUID().toString().toItemId(), TrackKind.SUBTITLE)
 
         assertEquals(listOf(german), picks.of(movie))
     }
@@ -79,16 +79,31 @@ class SessionTrackPicksTest {
             SeriesTrackPreference(
                 userId,
                 seriesId,
-                C.TRACK_TYPE_AUDIO,
+                TrackKind.AUDIO.storedType,
                 disabled = false,
                 language = "nld",
                 title = "Dutch 5.1",
                 positionInLanguage = 0,
             )
         val subtitlesOff =
-            SeriesTrackPreference(userId, seriesId, C.TRACK_TYPE_TEXT, disabled = true)
+            SeriesTrackPreference(userId, seriesId, TrackKind.SUBTITLE.storedType, disabled = true)
 
         assertEquals(dutch, audio.toTrackPick())
-        assertEquals(TrackPick(C.TRACK_TYPE_TEXT, null), subtitlesOff.toTrackPick())
+        assertEquals(TrackPick(TrackKind.SUBTITLE, null), subtitlesOff.toTrackPick())
+    }
+
+    @Test
+    fun `a saved choice of a track type no choice keeps is no pick`() {
+        // Not written by the app: it saves audio and subtitles only (#970, step 16).
+        val video =
+            SeriesTrackPreference(
+                UUID.randomUUID().toString().toUserId(),
+                UUID.randomUUID().toString().toItemId(),
+                trackType = 2,
+                disabled = false,
+                language = "eng",
+            )
+
+        assertNull(video.toTrackPick())
     }
 }

@@ -1,6 +1,6 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
-import androidx.media3.common.C
+import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.models.SeriesTrackPreference
@@ -54,14 +54,15 @@ class TrackPreferencesTest {
             account,
             CoroutineScope(SupervisorJob() + dispatcher),
             dispatcher,
+            AppLog.NONE,
         )
     }
 
-    private fun saved(trackType: Int, language: String?, title: String?, position: Int?) =
+    private fun saved(kind: TrackKind, language: String?, title: String?, position: Int?) =
         SeriesTrackPreference(
             account.getUserId(),
             series,
-            trackType,
+            kind.storedType,
             disabled = false,
             language = language,
             title = title,
@@ -95,7 +96,7 @@ class TrackPreferencesTest {
 
     @Test
     fun `the series' choice read ahead is applied with the reset in one selection`() = runTest {
-        store.rows += saved(C.TRACK_TYPE_AUDIO, "nld", "Nederlands", 0)
+        store.rows += saved(TrackKind.AUDIO, "nld", "Nederlands", 0)
         val preferences = preferences()
         preferences.readAhead(series)
         advanceUntilIdle()
@@ -105,7 +106,7 @@ class TrackPreferencesTest {
         assertIs<TracksChoice.Apply>(choice)
         assertTrue(choice.ready, "read while the item buffered")
         assertEquals(
-            listOf(TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("nld", "Nederlands", 0))),
+            listOf(TrackPick(TrackKind.AUDIO, StoredChoice("nld", "Nederlands", 0))),
             choice.picks(),
         )
         assertEquals(listOf("read $series"), store.calls, message = "read once")
@@ -113,7 +114,7 @@ class TrackPreferencesTest {
 
     @Test
     fun `a choice still being read is applied after the reset, once it is read`() = runTest {
-        store.rows += saved(C.TRACK_TYPE_TEXT, "eng", null, 0)
+        store.rows += saved(TrackKind.SUBTITLE, "eng", null, 0)
         store.readGate = CompletableDeferred()
         val preferences = preferences()
 
@@ -126,7 +127,7 @@ class TrackPreferencesTest {
         assertFalse(picks.isCompleted, "the picks wait for the read")
         store.readGate!!.complete(Unit)
         assertEquals(
-            listOf(TrackPick(C.TRACK_TYPE_TEXT, StoredChoice("eng", null, 0))),
+            listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("eng", null, 0))),
             picks.await(),
         )
     }
@@ -212,8 +213,8 @@ class TrackPreferencesTest {
     @Test
     fun `a pick in a movie is kept for the open player and applied at once`() = runTest {
         val preferences = preferences()
-        preferences.remember(movie, C.TRACK_TYPE_AUDIO, listOf(english, dutch), 1)
-        preferences.remember(movie, C.TRACK_TYPE_TEXT, listOf(english), -1)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), 1)
+        preferences.remember(movie, TrackKind.SUBTITLE, listOf(english), -1)
 
         val choice = preferences.onTracks(movie.itemId.toString(), 3, movie)
 
@@ -221,8 +222,8 @@ class TrackPreferencesTest {
         assertTrue(choice.ready)
         assertEquals(
             listOf(
-                TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("nld", "Nederlands", 0)),
-                TrackPick(C.TRACK_TYPE_TEXT, null),
+                TrackPick(TrackKind.AUDIO, StoredChoice("nld", "Nederlands", 0)),
+                TrackPick(TrackKind.SUBTITLE, null),
             ),
             choice.picks(),
         )
@@ -232,8 +233,8 @@ class TrackPreferencesTest {
     @Test
     fun `a nameless track picked in a movie forgets the earlier pick of its kind`() = runTest {
         val preferences = preferences()
-        preferences.remember(movie, C.TRACK_TYPE_AUDIO, listOf(english, nameless), 0)
-        preferences.remember(movie, C.TRACK_TYPE_AUDIO, listOf(english, nameless), 1)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless), 0)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless), 1)
 
         assertSame(TracksChoice.Reset, preferences.onTracks(movie.itemId.toString(), 2, movie))
     }
@@ -241,7 +242,7 @@ class TrackPreferencesTest {
     @Test
     fun `picks in a movie belong to that item`() = runTest {
         val preferences = preferences()
-        preferences.remember(movie, C.TRACK_TYPE_AUDIO, listOf(english, dutch), 1)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), 1)
         val other = TrackedItem(id(), null)
 
         assertSame(TracksChoice.Reset, preferences.onTracks(other.itemId.toString(), 2, other))
@@ -250,8 +251,8 @@ class TrackPreferencesTest {
     @Test
     fun `audio switched off is never remembered`() = runTest {
         val preferences = preferences()
-        preferences.remember(movie, C.TRACK_TYPE_AUDIO, listOf(english), -1)
-        preferences.remember(episode, C.TRACK_TYPE_AUDIO, listOf(english), -1)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english), -1)
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english), -1)
         advanceUntilIdle()
 
         assertSame(TracksChoice.Reset, preferences.onTracks(movie.itemId.toString(), 2, movie))
@@ -264,18 +265,18 @@ class TrackPreferencesTest {
         preferences.readAhead(series)
         advanceUntilIdle()
 
-        preferences.remember(episode, C.TRACK_TYPE_AUDIO, listOf(english, dutch), 1)
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english, dutch), 1)
         val choice = preferences.onTracks(nextEpisode.itemId.toString(), 2, nextEpisode)
         assertIs<TracksChoice.Apply>(choice)
         assertFalse(choice.ready, "the write is not done yet")
         advanceUntilIdle()
 
         assertEquals(
-            listOf("read $series", "save $series ${C.TRACK_TYPE_AUDIO}", "read $series"),
+            listOf("read $series", "save $series ${TrackKind.AUDIO.storedType}", "read $series"),
             store.calls,
         )
         assertEquals(
-            listOf(TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("nld", "Nederlands", 0))),
+            listOf(TrackPick(TrackKind.AUDIO, StoredChoice("nld", "Nederlands", 0))),
             choice.picks(),
         )
         assertEquals(account.getUserId(), store.rows.single().userId)
@@ -285,23 +286,23 @@ class TrackPreferencesTest {
     fun `subtitles switched off in a series are saved as off`() = runTest {
         val preferences = preferences()
 
-        preferences.remember(episode, C.TRACK_TYPE_TEXT, listOf(english), -1)
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english), -1)
         advanceUntilIdle()
 
         val row = store.rows.single()
-        assertEquals(C.TRACK_TYPE_TEXT, row.trackType)
+        assertEquals(TrackKind.SUBTITLE.storedType, row.trackType)
         assertTrue(row.disabled)
         assertNull(row.language)
         val choice = preferences.onTracks(nextEpisode.itemId.toString(), 2, nextEpisode)
         assertIs<TracksChoice.Apply>(choice)
-        assertEquals(listOf(TrackPick(C.TRACK_TYPE_TEXT, null)), choice.picks())
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, null)), choice.picks())
     }
 
     @Test
     fun `a nameless track picked in a series is not saved`() = runTest {
         val preferences = preferences()
 
-        preferences.remember(episode, C.TRACK_TYPE_AUDIO, listOf(english, nameless), 1)
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english, nameless), 1)
         advanceUntilIdle()
 
         assertEquals(emptyList(), store.calls)
@@ -312,7 +313,7 @@ class TrackPreferencesTest {
         account.user = null
         val preferences = preferences()
 
-        preferences.remember(episode, C.TRACK_TYPE_AUDIO, listOf(english, dutch), 1)
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english, dutch), 1)
         advanceUntilIdle()
 
         assertEquals(emptyList(), store.calls)
@@ -320,16 +321,16 @@ class TrackPreferencesTest {
 
     @Test
     fun `a save that fails still reads the series' choice back`() = runTest {
-        store.rows += saved(C.TRACK_TYPE_AUDIO, "eng", "English", 0)
+        store.rows += saved(TrackKind.AUDIO, "eng", "English", 0)
         store.failSaves = true
         val preferences = preferences()
 
-        preferences.remember(episode, C.TRACK_TYPE_AUDIO, listOf(english, dutch), 1)
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english, dutch), 1)
         val choice = preferences.onTracks(nextEpisode.itemId.toString(), 2, nextEpisode)
         assertIs<TracksChoice.Apply>(choice)
 
         assertEquals(
-            listOf(TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("eng", "English", 0))),
+            listOf(TrackPick(TrackKind.AUDIO, StoredChoice("eng", "English", 0))),
             choice.picks(),
         )
     }
@@ -337,14 +338,17 @@ class TrackPreferencesTest {
     @Test
     fun `a switch in a series waits until the pick is written and read back`() = runTest {
         val preferences = preferences()
-        preferences.remember(episode, C.TRACK_TYPE_AUDIO, listOf(english, dutch), 1)
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english, dutch), 1)
 
         val waited = async {
             preferences.awaitSaved(episode)
             store.calls.toList()
         }
 
-        assertEquals(listOf("save $series ${C.TRACK_TYPE_AUDIO}", "read $series"), waited.await())
+        assertEquals(
+            listOf("save $series ${TrackKind.AUDIO.storedType}", "read $series"),
+            waited.await(),
+        )
     }
 
     @Test
@@ -361,25 +365,25 @@ class TrackPreferencesTest {
     @Test
     fun `a pick selects the track its choice matches`() {
         val selections =
-            trackSelections(listOf(TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("nl", null, 0)))) {
+            trackSelections(listOf(TrackPick(TrackKind.AUDIO, StoredChoice("nl", null, 0)))) {
                 listOf(english, dutch)
             }
 
-        assertEquals(listOf(TrackSelection.Select(C.TRACK_TYPE_AUDIO, 1)), selections)
+        assertEquals(listOf(TrackSelection.Select(TrackKind.AUDIO, 1)), selections)
     }
 
     @Test
     fun `a pick of no track turns subtitles off and leaves audio alone`() {
-        val asked = mutableListOf<Int>()
+        val asked = mutableListOf<TrackKind>()
         val selections =
             trackSelections(
-                listOf(TrackPick(C.TRACK_TYPE_AUDIO, null), TrackPick(C.TRACK_TYPE_TEXT, null))
+                listOf(TrackPick(TrackKind.AUDIO, null), TrackPick(TrackKind.SUBTITLE, null))
             ) {
                 asked += it
                 listOf(english)
             }
 
-        assertEquals(listOf(TrackSelection.Off(C.TRACK_TYPE_TEXT)), selections)
+        assertEquals(listOf(TrackSelection.Off(TrackKind.SUBTITLE)), selections)
         assertEquals(emptyList(), asked, message = "no tracks are needed to turn a type off")
     }
 
@@ -387,22 +391,19 @@ class TrackPreferencesTest {
     fun `a pick that matches no track is left out, and the others keep their order`() {
         val picks =
             listOf(
-                TrackPick(C.TRACK_TYPE_TEXT, StoredChoice("eng", null, 0)),
-                TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("jpn", null, 0)),
-                TrackPick(C.TRACK_TYPE_AUDIO, StoredChoice("dut", "Nederlands", 0)),
+                TrackPick(TrackKind.SUBTITLE, StoredChoice("eng", null, 0)),
+                TrackPick(TrackKind.AUDIO, StoredChoice("jpn", null, 0)),
+                TrackPick(TrackKind.AUDIO, StoredChoice("dut", "Nederlands", 0)),
             )
         val tracks =
-            mapOf(
-                C.TRACK_TYPE_AUDIO to listOf(english, dutch),
-                C.TRACK_TYPE_TEXT to listOf(english),
-            )
+            mapOf(TrackKind.AUDIO to listOf(english, dutch), TrackKind.SUBTITLE to listOf(english))
 
         val selections = trackSelections(picks) { tracks.getValue(it) }
 
         assertEquals(
             listOf(
-                TrackSelection.Select(C.TRACK_TYPE_TEXT, 0),
-                TrackSelection.Select(C.TRACK_TYPE_AUDIO, 1),
+                TrackSelection.Select(TrackKind.SUBTITLE, 0),
+                TrackSelection.Select(TrackKind.AUDIO, 1),
             ),
             selections,
         )

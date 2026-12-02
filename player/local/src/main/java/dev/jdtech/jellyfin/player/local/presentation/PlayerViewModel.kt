@@ -22,6 +22,11 @@ import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
+import dev.jdtech.jellyfin.application.playback.service.TrackSelection
+import dev.jdtech.jellyfin.application.playback.service.TrackedItem
+import dev.jdtech.jellyfin.application.playback.service.TracksChoice
+import dev.jdtech.jellyfin.application.playback.service.trackSelections
 import dev.jdtech.jellyfin.device.NetworkSignals
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
@@ -74,10 +79,6 @@ import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
 import dev.jdtech.jellyfin.player.local.domain.TrackChoices
-import dev.jdtech.jellyfin.player.local.domain.TrackPreferences
-import dev.jdtech.jellyfin.player.local.domain.TrackSelection
-import dev.jdtech.jellyfin.player.local.domain.TrackedItem
-import dev.jdtech.jellyfin.player.local.domain.TracksChoice
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
@@ -86,7 +87,8 @@ import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
-import dev.jdtech.jellyfin.player.local.domain.trackSelections
+import dev.jdtech.jellyfin.player.local.domain.trackKindOf
+import dev.jdtech.jellyfin.player.local.domain.trackType
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
@@ -99,6 +101,7 @@ import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import dev.jdtech.jellyfin.settings.ports.StillWatchingSettings
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
+import dev.jdtech.jellyfin.utils.TimberAppLog
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -327,7 +330,13 @@ constructor(
      * is remembered as (#970, step 16).
      */
     private val trackPreferences =
-        TrackPreferences(savedTrackPreferences, account, viewModelScope, Dispatchers.IO)
+        TrackPreferences(
+            savedTrackPreferences,
+            account,
+            viewModelScope,
+            Dispatchers.IO,
+            TimberAppLog("PlayerViewModel"),
+        )
 
     private val displayRefreshRateManager = DisplayRefreshRateManager(playerSettings)
     private var loggedDisplayFrameRate: Float? = null
@@ -1736,7 +1745,8 @@ constructor(
         candidates: List<TrackCandidate> = playerCandidates(trackType),
     ) {
         val item = currentPlayerItem() ?: return
-        trackPreferences.remember(item.tracked(), trackType, candidates, index)
+        val kind = trackKindOf(trackType) ?: return
+        trackPreferences.remember(item.tracked(), kind, candidates, index)
     }
 
     private fun PlayerItem.tracked() = TrackedItem(itemId, seriesId)
@@ -1775,8 +1785,8 @@ constructor(
             if (player.currentMediaItem?.mediaId != itemId) return@launch
 
             var applied = (if (ready) reset else player.trackSelectionParameters).buildUpon()
-            for (selection in trackSelections(picks, ::playerCandidates)) {
-                val trackType = selection.trackType
+            for (selection in trackSelections(picks) { playerCandidates(it.trackType) }) {
+                val trackType = selection.kind.trackType
                 applied =
                     when (selection) {
                         is TrackSelection.Off -> applied.setTrackTypeDisabled(trackType, true)
