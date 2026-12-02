@@ -68,13 +68,19 @@ class DownloadQueueCharacterisationTest {
     private val second = episode(2)
     /**
      * Every start succeeds with [START_ID] unless the test says otherwise; the engine has a task
-     * only for the ids a start returned.
+     * only for the ids a start returned. Its batched poll leaves out an id it has no task for, so
+     * the queue meets row 15; `DownloaderImpl` reports such an id as failed instead (rows 19 to
+     * 21).
      */
     private val downloader =
-        FakeDownloader().apply {
-            startResult = DownloadStart.Started(START_ID)
-            engineKnowsStartedIdsOnly = true
-        }
+        object : FakeDownloader() {
+                override suspend fun getProgress(downloadIds: List<Long>) =
+                    super.getProgress(downloadIds).filterKeys { it in startedIds }
+            }
+            .apply {
+                startResult = DownloadStart.Started(START_ID)
+                engineKnowsStartedIdsOnly = true
+            }
     private val connectivity = FakeConnectivity()
     private val availability = FakeAvailability()
     private val database = FakeDatabase()
