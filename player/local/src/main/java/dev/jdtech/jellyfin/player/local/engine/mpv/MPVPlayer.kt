@@ -2005,6 +2005,12 @@ class MPVPlayer(
                 preferredLanguage = trackSelectionParameters.preferredTextLanguages.firstOrNull(),
                 // Subtitles off stay off: mpv had sid=no, so it showed none of the files.
                 textOff = C.TRACK_TYPE_TEXT in trackSelectionParameters.disabledTrackTypes,
+                // #1134: as mpv's alang, which picks the audio.
+                audioLanguage =
+                    trackSelectionParameters.preferredAudioLanguages
+                        .firstOrNull()
+                        ?.split("-")
+                        ?.last(),
             )
             dropOtherSubtitleFiles()
             fetchSubtitleFiles()
