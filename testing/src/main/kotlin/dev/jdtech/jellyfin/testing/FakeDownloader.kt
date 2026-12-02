@@ -17,7 +17,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  *
  * A start answers [onStart] when set, else [startResult]. The engine reports [progressOf] for an id
  * that has an entry there, else [progress]; with [engineKnowsStartedIdsOnly], an id that no start
- * returned has no task, as after a restart. Override a function for anything else.
+ * returned has no task, as after a restart. With [resumesRestoredPartials], a start of an item in
+ * [active] resumes one of its restored downloads, as `DownloaderImpl` does: the one the start
+ * names, else the first. Override a function for anything else.
  */
 open class FakeDownloader : Downloader {
     /** One call of [downloadItem]: [sourceId] is null for the call that picks the first source. */
@@ -27,13 +29,20 @@ open class FakeDownloader : Downloader {
         val storageIndex: Int,
         val maxBitrate: Int?,
         val smartQueued: Boolean,
+        val resumeDownloadId: Long? = null,
     )
 
     /** One call of [savePendingDownload]. */
-    data class SavedPending(val itemId: ItemId, val maxBitrate: Int?, val smartQueued: Boolean)
+    data class SavedPending(
+        val itemId: ItemId,
+        val addedAt: Long,
+        val maxBitrate: Int?,
+        val smartQueued: Boolean,
+    )
 
     @Volatile var startResult: DownloadStart = DownloadStart.Started(FIRST_DOWNLOAD_ID)
     @Volatile var onStart: (suspend (StartCall) -> DownloadStart)? = null
+    @Volatile var resumesRestoredPartials = false
     val starts = CopyOnWriteArrayList<StartCall>()
 
     @Volatile var progress: Downloader.Progress = RUNNING
@@ -67,21 +76,33 @@ open class FakeDownloader : Downloader {
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
-    ): DownloadStart = start(StartCall(item, sourceId, storageIndex, maxBitrate, smartQueued))
+        resumeDownloadId: Long?,
+    ): DownloadStart =
+        start(StartCall(item, sourceId, storageIndex, maxBitrate, smartQueued, resumeDownloadId))
 
     override suspend fun downloadItem(
         item: Item,
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
-    ): DownloadStart = start(StartCall(item, null, storageIndex, maxBitrate, smartQueued))
+        resumeDownloadId: Long?,
+    ): DownloadStart =
+        start(StartCall(item, null, storageIndex, maxBitrate, smartQueued, resumeDownloadId))
 
     /** Records [call] and answers it. */
     protected open suspend fun start(call: StartCall): DownloadStart {
         starts.add(call)
-        val result = onStart?.invoke(call) ?: startResult
+        val result = onStart?.invoke(call) ?: resumed(call) ?: startResult
         if (result is DownloadStart.Started) startedIds.add(result.downloadId)
         return result
+    }
+
+    /** The restored download [call] resumes, with [resumesRestoredPartials]. */
+    private fun resumed(call: StartCall): DownloadStart? {
+        if (!resumesRestoredPartials) return null
+        val ids = active.filter { it.item.id == call.item.id }.map { it.downloadId }
+        val id = ids.firstOrNull { it == call.resumeDownloadId } ?: ids.firstOrNull()
+        return id?.let { DownloadStart.Started(it) }
     }
 
     override suspend fun cancelDownload(item: Item, downloadId: Long) {
@@ -111,11 +132,12 @@ open class FakeDownloader : Downloader {
 
     override suspend fun getActiveDownloads(): List<Downloader.ActiveDownload> = active
 
-    override suspend fun savePendingDownload(item: Item, maxBitrate: Int?, smartQueued: Boolean) {
+    override suspend fun savePendingDownload(pending: Downloader.PendingDownload) {
         onSavePending()
-        val saved = SavedPending(item.id, maxBitrate, smartQueued)
+        val saved =
+            SavedPending(pending.item.id, pending.addedAt, pending.maxBitrate, pending.smartQueued)
         savedPending.add(saved)
-        persistedPending[item.id] = saved
+        persistedPending[pending.item.id] = saved
     }
 
     override suspend fun removePendingDownload(itemId: ItemId) {

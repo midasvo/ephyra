@@ -9,8 +9,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
+import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadFailureNotification
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadPumpStarter
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueueTextsImpl
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
+import dev.jdtech.jellyfin.core.presentation.downloader.TimberDownloadQueueLog
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DataChangeEvents
@@ -83,7 +87,9 @@ object DownloaderModule {
 
     /**
      * #970, ADR 0003 step 4: the queue with the real clocks, `Dispatchers.IO` and a scope of its
-     * own that lives as long as the app. The tests pass virtual ones instead.
+     * own that lives as long as the app. The tests pass virtual ones instead. Step 6: the queue is
+     * a service of `application`, and its Android side is the ports this module implements
+     * (`DownloadQueueAndroid.kt`).
      */
     @Singleton
     @Provides
@@ -101,8 +107,10 @@ object DownloaderModule {
             downloader = downloader,
             settings = settings,
             downloadSources = downloadSources,
-            context = context,
-            texts = texts,
+            pump = DownloadPumpStarter(context),
+            failureNotice = DownloadFailureNotification(context, texts),
+            texts = DownloadQueueTextsImpl(context, texts),
+            log = TimberDownloadQueueLog,
             dataChanges = dataChanges,
             connectivity = connectivity,
             serverAvailability = serverAvailability,

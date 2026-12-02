@@ -1,23 +1,17 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.repository.StoredSource
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.asItemIdOrNull
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -27,23 +21,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#426): cancelling a download that is not running removes it for good. Its source row (with
  * the partial file) is what brought it back at the next start.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueCancelTest {
     private val item = episode()
 
     /** The row an earlier attempt left: a partial file and the id of that attempt. */
     private val partialRow =
-        ItemSourceEntity(
+        StoredSource(
             id = "source".toMediaSourceId(),
             itemId = item.id,
             name = "Original",
@@ -295,7 +284,8 @@ class DownloadQueueCancelTest {
         return queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
-            downloadSources = RoomDownloadStore(database()),
+            downloadSources =
+                queueSources(sources = { id -> storedSources.filter { it.itemId == id } }),
             connectivity =
                 object : NetworkConnectivity {
                     override fun isOnline() = online
@@ -306,19 +296,6 @@ class DownloadQueueCancelTest {
                 },
         )
     }
-
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, args ->
-            when (method.kotlinName) {
-                "getSources" ->
-                    storedSources.filter { it.itemId == args?.firstOrNull().asItemIdOrNull() }
-                else -> throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-            }
-        }
-            as ServerDatabaseDao
 
     private fun episode() =
         Episode(

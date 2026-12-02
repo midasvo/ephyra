@@ -87,8 +87,8 @@ class DownloadTransitionTest {
         )
 
     /** What a fresh queue entry of [item] queued at [NOW] is. */
-    private fun requeued(from: DownloadFacts) =
-        Transition(Queued(from.copy(addedAt = NOW, retryCount = 0)), listOf(SavePendingRow))
+    private fun requeued(from: DownloadFacts, addedAt: Long = from.addedAt) =
+        Transition(Queued(from.copy(addedAt = addedAt, retryCount = 0)), listOf(SavePendingRow))
 
     @Test
     fun `row 1, an enqueue queues the download now and saves its pending row`() {
@@ -448,7 +448,7 @@ class DownloadTransitionTest {
                 flagged,
                 Failed(facts, DownloadFailure.NoSources, resumesWhenServerReturns = true),
             )) {
-            assertEquals(requeued(stage.facts), stage.on(Retry, NOW))
+            assertEquals(requeued(stage.facts, addedAt = NOW), stage.on(Retry, NOW))
         }
     }
 
@@ -502,15 +502,13 @@ class DownloadTransitionTest {
     }
 
     @Test
-    fun `row 29, a restored partial download is queued just before now`() {
-        val restored = null.on(RestoredPartial(item, 1_000_000, smartQueued = true), NOW)
+    fun `row 29, a restored partial download is queued at the supplied time`() {
+        val addedAt = NOW - 60_001L
+        val restored = null.on(RestoredPartial(item, 1_000_000, smartQueued = true, addedAt), NOW)
         assertEquals(
-            Transition(Queued(DownloadFacts(item, 1_000_000, smartQueued = true, NOW - 1))),
+            Transition(Queued(DownloadFacts(item, 1_000_000, smartQueued = true, addedAt))),
             restored,
         )
-        // Today's order (#1098): a pending row restored with it is older, so it sorts first.
-        val pending = null.on(RestoredPending("other".toItemId(), null, false, NOW - 60_000L), NOW)
-        assertTrue(pending.stage!!.facts.addedAt < restored.stage!!.facts.addedAt)
         // Its own pending row, if any, is skipped.
         assertEquals(
             Transition(restored.stage),
@@ -602,7 +600,7 @@ class DownloadTransitionTest {
                 ServerConfirmedDuringPoll(polledAt = 100L, confirmedAt = 150L),
                 Remove,
                 ClearFinished,
-                RestoredPartial(item, null, smartQueued = false),
+                RestoredPartial(item, null, smartQueued = false, addedAt = 1L),
                 RestoredPending(item, null, smartQueued = false, addedAt = 1L),
                 Reattached(item, 9L),
             )

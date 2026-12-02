@@ -1,11 +1,8 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -13,11 +10,8 @@ import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.testing.asItemId
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -28,18 +22,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.Test
 
 /**
  * #970, ADR 0003, step 3: where the queue first decided differently through the machine than it did
  * before (review of #1102), mostly with two entries for one item, as a restore can leave. Each
  * holds the code before step 3.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueMachineReviewTest {
     private val first = episode(1)
     private val second = episode(2)
@@ -77,10 +66,7 @@ class DownloadQueueMachineReviewTest {
         val entries = queue.entries.value
         assertEquals(listOf(false, false), entries.map { it.smartQueued })
         assertEquals(setOf(1_000_000, 2_000_000), entries.map { it.maxBitrate }.toSet())
-        assertEquals(
-            listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
-            database.cleared(first.id),
-        )
+        assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
     }
 
     @Test
@@ -126,10 +112,7 @@ class DownloadQueueMachineReviewTest {
 
         assertEquals(2, queue.entries.value.size)
         assertEquals(listOf(false, false), queue.entries.value.map { it.smartQueued })
-        assertEquals(
-            listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
-            database.cleared(first.id),
-        )
+        assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
     }
 
     @Test
@@ -144,10 +127,7 @@ class DownloadQueueMachineReviewTest {
             queue.enqueue(first)
 
             assertEquals(listOf(failed, queued.copy(smartQueued = false)), queue.entries.value)
-            assertEquals(
-                listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
-                database.cleared(first.id),
-            )
+            assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
         }
 
     @Test
@@ -168,6 +148,41 @@ class DownloadQueueMachineReviewTest {
         assertEquals(downloader.starts.toSet(), started.mapNotNull { it.downloadId }.toSet())
         assertEquals(2, downloader.starts.size)
         assertEquals(emptyList(), downloader.cancelled.toList())
+    }
+
+    @Test
+    fun `two restored entries of one item each resume their own partial`() = runTest {
+        // #1109: a downloader that resumes the item's first partial unless the start names one.
+        val resuming =
+            dev.jdtech.jellyfin.testing.FakeDownloader().apply {
+                resumesRestoredPartials = true
+                active =
+                    listOf(
+                        Downloader.ActiveDownload(
+                            first,
+                            1L,
+                            maxBitrate = null,
+                            smartQueued = false,
+                        ),
+                        Downloader.ActiveDownload(first, 2L, maxBitrate = null, smartQueued = false),
+                    )
+            }
+        val queue =
+            queueInVirtualTime(
+                downloader = resuming,
+                settings = TestDownloadSettings(maxConcurrentDownloads = 2),
+                downloadSources = database.sources,
+                connectivity = connectivity,
+            )
+        queue.restoreAll()
+
+        val started =
+            await(queue) { entries ->
+                entries.size == 2 &&
+                    entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            }
+        assertEquals(setOf(1L, 2L), resuming.starts.map { it.resumeDownloadId }.toSet())
+        assertEquals(setOf(1L, 2L), started.mapNotNull { it.downloadId }.toSet())
     }
 
     @Test
@@ -263,29 +278,17 @@ class DownloadQueueMachineReviewTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 2),
-            downloadSources = RoomDownloadStore(database.dao),
+            downloadSources = database.sources,
             connectivity = connectivity,
         )
 
-    /** The DAO behind the download store: a record of the cleared Smart Downloads marks. */
+    /** The download store: no source rows, and a record of the Smart Downloads marks cleared. */
     private class FakeDatabase {
         private val calls = CopyOnWriteArrayList<Pair<String, ItemId>>()
 
         fun cleared(itemId: ItemId) = calls.filter { it.second == itemId }.map { it.first }
 
-        val dao =
-            fakeProxy(
-                ServerDatabaseDao::class.java.classLoader,
-                arrayOf(ServerDatabaseDao::class.java),
-            ) { _, method, args ->
-                when (val name = method.kotlinName) {
-                    "getSources" -> emptyList<Any>()
-                    "clearPendingDownloadSmartQueued",
-                    "clearSourceSmartQueued" -> calls.add(name to args!![0].asItemId()).let {}
-                    else -> throw NotImplementedError("ServerDatabaseDao.$name")
-                }
-            }
-                as ServerDatabaseDao
+        val sources = queueSources(onClearSmartQueued = { calls.add("clearSmartQueued" to it) })
     }
 
     private class FakeConnectivity : NetworkConnectivity {
@@ -326,6 +329,7 @@ class DownloadQueueMachineReviewTest {
             storageIndex: Int,
             maxBitrate: Int?,
             smartQueued: Boolean,
+            resumeDownloadId: Long?,
         ) = start(item)
 
         override suspend fun downloadItem(
@@ -333,6 +337,7 @@ class DownloadQueueMachineReviewTest {
             storageIndex: Int,
             maxBitrate: Int?,
             smartQueued: Boolean,
+            resumeDownloadId: Long?,
         ) = start(item)
 
         override suspend fun cancelDownload(item: Item, downloadId: Long) {
@@ -354,11 +359,7 @@ class DownloadQueueMachineReviewTest {
 
         override suspend fun getActiveDownloads() = active
 
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
+        override suspend fun savePendingDownload(pending: Downloader.PendingDownload) = Unit
 
         override suspend fun removePendingDownload(itemId: ItemId) = Unit
 

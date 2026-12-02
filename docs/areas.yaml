@@ -84,7 +84,7 @@ areas:
     summary: "Keeping items on the device: the queue, the engine, smart downloads and playing them without the server."
     keywords: [download, downloads, downloading, downloaded, queue, smart download, storage, offline, without server, resume download, download quality, failed download, retry, unreachable, cut off, download button, canDownload, cannot download, music video download, home video download, DownloadQueue, DownloaderImpl, MediaDownloadEngine, DownloadState, DownloadStore, StoredFallback]
     paths:
-      - downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueue.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/models/DownloadState.kt
@@ -95,6 +95,7 @@ areas:
     docs: [docs/dev-environment.md, docs/open-decisions.md]
     rules: [R13, R15, R9, R4, R10, R1, R2, R24]
     tests:
+      - ./gradlew :application:test --tests '*DownloadQueue*'
       - ./gradlew :downloads:testDebugUnitTest
       - ./gradlew :application:test --tests '*StoredFallbackTest' --tests '*MediaRepositoryImplTest'
       - ./gradlew :data:testDebugUnitTest --tests '*StoredItemFallbackTest'

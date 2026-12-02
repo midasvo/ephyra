@@ -1,19 +1,14 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -28,11 +23,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#560): a download that fails and will be retried goes straight to waiting for its retry. The
@@ -40,15 +32,13 @@ import org.robolectric.annotation.Config
  * empty queue in between and stopped, while the retry still had to run. The service now follows the
  * pump, which is active for as long as the queue has work.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueRetryTransitionTest {
     private val first = episode(1)
     private val second = episode(2)
     private val downloader = PerItemDownloader()
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
-    @After
+    @AfterEach
     fun tearDown() {
         observer.cancel()
     }
@@ -305,17 +295,8 @@ class DownloadQueueRetryTransitionTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
-            downloadSources = RoomDownloadStore(database()),
+            downloadSources = unusedSources(),
         )
-
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, _ ->
-            throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-        }
-            as ServerDatabaseDao
 
     /** Every item gets its own download id; [progress] is what the engine reports for all. */
     private class PerItemDownloader : FakeDownloader() {

@@ -1,6 +1,7 @@
-// The download engine, the queue and its scheduling (#901, docs/architecture/5-hexagonal-ddd.md
-// T9): out of `core`, over the store and repository roles of `application` (`DownloadList`,
-// `DownloadSources`, `ItemCatalog`, `PlaybackMedia`, …; #967, #1006). It does
+// The download engine and the Android side of the queue (#901,
+// docs/architecture/5-hexagonal-ddd.md T9; the queue itself is a service of `application` since
+// #970, ADR 0003 step 6): out of `core`, over the store and repository roles of `application`
+// (`DownloadList`, `DownloadSources`, `ItemCatalog`, `PlaybackMedia`, …; #967, #1006). It does
 // not depend on `data`, `server/jellyfin`, the apps or `core` (rule R15 in the architecture
 // module): `core` depends on it, and gives it the texts of its resources through `DownloadTexts`.
 plugins {

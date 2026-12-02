@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.utils.download
+package dev.jdtech.jellyfin.testing
 
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.repository.CurrentServerId

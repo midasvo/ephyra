@@ -47,6 +47,8 @@ data class StoredPendingDownload(
     /** `MOVIE` or `EPISODE`. */
     val itemKind: String,
     val addedAt: Long,
+    /** The last write time, used to expire rows whose item no longer resolves. */
+    val savedAt: Long,
     /** The quality cap (bits/sec) chosen for it, null for the original. */
     val maxBitrate: Int? = null,
     /** Smart Downloads queued it, so the download stays removable by it. */

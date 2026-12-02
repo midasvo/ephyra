@@ -44,9 +44,9 @@ views {
 
   view downloads of ephyra.downloads {
     title 'Components: downloads'
-    description 'Level 3. The download queue and engine (#901). Rule R15: downloads uses no adapter and not core; what it needs comes through the ports in application. Guide: areas/downloads.'
+    description 'Level 3. The download engine and the Android side of the queue (#901); the queue itself is a service in application since ADR 0003 step 6 (#970). Rule R15: downloads uses no adapter and not core; what it needs comes through the ports in application. Guide: areas/downloads.'
     include ephyra.downloads, ephyra.downloads.*
-    include ephyra.application.downloader, ephyra.application.downloadedItemRows, ephyra.application.downloadSettings, ephyra.application.itemCatalog, ephyra.application.playbackMedia
+    include ephyra.application.downloadQueue, ephyra.application.downloadPumpPort, ephyra.application.downloader, ephyra.application.downloadedItemRows, ephyra.application.downloadSettings, ephyra.application.itemCatalog, ephyra.application.playbackMedia
     include ephyra.core.downloaderViewModel
   }
 
@@ -56,7 +56,7 @@ views {
     include ephyra.core, ephyra.core.*
     include ephyra.domain.mediaServer, ephyra.domain.activeServer
     include ephyra.application.storedUsers, ephyra.application.pendingUserDataStore
-    include ephyra.downloads.downloadQueue
+    include ephyra.application.downloadQueue
   }
 
   view setup of ephyra.setup {
