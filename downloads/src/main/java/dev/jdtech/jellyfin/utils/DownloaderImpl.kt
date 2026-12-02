@@ -498,14 +498,19 @@ class DownloaderImpl(
     /**
      * The item's download in progress, when it is [serverId]'s (#718): another server's partial
      * file is not resumed or completed with this server's URLs. The one of download [id] if any, as
-     * a restore can bring back two partials of one item (#1109), else the first.
+     * a restore can bring back two partials of one item (#1109), else the first. Two rows that
+     * share one file (the path has no source id) are one download: both resume the first.
      */
     private suspend fun partialSourceOfServer(item: Item, serverId: ServerId?, id: Long? = null) =
         serverId
             ?.let { downloadSources.sourcesOfServer(item.id, it) }
             .orEmpty()
             .filter { source -> DownloadFiles.isPartial(source.path) && source.downloadId != null }
-            .let { all -> all.firstOrNull { it.downloadId == id } ?: all.firstOrNull() }
+            .let { all ->
+                all.firstOrNull { own ->
+                    own.downloadId == id && all.none { it.path == own.path && it !== own }
+                } ?: all.firstOrNull()
+            }
 
     override suspend fun deleteItem(item: Item, source: ItemSource) {
         deleteItemRows(item, source)

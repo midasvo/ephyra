@@ -127,8 +127,11 @@ class ResumeOwnPartialTest {
             mediaStreams = emptyList(),
         )
 
-    /** A movie of [serverId] with a partial download for each of its two sources. */
-    private suspend fun storeTwoPartials() {
+    /**
+     * A movie of [serverId] with a partial download for each of its two sources, in a file of each
+     * own unless [sharedFile].
+     */
+    private suspend fun storeTwoPartials(sharedFile: Boolean = false) {
         database.insertMovie(
             MovieEntity(
                 id = movieId,
@@ -154,7 +157,7 @@ class ResumeOwnPartialTest {
                     name = source.asString(),
                     type = ItemSourceType.LOCAL,
                     path =
-                        File(dir, "${source.asString()}.mkv.download")
+                        File(dir, "${if (sharedFile) "movie" else source.asString()}.mkv.download")
                             .apply { writeText("part") }
                             .absolutePath,
                     downloadId = downloadId,
@@ -194,6 +197,19 @@ class ResumeOwnPartialTest {
                 assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(start).downloadId)
             }
         }
+
+    @Test
+    fun `two partial rows that share one file both resume the first`(): Unit = runBlocking {
+        // The download path has no source id: two rows the app wrote for one item share a file,
+        // and two transfers into it would overwrite each other.
+        storeTwoPartials(sharedFile = true)
+        val item = downloader.getActiveDownloads().first().item
+
+        for (named in listOf(FIRST_ID, SECOND_ID)) {
+            val start = downloader.downloadItem(item, resumeDownloadId = named)
+            assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(start).downloadId)
+        }
+    }
 
     private object Online : NetworkConnectivity {
         override fun isOnline() = true
