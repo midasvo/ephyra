@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Environment
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
@@ -33,11 +34,11 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.io.File
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -104,7 +105,6 @@ class OtherServersCopyTest {
             currentServer,
             Provider { error("No WorkManager in this test") },
             MediaDownloadEngine(OkHttpClient(), Online),
-            TestDownloadTexts,
         )
     }
 
@@ -302,7 +302,7 @@ class OtherServersCopyTest {
             }
 
             current(SERVER_B)
-            val (downloadId, error) =
+            val start =
                 downloader.downloadItem(
                     movie,
                     "source-${movieId.asString()}".toMediaSourceId(),
@@ -310,8 +310,7 @@ class OtherServersCopyTest {
                     null,
                 )
 
-            assertEquals(-1L, downloadId)
-            assertNotNull(error, "the refusal")
+            assertIs<DownloadStart.Failed>(start, "the refusal")
             assertMovieKept(file)
         }
 
@@ -328,7 +327,7 @@ class OtherServersCopyTest {
         }
 
         current(SERVER_B)
-        val (downloadId, _) =
+        val start =
             downloader.downloadItem(
                 movie,
                 "source-${movieId.asString()}".toMediaSourceId(),
@@ -336,7 +335,7 @@ class OtherServersCopyTest {
                 null,
             )
 
-        assertEquals(-1L, downloadId)
+        assertIs<DownloadStart.Failed>(start)
         assertMovieKept(file)
     }
 

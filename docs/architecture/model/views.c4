@@ -46,7 +46,7 @@ views {
     title 'Components: downloads'
     description 'Level 3. The download queue and engine (#901). Rule R15: downloads uses no adapter and not core; what it needs comes through the ports in application. Guide: areas/downloads.'
     include ephyra.downloads, ephyra.downloads.*
-    include ephyra.application.downloadedItemRows, ephyra.application.downloadSettings, ephyra.application.itemCatalog, ephyra.application.playbackMedia
+    include ephyra.application.downloader, ephyra.application.downloadedItemRows, ephyra.application.downloadSettings, ephyra.application.itemCatalog, ephyra.application.playbackMedia
     include ephyra.core.downloaderViewModel
   }
 

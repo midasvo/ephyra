@@ -23,7 +23,6 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -213,7 +212,6 @@ class TrickplayDownloadTest {
                 TestCurrentServerId(),
                 Provider { error("No WorkManager in this test") },
                 MediaDownloadEngine(OkHttpClient(), Online),
-                TestDownloadTexts,
             )
         runBlocking { downloader.downloadTrickplayData(itemId, SOURCE_ID.toMediaSourceId(), info) }
     }

@@ -24,7 +24,6 @@ import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -429,7 +428,6 @@ class SubtitleFinalizeTest {
             TestCurrentServerId(),
             Provider { error("No WorkManager in this test") },
             engine,
-            TestDownloadTexts,
             mediaStreamFinalizeTimeoutMs = timeoutMs,
             mediaStreamFinalizePollMs = 20,
         )
