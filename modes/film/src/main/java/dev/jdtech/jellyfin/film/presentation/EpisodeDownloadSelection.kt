@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation
 
+import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.isDownloaded
-import dev.jdtech.jellyfin.repository.DownloadEntryState
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,14 +65,7 @@ internal fun downloadChoiceFor(
  * downloads" toast would overstate the count.
  */
 internal fun DownloadQueuePort.inFlightIds(): Set<ItemId> =
-    queueEntries.value
-        .filter {
-            it.state is DownloadEntryState.Pending ||
-                it.state is DownloadEntryState.Downloading ||
-                it.state is DownloadEntryState.Paused
-        }
-        .map { it.id }
-        .toSet()
+    queueEntries.value.filter { it.stage.isWork }.map { it.id }.toSet()
 
 /** CE (#636): the question a season or show download is asking, before it queues anything. */
 sealed interface DownloadPrompt {

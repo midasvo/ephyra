@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.ports.CurrentServerCapabilities
 import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
 import dev.jdtech.jellyfin.film.presentation.EpisodeDownloadPrompts
@@ -19,7 +19,6 @@ import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 import dev.jdtech.jellyfin.repository.DownloadEntry
-import dev.jdtech.jellyfin.repository.DownloadEntryState
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.ReloadPolicy
@@ -99,14 +98,14 @@ constructor(
                     old.size == new.size &&
                         old.indices.all {
                             old[it].id == new[it].id &&
-                                old[it].state == new[it].state &&
+                                old[it].stage == new[it].stage &&
                                 old[it].progress == new[it].progress
                         }
                 }
                 .collect { entries ->
                     val episodes = _state.value.episodes
                     if (episodes.isEmpty()) return@collect
-                    val progressMap = buildDownloadProgressMap(episodes, entries)
+                    val progressMap = episodeDownloadProgressOf(episodes, entries)
                     if (progressMap != _state.value.episodeDownloadProgress) {
                         _state.update { it.copy(episodeDownloadProgress = progressMap) }
                     }
@@ -116,8 +115,9 @@ constructor(
                     val episodeIds = episodes.map { it.id }.toSet()
                     val isBusy = entries.any {
                         it.id in episodeIds &&
-                            (it.state is DownloadEntryState.Downloading ||
-                                it.state is DownloadEntryState.Pending)
+                            (it.stage == DownloadStageView.RUNNING ||
+                                it.stage == DownloadStageView.QUEUED ||
+                                it.stage == DownloadStageView.WAITING_FOR_NETWORK)
                     }
                     if (isBusy) {
                         wasBusy = true
@@ -221,7 +221,7 @@ constructor(
                             storedOnly = storedOnly,
                             seriesSeasons = seriesSeasons,
                             episodeDownloadProgress =
-                                buildDownloadProgressMap(
+                                episodeDownloadProgressOf(
                                     episodes,
                                     downloadQueue.queueEntries.value,
                                 ),
@@ -274,7 +274,7 @@ constructor(
                     state.copy(
                         episodes = episodes,
                         episodeDownloadProgress =
-                            buildDownloadProgressMap(episodes, downloadQueue.queueEntries.value),
+                            episodeDownloadProgressOf(episodes, downloadQueue.queueEntries.value),
                     )
                 }
             } catch (e: CancellationException) {
@@ -372,39 +372,6 @@ constructor(
         }
     }
 
-    private fun buildDownloadProgressMap(
-        episodes: List<Episode>,
-        entries: List<DownloadEntry>,
-    ): Map<ItemId, DownloadProgress> {
-        val byId = entries.associateBy { it.id }
-        return episodes.associate { episode ->
-            val entry = byId[episode.id]
-            val progress =
-                when (entry?.state) {
-                    is DownloadEntryState.Downloading ->
-                        DownloadProgress(
-                            status = DownloadStatus.DOWNLOADING,
-                            progress = entry.progress / 100f,
-                        )
-                    is DownloadEntryState.Pending ->
-                        DownloadProgress(status = DownloadStatus.QUEUED)
-                    is DownloadEntryState.Paused ->
-                        DownloadProgress(
-                            status = DownloadStatus.PAUSED,
-                            progress = entry.progress / 100f,
-                        )
-                    is DownloadEntryState.Failed -> DownloadProgress(status = DownloadStatus.FAILED)
-                    is DownloadEntryState.Completed ->
-                        DownloadProgress(status = DownloadStatus.COMPLETED, progress = 1f)
-                    null ->
-                        if (episode.isDownloaded())
-                            DownloadProgress(status = DownloadStatus.COMPLETED, progress = 1f)
-                        else DownloadProgress()
-                }
-            episode.id to progress
-        }
-    }
-
     fun onAction(action: SeasonAction) {
         when (action) {
             is SeasonAction.OnRetryClick -> loadSeason(seasonId)
@@ -439,5 +406,36 @@ constructor(
     override fun onCleared() {
         super.onCleared()
         eventsChannel.close()
+    }
+}
+
+/**
+ * What a season's episode list shows of each episode's download (#970, ADR 0003 step 7): the view
+ * of its stage in the queue, or finished when it is downloaded and not in the queue. A queued
+ * download shows no progress, nor does a failed one.
+ */
+internal fun episodeDownloadProgressOf(
+    episodes: List<Episode>,
+    entries: List<DownloadEntry>,
+): Map<ItemId, DownloadProgress> {
+    val byId = entries.associateBy { it.id }
+    return episodes.associate { episode ->
+        val entry = byId[episode.id]
+        val progress =
+            when (entry?.stage) {
+                DownloadStageView.RUNNING,
+                DownloadStageView.PAUSED ->
+                    DownloadProgress(stage = entry.stage, progress = entry.progress / 100f)
+                DownloadStageView.QUEUED,
+                DownloadStageView.WAITING_FOR_NETWORK,
+                DownloadStageView.FAILED -> DownloadProgress(stage = entry.stage)
+                DownloadStageView.FINISHED ->
+                    DownloadProgress(stage = DownloadStageView.FINISHED, progress = 1f)
+                null ->
+                    if (episode.isDownloaded())
+                        DownloadProgress(stage = DownloadStageView.FINISHED, progress = 1f)
+                    else DownloadProgress()
+            }
+        episode.id to progress
     }
 }

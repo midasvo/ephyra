@@ -1,16 +1,9 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
-enum class DownloadStatus {
-    NONE,
-    QUEUED,
-    PENDING,
-    DOWNLOADING,
-    PAUSED,
-    COMPLETED,
-    FAILED,
-}
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 
-data class DownloadProgress(
-    val status: DownloadStatus = DownloadStatus.NONE,
-    val progress: Float = 0f,
-)
+/**
+ * What a list shows of one download: the view of its stage (#970, ADR 0003 step 7), null when it is
+ * not downloaded or queued, and its progress from 0 to 1.
+ */
+data class DownloadProgress(val stage: DownloadStageView? = null, val progress: Float = 0f)

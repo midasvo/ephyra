@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
+import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
@@ -20,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -87,7 +90,7 @@ class DownloadQueueCharacterisationTest {
         queue.enqueue(first, maxBitrate = 2_000_000, smartQueued = true)
 
         val entry = awaitEntry(queue, first) { it.waitingForNetwork }
-        assertEquals(DownloadQueue.EntryState.Pending, entry.state)
+        assertIs<DownloadStage.Queued>(entry.stage)
         assertEquals(2_000_000, entry.maxBitrate)
         assertTrue(entry.smartQueued)
         assertEquals(
@@ -125,13 +128,13 @@ class DownloadQueueCharacterisationTest {
         downloader.onStart = { START_FAILED }
         val queue = queue()
         queue.enqueue(first, maxBitrate = 1_000_000)
-        val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
+        val failed = awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
         assertTrue(failed.retryWhenServerReturns)
 
         connectivity.online = false
         queue.enqueue(first, maxBitrate = 3_000_000)
 
-        val fresh = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Pending }
+        val fresh = awaitEntry(queue, first) { it.stage is DownloadStage.Queued }
         assertEquals(3_000_000, fresh.maxBitrate)
         assertEquals(0, fresh.retryCount)
         assertNull(fresh.retryAt)
@@ -146,14 +149,14 @@ class DownloadQueueCharacterisationTest {
     fun `row 2, an enqueue of a finished download queues it afresh`() = runTest {
         val queue = queue()
         queue.enqueue(first)
-        val running = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
         downloader.progressOf[running.downloadId!!] = SUCCEEDED
-        awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Completed }
+        awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
 
         connectivity.online = false
         queue.enqueue(first, maxBitrate = 4_000_000)
 
-        val fresh = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Pending }
+        val fresh = awaitEntry(queue, first) { it.stage is DownloadStage.Queued }
         assertEquals(4_000_000, fresh.maxBitrate)
         assertEquals(0, fresh.progress)
         assertNull(fresh.downloadId)
@@ -186,12 +189,12 @@ class DownloadQueueCharacterisationTest {
     fun `row 3, a user enqueue of a running smart download makes it the user's`() = runTest {
         val queue = queue()
         queue.enqueue(first, smartQueued = true)
-        awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+        awaitEntry(queue, first) { it.stage is DownloadStage.Running }
 
         queue.enqueueAll(listOf(first))
 
         val entry = queue.entries.value.single()
-        assertEquals(DownloadQueue.EntryState.Downloading, entry.state)
+        assertIs<DownloadStage.Running>(entry.stage)
         assertFalse(entry.smartQueued)
         assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
         assertEquals(1, downloader.starts.size)
@@ -249,25 +252,24 @@ class DownloadQueueCharacterisationTest {
         runTest {
             val queue = queue(maxConcurrent = 1)
             queue.enqueueAll(listOf(first, second))
-            val running =
-                awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+            val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
             val id = running.downloadId!!
 
             downloader.progressOf[id] = Downloader.Progress(EngineStatus.PAUSED, 10, 100L, 1_000L)
-            awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Paused }
+            awaitEntry(queue, first) { it.stage is DownloadStage.Paused }
             letQueueRun(SETTLE_MS)
-            assertEquals(DownloadQueue.EntryState.Pending, entry(queue, second).state)
+            assertIs<DownloadStage.Queued>(entry(queue, second).stage)
             assertEquals(1, downloader.starts.size)
 
             // The engine's pending counts as running too.
             downloader.progressOf[id] = Downloader.Progress(EngineStatus.PENDING, 10, 100L, 1_000L)
-            awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Downloading }
+            awaitEntry(queue, first) { it.stage is DownloadStage.Running }
 
             downloader.progressOf[id] = Downloader.Progress(EngineStatus.PAUSED, 10, 100L, 1_000L)
-            awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Paused }
+            awaitEntry(queue, first) { it.stage is DownloadStage.Paused }
             downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 20, 200L, 1_000L)
-            awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Downloading }
-            assertEquals(DownloadQueue.EntryState.Pending, entry(queue, second).state)
+            awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+            assertIs<DownloadStage.Queued>(entry(queue, second).stage)
         }
 
     // Row 14: progress, bytes and the estimated size of a transcode.
@@ -316,11 +318,9 @@ class DownloadQueueCharacterisationTest {
             queue.restore(first, RESTORED_ID)
 
             val waiting =
-                awaitEntry(queue, first) {
-                    it.state == DownloadQueue.EntryState.Pending && it.retryCount == 1
-                }
+                awaitEntry(queue, first) { it.stage is DownloadStage.Queued && it.retryCount == 1 }
             assertNull(waiting.downloadId)
-            assertTrue(waiting.retryAt!! >= before + 30_000L && waiting.retryAt <= before + 40_000L)
+            assertTrue(waiting.retryAt!! in (before + 30_000L)..(before + 40_000L))
             assertEquals(SavedPending(first.id, null, false), downloader.savedPending.single())
             assertEquals(0, downloader.starts.size)
             assertEquals(0, notifications().size)
@@ -331,12 +331,12 @@ class DownloadQueueCharacterisationTest {
         downloader.onStart = { START_FAILED }
         val queue = queue()
         queue.enqueue(first)
-        awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
 
         downloader.startedIds.add(RESTORED_ID)
         queue.restore(first, RESTORED_ID)
         val restored = entry(queue, first)
-        assertEquals(DownloadQueue.EntryState.Downloading, restored.state)
+        assertIs<DownloadStage.Running>(restored.stage)
         assertEquals(RESTORED_ID, restored.downloadId)
 
         queue.restore(first, RESTORED_ID + 1)
@@ -350,10 +350,10 @@ class DownloadQueueCharacterisationTest {
         downloader.finalize = { false }
         val queue = queue()
         queue.enqueue(first)
-        val running = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
         downloader.progressOf[running.downloadId!!] = SUCCEEDED
 
-        val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
+        val failed = awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
         assertFalse(failed.retryWhenServerReturns)
         assertEquals(listOf(first.id), awaitNotifications(1))
     }
@@ -367,8 +367,8 @@ class DownloadQueueCharacterisationTest {
             lastAttempt(queue, Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L))
             val saved = downloader.savedPending.toList()
 
-            val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
-            assertNull((failed.state as DownloadQueue.EntryState.Failed).error)
+            val failed = awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+            assertNull(failed.failure)
             assertTrue(failed.retryWhenServerReturns)
             assertEquals(3, failed.retryCount)
             assertEquals(listOf(first.id), awaitNotifications(1))
@@ -385,8 +385,8 @@ class DownloadQueueCharacterisationTest {
                 Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, httpStatus = 503),
             )
 
-            val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
-            val error = (failed.state as DownloadQueue.EntryState.Failed).error
+            val failed = awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+            val error = failed.failure
             assertEquals(listOf<Any>(503), (error as DownloadText.Resource).args.toList())
             assertFalse(failed.retryWhenServerReturns)
             assertEquals(listOf(first.id), awaitNotifications(1))
@@ -394,13 +394,11 @@ class DownloadQueueCharacterisationTest {
 
     @Test
     fun `row 21, afterFailure flags a used-up failure only when it has no status`() {
-        val refused =
-            usedUp(first)
-                .copy(state = DownloadQueue.EntryState.Failed(DownloadText.Resource(1, 503)))
+        val refused = usedUp(first, failure = DownloadText.Resource(1, 503))
         assertFalse(
             DownloadQueue.afterFailure(refused, permanent = false, now = 0L).retryWhenServerReturns
         )
-        val unanswered = usedUp(first).copy(state = DownloadQueue.EntryState.Failed(null))
+        val unanswered = usedUp(first, failure = null)
         assertTrue(
             DownloadQueue.afterFailure(unanswered, permanent = false, now = 0L)
                 .retryWhenServerReturns
@@ -428,7 +426,7 @@ class DownloadQueueCharacterisationTest {
             // Queued again as by Retry, so it starts at once with its counters at 0.
             val again =
                 awaitEntry(queue, first) {
-                    it.state == DownloadQueue.EntryState.Downloading && it.downloadId == START_ID
+                    it.stage is DownloadStage.Running && it.downloadId == START_ID
                 }
             assertEquals(0, again.retryCount)
             assertFalse(again.retryWhenServerReturns)
@@ -451,7 +449,7 @@ class DownloadQueueCharacterisationTest {
         queue.enqueue(first)
 
         runQueueUntil({ "Never failed: ${queue.entries.value}" }, 20 * 60_000L, 100L) {
-            entry(queue, first).state is DownloadQueue.EntryState.Failed
+            entry(queue, first).stage is DownloadStage.Failed
         }
         assertEquals(4, startedAt.size)
         // Each attempt fails at the poll after its start (1 s), then waits for its backoff; the
@@ -472,10 +470,10 @@ class DownloadQueueCharacterisationTest {
             availability.confirm()
             letQueueRun(1)
 
-            val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
+            val failed = awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
             assertTrue(failed.retryWhenServerReturns)
             letQueueRun(SETTLE_MS)
-            assertTrue(entry(queue, first).state is DownloadQueue.EntryState.Failed)
+            assertTrue(entry(queue, first).stage is DownloadStage.Failed)
             assertEquals(starts, downloader.starts.size)
         }
 
@@ -484,7 +482,7 @@ class DownloadQueueCharacterisationTest {
         runTest {
             val queue = queue()
             lastAttempt(queue, Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L))
-            awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
+            awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
             val starts = downloader.starts.size
             downloader.onStart = { DownloadStart.Started(START_ID) }
 
@@ -492,7 +490,7 @@ class DownloadQueueCharacterisationTest {
 
             val again =
                 awaitEntry(queue, first) {
-                    it.state == DownloadQueue.EntryState.Downloading && it.downloadId == START_ID
+                    it.stage is DownloadStage.Running && it.downloadId == START_ID
                 }
             assertEquals(0, again.retryCount)
             assertEquals(starts + 1, downloader.starts.size)
@@ -513,8 +511,7 @@ class DownloadQueueCharacterisationTest {
             val queue = queue()
             val published = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
             queue.enqueue(first)
-            val running =
-                awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+            val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
             downloader.progressOf[running.downloadId!!] = SUCCEEDED
 
             withTimeout(TIMEOUT_MS) { entered.await() }
@@ -538,9 +535,9 @@ class DownloadQueueCharacterisationTest {
     fun `row 28, a remove of a finished download only drops it from the list`() = runTest {
         val queue = queue()
         queue.enqueue(first)
-        val running = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
         downloader.progressOf[running.downloadId!!] = SUCCEEDED
-        awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Completed }
+        awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
 
         queue.remove(first.id)
 
@@ -553,9 +550,9 @@ class DownloadQueueCharacterisationTest {
     fun `row 28, clearCompleted drops only the finished downloads`() = runTest {
         val queue = queue(maxConcurrent = 1)
         queue.enqueue(first)
-        val running = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
         downloader.progressOf[running.downloadId!!] = SUCCEEDED
-        awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Completed }
+        awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
         connectivity.online = false
         queue.enqueue(second)
         awaitEntry(queue, second) { it.waitingForNetwork }
@@ -583,7 +580,7 @@ class DownloadQueueCharacterisationTest {
 
         await(queue) { entries -> entries.size == 2 && entries.all { it.waitingForNetwork } }
         val restored = entry(queue, second)
-        assertEquals(DownloadQueue.EntryState.Pending, restored.state)
+        assertIs<DownloadStage.Queued>(restored.stage)
         assertEquals(queued, restored.addedAt)
         assertEquals(2_000_000, restored.maxBitrate)
         assertTrue(restored.smartQueued)
@@ -595,15 +592,13 @@ class DownloadQueueCharacterisationTest {
         assertEquals(emptyList(), downloader.removedPending.toList())
     }
 
-    private fun usedUp(item: Item) =
-        DownloadQueue.Entry(
-            id = item.id,
-            item = item,
-            addedAt = 0L,
-            state = DownloadQueue.EntryState.Downloading,
-            downloadId = SEEDED_ID,
-            startedAt = 0L,
+    /** A download failed in its last transfer, with the words [failure]. */
+    private fun usedUp(item: Item, failure: DownloadText?) =
+        failedEntry(
+            item,
+            failure,
             retryCount = 3,
+            transfer = Transfer(SEEDED_ID, startedAt = 0L, isTranscode = false),
         )
 
     /**
@@ -620,9 +615,7 @@ class DownloadQueueCharacterisationTest {
             20 * 60_000L,
             100L,
         ) {
-            queue.entries.value.any {
-                it.retryCount == 3 && it.state == DownloadQueue.EntryState.Downloading
-            }
+            queue.entries.value.any { it.retryCount == 3 && it.stage is DownloadStage.Running }
         }
     }
 

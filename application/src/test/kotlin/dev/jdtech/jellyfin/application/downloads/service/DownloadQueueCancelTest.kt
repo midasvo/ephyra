@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemSourceType
@@ -16,6 +17,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
@@ -51,7 +53,7 @@ class DownloadQueueCancelTest {
         // No free slot, so the restored entry stays Pending as it does behind another download.
         val queue = queue(maxConcurrent = 0)
         queue.restoreAll()
-        awaitState(queue) { it is DownloadQueue.EntryState.Pending }
+        awaitState(queue) { it is DownloadStage.Queued }
 
         queue.remove(item.id)
 
@@ -64,7 +66,7 @@ class DownloadQueueCancelTest {
         downloader.progress = Downloader.Progress(EngineStatus.FAILED, 0, 0L, -1L)
         val queue = queue(maxConcurrent = 1)
         queue.enqueue(item)
-        awaitState(queue) { it is DownloadQueue.EntryState.Pending && retried(queue) }
+        awaitState(queue) { it is DownloadStage.Queued && retried(queue) }
 
         queue.remove(item.id)
 
@@ -76,7 +78,7 @@ class DownloadQueueCancelTest {
         downloader.startResult = START_FAILED
         val queue = queue(maxConcurrent = 1)
         queue.enqueue(item)
-        awaitState(queue) { it is DownloadQueue.EntryState.Failed }
+        awaitState(queue) { it is DownloadStage.Failed }
 
         queue.remove(item.id)
 
@@ -122,12 +124,12 @@ class DownloadQueueCancelTest {
             awaitCancelled(OLD_START_DOWNLOAD_ID)
 
             val pendingNewEntry = queue.entries.value.single { it.id == item.id }
-            assertEquals(DownloadQueue.EntryState.Pending, pendingNewEntry.state)
+            assertIs<DownloadStage.Queued>(pendingNewEntry.stage)
             assertNull(pendingNewEntry.downloadId)
             assertEquals(2_000_000, pendingNewEntry.maxBitrate)
 
             releaseSecondStart.complete(Unit)
-            awaitState(queue) { it is DownloadQueue.EntryState.Downloading }
+            awaitState(queue) { it is DownloadStage.Running }
 
             val finalEntry = queue.entries.value.single { it.id == item.id }
             assertEquals(NEW_START_DOWNLOAD_ID, finalEntry.downloadId)
@@ -172,11 +174,11 @@ class DownloadQueueCancelTest {
 
             withTimeout(TIMEOUT_MS) { secondStartEntered.await() }
             val pendingNewEntry = queue.entries.value.single { it.id == item.id }
-            assertEquals(DownloadQueue.EntryState.Pending, pendingNewEntry.state)
+            assertIs<DownloadStage.Queued>(pendingNewEntry.stage)
             assertEquals(2_000_000, pendingNewEntry.maxBitrate)
 
             releaseSecondStart.complete(Unit)
-            awaitState(queue) { it is DownloadQueue.EntryState.Downloading }
+            awaitState(queue) { it is DownloadStage.Running }
 
             val finalEntry = queue.entries.value.single { it.id == item.id }
             assertEquals(NEW_START_DOWNLOAD_ID, finalEntry.downloadId)
@@ -266,12 +268,9 @@ class DownloadQueueCancelTest {
         }
     }
 
-    private fun TestScope.awaitState(
-        queue: DownloadQueue,
-        matches: (DownloadQueue.EntryState) -> Boolean,
-    ) {
+    private fun TestScope.awaitState(queue: DownloadQueue, matches: (DownloadStage) -> Boolean) {
         runQueueUntil({ "Entry never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
-            queue.entries.value.firstOrNull { it.id == item.id }?.state?.let(matches) == true
+            queue.entries.value.firstOrNull { it.id == item.id }?.stage?.let(matches) == true
         }
     }
 

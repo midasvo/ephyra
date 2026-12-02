@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -17,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,7 +81,7 @@ class DownloadQueueMachineReviewTest {
         val queue = queue()
         queue.enqueueAll(listOf(first, second))
         await(queue) { entries ->
-            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
         }
 
         // One poll sees the first fail with a 503 and the second finish.
@@ -104,8 +106,8 @@ class DownloadQueueMachineReviewTest {
     fun `a user enqueue clears the mark on an ended entry of an item it claims`() = runTest {
         connectivity.online = false
         val queue = queue()
-        val failedSmart = entry(DownloadQueue.EntryState.Failed(null), smart = true)
-        val queued = entry(DownloadQueue.EntryState.Pending, smart = false)
+        val failedSmart = failedEntry(first, smartQueued = true)
+        val queued = queuedEntry(first)
         seed(queue, failedSmart, queued)
 
         queue.enqueueAll(listOf(first))
@@ -120,13 +122,16 @@ class DownloadQueueMachineReviewTest {
         runTest {
             connectivity.online = false
             val queue = queue()
-            val failed = entry(DownloadQueue.EntryState.Failed(null), smart = false)
-            val queued = entry(DownloadQueue.EntryState.Pending, smart = true)
+            val failed = failedEntry(first)
+            val queued = queuedEntry(first, smartQueued = true)
             seed(queue, failed, queued)
 
             queue.enqueue(first)
 
-            assertEquals(listOf(failed, queued.copy(smartQueued = false)), queue.entries.value)
+            assertEquals(
+                listOf(failed, queued.withFacts { it.copy(smartQueued = false) }),
+                queue.entries.value,
+            )
             assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
         }
 
@@ -142,8 +147,7 @@ class DownloadQueueMachineReviewTest {
 
         val started =
             await(queue) { entries ->
-                entries.size == 2 &&
-                    entries.all { it.state is DownloadQueue.EntryState.Downloading }
+                entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
             }
         assertEquals(downloader.starts.toSet(), started.mapNotNull { it.downloadId }.toSet())
         assertEquals(2, downloader.starts.size)
@@ -178,8 +182,7 @@ class DownloadQueueMachineReviewTest {
 
         val started =
             await(queue) { entries ->
-                entries.size == 2 &&
-                    entries.all { it.state is DownloadQueue.EntryState.Downloading }
+                entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
             }
         assertEquals(setOf(1L, 2L), resuming.starts.map { it.resumeDownloadId }.toSet())
         assertEquals(setOf(1L, 2L), started.mapNotNull { it.downloadId }.toSet())
@@ -195,7 +198,7 @@ class DownloadQueueMachineReviewTest {
         val queue = queue()
         queue.restoreAll()
         await(queue) { entries ->
-            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
         }
         val (a, b) = downloader.starts
 
@@ -219,10 +222,8 @@ class DownloadQueueMachineReviewTest {
     @Test
     fun `a start takes the entry the pump chose, not a sibling still in its backoff`() = runTest {
         val queue = queue()
-        val backingOff =
-            entry(DownloadQueue.EntryState.Pending, smart = false)
-                .copy(retryCount = 1, retryAt = wallClock() + 60_000L)
-        val ready = entry(DownloadQueue.EntryState.Pending, smart = false).copy(addedAt = 1L)
+        val backingOff = queuedEntry(first, retryCount = 1, retryAt = wallClock() + 60_000L)
+        val ready = queuedEntry(first, addedAt = 1L)
         seed(queue, backingOff, ready)
 
         // Any enqueue starts the pump.
@@ -232,21 +233,12 @@ class DownloadQueueMachineReviewTest {
         // the machine refused to start it, so the ready one waited for that backoff.
         val started =
             await(queue) { entries ->
-                entries.any { it.addedAt == 1L && it.state is DownloadQueue.EntryState.Downloading }
+                entries.any { it.addedAt == 1L && it.stage is DownloadStage.Running }
             }
         val waiting = started.single { it.addedAt == 0L }
-        assertEquals(DownloadQueue.EntryState.Pending, waiting.state)
+        assertIs<DownloadStage.Queued>(waiting.stage)
         assertEquals(backingOff.retryAt, waiting.retryAt)
     }
-
-    private fun entry(state: DownloadQueue.EntryState, smart: Boolean) =
-        DownloadQueue.Entry(
-            id = first.id,
-            item = first,
-            addedAt = 0L,
-            state = state,
-            smartQueued = smart,
-        )
 
     /**
      * Puts [entries] in the queue's list as they are, in this order, as a restore can leave it. No

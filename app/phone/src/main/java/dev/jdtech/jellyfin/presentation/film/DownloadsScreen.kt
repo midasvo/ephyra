@@ -66,12 +66,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovies
 import dev.jdtech.jellyfin.core.presentation.dummy.randomItemId
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.film.presentation.downloads.ActiveDownload
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadSortOrder
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsState
@@ -427,7 +427,7 @@ private fun LazyGridScope.downloadingSection(
         val context = LocalContext.current
         val bytesPerSecond =
             queueItems
-                .filter { it.progress.status == DownloadStatus.DOWNLOADING }
+                .filter { it.progress.stage == DownloadStageView.RUNNING }
                 .sumOf { it.bytesPerSecond }
         // CE (#546): "Downloading" counts only what is still on its way, the failed ones apart.
         val counts = queueItems.queueCounts()
@@ -522,9 +522,9 @@ private fun QueueRow(
     val dismissState = rememberSwipeToDismissBoxState()
     LaunchedEffect(dismissState.currentValue) {
         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            when (download.progress.status) {
-                DownloadStatus.COMPLETED,
-                DownloadStatus.FAILED -> onDismiss()
+            when (download.progress.stage) {
+                DownloadStageView.FINISHED,
+                DownloadStageView.FAILED -> onDismiss()
                 else -> onCancel()
             }
         }
@@ -711,7 +711,7 @@ private fun DownloadsScreenLayoutPreview() {
                                 item = dummyEpisode,
                                 progress =
                                     DownloadProgress(
-                                        status = DownloadStatus.DOWNLOADING,
+                                        stage = DownloadStageView.RUNNING,
                                         progress = 0.33f,
                                     ),
                                 downloadId = 1L,

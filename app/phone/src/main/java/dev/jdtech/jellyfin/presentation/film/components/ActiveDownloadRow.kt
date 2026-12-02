@@ -19,9 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.film.presentation.downloads.ActiveDownload
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
@@ -37,13 +37,13 @@ fun ActiveDownloadRow(
     onRetryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val status = activeDownload.progress.status
+    val status = activeDownload.progress.stage
 
     // A light tap when a download finishes while the user is watching it.
     val haptics = LocalHapticFeedback.current
     var previousStatus by remember { mutableStateOf(status) }
     LaunchedEffect(status) {
-        if (status == DownloadStatus.COMPLETED && previousStatus != DownloadStatus.COMPLETED) {
+        if (status == DownloadStageView.FINISHED && previousStatus != DownloadStageView.FINISHED) {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         }
         previousStatus = status
@@ -52,17 +52,19 @@ fun ActiveDownloadRow(
     val animatedProgress by
         animateFloatAsState(
             targetValue =
-                if (status == DownloadStatus.COMPLETED) 1f else activeDownload.progress.progress,
+                if (status == DownloadStageView.FINISHED) 1f else activeDownload.progress.progress,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
     val controlState =
         when (status) {
-            DownloadStatus.QUEUED -> DownloadControlState.WAITING
-            DownloadStatus.PAUSED -> DownloadControlState.PAUSED
-            DownloadStatus.FAILED -> DownloadControlState.FAILED
-            DownloadStatus.COMPLETED -> DownloadControlState.COMPLETED
+            DownloadStageView.QUEUED -> DownloadControlState.WAITING
+            // "Waiting for network", as a download the engine paused for it (#530).
+            DownloadStageView.WAITING_FOR_NETWORK,
+            DownloadStageView.PAUSED -> DownloadControlState.PAUSED
+            DownloadStageView.FAILED -> DownloadControlState.FAILED
+            DownloadStageView.FINISHED -> DownloadControlState.COMPLETED
             // A transcode of unknown length has no percentage to show yet.
-            DownloadStatus.DOWNLOADING ->
+            DownloadStageView.RUNNING ->
                 if (activeDownload.totalBytes > 0) DownloadControlState.DOWNLOADING
                 else DownloadControlState.PREPARING
             else -> DownloadControlState.PREPARING
@@ -81,7 +83,7 @@ fun ActiveDownloadRow(
         onLongClickLabel = if (hidden) stringResource(CoreR.string.ce_spoiler_reveal) else null,
         meta = statusLine(activeDownload),
         metaColor =
-            if (status == DownloadStatus.FAILED) MaterialTheme.colorScheme.error
+            if (status == DownloadStageView.FAILED) MaterialTheme.colorScheme.error
             else MaterialTheme.colorScheme.onSurfaceVariant,
         metaMinLines = 2,
         shape = shape,
@@ -146,11 +148,11 @@ fun downloadTitles(item: Item): Pair<String, String?> {
 private fun statusLine(download: ActiveDownload): String {
     val context = LocalContext.current
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-    val status = download.progress.status
+    val status = download.progress.stage
     return when (status) {
-        DownloadStatus.FAILED ->
+        DownloadStageView.FAILED ->
             download.errorText?.asString() ?: stringResource(CoreR.string.download_failed)
-        DownloadStatus.DOWNLOADING -> {
+        DownloadStageView.RUNNING -> {
             val total = download.totalBytes
             val done = download.bytesDownloaded.coerceAtLeast(0L)
             if (total <= 0L) {
@@ -168,7 +170,7 @@ private fun statusLine(download: ActiveDownload): String {
             }
         }
         // CE (#558): the item page's card says the same.
-        else -> downloadStatusTextRes(status)?.let { stringResource(it) }.orEmpty()
+        else -> downloadStageTextRes(status)?.let { stringResource(it) }.orEmpty()
     }
 }
 
@@ -192,7 +194,7 @@ private fun ActiveDownloadRowPreview() {
                 ActiveDownload(
                     item = dummyEpisode,
                     progress =
-                        DownloadProgress(status = DownloadStatus.DOWNLOADING, progress = 0.33f),
+                        DownloadProgress(stage = DownloadStageView.RUNNING, progress = 0.33f),
                     downloadId = 1L,
                     bytesDownloaded = 164_000_000L,
                     totalBytes = 498_000_000L,

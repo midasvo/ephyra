@@ -167,13 +167,7 @@ constructor(
             )
         }
         val inFlightIds =
-            downloadQueue.entries.value
-                .filter {
-                    it.state !is DownloadQueue.EntryState.Completed &&
-                        it.state !is DownloadQueue.EntryState.Failed
-                }
-                .map { it.id }
-                .toSet()
+            downloadQueue.entries.value.filter { it.stage.isWork }.map { it.id }.toSet()
 
         val plan =
             planSmartDownloads(

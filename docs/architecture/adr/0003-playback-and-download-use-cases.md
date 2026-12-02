@@ -55,6 +55,15 @@ its speed sample and the service's notice. What it needs from Android goes throu
 tests moved with it and run on the JVM without Robolectric. The R24 ceiling of `DownloadQueue` went
 down from 1148 to 1100. The list is under "What PR 6 found".
 
+PR 7 is done (2026-12-02): the queue stores each download's `DownloadStage`, and the screens read
+its view, `DownloadStageView` in `dev.jdtech.jellyfin.domain.downloads.model` (queued, waiting for
+the network, running, paused, finished, failed). `EntryState`, `DownloadEntryState` and both
+`DownloadStatus` types are gone; the engine speaks `EngineStatus`. What a screen shows of each
+stage is decided in its composable, as before, and the view models' mapping is tested
+(`DownloaderStateTest`, `ActiveDownloadMappingTest`, `EpisodeDownloadProgressTest`,
+`DownloadQueueStagesTest`). The R24 ceilings went down: `DownloaderImpl` from 1647 to 1630,
+`DownloadQueue` from 1100 to 1066. The list is under "What PR 7 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -641,6 +650,38 @@ written; none of these is a change of behaviour:
 - The restore mapping moved without a change: `restoreAll`, `toStage` and `toEntry` are the same
   code in the new package.
 
+**What PR 7 found.** The screens read the stage; what they show is the same:
+- Row 7 of "The order of the PRs" named `NavigationRoot` as a reader of `EntryState`. Its
+  `EntryState` is a class of its own, the saveable state of the navigation entries; no screen
+  shows a download through it, and it was left alone.
+- There was a third type: the port's `DownloadEntryState`, the copy of `EntryState` that
+  `DownloadQueuePort` published. It went too; `DownloadEntry` carries the view.
+- The stage does not hold everything the queue shows. The item, the words of a failure, the
+  download id a retry resumes (#1109) and the numbers on screen stay on `DownloadQueue.Entry`
+  next to the stage. The numbers keep the rules of PR 3: a requeued download keeps its bytes and
+  total with no percentage or speed, and a start shows the numbers from before until the engine
+  reports.
+- The view keeps "waiting for the network" apart from queued, because the screens did: the
+  Downloads tab and the item page show it as paused, the season list as queued. The item page
+  says "Pending…" for a queued download where the Downloads tab says "Waiting…"; the composable
+  picks the words (`downloadStageTextRes(stage, onItemPage)`).
+- The engine's int `DownloadStatus` was only read by `DownloaderImpl`, so the engine now reports
+  `EngineStatus` itself. The mapping of an unknown number to failed is gone with it: there is no
+  unknown number.
+- A failed stage now keeps its reason. `toStage` gave a failed entry none (`reason = null`), since
+  `EntryState.Failed` held only the words. No rule reads the reason of a stored stage, so nothing
+  the queue does changes.
+- `Finalizing` is still never stored; its view would be running, as the entry showed it.
+- An entry can no longer be running with a retry time left over from before its start. One test of
+  `DownloadQueueRetryTransitionTest` built such an entry; it builds a running one with its retry
+  count now.
+- The item page and the season list now see a change when only the waiting-for-network flag of a
+  queued download changes, and map it to the same state, so the screen does not change.
+- `app/tv` reads none of these types. Its generated baseline profiles still name the deleted
+  classes; they are regenerated with the next release build.
+- `DownloadQueueMachineReviewTest` still writes the list by reflection, now of entries that hold
+  stages.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -781,7 +822,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 landed later, with #1104 |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade. Done |
-| 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
+| 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads. Done |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
 | 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player |
