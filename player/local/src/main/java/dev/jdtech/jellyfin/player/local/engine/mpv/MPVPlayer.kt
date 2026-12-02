@@ -1913,7 +1913,8 @@ class MPVPlayer(
                     DISCONTINUITY_REASON_SEEK,
                 )
             }
-            play()
+            // #1121: playWhenReady stays as it was, as on ExoPlayer: a move while paused stays
+            // paused. The new file applies it when it is ready; an auto-advance plays itself.
         }
     }
 
@@ -2005,6 +2006,12 @@ class MPVPlayer(
                 preferredLanguage = trackSelectionParameters.preferredTextLanguages.firstOrNull(),
                 // Subtitles off stay off: mpv had sid=no, so it showed none of the files.
                 textOff = C.TRACK_TYPE_TEXT in trackSelectionParameters.disabledTrackTypes,
+                // #1134: as mpv's alang, which picks the audio.
+                audioLanguage =
+                    trackSelectionParameters.preferredAudioLanguages
+                        .firstOrNull()
+                        ?.split("-")
+                        ?.last(),
             )
             dropOtherSubtitleFiles()
             fetchSubtitleFiles()

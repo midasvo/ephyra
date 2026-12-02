@@ -125,6 +125,7 @@ Add `:app:phone:compileProprietaryDebugKotlin` when Cast's `Track` or `TrackForm
 ## Pitfalls
 
 - **A transcode drops the tracks inside the file.** The server extracts them and lists each with its own URL; they must be loaded as files (`subtitleFiles`, #597, #613). For direct play the server can list the same URLs, so they would show twice: only transcodes take them.
+- **A forced track becomes a forced file in a transcode (#1134).** Delivered apart, the stream's own tracks keep their forced and default flags; real sidecar files have none. mpv shows a forced file by itself (`MpvSubtitleFiles.defaultSubtitleFile`) only in the audio's language, as mpv's `subs-fallback-forced` and ExoPlayer do. Before #1134 any forced file was shown, so a quality switch with English audio turned on the forced Dutch track of Tracks Movie.
 - **The first subtitle request of a transcode can take minutes**, until the server has extracted every track. ExoPlayer stalled in BUFFERING and mpv lost the tracks (#711). Never let a subtitle file hold up the video.
 - **media3 draws nothing from a whole image subtitle file**: it expects one picture per sample. `ImageSubtitleFileParser` splits `.sup` and Matroska files (#613).
 - **Language codes differ**: `en` (ExoPlayer), `eng` (mpv), `dut` (Matroska), `nld` (server). Compare through `normalizeLanguage` (#580).
