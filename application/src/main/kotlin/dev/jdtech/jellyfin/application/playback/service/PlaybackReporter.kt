@@ -1,13 +1,14 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
-import androidx.media3.common.C
+import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.domain.playback.model.PlayingSnapshot
 import dev.jdtech.jellyfin.domain.playback.rule.PlaybackStartGate
 import dev.jdtech.jellyfin.domain.playback.rule.ReportedPause
+import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackReports
 import kotlinx.coroutines.CoroutineDispatcher
@@ -18,35 +19,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import timber.log.Timber
-
-/**
- * The item the server was told is playing, with the last known position and duration. Used to
- * report playback stopped for the item being left when the player's `onMediaItemTransition` fires,
- * which covers every item change (auto-advance, next/previous buttons, gestures, media-session and
- * remote controls, the outro "Next episode" button) on both backends.
- *
- * `null` before the first transition, after the player is released, and after the still-watching
- * prompt already reported the finished item (so the transition that follows does not report it
- * again).
- *
- * [startJob] is the item's playback start report, `null` until it is sent. Until the duration is
- * known, [positionMs] is the position playback was asked to start at (#461).
- */
-data class PlayingSnapshot(
-    val itemId: ItemId,
-    val positionMs: Long,
-    val durationMs: Long,
-    val startJob: Job? = null,
-    /** CE (#616): left from its closing outro, so the stop reports it as played to the end. */
-    val finished: Boolean = false,
-)
 
 /**
  * CE (#890): one item transition as [PlaybackReporter.onItemTransition] saw it, handed back to
  * [PlaybackReporter.onTransitionHandled]. [stopJob] is the stop report of the item left.
  */
 class ItemTransition internal constructor(val stopJob: Job?, internal val seq: Long)
+
+/**
+ * The item the server was told is playing ([snapshot]) with its start report ([startJob], `null`
+ * until it is sent): the reporter's state, not a fact of `domain` (step 13 of #970). Handed out by
+ * [PlaybackReporter.takePlaying] and [PlaybackReporter.onPlayerReleased], for
+ * [PlaybackReporter.reportStopped].
+ */
+class ReportedItem
+internal constructor(val snapshot: PlayingSnapshot, internal val startJob: Job?) {
+    val itemId: ItemId
+        get() = snapshot.itemId
+}
 
 /**
  * CE (#765): sends the start, progress and stop reports of the local player, in the right order. It
@@ -60,12 +50,17 @@ class ItemTransition internal constructor(val stopJob: Job?, internal val seq: L
  *
  * Not thread-safe, like the code it came from: called from the player's listener and the main
  * thread only. The repository calls of the start and stop run on [ioDispatcher].
+ *
+ * A service of `application` since step 13 of #970 (ADR 0003, P3): it takes the player's streams as
+ * [ReportedStream] and logs through [log]. `player/local` provides one per player
+ * (`PlaybackReporterModule`).
  */
 class PlaybackReporter(
     private val reports: PlaybackReports,
     private val playbackEvents: PlaybackEvents,
     private val reportScope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
+    private val log: AppLog,
 ) {
     /**
      * What the reporter reads of the player while a progress report waits, and when a start is
@@ -83,12 +78,15 @@ class PlaybackReporter(
         fun currentPositionMs(): Long
     }
 
+    /** The item the server was told is playing, with its start report. */
+    private var playingItem: ReportedItem? = null
+
     /** The item the server was told is playing; see [PlayingSnapshot]. */
-    var playing: PlayingSnapshot? = null
-        private set
+    val playing: PlayingSnapshot?
+        get() = playingItem?.snapshot
 
     /** CE (#601): holds an item's start report until the player has loaded it. */
-    private val startGate = PlaybackStartGate<PlayerItem>()
+    private val startGate = PlaybackStartGate<ReportedStream>()
 
     /**
      * CE (#890): the number of the latest transition or replaced stream. A transition handled after
@@ -108,34 +106,33 @@ class PlaybackReporter(
      * The player's item for this stream. Every stream goes through here on its way into the player,
      * so this is where its play session becomes the one the reports name (#728).
      */
-    fun onStreamQueued(item: PlayerItem) {
-        reports.setPlaySession(
-            item.itemId,
-            item.playSessionId,
-            item.isTranscoded,
-            item.mediaSourceId,
-        )
+    fun onStreamQueued(item: ReportedStream) {
+        reports.setPlaySession(item.itemId, item.playSessionId, item.transcoded, item.mediaSourceId)
     }
 
     /** The player's position and duration on [playing]'s item, both known. */
     fun updatePosition(positionMs: Long, durationMs: Long) {
-        val current = playing ?: return
-        playing = current.copy(positionMs = positionMs, durationMs = durationMs)
+        val current = playingItem ?: return
+        playingItem =
+            ReportedItem(
+                current.snapshot.copy(positionMs = positionMs, durationMs = durationMs),
+                current.startJob,
+            )
     }
 
     /** CE (#616): [playing] is left from its closing outro, so its stop reports it finished. */
     fun markFinished() {
-        val current = playing ?: return
-        playing = current.copy(finished = true)
+        val current = playingItem ?: return
+        playingItem = ReportedItem(current.snapshot.copy(finished = true), current.startJob)
     }
 
     /**
      * The item [playing] is left without a transition to report it (end of the item without
      * advancing, the still-watching prompt). Returns it, for [reportStopped], and clears it.
      */
-    fun takePlaying(): PlayingSnapshot? {
-        val current = playing
-        playing = null
+    fun takePlaying(): ReportedItem? {
+        val current = playingItem
+        playingItem = null
         return current
     }
 
@@ -144,9 +141,9 @@ class PlaybackReporter(
      * the same item a second time, and drop the start the gate holds. Returns the snapshot to send
      * the stop for once the player is gone.
      */
-    fun onPlayerReleased(): PlayingSnapshot? {
-        val stopped = playing
-        playing = null
+    fun onPlayerReleased(): ReportedItem? {
+        val stopped = playingItem
+        playingItem = null
         startGate.clear()
         return stopped
     }
@@ -160,13 +157,14 @@ class PlaybackReporter(
      * @return the transition, for [onTransitionHandled], with the stop report of the item left.
      */
     fun onItemTransition(newId: ItemId?): ItemTransition {
-        val previous = playing
+        val previous = playingItem
         val stopJob =
-            if (previous != null && previous.itemId != newId) reportStopped(previous) else null
-        playing =
+            if (previous != null && previous.snapshot.itemId != newId) reportStopped(previous)
+            else null
+        playingItem =
             when {
-                previous != null && previous.itemId == newId -> previous
-                newId != null -> PlayingSnapshot(newId, 0L, C.TIME_UNSET)
+                previous != null && previous.snapshot.itemId == newId -> previous
+                newId != null -> ReportedItem(PlayingSnapshot(newId, 0L, durationMs = null), null)
                 else -> null
             }
         return ItemTransition(stopJob, ++transitionSeq)
@@ -182,13 +180,13 @@ class PlaybackReporter(
      * the player no longer plays, and the newer one owes the start: nothing is sent or held for it.
      */
     suspend fun onTransitionHandled(
-        item: PlayerItem,
+        item: ReportedStream,
         ready: Boolean,
         player: ReportedPlayer,
         transition: ItemTransition,
     ) {
         if (transition.seq != transitionSeq) {
-            Timber.d("No playback start for ${item.itemId.asString()}: a newer stream owes it")
+            log.debug("No playback start for ${item.itemId.asString()}: a newer stream owes it")
             return
         }
         startGate.onTransition(item, ready = ready, current = playing?.itemId == item.itemId)?.let {
@@ -203,7 +201,7 @@ class PlaybackReporter(
      * start as after a transition to the same item, which is what ExoPlayer reports: held until the
      * stream has loaded ([onItemReady]), and nothing when the player is no longer on the item.
      */
-    fun onStreamReplaced(item: PlayerItem) {
+    fun onStreamReplaced(item: ReportedStream) {
         // Nothing is owed for an item the player is not on, and the transition it is on keeps
         // its start.
         if (playing?.itemId != item.itemId) return
@@ -213,7 +211,7 @@ class PlaybackReporter(
     }
 
     /** CE (#601): the player is ready. Returns the item whose start is due now, or `null`. */
-    fun onItemReady(): PlayerItem? = startGate.onReady()
+    fun onItemReady(): ReportedStream? = startGate.onReady()
 
     /**
      * Tell the server that [item] started playing, and record the report on [playing] so that
@@ -236,7 +234,7 @@ class PlaybackReporter(
      * not wait for that stop itself. Then it reads the player, and sends nothing for an item the
      * player has left or a stream a switch replaced meanwhile.
      */
-    suspend fun sendPlaybackStart(item: PlayerItem, player: ReportedPlayer) {
+    suspend fun sendPlaybackStart(item: ReportedStream, player: ReportedPlayer) {
         // CE (#890): the stops still being sent go first. Waited for here, before the start is
         // recorded on [playing], so no progress report goes out ahead of the start meanwhile; and
         // what follows is checked after the wait.
@@ -245,37 +243,37 @@ class PlaybackReporter(
         stopsInFlight.toList().joinAll()
         // A switch replaced the stream while this waited: the new stream owes the start.
         if (seq != transitionSeq) {
-            Timber.d("No playback start for ${item.itemId.asString()}: a newer stream owes it")
+            log.debug("No playback start for ${item.itemId.asString()}: a newer stream owes it")
             return
         }
         // The player moved on while the previous item's stop was being sent (Previous or Next
         // pressed while this item was loading). A start now would arrive after the next item's,
         // and nothing would stop it.
         if (playing?.itemId != item.itemId) {
-            Timber.d("No playback start for ${item.itemId.asString()}: left before it was sent")
+            log.debug("No playback start for ${item.itemId.asString()}: left before it was sent")
             return
         }
         val positionTicks = Ticks.fromMilliseconds(player.currentPositionMs())
         val start =
             reportScope.launch(ioDispatcher) {
                 try {
-                    reports.postPlaybackStart(item.itemId, positionTicks, item.isTranscoded)
+                    reports.postPlaybackStart(item.itemId, positionTicks, item.transcoded)
                 } catch (e: Exception) {
-                    Timber.e(e)
+                    log.error(e)
                 }
             }
-        playing = playing?.let {
-            if (it.durationMs == C.TIME_UNSET) {
-                it.copy(positionMs = item.playbackPosition, startJob = start)
+        playingItem = playingItem?.let {
+            if (it.snapshot.durationMs == null) {
+                ReportedItem(it.snapshot.copy(positionMs = item.startPositionMs), start)
             } else {
-                it.copy(startJob = start)
+                ReportedItem(it.snapshot, start)
             }
         }
         start.join()
     }
 
     /**
-     * Tell the server (and the local database) that [snapshot]'s item stopped playing. The only
+     * Tell the server (and the local database) that [stopped]'s item stopped playing. The only
      * caller of [PlaybackReports.postPlaybackStop]. Before the duration is known the stop is only
      * sent if the start was, and it leaves the local database alone ([playbackStopReport]).
      *
@@ -285,8 +283,9 @@ class PlaybackReporter(
      *
      * @return the reporting job, so a caller can wait for it, or `null` if nothing was sent.
      */
-    fun reportStopped(snapshot: PlayingSnapshot): Job? {
-        val (itemId, position, duration, startJob, finished) = snapshot
+    fun reportStopped(stopped: ReportedItem): Job? {
+        val (itemId, position, duration, finished) = stopped.snapshot
+        val startJob = stopped.startJob
         val report =
             playbackStopReport(
                 position,
@@ -295,7 +294,7 @@ class PlaybackReporter(
                 finished = finished,
             )
         if (report == null) {
-            Timber.d("No playback stop for ${itemId.asString()}: neither loaded nor started")
+            log.debug("No playback stop for ${itemId.asString()}: neither loaded nor started")
             // CE (#846): every way out of an item ends here (item change, release, the
             // still-watching prompt), so this is where the stop that will not come is called off.
             playbackEvents.onLeftWithoutStop()
@@ -306,23 +305,24 @@ class PlaybackReporter(
                 try {
                     if (startJob != null && !startJob.isCompleted) {
                         withTimeoutOrNull(START_REPORT_WAIT_MS) { startJob.join() }
-                            ?: Timber.w(
-                                "Start report for ${itemId.asString()} still running, sending stop anyway"
+                            ?: log.warn(
+                                null,
+                                "Start report for ${itemId.asString()} still running, sending stop anyway",
                             )
                     }
                     if (report.playedPercentage == null) {
-                        Timber.d(
+                        log.debug(
                             "Sending playback stop for ${itemId.asString()} at its start, $position ms"
                         )
                     } else {
-                        Timber.d(
+                        log.debug(
                             "Sending playback stop for $itemId at $position / $duration ms" +
                                 if (finished) ", as finished" else ""
                         )
                     }
                     reports.postPlaybackStop(itemId, report.positionTicks, report.playedPercentage)
                 } catch (e: Exception) {
-                    Timber.e(e)
+                    log.error(e)
                 } finally {
                     playbackEvents.onStopped(itemId)
                 }
@@ -365,14 +365,14 @@ class PlaybackReporter(
         // CE (#601): nor before the start report, which waits for the item to load. The
         // server marks an item without a runtime played at its first position report, so an
         // item that failed to open was marked played.
-        if (playing?.startJob == null) return
+        if (playingItem?.startJob == null) return
         // CE (#674): a pause right after the start must not reach the server before the start,
         // which would then mark the item playing again. The stop waits the same way. join()
         // returns for a failed or cancelled start too.
-        val startJob = playing?.startJob
+        val startJob = playingItem?.startJob
         if (startJob != null && !startJob.isCompleted) {
             withTimeoutOrNull(START_REPORT_WAIT_MS) { startJob.join() }
-            if (playing?.startJob == null) return
+            if (playingItem?.startJob == null) return
         }
         val mediaId = player.currentMediaId() ?: return
         if (mediaId.isNotEmpty()) {
@@ -388,7 +388,7 @@ class PlaybackReporter(
                 // (the snapshot is cleared) or another item may have started (a new start
                 // report). Posting now would reopen the stopped item's session, or send the
                 // new item's position for the old one.
-                if (playing?.startJob !== startJob || player.currentMediaId() != mediaId) {
+                if (playingItem?.startJob !== startJob || player.currentMediaId() != mediaId) {
                     return@withLock
                 }
                 if (onlyIfReportedPaused && !reportedPause.needsReportWhenPlaying()) {
@@ -404,7 +404,7 @@ class PlaybackReporter(
                     )
                     reportedPause.onReported(isPaused)
                 } catch (e: Exception) {
-                    Timber.e(e)
+                    log.error(e)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.repository
 
+import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
 import dev.jdtech.jellyfin.domain.ports.ItemListPort
 import dev.jdtech.jellyfin.domain.ports.ItemQuery
@@ -81,8 +82,8 @@ class MediaRepositoryImpl(
     private val knownServerState: KnownServerState = KnownServerState.NONE,
     private val storedLibraryNames: StoredLibraryNames = StoredLibraryNames.ENGLISH,
     /** Why a stored copy answered (#899: Timber in the app, as before), and what it reports. */
-    private val fallbackLog: FallbackLog = FallbackLog.NONE,
-    private val log: RepositoryLog = RepositoryLog.NONE,
+    private val fallbackLog: AppLog = AppLog.NONE,
+    private val log: AppLog = AppLog.NONE,
     private val deviceCodecs: DeviceCodecs = DeviceCodecs.NONE,
 ) :
     CurrentAccount,

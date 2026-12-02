@@ -4,12 +4,12 @@ Status: works on phone, TV and Cast; no open bugs known. As of 2026-11-23 (`main
 
 ## Start here
 
-- The local player's reports come from `PlaybackReporter` (`player/local/.../domain/`), which `PlayerViewModel` builds and tells what happened. `PlaybackStartGate` (a rule in `domain/.../domain/playback/rule/`, ADR 0003) holds a start until the item has loaded; `playbackStopReport` decides which stop is owed.
+- The local player's reports come from `PlaybackReporter`, a service of `application` (`application/.../application/playback/service/`, step 13 of #970), which `PlayerViewModel` gets from Hilt (`PlaybackReporterModule` in `player/local/.../di/`) and tells what happened. It takes each stream as a `ReportedStream` of its own, which the view model makes from the `PlayerItem` (`toReportedStream`, `player/local/.../presentation/ReportedStreams.kt`), and logs through `AppLog`, the log port of `application` (Timber in `core`, `TimberAppLog`). `PlaybackStartGate` (a rule in `domain/.../domain/playback/rule/`, ADR 0003) holds a start until the item has loaded; `playbackStopReport`, in the same package since step 10, decides which stop is owed. What the server was told plays is a `PlayingSnapshot` (`domain/.../domain/playback/model/`), whose duration is `null` until the player knows it. The service keeps it with the start report's `Job` as a `ReportedItem`: the job is the service's state, not a fact of `domain`.
 - The chain: `PlaybackReporter` to `PlaybackReports.postPlaybackStart/Progress/Stop` (`MediaRepositoryImpl`) to `PlaybackPort.reportStart/Progress/Stopped` with a `PlaybackReport` to `JellyfinPlayback`, which builds the SDK's `PlaybackStartInfo`, `PlaybackProgressInfo` and `PlaybackStopInfo`.
-- What plays per item is `PlaySessions` (`domain/.../repository/PlaySessions.kt`): the play session and the version as one `PlayingStream` (#909), and the play method (Transcode with the transcode's session, else DirectPlay without one). The way through the layers: the `PlayerItem` → `PlaybackReporter.onStreamQueued` → `PlaybackReports.setPlaySession` → `PlaySessions` → `MediaRepositoryImpl.postPlayback*` builds the `PlaybackReport` → `JellyfinPlayback`.
+- What plays per item is `PlaySessions` (`domain/.../repository/PlaySessions.kt`): the play session and the version as one `PlayingStream` (#909), and the play method (Transcode with the transcode's session, else DirectPlay without one). The way through the layers: the `PlayerItem` → `ReportedStream` → `PlaybackReporter.onStreamQueued` → `PlaybackReports.setPlaySession` → `PlaySessions` → `MediaRepositoryImpl.postPlayback*` builds the `PlaybackReport` → `JellyfinPlayback`.
 - Other senders: TV's `TvProgressReports` (loop only), Cast's `CastPlaybackReporter` (proprietary flavour).
 - Rules: R1, R2 (no SDK outside the adapter), R12 (`Ticks`), R14 (`PlayStop` and `PlayState`), R6 (no engine package).
-- Test fast: `./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'` and `./gradlew :domain:test --tests '*PlaybackStartGate*'`; request bodies: `./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'`.
+- Test fast: `./gradlew :application:test --tests '*PlaybackReporter*'` (no Android) and `./gradlew :domain:test --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'`; request bodies: `./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'`.
 
 ## What it does
 
@@ -29,8 +29,10 @@ With the server away, `PlaybackReporter` catches and logs each failure; playback
 
 | Path | What |
 |---|---|
-| [`player/local/.../domain/PlaybackReporter.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt) | `onItemTransition`, `onTransitionHandled`, `onStreamReplaced`, `sendPlaybackStart`, `reportStopped`, `reportProgress` |
-| [`domain/.../playback/rule/PlaybackStartGate.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt), [`player/local/.../domain/PlaybackStopReport.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStopReport.kt) | The start gate; which stop is owed |
+| [`application/.../playback/service/PlaybackReporter.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt) | `onItemTransition`, `onTransitionHandled`, `onStreamReplaced`, `sendPlaybackStart`, `reportStopped`, `reportProgress`; `ReportedItem`, `ItemTransition` |
+| [`application/.../playback/service/ReportedStream.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/ReportedStream.kt), [`player/local/.../presentation/ReportedStreams.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/ReportedStreams.kt) | The stream the service takes, and the mapping from `PlayerItem` |
+| [`player/local/.../di/PlaybackReporterModule.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/di/PlaybackReporterModule.kt) | One service per player, with the application's scope, `Dispatchers.IO` and the log |
+| [`domain/.../playback/rule/PlaybackStartGate.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt), [`domain/.../playback/rule/PlaybackStopReport.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStopReport.kt) | The start gate; which stop is owed |
 | [`player/local/.../presentation/PlayerViewModel.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt) | `onMediaItemTransition`, `swapInQueue`, `updatePlaybackProgress`, `reportedPlayer` |
 | [`application/.../repository/PlaybackReports.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/PlaybackReports.kt) | `postPlaybackStart`, `postPlaybackProgress`, `postPlaybackStop`, `setPlaySession` |
 | [`application/.../repository/MediaRepositoryImpl.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt) | Builds each `PlaybackReport`; progress and stop through `reportUserData` |
@@ -46,15 +48,16 @@ On the phone the progress loop is in `PlayerActivity.kt` and a report on pause i
 ## Rules
 
 - **R1, R2**: SDK types stay in `server/jellyfin`; everything else uses `PlaybackReport`.
-- **R12**: positions go through `Ticks`. **R14**: what a stop writes locally is `PlayStop` and `PlayState`. **R6**: `PlaybackReporter` reads the player through `ReportedPlayer`. **R10**: ids are `ItemId` and `MediaSourceId`.
+- **R12**: positions go through `Ticks`. **R14**: what a stop writes locally is `PlayStop` and `PlayState`. **R6**: `PlaybackReporter` reads the player through `ReportedPlayer`. **R19**: it is in `application`, so it names no media3 type, no `PlayerItem` and no Timber. **R26**: it takes its dispatcher; its waits (`START_REPORT_WAIT_MS`) are `withTimeoutOrNull`, so the tests run them in virtual time. **R10**: ids are `ItemId` and `MediaSourceId`.
 - A report runs in `reportScope` (the application's), not the ViewModel's: the stop must outlive the player.
 - **The previous item's stop goes before the next item's start.** `PlaybackReporter.sendPlaybackStart` waits for the stops still in flight (`stopsInFlight`) before it records and sends a start, whichever way the start comes: a transition, a ready state, a quality switch (a second transition on ExoPlayer, `onStreamReplaced` on mpv). A transition that a newer one overtook while it waited sends nothing (`ItemTransition`). Before #890 the order was kept only by `stopJob?.join()` in `PlayerViewModel.onMediaItemTransition`, and a switch went around it.
-- `PlayerInvariantsTest` reads the source of `onMediaItemTransition` with a regex and expects `playbackReporter.onTransitionHandled(` in it: change that signature or call and the test fails; look there first.
+- `PlayerInvariantsTest` reads the source of `onMediaItemTransition` with a regex and expects `playbackReporter.onTransitionHandled(` in it: change that signature or call and the test fails; look there first. It also reads `PlaybackReporter.kt` in `application` (`moduleSource`), for the gate, `onItemReady` and the progress report's checks of `playingItem?.startJob`.
 
 ## How to test it
 
 ```bash
-./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'
+./gradlew :application:test --tests '*PlaybackReporter*'
+./gradlew :domain:test --tests '*PlaybackStopReport*'
 ./gradlew :domain:test --tests '*PlaybackStartGate*' --tests '*ReportedPause*'
 ./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'
 ./gradlew :domain:test :application:test :architecture:test        # PlaySessionsTest, R1, R2, R12, R14
@@ -78,7 +81,7 @@ On a device: the test server (`test-server` skill, `docs/dev-environment.md`). W
 ```bash
 ./gradlew ktfmtCheck
 ./gradlew :domain:test :application:test :architecture:test
-./gradlew :player:local:testDebugUnitTest :server:jellyfin:testDebugUnitTest :data:testDebugUnitTest
+./gradlew :player:local:testDebugUnitTest :server:jellyfin:testDebugUnitTest :data:testDebugUnitTest   # PlayerInvariantsTest
 ```
 
 Anything under `player/local` runs `docs/mpv-checklist.md` on both backends ([player](player.md)). A change to `PlaybackReport` changes the pinned bodies in `PlaybackReportRequestTest`. A change in `player/cast` compiles in both flavours and needs a real receiver for anything about a receiver.
@@ -89,6 +92,7 @@ Anything under `player/local` runs `docs/mpv-checklist.md` on both backends ([pl
 - [#599](https://github.com/midasvo/ephyra/issues/599), [#728](https://github.com/midasvo/ephyra/issues/728): Transcode only with its session; the session follows the stream that plays.
 - [#674](https://github.com/midasvo/ephyra/issues/674): pause and resume at once, in order. [#868](https://github.com/midasvo/ephyra/issues/868): the start carries the position.
 - [#757](https://github.com/midasvo/ephyra/issues/757), [#765](https://github.com/midasvo/ephyra/issues/765): `PlaybackPort`; `PlaybackReporter` out of `PlayerViewModel`.
+- [#970](https://github.com/midasvo/ephyra/issues/970), step 13 of [ADR 0003](../architecture/adr/0003-playback-and-download-use-cases.md): `PlaybackReporter` a service of `application`, with `ReportedStream` and `AppLog`; the start's `Job` left `PlayingSnapshot` for the service's `ReportedItem`. Cast keeps `CastPlaybackReporter` and its own three report calls until step 14.
 - [#870](https://github.com/midasvo/ephyra/issues/870) / [#889](https://github.com/midasvo/ephyra/pull/889): a quality switch on mpv reports its new stream (`onStreamReplaced`).
 - [#846](https://github.com/midasvo/ephyra/issues/846): leaving without a stop still lets screens reload.
 

@@ -20,15 +20,29 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.device.NetworkSignals
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterOutroUpNext
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AtEnd
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.OutroSkip
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.UpNextFacts
 import dev.jdtech.jellyfin.domain.playback.rule.SegmentDecision
 import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
 import dev.jdtech.jellyfin.domain.playback.rule.SkipTarget
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimer
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
+import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
+import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdown
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextDecision
+import dev.jdtech.jellyfin.domain.playback.rule.autoPlayNextFollowsServer
+import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
+import dev.jdtech.jellyfin.domain.playback.rule.resolveAutoPlayNext
+import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
 import dev.jdtech.jellyfin.http.MediaHttpClient
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -56,28 +70,21 @@ import dev.jdtech.jellyfin.player.local.domain.DisplayRefreshRateManager
 import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
-import dev.jdtech.jellyfin.player.local.domain.PlaybackReporter
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ResolvePlayback
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.SessionTrackPicks
-import dev.jdtech.jellyfin.player.local.domain.StoredChoice
 import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
-import dev.jdtech.jellyfin.player.local.domain.TrackCandidate
 import dev.jdtech.jellyfin.player.local.domain.TrackChoices
 import dev.jdtech.jellyfin.player.local.domain.TrackPick
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
-import dev.jdtech.jellyfin.player.local.domain.autoPlayNextFollowsServer
 import dev.jdtech.jellyfin.player.local.domain.getTrackNames
 import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
-import dev.jdtech.jellyfin.player.local.domain.matchSeriesTrack
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
-import dev.jdtech.jellyfin.player.local.domain.resolveAutoPlayNext
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
-import dev.jdtech.jellyfin.player.local.domain.seriesTrackChoice
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
 import dev.jdtech.jellyfin.player.local.domain.toTrackPick
 import dev.jdtech.jellyfin.player.local.domain.trackPreferenceKey
@@ -364,8 +371,13 @@ constructor(
     // OR M minutes without a user touch. Either threshold can be disabled by setting it
     // to 0 in settings.
     private val stillWatchingTracker: StillWatchingTracker
-    private val stillWatchingPromptTimeoutSeconds: Int
     private var stillWatchingTimeoutJob: Job? = null
+
+    /**
+     * CE (ADR 0003, P7): the end of an item in steps, over the sleep timer, the "Up next" countdown
+     * and the still-watching tracker. The view model carries out what each step returns.
+     */
+    private val endOfItem: EndOfItemSteps
 
     // Armed immediately before an app-initiated seekToNextMediaItem() (auto-advance). Because
     // pauseAtEndOfMediaItems is on, the app performs that transition as an explicit seek, which
@@ -639,9 +651,10 @@ constructor(
                     if (!enabled || minutes <= 0) StillWatchingTracker.OFF_MS else minutes * 60_000L,
             )
         stillWatchingTracker.reset(nowMs = System.currentTimeMillis())
-        stillWatchingPromptTimeoutSeconds =
-            stillWatchingSettings.promptTimeoutSeconds.coerceAtLeast(5)
-        _uiState.update { it.copy(stillWatchingTimeoutSeconds = stillWatchingPromptTimeoutSeconds) }
+        val promptTimeoutSeconds = stillWatchingSettings.promptTimeoutSeconds.coerceAtLeast(5)
+        _uiState.update { it.copy(stillWatchingTimeoutSeconds = promptTimeoutSeconds) }
+        endOfItem =
+            EndOfItemSteps(sleepTimer, upNextCountdown, stillWatchingTracker, promptTimeoutSeconds)
 
         segmentTracker = segmentTrackerFrom(segmentSettings)
 
@@ -761,7 +774,7 @@ constructor(
      * so this is where its play session becomes the one the reports name (#728).
      */
     private fun PlayerItem.toMediaItem(): MediaItem {
-        playbackReporter.onStreamQueued(this)
+        playbackReporter.onStreamQueued(toReportedStream())
         val streamUrl = mediaSourceUri
         val mediaSubtitles = externalSubtitles.map { externalSubtitle ->
             MediaItem.SubtitleConfiguration.Builder(externalSubtitle.uri)
@@ -941,7 +954,7 @@ constructor(
         refreshPlayingSnapshot()
         val current = playbackReporter.playing ?: return
         val outroStartMs =
-            segmentTracker.closingOutroStartMs(current.durationMs, hasNextItem = true) ?: return
+            current.durationMs?.let { segmentTracker.closingOutroStartMs(it, true) } ?: return
         if (current.positionMs >= outroStartMs) playbackReporter.markFinished()
     }
 
@@ -1018,43 +1031,43 @@ constructor(
                         )
                     }
                 }
-                is SegmentDecision.AutoSkip -> {
-                    // CE (#298): an outro skip to the next item is where the item ends for the
-                    // timer.
-                    if (decision.target == SkipTarget.NextItem && sleepTimer.stopsAtEndOfItem) {
-                        _uiState.update {
-                            it.copy(currentSegment = null, skipButtonInWindow = false)
-                        }
-                        fireSleepTimer()
-                        return@withContext
-                    }
-                    // CE (#272): an outro skip to the next item hands over to the "Up next"
-                    // countdown,
-                    // or ends the item if the card was cancelled.
-                    if (decision.target == SkipTarget.NextItem) {
-                        updateUpNext()
-                        if (_upNext.value?.secondsLeft != null) {
-                            _uiState.update {
-                                it.copy(currentSegment = null, skipButtonInWindow = false)
-                            }
-                            return@withContext
-                        }
-                        if (upNextCountdown.isCancelled(player.currentMediaItem?.mediaId)) {
-                            skipTo(SkipTarget.EndItem)
-                            return@withContext
-                        }
-                    }
-                    Timber.tag("SegmentInfo").d("Skipping %s", decision.segment)
-                    val target =
-                        if (decision.target == SkipTarget.NextItem) {
-                            SegmentTracker.autoSkipTarget(decision.target, autoPlayNext.await())
-                        } else {
-                            decision.target
-                        }
-                    skipTo(target)
-                }
+                is SegmentDecision.AutoSkip -> autoSkip(decision)
             }
         }
+
+    /**
+     * An automatic skip. One to the next item is where the item ends: for the sleep timer (#298),
+     * and for the "Up next" card (#272), which counts down instead or ends the item if it was
+     * cancelled.
+     */
+    private suspend fun autoSkip(decision: SegmentDecision.AutoSkip) {
+        val clearSegment = {
+            _uiState.update { it.copy(currentSegment = null, skipButtonInWindow = false) }
+        }
+        when (val step = endOfItem.atOutroSkip(decision.target)) {
+            OutroSkip.SleepTimerStops -> {
+                clearSegment()
+                fireSleepTimer()
+            }
+            OutroSkip.UpdateUpNextFirst -> {
+                val card = updateUpNext()
+                when (
+                    val next = endOfItem.afterOutroUpNext(card, player.currentMediaItem?.mediaId)
+                ) {
+                    AfterOutroUpNext.CountdownTakesOver -> clearSegment()
+                    is AfterOutroUpNext.Skip -> skipTo(next.target)
+                    AfterOutroUpNext.NeedsAutoPlay -> {
+                        Timber.tag("SegmentInfo").d("Skipping %s", decision.segment)
+                        skipTo(endOfItem.outroTarget(autoPlayNext.await()))
+                    }
+                }
+            }
+            is OutroSkip.Skip -> {
+                Timber.tag("SegmentInfo").d("Skipping %s", decision.segment)
+                skipTo(step.target)
+            }
+        }
+    }
 
     /**
      * True if at least one segment type is set to skip or ask; used by the activity to decide
@@ -1133,7 +1146,7 @@ constructor(
                         // CE (#890): and owes nothing when a quality or audio switch replaced
                         // the stream taken above while this waited.
                         playbackReporter.onTransitionHandled(
-                            item,
+                            item.toReportedStream(),
                             ready = player.playbackState == ExoPlayer.STATE_READY,
                             reportedPlayer,
                             transition,
@@ -1211,44 +1224,33 @@ constructor(
             // as it did when a network call came first.
             viewModelScope.launch(Dispatchers.Main) {
                 refreshPlayingSnapshot()
-
-                // CE (#298): the sleep timer is set for the end of this item, or already fired.
-                // Stay paused on the last frame with the player open; play goes on from here.
-                if (sleepTimer.stopsAtEndOfItem) {
-                    sleepTimerEndedItemId = player.currentMediaItem?.mediaId
-                    fireSleepTimer()
-                    // Already paused by the end of the item, so the pause in fireSleepTimer
-                    // changes nothing and onPlayWhenReadyChanged does not report it (#674).
-                    updatePlaybackProgress()
-                    return@launch
-                }
-
-                // CE (#272): "Cancel" on the "Up next" card: stop here, as with autoplay off.
-                if (
-                    player.hasNextMediaItem() &&
-                        upNextCountdown.isCancelled(player.currentMediaItem?.mediaId)
-                ) {
-                    endItemWithoutAdvancing()
-                    return@launch
-                }
-
-                // Autoplay off: stop here and close the player instead of advancing. The last item
-                // keeps the normal path below, which ends the playlist (STATE_ENDED →
-                // NavigateBack) and reports the stop on release, so the setting changes nothing
-                // there.
-                if (player.hasNextMediaItem()) {
-                    val endedItemId = player.currentMediaItem?.mediaId
-                    // Normally resolved long ago; this only waits if the server is slow to answer.
-                    val autoPlay = autoPlayNext.await()
-                    // The user moved to another item while waiting: nothing left to do here.
-                    if (player.currentMediaItem?.mediaId != endedItemId) return@launch
-                    if (!autoPlay) {
-                        endItemWithoutAdvancing()
-                        return@launch
+                val mediaId = player.currentMediaItem?.mediaId
+                when (val step = endOfItem.atEnd(mediaId, player.hasNextMediaItem())) {
+                    // CE (#298): stay paused on the last frame with the player open; play goes on
+                    // from here. Already paused by the end of the item, so the pause in
+                    // fireSleepTimer changes nothing and is not reported by itself (#674).
+                    is AtEnd.SleepTimerStops -> {
+                        sleepTimerEndedItemId = step.endedItemId
+                        fireSleepTimer()
+                        updatePlaybackProgress()
                     }
+                    // CE (#272): "Cancel" on the "Up next" card: stop here, as with autoplay off.
+                    AtEnd.EndWithoutAdvancing -> endItemWithoutAdvancing()
+                    // Autoplay off: stop and close the player instead of advancing. The await
+                    // waits only if the server is slow to answer; the user may move on meanwhile.
+                    is AtEnd.NeedsAutoPlay -> {
+                        val autoPlay = autoPlayNext.await()
+                        val itemId = player.currentMediaItem?.mediaId
+                        when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay)) {
+                            AfterAutoPlay.ItemLeft -> Unit
+                            AfterAutoPlay.EndWithoutAdvancing -> endItemWithoutAdvancing()
+                            AfterAutoPlay.GoOn -> advanceOrAskStillWatching()
+                        }
+                    }
+                    // The last item ends the playlist (STATE_ENDED → NavigateBack) and reports the
+                    // stop on release, whatever autoplay says.
+                    AtEnd.LastItem -> autoAdvanceToNextItem()
                 }
-
-                advanceOrAskStillWatching()
             }
         } else {
             // CE (#674): a pause or a resume (by the user, the notification, a headset, the sleep
@@ -1265,24 +1267,22 @@ constructor(
      * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
      */
     private fun advanceOrAskStillWatching() {
-        // "Are you still watching?" — only intercept if there's another item to advance
-        // to. If this was the last item, fall through to the normal seek+play (which
-        // becomes a no-op for seek and the player will hit STATE_ENDED → NavigateBack).
-        if (
-            player.hasNextMediaItem() &&
-                stillWatchingTracker.onAutoAdvance(nowMs = System.currentTimeMillis())
-        ) {
+        val wallNow = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
+        when (val step = endOfItem.advance(player.hasNextMediaItem(), wallNow, now)) {
             // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
             // transition happens yet. Report the stop now so the server knows the item finished,
             // and clear the snapshot so the transition after the prompt (confirm, or the user
             // pressing play or next after dismissing it) does not report it again.
-            player.pause()
-            refreshPlayingSnapshotMovingOn()
-            playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
-            showStillWatchingPrompt()
-            return
+            is Advance.AskStillWatching -> {
+                player.pause()
+                refreshPlayingSnapshotMovingOn()
+                playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
+                showStillWatchingPrompt(step.promptEndsAtMs)
+            }
+            // On the last item the seek does nothing and the player ends (STATE_ENDED).
+            Advance.Next -> autoAdvanceToNextItem()
         }
-        autoAdvanceToNextItem()
     }
 
     /**
@@ -1290,34 +1290,30 @@ constructor(
      * episode with a next item, and never when the end of the item belongs to the sleep timer or to
      * the still-watching prompt (which wins over the countdown).
      */
-    private suspend fun updateUpNext() {
+    private suspend fun updateUpNext(): UpNextDecision {
         val mediaId = player.currentMediaItem?.mediaId
         val current = currentPlayerItem()
         val next = current?.let { items.getOrNull(items.indexOf(it) + 1) }
-        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        val duration = player.duration.takeIf { it != C.TIME_UNSET }
         // Normally resolved long ago; this only waits if the server is slow to answer.
         val autoPlay = autoPlayNext.await()
-        val eligible =
-            current != null &&
-                (current.seriesId != null || current.indexNumber != null) &&
-                next != null &&
-                player.hasNextMediaItem() &&
-                player.playbackState != Player.STATE_IDLE &&
-                player.playbackState != Player.STATE_ENDED &&
-                !sleepTimer.stopsAtEndOfItem &&
-                !_uiState.value.showStillWatching &&
-                !(autoPlay &&
-                    stillWatchingTracker.wouldPromptOnAutoAdvance(System.currentTimeMillis()))
-        val decision =
-            upNextCountdown.update(
+        val state = player.playbackState
+        val facts =
+            UpNextFacts(
                 itemId = mediaId,
+                isEpisode =
+                    current != null && (current.seriesId != null || current.indexNumber != null),
+                nextInQueue = next != null,
+                hasNextItem = player.hasNextMediaItem(),
+                idleOrEnded = state == Player.STATE_IDLE || state == Player.STATE_ENDED,
+                stillWatchingShown = _uiState.value.showStillWatching,
                 positionMs = player.currentPosition,
                 durationMs = duration,
-                outroStartMs = segmentTracker.closingOutroStartMs(duration, hasNextItem = true),
-                eligible = eligible,
-                autoPlay = autoPlay,
+                outroStartMs =
+                    segmentTracker.closingOutroStartMs(duration ?: 0L, hasNextItem = true),
                 speed = playbackSpeed,
             )
+        val decision = endOfItem.upNext(facts, autoPlay, System.currentTimeMillis())
         when (decision) {
             UpNextDecision.Hidden -> _upNext.value = null
             is UpNextDecision.Show ->
@@ -1338,6 +1334,7 @@ constructor(
                 advanceOrAskStillWatching()
             }
         }
+        return decision
     }
 
     /** CE (#272): "Play now" on the "Up next" card. */
@@ -1400,9 +1397,9 @@ constructor(
         eventsChannel.trySend(PlayerEvents.NavigateBack)
     }
 
-    private fun showStillWatchingPrompt() {
+    /** [endsAtMs] is on the [SystemClock.elapsedRealtime] clock. */
+    private fun showStillWatchingPrompt(endsAtMs: Long) {
         Timber.d("Still-watching threshold tripped — prompting user")
-        val endsAtMs = SystemClock.elapsedRealtime() + stillWatchingPromptTimeoutSeconds * 1000L
         _uiState.update { it.copy(showStillWatching = true, stillWatchingEndsAtMs = endsAtMs) }
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = viewModelScope.launch {
@@ -1419,11 +1416,10 @@ constructor(
     fun acknowledgeStillWatching() {
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = null
-        stillWatchingTracker.onUserInteraction(nowMs = System.currentTimeMillis())
+        val advance =
+            endOfItem.confirmStillWatching(player.hasNextMediaItem(), System.currentTimeMillis())
         _uiState.update { it.copy(showStillWatching = false) }
-        if (player.hasNextMediaItem()) {
-            autoAdvanceToNextItem()
-        }
+        if (advance) autoAdvanceToNextItem()
     }
 
     /** Called when the user dismisses the still-watching prompt without confirming. */
@@ -1496,12 +1492,15 @@ constructor(
     private fun continueAfterSleepTimerEnd(endedItemId: String) {
         sleepTimerEndedItemId = null
         viewModelScope.launch(Dispatchers.Main) {
-            if (player.currentMediaItem?.mediaId != endedItemId) return@launch
-            val duration = player.duration
-            if (duration == C.TIME_UNSET || duration - player.currentPosition > END_TOLERANCE_MS) {
-                return@launch
-            }
-            if (player.hasNextMediaItem()) autoAdvanceToNextItem()
+            val advance =
+                endOfItem.resumeAfterSleepTimer(
+                    endedItemId = endedItemId,
+                    itemId = player.currentMediaItem?.mediaId,
+                    positionMs = player.currentPosition,
+                    durationMs = player.duration.takeIf { it != C.TIME_UNSET },
+                    hasNextItem = player.hasNextMediaItem(),
+                )
+            if (advance) autoAdvanceToNextItem()
         }
     }
 
@@ -2052,7 +2051,7 @@ constructor(
         // CE (#870): the playing item's new stream owes a start. ExoPlayer reports the new playlist
         // as a transition to the same item, and onMediaItemTransition sees to it; mpv reports none.
         if (!enginePlayer.transitionsOnReplacedPlaylist) {
-            currentPlayerItem()?.let(playbackReporter::onStreamReplaced)
+            currentPlayerItem()?.toReportedStream()?.let(playbackReporter::onStreamReplaced)
         }
         player.prepare()
         // Keep playing (or paused) as before, whatever the player does with the flag on a new
@@ -2529,6 +2528,3 @@ internal fun episodeLabel(item: PlayerItem): String? {
     val end = item.indexNumberEnd?.let { "-E%02d".format(it) }.orEmpty()
     return "S%02dE%02d%s".format(season, episode, end)
 }
-
-/** How close to its end an item counts as ended, for resuming after the sleep timer. */
-private const val END_TOLERANCE_MS = 2_000L

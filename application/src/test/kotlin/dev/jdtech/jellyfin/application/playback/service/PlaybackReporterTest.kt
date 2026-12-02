@@ -1,12 +1,11 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
-import androidx.media3.common.C
+import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackReports
@@ -45,13 +44,12 @@ class PlaybackReporterTest {
         transcoded: Boolean = false,
         position: Long = 0L,
     ) =
-        PlayerItem(
-            name = "item",
+        ReportedStream(
             itemId = id,
             mediaSourceId = "source".toMediaSourceId(),
-            playbackPosition = position,
-            isTranscoded = transcoded,
             playSessionId = session,
+            transcoded = transcoded,
+            startPositionMs = position,
         )
 
     /** Records the reports with the virtual time they reached it, and can delay or fail them. */
@@ -139,7 +137,8 @@ class PlaybackReporterTest {
         val reportScope = CoroutineScope(SupervisorJob() + dispatcher)
         val dataChanges = DataChangeEvents()
         val events = PlaybackEvents(dataChanges)
-        val reporter = PlaybackReporter(fake.repository, events, reportScope, dispatcher)
+        val reporter =
+            PlaybackReporter(fake.repository, events, reportScope, dispatcher, AppLog.NONE)
 
         /** The calls the repository got, without the play sessions. */
         val reports
@@ -158,7 +157,7 @@ class PlaybackReporterTest {
          * The player moved to [item] and handled the transition; [ready] if already loaded, else
          * [playerReady] when the transition is handled.
          */
-        fun transition(item: PlayerItem, ready: Boolean? = null): Job? {
+        fun transition(item: ReportedStream, ready: Boolean? = null): Job? {
             reporter.onStreamQueued(item)
             val transition = reporter.onItemTransition(item.itemId)
             owner.launch {
@@ -173,7 +172,7 @@ class PlaybackReporterTest {
          * CE (#870): the playlist was replaced with [item], a new stream of the playing item, and
          * the player reported no transition for it (mpv), as `PlayerViewModel.swapInQueue` does.
          */
-        fun streamReplaced(item: PlayerItem) {
+        fun streamReplaced(item: ReportedStream) {
             reporter.onStreamQueued(item)
             reporter.onStreamReplaced(item)
             scope.testScheduler.runCurrent()
@@ -689,7 +688,7 @@ class PlaybackReporterTest {
         s.transition(item(position = 120_000L))
         s.loaded()
         advanceUntilIdle()
-        assertEquals(C.TIME_UNSET, s.reporter.playing?.durationMs)
+        assertNull(s.reporter.playing?.durationMs)
         s.transition(item(id = nextId))
         advanceUntilIdle()
         assertEquals(listOf("0: start $itemId false", "0: stop $itemId 1200000000 null"), s.reports)
@@ -719,7 +718,7 @@ class PlaybackReporterTest {
     }
 
     /** What the player's ViewModel does on an item change: the reporter first, then the events. */
-    private fun Setup.openItem(item: PlayerItem) {
+    private fun Setup.openItem(item: ReportedStream) {
         transition(item)
         events.onPlaying(item.itemId)
     }

@@ -1,6 +1,5 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.domain.playback.rule
 
-import androidx.media3.common.C
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
@@ -33,19 +32,17 @@ class PlaybackStopReportTest {
     fun `an item left while loading after its start reports the start position without a percentage`() {
         assertEquals(
             PlaybackStopReport(positionTicks = 38_461_200_000L, playedPercentage = null),
-            playbackStopReport(positionMs = 3_846_120L, durationMs = C.TIME_UNSET, startSent = true),
+            playbackStopReport(positionMs = 3_846_120L, durationMs = null, startSent = true),
         )
         assertEquals(
             PlaybackStopReport(positionTicks = 0L, playedPercentage = null),
-            playbackStopReport(positionMs = 0L, durationMs = C.TIME_UNSET, startSent = true),
+            playbackStopReport(positionMs = 0L, durationMs = null, startSent = true),
         )
     }
 
     @Test
     fun `an item left while loading before its start owes no stop`() {
-        assertNull(
-            playbackStopReport(positionMs = 0L, durationMs = C.TIME_UNSET, startSent = false)
-        )
+        assertNull(playbackStopReport(positionMs = 0L, durationMs = null, startSent = false))
         assertNull(playbackStopReport(positionMs = 5_000L, durationMs = 0L, startSent = false))
     }
 
@@ -69,7 +66,7 @@ class PlaybackStopReportTest {
             PlaybackStopReport(positionTicks = 30_000L * 10000, playedPercentage = null),
             playbackStopReport(
                 positionMs = 30_000L,
-                durationMs = C.TIME_UNSET,
+                durationMs = null,
                 startSent = true,
                 finished = true,
             ),

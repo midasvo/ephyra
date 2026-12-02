@@ -1,6 +1,5 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.domain.playback.rule
 
-import androidx.media3.common.C
 import dev.jdtech.jellyfin.models.Ticks
 
 /**
@@ -12,6 +11,7 @@ data class PlaybackStopReport(val positionTicks: Long, val playedPercentage: Int
 
 /**
  * The stop owed for an item left at [positionMs] of [durationMs], or `null` if none is owed.
+ * [durationMs] is `null` while the player does not know it.
  *
  * With a known duration the stop carries the position and the percentage played. Before the
  * duration is known (the item was left while it was still loading), a stop is only owed if the
@@ -23,11 +23,11 @@ data class PlaybackStopReport(val positionTicks: Long, val playedPercentage: Int
  */
 fun playbackStopReport(
     positionMs: Long,
-    durationMs: Long,
+    durationMs: Long?,
     startSent: Boolean,
     finished: Boolean = false,
 ): PlaybackStopReport? {
-    if (durationMs != C.TIME_UNSET && durationMs > 0) {
+    if (durationMs != null && durationMs > 0) {
         val reportedMs = if (finished) durationMs else positionMs
         return PlaybackStopReport(
             positionTicks = Ticks.fromMilliseconds(reportedMs),

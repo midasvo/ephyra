@@ -41,10 +41,37 @@ the download id, or `Failed` with a `DownloadFailure` of `domain`), and `Progres
 replaces the private fakes of eight queue tests. The R24 ceilings went down: `DownloaderImpl` from
 1665 to 1639, `DownloadQueue` from 1158 to 1144. The list is under "What PR 5 found".
 
+PR 10 is done (2026-12-02), in three commits that share nothing. `playbackStopReport` is in
+`dev.jdtech.jellyfin.domain.playback.rule` and `PlayingSnapshot` in `.model`, with an unknown
+duration as `null`. `resolveAutoPlayNext` and `autoPlayNextFollowsServer` take an
+`AutoPlayNextSetting` that `PlayerSettings` returns, so they no longer read
+`settings.domain.Constants`. `matchSeriesTrack`, `seriesTrackChoice` and `normalizeLanguage` moved
+to `domain`; `serverAudioTracks` and `audioStreamIndex` stay in `player/local`, in
+`ServerAudioTracks.kt`. The two KDoc links to `PlayerViewModel` are plain text now. The rest is
+under "What PR 10 found".
+
 PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSteps` in
 `dev.jdtech.jellyfin.domain.playback.rule`, with no caller. P7 has today's order as a table of 43
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
 under `player/` through (#1112). What looks wrong in today's order is under "What PR 11 found".
+
+PR 12 is in review (2026-12-02) and waits for the owner's device check: `PlayerViewModel` calls
+`EndOfItemSteps` at the end of an item, in the "Up next" update, the outro skip, the prompt's
+confirmation and play after the sleep timer, and carries out what each step returns. The rule
+needed no change. A new `PlayerInvariantsTest` case fails when the view model reads the trackers'
+decisions itself. Its R24 ceiling went down from 2534 to 2530; why so little is under "What PR 12
+found".
+
+PR 13 is done (2026-12-02): `PlaybackReporter` is a service of `application`
+(`dev.jdtech.jellyfin.application.playback.service`). It takes each stream as a `ReportedStream`
+(the item, the version, the play session, transcoded or not, the start position), which the view
+model makes from the `PlayerItem`, and logs through `AppLog`
+(`dev.jdtech.jellyfin.application.log.port`), the one log port of `application` (Q5): the
+repository's `RepositoryLog` renamed, with `FallbackLog` folded into it, and `TimberAppLog` in
+`core`. The start report's `Job` left `PlayingSnapshot`: the service keeps it with the snapshot as a
+`ReportedItem`. `PlaybackReporterModule` in `player/local` still provides one per player. The 31
+tests of `PlaybackReporterTest` moved to `application` unchanged but for the stream value, and
+`PlayerInvariantsTest` reads the service's file there. The rest is under "What PR 13 found".
 
 PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
 (`dev.jdtech.jellyfin.application.downloads.service`), moved as a rename with its published view,
@@ -790,8 +817,10 @@ whose item does not resolve (row 31). PR 8 and the upgrade checks after it start
   failure that carries the exception. `CancellationException` is always rethrown. Texts for the
   user (`LoadErrorText`, `switchFailureText`, the download texts) are made outside `application`,
   from the exception or the reason.
-- **Logging.** `application` has no logger (R19). A service that logs takes a log port, as the
-  stored fallback takes `FallbackLog`, implemented over Timber in `core` (Q5).
+- **Logging.** `application` has no logger (R19). A service that logs takes the log port
+  `AppLog` (debug, warn, error), implemented over Timber in `core` as `TimberAppLog` with the tag
+  the lines had before (Q5; since PR 13, before which the repository had `RepositoryLog` and the
+  stored fallback `FallbackLog`).
 - **Hilt.** `application` declares no Hilt annotation and no `@Inject` (R19: no library but
   kotlinx). A feature module provides each service with `@Provides` in its `di/` package, as
   `ExternalRatingsModule` in `core` provides `ExternalRatingsService`: the player's services in
@@ -884,10 +913,10 @@ One flow per PR, smallest and best tested first. The marks:
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads. Done |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade. Done; the finalize is steps of its own, not effects of the machine |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
-| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player |
+| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player. Done; `serverAudioTracks` and `audioStreamIndex` stayed in `player/local` |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
 | 12 | The view model uses the end of an item | VM 1042 to 1076 and 1225 to 1535 carry out the rule's steps | the order of the end of an item | the view model's part through 11 | Player (the checklist's playlist and autoplay lines) |
-| 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player |
+| 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player. Done: `ReportedStream`, `AppLog` |
 | 14 | Cast uses the shared stop rule | `CastPlaybackReporter` takes the stop's position and percentage from `domain` (Cast's clamp to 0..100 as an input), and Cast's three report calls go through the shared service; Cast's own gate (the receiver plays the current item, no load pending) stays | every Cast report | Cast's decider over the shared rule | Cast |
 | 15 | `ResolvePlayback` to `application` | the use case, with a resolved stream of our own | every request to the server | without `AppPreferences` | Player (a quality switch over https) |
 | 16 | Track preferences to `application` | `PlaylistManager`'s audio choice and the view model's remembering and applying | which tracks play | the order of apply, reset and read | Player (a series' saved choice and a movie) |
@@ -1005,7 +1034,7 @@ the series goes with it.
 | Q2 | Packages for the new code now, ahead of #971 | **Yes, in the scheme #971 asks for: by area, then by what a thing is.** `dev.jdtech.jellyfin.domain.<area>.model` and `.rule`, `dev.jdtech.jellyfin.application.<area>.port` and `.service`, with `playback` and `downloads` as the areas. Moved code then needs no second move. Should #971 settle on other names, that PR renames these packages with the rest |
 | Q3 | Keep a failed download failed across a restart (keep the pending row until finished, with the stage and the retry count) | **Not in #970.** It changes what the user sees after a restart; an issue of its own once PR 3 has landed, with the upgrade check. The lost pending row of #1002 is separate and needs no schema change |
 | Q4 | May a pure move in `player/*` merge on the emulator checklist on both backends, without the owner's device check | **Yes, only when the test below passes (overseer, 2026-11-25).** Anything else in the player waits for the owner |
-| Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands |
+| Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands. Done in PR 13: `AppLog` |
 | Q6 | Cast's differences (no start position, no `PlaybackEvents`, two requests per item, the remembered audio dropped) | **Kept as they are in the moves; one issue each, fixed after PR 14** with a receiver to test on |
 | Q7 | The order: #967, #966 and #969 first, then the downloads, then the player | **Yes (overseer, 2026-11-25)** |
 
@@ -1055,6 +1084,26 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   compiles, but the link no longer resolves. Changing it is not an `import` line, so step 10 or 13
   fixes it.
 
+**What PR 10 found.**
+- The setting reaches the rule as an enum of `domain`, `AutoPlayNextSetting` (`SERVER`, `ON`,
+  `OFF`), not as the stored string. `PlayerSettings.autoPlayNext` returns it, and `core` maps the
+  string in `AppPreferencesPorts.kt`: an unset or unknown value is `SERVER`, which is what the rule
+  did with it before. The rule's two tests for those values are now tests of that mapping
+  (`AutoPlayNextSettingTest` in `core`).
+- Only part of `SeriesTrackPreference.kt` could move. `audioStreamIndex` goes through
+  `serverAudioTracks`, which returns `ServerAudioTrack`, a `Parcelable` of `player/core`, so both
+  stay in `player/local` (`ServerAudioTracks.kt`, tested in `ServerAudioTracksTest`). They can
+  move with the track preferences in step 16, once the audio dialog has a type of its own.
+- `PlayingSnapshot` holds the start report's `Job`. That is kotlinx, so `domain` may name it, but
+  it is the service's state, not a rule's: step 13 may make it a value of the reports service.
+- `refreshPlayingSnapshotMovingOn` in the view model passed the snapshot's duration to
+  `closingOutroStartMs`, which found no closing outro for `C.TIME_UNSET` because the value is
+  negative. It now skips a snapshot without a duration. The result is the same, and the view
+  model stays at its R24 ceiling of 2534 lines.
+- `PlaybackReporter.updatePosition` still takes a known duration. `refreshPlayingSnapshot` turns
+  media3's `C.TIME_UNSET` away before it calls it, which is where the player's values come in, so
+  `C.TIME_UNSET` stays in the view model.
+
 **What PR 11 found.**
 - The Q4 test's first command dropped every rename, so a rename under `player/` of a file that is
   not Kotlin, with its content changed (`R090` of a `strings.xml`), passed both commands (#1112).
@@ -1087,6 +1136,63 @@ Both commands must print nothing. A PR for which either prints a line is marked 
     its wait and the position after it, so the countdown may get one item's id with another's
     position. No row: the steps take what the view model reads, and step 12 must read in the
     same order.
+
+**What PR 12 found.**
+- The rule fitted the view model as it is: no step, row or test of `EndOfItemSteps` changed, only
+  its KDoc, which said it had no caller. The line numbers under P7 and in row 12 were out of date
+  by then (the end of an item started at VM 1204, the outro skip at 1021); search by name.
+- Where the view model now does a little differently, with the same effect:
+  - `LastItem` calls `autoAdvanceToNextItem` directly, as P7 says, instead of going through
+    `advanceOrAskStillWatching` with no next item. `advance(hasNextItem = false)` counts nothing
+    and returns `Next`, so nothing changes.
+  - `updateUpNext` returns its decision, and the outro skip reads that instead of
+    `_upNext.value?.secondsLeft`. Both give the same answer: a countdown shows only when the card
+    is eligible, which needs a next item in the queue, so `Show` with seconds always sets
+    `_upNext`. Nothing suspends between the two.
+  - The outro skip is a function of its own, `autoSkip`, called from `updateCurrentSegment`.
+  - The prompt's deadline is read before the pause and the stop report, not after them:
+    microseconds apart, on the same clock.
+  - Each step reads the player once (`hasNextMediaItem`, the item) where the old conditions read
+    it two or three times in a row, on the main thread with nothing in between. The reads around
+    the autoplay wait keep their order: in `updateUpNext` the item and the duration before it,
+    the position after it; at the end of an item, the item again after it.
+- The view model hardly shrinks (2534 to 2530 lines). The steps replace the conditions, but the
+  glue that carries the results out (a `when` per step, `UpNextFacts`) is nearly as long. The
+  lines go in PRs 13 to 18.
+- Tests: the order is `EndOfItemStepsTest`'s. `PlayerInvariantsTest` now checks that the view
+  model calls every step, reads none of `sleepTimer.stopsAtEndOfItem`,
+  `upNextCountdown.isCancelled`/`update`, `stillWatchingTracker.onAutoAdvance`/
+  `wouldPromptOnAutoAdvance` or `SegmentTracker.autoSkipTarget` itself, and reads the item again
+  after the autoplay wait. What each result does (the pause, the reports, the seeks, the card's
+  state, `NavigateBack`) has no unit test: the view model cannot be built without Android. The
+  emulator walk in the PR covers it.
+
+**What PR 13 found.**
+- `application` already had a log port of the shape Q5 asks for: `RepositoryLog` of #966 (debug,
+  warn, error), which this ADR did not name. It became `AppLog`, and `FallbackLog` was folded into
+  it, so there is one port and not a third. In `core`, `TimberRepositoryLog` and
+  `TimberFallbackLog` are now two `TimberAppLog`s with the tags they had (`MediaRepositoryImpl`,
+  `StoredFallbackKt`). The reporter's lines are tagged `PlaybackReporter`. Before, `DebugTree`
+  tagged the lines written inside a coroutine with the lambda's class (`PlaybackReporter$reportStopped`),
+  so a logcat filter on the exact tag sees them under the class name now. The text of every line is
+  unchanged.
+- The sketch above names the service `PlaybackReports`, which is the name of the repository's role
+  since #967. The service kept the name `PlaybackReporter`, which also keeps the calls that
+  `PlayerInvariantsTest` looks for.
+- The stream value is `ReportedStream` in the service's package, not a model of `domain`: only the
+  service uses it. The mapping from `PlayerItem` is new code in the view model's package
+  (`presentation/ReportedStreams.kt`), so the view model needs no import for it. With the old
+  import of the reporter replaced by the new one, it stays at 2534 lines, its R24 ceiling. It did
+  not shrink: this step changes three of its call sites and no logic.
+- The `Job` is kept as `ReportedItem` (the snapshot and the job), which `takePlaying` and
+  `onPlayerReleased` return and `reportStopped` takes. Its constructor and the job are `internal`,
+  so only the service reads the job. `playing` is still the plain `PlayingSnapshot`, which is all
+  the view model reads. `PlayingSnapshot` no longer imports kotlinx.
+- The tests already ran under `runTest` in virtual time, with a `StandardTestDispatcher` for the
+  report scope, since #765: the move changed nothing about their timing. 31 tests before and after.
+- `PlayerInvariantsTest` reads a file of another module now (`../../application/…` from
+  `player/local`). Two of its checks name the service's private state, `playingItem?.startJob`,
+  where they named `playing?.startJob`; they check the same lines.
 
 ## Consequences
 
