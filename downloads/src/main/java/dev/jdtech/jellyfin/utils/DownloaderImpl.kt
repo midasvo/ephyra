@@ -950,21 +950,22 @@ class DownloaderImpl(
         }
     }
 
-    override suspend fun savePendingDownload(item: Item, maxBitrate: Int?, smartQueued: Boolean) =
+    override suspend fun savePendingDownload(pending: Downloader.PendingDownload) =
         withContext(Dispatchers.IO) {
             val kind =
-                when (item) {
+                when (pending.item) {
                     is Movie -> "MOVIE"
                     is Episode -> "EPISODE"
                     else -> return@withContext
                 }
             queuedDownloads.insertPendingDownload(
                 StoredPendingDownload(
-                    itemId = item.id,
+                    itemId = pending.item.id,
                     itemKind = kind,
-                    addedAt = System.currentTimeMillis(),
-                    maxBitrate = maxBitrate,
-                    smartQueued = smartQueued,
+                    addedAt = pending.addedAt,
+                    savedAt = System.currentTimeMillis(),
+                    maxBitrate = pending.maxBitrate,
+                    smartQueued = pending.smartQueued,
                 )
             )
         }
@@ -989,9 +990,7 @@ class DownloaderImpl(
                             else -> catalog.getEpisode(row.itemId)
                         }
                     } catch (e: Exception) {
-                        // Transient (offline, server down) or permanent (item deleted) —
-                        // we can't tell which. Keep the row and retry next launch, unless
-                        // it has been failing for so long it's clearly dead.
+                        // A recent row survives a failed lookup so the next launch can retry it.
                         Timber.w(
                             e,
                             "Failed to resolve pending download ${row.itemId.asString()}; keeping for retry",
@@ -1008,9 +1007,9 @@ class DownloaderImpl(
                                 row.smartQueued,
                             )
                         )
-                    row.addedAt < cutoff -> {
+                    row.savedAt < cutoff -> {
                         Timber.i(
-                            "Dropping stale pending download ${row.itemId.asString()} (>30 days unresolvable)"
+                            "Dropping unresolvable pending download ${row.itemId.asString()} (saved over 30 days ago)"
                         )
                         queuedDownloads.deletePendingDownload(row.itemId)
                     }

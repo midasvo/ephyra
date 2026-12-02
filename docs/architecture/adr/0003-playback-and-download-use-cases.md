@@ -61,7 +61,7 @@ the network, running, paused, finished, failed). `EntryState`, `DownloadEntrySta
 `DownloadStatus` types are gone; the engine speaks `EngineStatus`. What a screen shows of each
 stage is decided in its composable, as before, and the view models' mapping is tested
 (`DownloaderStateTest`, `ActiveDownloadMappingTest`, `EpisodeDownloadProgressTest`,
-`DownloadQueueStagesTest`). The R24 ceilings went down: `DownloaderImpl` from 1647 to 1630,
+`DownloadQueueStagesTest`). The R24 ceilings went down: `DownloaderImpl` from 1647 to 1629,
 `DownloadQueue` from 1100 to 1065. The list is under "What PR 7 found".
 
 ## Context
@@ -495,14 +495,14 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice; no pending row is saved | `DownloadQueueRetryTransitionTest`, `DownloadQueueCharacterisationTest` |
 | 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | `DownloadQueueCharacterisationTest` |
 | 23 | Failed | Retry | Queued (counters at 0, `addedAt` now) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
-| 24 | Failed, flagged | ServerConfirmed | Queued, as row 23 | save the pending row | `DownloadQueueServerReturnTest` |
+| 24 | Failed, flagged | ServerConfirmed | Queued (retry count at 0, original `addedAt` kept, #1124) | save the pending row with the queue timestamp | `DownloadTransitionTest`, `DownloadQueueServerReturnTest`, `DownloadQueueCharacterisationTest` |
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | `DownloadQueueCharacterisationTest` |
 | 28 | Finished | Remove, or `clearCompleted` | (none) | a Remove deletes the pending row (there is none); otherwise none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | `DownloadQueueCharacterisationTest` |
 | 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued with an `addedAt` supplied by the queue to sort ahead of restored pending rows (#1098). The entry keeps its download id for the resume (#1109) | none; its pending row, if any, is skipped | `DownloadTransitionTest`, `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
 | 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
-| 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays; dropped after 30 days; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
+| 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays for 30 days from its last write; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
 | 32 | (process start) | a partial row whose file was renamed before the stop (#848) | not in the queue | the downloader finishes the finalize inside the restore; when that fails the row stays for the next start and is never resumed (the partial file is gone) | `DownloadFinalizeFailureTest` |
 | 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task; the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
 
@@ -692,7 +692,7 @@ orphan sweep.
 **Room.** No schema change in this series: what Room stores carries every stage that survives a
 restart today, and Failed, Paused and the retry counters are lost at process death today as well.
 Keeping Failed across a restart would change what the user sees after one, so it is its own
-decision (Q3), with a schema version 22. The lost pending row of a start that failed (#1002) needed
+decision (Q3) for a future schema version. The lost pending row of a start that failed (#1002) needed
 no schema change and was fixed on its own, in #1044.
 
 ## How a use case is shaped
@@ -942,7 +942,7 @@ the series goes with it.
 |---|---|---|
 | Q1 | Shared services in `application` and rules in `domain`, or a new pure `playback` module | **`application` and `domain`.** A new module would add a layer the rules do not need; `application` is already the pure place every feature depends on |
 | Q2 | Packages for the new code now, ahead of #971 | **Yes, in the scheme #971 asks for: by area, then by what a thing is.** `dev.jdtech.jellyfin.domain.<area>.model` and `.rule`, `dev.jdtech.jellyfin.application.<area>.port` and `.service`, with `playback` and `downloads` as the areas. Moved code then needs no second move. Should #971 settle on other names, that PR renames these packages with the rest |
-| Q3 | Keep a failed download failed across a restart (schema version 22: the pending row kept until finished, with the stage and the retry count) | **Not in #970.** It changes what the user sees after a restart; an issue of its own once PR 3 has landed, with the upgrade check. The lost pending row of #1002 is separate and needs no schema change |
+| Q3 | Keep a failed download failed across a restart (keep the pending row until finished, with the stage and the retry count) | **Not in #970.** It changes what the user sees after a restart; an issue of its own once PR 3 has landed, with the upgrade check. The lost pending row of #1002 is separate and needs no schema change |
 | Q4 | May a pure move in `player/*` merge on the emulator checklist on both backends, without the owner's device check | **Yes, only when the test below passes (overseer, 2026-11-25).** Anything else in the player waits for the owner |
 | Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands |
 | Q6 | Cast's differences (no start position, no `PlaybackEvents`, two requests per item, the remembered audio dropped) | **Kept as they are in the moves; one issue each, fixed after PR 14** with a receiver to test on |

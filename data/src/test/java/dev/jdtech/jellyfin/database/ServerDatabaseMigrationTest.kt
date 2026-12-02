@@ -27,6 +27,7 @@ import dev.jdtech.jellyfin.models.toServer
 import dev.jdtech.jellyfin.models.toServerAddressId
 import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.repository.StoredPendingDownload
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -133,10 +134,10 @@ class ServerDatabaseMigrationTest {
                 // The description does see the foreign keys and indexes it is compared on.
                 assertTrue(before.any { "users foreign key servers serverId id" in it }, "$before")
                 assertTrue(before.any { "users index index_users_serverId" in it }, "$before")
-                // Later migrations add their own columns (#1076: movies.kind).
+                // Later migrations add the movie kind and pending row save time.
                 assertEquals(
                     before,
-                    after - SERVER_TYPE_COLUMN - MOVIE_KIND_COLUMN,
+                    after - SERVER_TYPE_COLUMN - MOVIE_KIND_COLUMN - PENDING_SAVED_AT_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
@@ -164,13 +165,41 @@ class ServerDatabaseMigrationTest {
                 val after = describeSchema()
                 assertEquals(
                     before,
-                    after - MOVIE_KIND_COLUMN,
+                    after - MOVIE_KIND_COLUMN - PENDING_SAVED_AT_COLUMN,
                     message = "the migration changed more than the movies table's new column",
                 )
                 assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
                 close()
             }
         }
+
+    @Test
+    fun `schema 22 pending downloads keep their queue and expiry times`() = runBlocking {
+        helper.createDatabase(22).apply {
+            execSQL(
+                "INSERT INTO pending_downloads (itemId, itemKind, addedAt) VALUES ('$EPISODE', 'EPISODE', 1000)"
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(latest, MIGRATIONS).close()
+        val database =
+            Room.databaseBuilder(context, ServerDatabase::class.java, dbFile.path)
+                .setDriver(AndroidSQLiteDriver())
+                .build()
+        try {
+            val store = RoomDownloadStore(database.getServerDatabaseDao())
+            val migrated = StoredPendingDownload(EPISODE.toItemId(), "EPISODE", 1_000L, 1_000L)
+            assertEquals(listOf(migrated), store.pendingDownloads())
+
+            val resaved = migrated.copy(savedAt = 3_000L)
+            val later = StoredPendingDownload(NEW_ITEM.toItemId(), "EPISODE", 2_000L, 2_000L)
+            store.insertPendingDownload(later)
+            store.insertPendingDownload(resaved)
+            assertEquals(listOf(resaved, later), store.pendingDownloads())
+        } finally {
+            database.close()
+        }
+    }
 
     /**
      * CE (#770): an install that starts at the current version gets the same tables, keys and
@@ -798,5 +827,6 @@ class ServerDatabaseMigrationTest {
         /** The one line [describeSchema] gains from #770. */
         const val SERVER_TYPE_COLUMN = "servers column type TEXT 1 'jellyfin' 0"
         const val MOVIE_KIND_COLUMN = "movies column kind TEXT 1 'Movie' 0"
+        const val PENDING_SAVED_AT_COLUMN = "pending_downloads column savedAt INTEGER 0 NULL 0"
     }
 }

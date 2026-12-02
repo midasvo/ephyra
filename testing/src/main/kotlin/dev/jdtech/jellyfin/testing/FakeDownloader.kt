@@ -33,7 +33,12 @@ open class FakeDownloader : Downloader {
     )
 
     /** One call of [savePendingDownload]. */
-    data class SavedPending(val itemId: ItemId, val maxBitrate: Int?, val smartQueued: Boolean)
+    data class SavedPending(
+        val itemId: ItemId,
+        val addedAt: Long,
+        val maxBitrate: Int?,
+        val smartQueued: Boolean,
+    )
 
     @Volatile var startResult: DownloadStart = DownloadStart.Started(FIRST_DOWNLOAD_ID)
     @Volatile var onStart: (suspend (StartCall) -> DownloadStart)? = null
@@ -127,11 +132,12 @@ open class FakeDownloader : Downloader {
 
     override suspend fun getActiveDownloads(): List<Downloader.ActiveDownload> = active
 
-    override suspend fun savePendingDownload(item: Item, maxBitrate: Int?, smartQueued: Boolean) {
+    override suspend fun savePendingDownload(pending: Downloader.PendingDownload) {
         onSavePending()
-        val saved = SavedPending(item.id, maxBitrate, smartQueued)
+        val saved =
+            SavedPending(pending.item.id, pending.addedAt, pending.maxBitrate, pending.smartQueued)
         savedPending.add(saved)
-        persistedPending[item.id] = saved
+        persistedPending[pending.item.id] = saved
     }
 
     override suspend fun removePendingDownload(itemId: ItemId) {

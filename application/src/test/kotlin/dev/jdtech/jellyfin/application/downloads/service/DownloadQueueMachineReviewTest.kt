@@ -351,11 +351,7 @@ class DownloadQueueMachineReviewTest {
 
         override suspend fun getActiveDownloads() = active
 
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
+        override suspend fun savePendingDownload(pending: Downloader.PendingDownload) = Unit
 
         override suspend fun removePendingDownload(itemId: ItemId) = Unit
 
