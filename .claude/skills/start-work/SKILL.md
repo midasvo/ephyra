@@ -14,33 +14,39 @@ description: >-
 # Start work
 
 `docs/areas.yaml` is the index of the app: one entry per area with a summary, keywords, the 3 to
-8 paths to open first, and the docs, rules and test commands. It is small: read it whole. An area
+8 paths to open first, and the docs, rules and test commands. An area
 has a guide when `docs/areas/<id>.md` exists; the guide holds the rest (ports, pitfalls, test
 data, decisions, the checks before a PR). The same files are the development site
 (https://midasvo.nl/ephyra/dev/), so what you find here is what a person reads there.
 
 ## Steps
 
-1. **Find the area.** Read `docs/areas.yaml` and match the request against each entry's
-   `keywords`, `title` and `summary` (keywords are English and include symptoms and class names; match a request in
-   another language by its meaning). A request can touch two areas, such as "subtitles of a download"
+1. **Check the checkout.** For work on a GitHub issue, run `git status --short --branch`, fetch
+   `origin` and compare the checkout with `origin/main`. If starting a new fix from a stale or
+   dirty checkout, create a separate worktree from `origin/main`. If continuing an existing
+   branch, keep the user's changes and inspect its base before updating it.
+2. **Find the area.** If the issue clearly identifies the affected behaviour, look up its area
+   in `docs/areas.yaml`. When the area is unclear, read the whole index and match the request
+   against each entry's `keywords`, `title` and `summary`. Match requests in other languages by
+   meaning. A request can touch two areas, such as "subtitles of a download"
    (subtitles-and-tracks and downloads): take the area of the behaviour that is wrong first, and
    name the second. Match on the thing more than the verb: "a download doesn't resume" is
    downloads, though "resume" also means resuming playback. If nothing matches, say so and use
    the module list in `docs/architecture/modules.md` instead.
-2. **Read the guide**, if `docs/areas/<id>.md` exists. The guides are long: read the "Start here"
+3. **Read the guide**, if `docs/areas/<id>.md` exists. The guides are long: read the "Start here"
    block first, then only the sections the task needs (where the code is, rules, how to test it,
    pitfalls). Without a guide, the entry's `paths`, `docs`, `rules` and `tests` are what there
    is: open the paths and docs, and say that the area has no guide.
-3. **Check the map against the tree.** Run
+4. **Check the map against the tree.** Run
    `python3 .claude/skills/start-work/scripts/check-docs.py` (a second, no build). It finds stale
    paths, names, rule numbers, Gradle tasks and test names in the map, the guides and the other
    entry docs. The code is right where they differ; a problem it reports is a finding for the
    report. On Windows, `python3` may be the Microsoft Store alias ("Python was not found"): run
-   it with `python` or `py -3`. In a new git worktree, run `scripts/doctor.sh build` before the
+   it with `python` or `py -3`. In PowerShell, run Gradle commands with `.\gradlew.bat`.
+   In a new git worktree, run `scripts/doctor.sh build` (in Git Bash on Windows) before the
    first Gradle task: a worktree has no `local.properties`, and Gradle stops with "SDK location
    not found" (the doctor says what to copy).
-4. **Answer the request** in the shape below. For a bug, look in the guide's pitfalls and
+5. **Carry out the request.** For a bug, look in the guide's pitfalls and
    decisions first: many bugs here have been seen before, and an open issue there is often the
    bug itself. Then search the issues in English words, whatever the request's language
    (`gh issue list --repo midasvo/ephyra --search "<words>" --state all`); the search is loose,
@@ -50,11 +56,12 @@ data, decisions, the checks before a PR). The same files are the development sit
    is missing or switched off and the guide does not say why, find the change that did it
    (`git log -S'<the condition>'`, then its pull request): it may be a decision on purpose, with
    a reason the new work has to answer. Such a decision belongs in the guide: add it.
-5. **Write the brief** if the work should go to a side session or agent (see below).
+6. **Write the brief** when handing the work to another session or agent (see below).
 
 ## The answer
 
-Keep it short; link, don't copy, what the guide already says.
+Use this format for a request about where or how to work. For a request to implement a change,
+report the result and verification after doing the work.
 
 ```
 Area: <title> (<id>) — guide: docs/areas/<id>.md   [or: no guide yet]
@@ -78,14 +85,14 @@ to start from, what done looks like, and the checks. Use this template:
 ```
 <Issue title> (midasvo/ephyra#<n>, or: no issue yet).
 
-Read first: CLAUDE.md, docs/areas/<id>.md (Start here, then <sections>)<, docs/...>.
-   [For an area without a guide: CLAUDE.md, the `<id>` entry of docs/areas.yaml and its docs.]
+Read first: AGENTS.md, docs/areas/<id>.md (Start here, then <sections>)<, docs/...>.
+   [For an area without a guide: AGENTS.md, the `<id>` entry of docs/areas.yaml and its docs.]
 The problem: <one paragraph: what happens, what should happen, how to reproduce it>.
 Start in: <paths>. It goes through <ports>; rules <R-numbers> apply.
 Seen before: <pitfalls and issues>.
 Done when: <behaviour>, with a unit test that fails before the fix<, and the device check>.
 Checks before the PR: <commands>. Branch fix/<n>-<slug> (or feat/, refactor/), conventional
-commits, PR title names the issue. <Anything else from CLAUDE.md that applies: the mpv
+commits, PR title names the issue. <Anything else from AGENTS.md that applies: the mpv
 checklist on both backends, translations, an independent review.>
 Report: the PR number, what you checked yourself, and what is still open.
 ```
