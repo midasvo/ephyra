@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.utils.download
+package dev.jdtech.jellyfin.domain.downloads.rule
 
 import dev.jdtech.jellyfin.models.Ticks
 
@@ -9,7 +9,7 @@ import dev.jdtech.jellyfin.models.Ticks
  * length, so the cap ([maxBitrate], bits/sec) times the runtime is the best guess. Returns 0 when
  * the runtime is unknown.
  */
-internal fun estimateCappedDownloadSize(runtimeTicks: Long, maxBitrate: Int): Long {
+fun estimateCappedDownloadSize(runtimeTicks: Long, maxBitrate: Int): Long {
     if (runtimeTicks <= 0L || maxBitrate <= 0) return 0L
     val durationSeconds = Ticks.toSeconds(runtimeTicks)
     return (maxBitrate / 8.0 * durationSeconds).toLong()

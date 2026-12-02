@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
+import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
@@ -45,7 +46,6 @@ import dev.jdtech.jellyfin.repository.StoredPendingDownload
 import dev.jdtech.jellyfin.repository.StoredSource
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
-import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap

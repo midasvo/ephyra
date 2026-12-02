@@ -1,19 +1,20 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFacts
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
 import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.repository.DownloadText
 
 /*
  * #970, ADR 0003, step 3: the queue decides through the download state machine of `domain`, and
  * its entries are the published view of the stages. An entry is turned into its stage before each
  * event, and the stage the machine returns back into an entry.
  *
- * The entries stay what the queue stores until step 6: step 1's characterisation tests put an
- * entry in the list directly, and the screens read `Entry` and `EntryState` until step 7.
+ * The entries are still what the queue stores: step 1's characterisation tests put an entry in the
+ * list directly, and `downloads` reads `Entry` and `EntryState` until step 7. Step 6 moved this
+ * mapping to `application` with the queue; a failure's text is a `DownloadText` since.
  */
 
 /** The download id of a running entry that has none, which no running entry should be. */
@@ -70,7 +71,7 @@ internal fun DownloadQueue.Entry.toStage(): DownloadStage {
 internal fun DownloadStage.toEntry(
     item: Item,
     previous: DownloadQueue.Entry?,
-    failure: UiText? = null,
+    failure: DownloadText? = null,
     fromEngine: Boolean = false,
 ): DownloadQueue.Entry {
     val base =

@@ -1,19 +1,14 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -25,18 +20,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#1002): a queued download whose start fails while online (e.g. server unreachable) has no
  * source row yet, so it must keep its pending row until the downloader writes a source row. That
  * way process death does not lose the queued download, and restoreAll() brings it back.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueuePendingPersistenceTest {
     private val item = episode()
     private val downloader = StoringDownloader().apply { startResult = START_FAILED }
@@ -270,20 +260,8 @@ class DownloadQueuePendingPersistenceTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = RoomDownloadStore(database()),
+            downloadSources = queueSources(),
         )
-
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, _ ->
-            when (method.kotlinName) {
-                "getSources" -> emptyList<Any>()
-                else -> throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-            }
-        }
-            as ServerDatabaseDao
 
     /** Keeps the pending rows as the store does, so the next queue's restore reads them back. */
     private class StoringDownloader : FakeDownloader() {
