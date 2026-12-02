@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.core.settings.SharedPreferencesResumeThresholdsStore
 import dev.jdtech.jellyfin.domain.playback.model.AutoPlayNextSetting
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.toUserId
@@ -110,7 +111,7 @@ constructor(private val preferences: AppPreferences) : ExternalRatingsSettings {
         get() = preferences.getValue(preferences.mdbListApiKey)
 }
 
-/** #969: [PlayerSettings] from the player preferences, read on every call. */
+/** #969: [PlayerSettings] from the player preferences, read on every call; the cap written too. */
 @Singleton
 class AppPreferencesPlayerSettings @Inject constructor(private val preferences: AppPreferences) :
     PlayerSettings {
@@ -131,6 +132,15 @@ class AppPreferencesPlayerSettings @Inject constructor(private val preferences: 
 
     override val directPlayDolbyVision: Boolean
         get() = preferences.getValue(preferences.playerDirectPlayDolbyVision)
+
+    override val preferredAudioLanguage: String?
+        get() = preferences.getValue(preferences.preferredAudioLanguage)
+
+    override fun maxBitrate(network: QualityNetwork): Int =
+        preferences.getValue(preferences.maxBitrate(network))
+
+    override fun setMaxBitrate(network: QualityNetwork, bitrate: Int) =
+        preferences.setValue(preferences.maxBitrate(network), bitrate)
 }
 
 /**

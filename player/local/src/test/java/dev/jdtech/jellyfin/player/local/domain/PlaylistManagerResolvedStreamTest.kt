@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemKind
@@ -13,7 +14,7 @@ import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
-import dev.jdtech.jellyfin.settings.domain.QualityNetwork
+import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.kotlinName
@@ -43,7 +44,7 @@ class PlaylistManagerResolvedStreamTest {
         val item =
             playerItem(
                 listOf(source),
-                settings = mapOf(BACKEND to "mpv", MAX_BITRATE to 4_000_000),
+                settings = caps(wifi = 4_000_000).apply { backend = "mpv" },
                 mediaSourceId = "source",
             )
 
@@ -90,7 +91,7 @@ class PlaylistManagerResolvedStreamTest {
         val item =
             playerItem(
                 listOf(remote()),
-                settings = mapOf(MAX_BITRATE to 8_000_000, MAX_BITRATE_MOBILE to 720_000),
+                settings = caps(wifi = 8_000_000, mobile = 720_000),
                 network = QualityNetwork.MOBILE,
             )
 
@@ -100,8 +101,7 @@ class PlaylistManagerResolvedStreamTest {
 
     @Test
     fun `a finished download plays with no cap, though the request had one`() {
-        val item =
-            playerItem(listOf(remote(), download()), settings = mapOf(MAX_BITRATE to 4_000_000))
+        val item = playerItem(listOf(remote(), download()), settings = caps(wifi = 4_000_000))
 
         assertEquals(4_000_000, requests.single().last())
         assertEquals(DOWNLOAD_PATH, item.mediaSourceUri)
@@ -110,7 +110,7 @@ class PlaylistManagerResolvedStreamTest {
 
     @Test
     fun `a quality switch asks again for the playing version with the new cap`() {
-        val manager = playlistManager(listOf(remote()), mapOf(MAX_BITRATE to 4_000_000))
+        val manager = playlistManager(listOf(remote()), caps(wifi = 4_000_000))
         val first =
             runBlocking {
                 manager.getInitialItem(episode.id, ItemKind.EPISODE, "source".toMediaSourceId())
@@ -125,7 +125,7 @@ class PlaylistManagerResolvedStreamTest {
 
     @Test
     fun `a switch to the original asks without a cap and carries 0`() {
-        val manager = playlistManager(listOf(remote()), mapOf(MAX_BITRATE to 4_000_000))
+        val manager = playlistManager(listOf(remote()), caps(wifi = 4_000_000))
         val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
 
         val switched = runBlocking { manager.recreatePlayerItem(first, maxBitrate = 0) }
@@ -136,7 +136,7 @@ class PlaylistManagerResolvedStreamTest {
 
     private fun playerItem(
         sources: List<ItemSource>,
-        settings: Map<String, Any> = emptyMap(),
+        settings: FakePlayerSettings = FakePlayerSettings(),
         network: QualityNetwork = QualityNetwork.WIFI,
         mediaSourceId: String? = null,
     ): PlayerItem {
@@ -148,7 +148,7 @@ class PlaylistManagerResolvedStreamTest {
 
     private fun playlistManager(
         sources: List<ItemSource>,
-        settings: Map<String, Any>,
+        settings: FakePlayerSettings,
         network: QualityNetwork = QualityNetwork.WIFI,
     ): PlaylistManager {
         val repository =
@@ -170,9 +170,20 @@ class PlaylistManagerResolvedStreamTest {
         return PlaylistManager(
             repository.role(),
             repository.role(),
-            resolvePlayback(repository.role(), testPreferences(settings), network),
+            resolvePlayback(repository.role(), settings, network),
         )
     }
+
+    private fun caps(wifi: Int, mobile: Int? = null) =
+        FakePlayerSettings(
+            maxBitrates =
+                listOfNotNull(
+                        QualityNetwork.WIFI to wifi,
+                        mobile?.let { QualityNetwork.MOBILE to it },
+                    )
+                    .toMap()
+                    .toMutableMap()
+        )
 
     private fun remote() =
         ItemSource(
@@ -227,8 +238,5 @@ class PlaylistManagerResolvedStreamTest {
     private companion object {
         const val REMOTE_PATH = "http://server/video"
         const val DOWNLOAD_PATH = "/downloads/Show/S01/S01E01 - Episode.mkv"
-        const val BACKEND = "pref_player_backend"
-        const val MAX_BITRATE = "pref_player_max_bitrate"
-        const val MAX_BITRATE_MOBILE = "pref_player_max_bitrate_mobile"
     }
 }

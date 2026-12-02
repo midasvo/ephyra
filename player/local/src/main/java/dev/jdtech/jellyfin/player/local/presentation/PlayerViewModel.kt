@@ -21,7 +21,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
+import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
 import dev.jdtech.jellyfin.device.NetworkSignals
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
@@ -71,7 +73,6 @@ import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
-import dev.jdtech.jellyfin.player.local.domain.ResolvePlayback
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.SessionTrackPicks
 import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
@@ -95,7 +96,6 @@ import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
-import dev.jdtech.jellyfin.settings.domain.QualityNetwork
 import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
 import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import dev.jdtech.jellyfin.settings.ports.StillWatchingSettings

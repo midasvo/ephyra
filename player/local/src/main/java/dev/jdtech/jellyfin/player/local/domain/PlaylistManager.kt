@@ -2,6 +2,8 @@ package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
 import androidx.media3.common.C
+import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.ResolvedStream
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.normalizeLanguage
 import dev.jdtech.jellyfin.models.Chapter
@@ -513,20 +515,21 @@ internal constructor(
         // CE (#766): the pick is ResolvePlayback's; it only returns a local source that is a
         // finished download. With no source (offline) there is nothing to play: the exception
         // carries no message, so the player shows its own error instead of a raw one.
-        val picked =
-            resolvePlayback.pick(
-                prefetchedSources
-                    ?: resolvePlayback.sources(id, mediaSourceId, maxBitrate = maxBitrate),
-                mediaSourceId,
-            )
-        val local = picked?.takeIf { it.type == ItemSourceType.LOCAL }
+        val resolved =
+            if (prefetchedSources != null) {
+                resolvePlayback.resolved(prefetchedSources, mediaSourceId, maxBitrate)
+            } else {
+                resolvePlayback.resolve(id, mediaSourceId, maxBitrate)
+            }
+        val local = resolved?.takeIf { it.downloaded }
         val remote =
             if (local != null) {
                 null
             } else {
-                picked?.let { withChosenAudio(it, selectedAudio, audioStreamIndex, maxBitrate) }
+                resolved?.let { withChosenAudio(it, selectedAudio, audioStreamIndex, maxBitrate) }
             }
-        val mediaSource = local ?: remote?.source ?: throw NoSuchElementException()
+        val stream = local ?: remote?.stream ?: throw NoSuchElementException()
+        val mediaSource = stream.source
         val externalSubtitles =
             subtitleFiles(mediaSource).map {
                 ExternalSubtitle(
@@ -560,10 +563,10 @@ internal constructor(
             name = name,
             itemId = id,
             mediaSourceId = mediaSource.id,
-            mediaSourceUri = mediaSource.path,
-            isTranscoded = mediaSource.transcoded,
-            playSessionId = mediaSource.playSessionId,
-            streamCap = if (local != null) null else maxBitrate,
+            mediaSourceUri = stream.url,
+            isTranscoded = stream.transcoded,
+            playSessionId = stream.playSessionId,
+            streamCap = stream.cap,
             sourceBitrate =
                 if (local != null) {
                     null
@@ -605,27 +608,28 @@ internal constructor(
         )
     }
 
-    /** A server source, and the audio stream the server put in it when it is a transcode. */
-    private class RemoteSource(val source: ItemSource, val audioStreamIndex: Int?)
+    /** A server stream, and the audio stream the server put in it when it is a transcode. */
+    private class RemoteSource(val stream: ResolvedStream, val audioStreamIndex: Int?)
 
     /**
      * CE (#580): a transcode carries one audio track, the server's default unless the request names
-     * another. So when [source] is a transcode and the user's track is not that default, the source
-     * is asked for once more, with the track. In order: the track picked in the audio dialog of a
-     * transcode ([pickedIndex], #596), the track playing now ([selectedAudio], on a quality
+     * another. So when [resolved] is a transcode and the user's track is not that default, its
+     * source is asked for once more, with the track. In order: the track picked in the audio dialog
+     * of a transcode ([pickedIndex], #596), the track playing now ([selectedAudio], on a quality
      * switch), the choice saved for the series, the track this item was last requested with, the
      * preferred audio language (#834). The language comes last so that it never undoes a pick: a
      * pick is kept as the last requested track. A source that plays directly is returned as it is:
      * the player selects among its tracks itself.
      */
     private suspend fun Item.withChosenAudio(
-        source: ItemSource,
+        resolved: ResolvedStream,
         selectedAudio: StoredChoice?,
         pickedIndex: Int?,
         maxBitrate: Int,
     ): RemoteSource {
-        if (!source.transcoded) return RemoteSource(source, null)
-        val default = RemoteSource(source, source.defaultAudioStreamIndex)
+        val source = resolved.source
+        if (!source.transcoded) return RemoteSource(resolved, null)
+        val default = RemoteSource(resolved, source.defaultAudioStreamIndex)
         val index =
             pickedIndex?.takeIf { picked ->
                 serverAudioTracks(source.mediaStreams).any { it.index == picked }
@@ -641,7 +645,7 @@ internal constructor(
             resolvePlayback
                 .sources(id, source.id, audioStreamIndex = index, maxBitrate = maxBitrate)
                 .firstOrNull { it.id == source.id && it.type != ItemSourceType.LOCAL }
-                ?.let { RemoteSource(it, index) } ?: default
+                ?.let { RemoteSource(resolved.copy(source = it), index) } ?: default
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

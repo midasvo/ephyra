@@ -1,6 +1,6 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
-import android.content.SharedPreferences
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.PlaybackTarget
@@ -8,11 +8,9 @@ import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.settings.domain.QualityNetwork
-import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
+import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
+import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
-import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
@@ -21,16 +19,23 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
-/** CE (#766): the player decides who plays, with which cap, and which source plays. */
+/**
+ * CE (#766): the player decides who plays, with which cap, and which source plays. #970 (step 15):
+ * over the settings port; which preference each setting is, is `AppPreferencesPlayerSettingsTest`'s
+ * in `core`.
+ */
 class ResolvePlaybackTest {
     private val itemId = UUID.randomUUID().toString().toItemId()
 
     /** The arguments of each getPlaybackSources call, after the item id. */
     private val requests = mutableListOf<List<Any?>>()
 
+    /** What getPlaybackSources answers. */
+    private var answer: List<ItemSource> = emptyList()
+
     @Test
     fun `the engine comes from the backend preference`() {
-        val resolve = resolve(BACKEND to "mpv")
+        val resolve = resolve(FakePlayerSettings(backend = "mpv"))
 
         assertEquals(PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, true), resolve.localTarget())
     }
@@ -48,27 +53,32 @@ class ResolvePlaybackTest {
 
     @Test
     fun `an unknown backend value plays on ExoPlayer`() {
-        val resolve = resolve(BACKEND to "vlc")
+        val resolve = resolve(FakePlayerSettings(backend = "vlc"))
 
         assertEquals(PlayerEngineId.EXOPLAYER, resolve.localTarget().engine)
     }
 
     @Test
     fun `the Dolby Vision flag comes from its preference`() {
-        val resolve = resolve(DOLBY_VISION to false)
+        val resolve = resolve(FakePlayerSettings(directPlayDolbyVision = false))
 
         assertEquals(false, resolve.localTarget().directPlayDolbyVision)
     }
 
     @Test
     fun `a cap of 0 means no cap`() {
-        assertNull(resolve(MAX_BITRATE to 0).maxBitrate())
-        assertEquals(8_000_000, resolve(MAX_BITRATE to 8_000_000).maxBitrate())
+        assertNull(resolve(caps(wifi = 0)).maxBitrate())
+        assertEquals(8_000_000, resolve(caps(wifi = 8_000_000)).maxBitrate())
     }
 
     @Test
     fun `sources asks with the target and the cap the settings have`() {
-        val resolve = resolve(BACKEND to "mpv", MAX_BITRATE to 4_000_000, DOLBY_VISION to false)
+        val settings =
+            caps(wifi = 4_000_000).apply {
+                backend = "mpv"
+                directPlayDolbyVision = false
+            }
+        val resolve = resolve(settings)
 
         runBlocking { resolve.sources(itemId, "source".toMediaSourceId(), audioStreamIndex = 2) }
 
@@ -140,7 +150,7 @@ class ResolvePlaybackTest {
 
     @Test
     fun `on Wi-Fi the Wi-Fi quality applies`() {
-        val resolve = resolve(MAX_BITRATE to 0, MAX_BITRATE_MOBILE to 4_000_000)
+        val resolve = resolve(caps(wifi = 0, mobile = 4_000_000))
 
         assertEquals(QualityNetwork.WIFI, resolve.qualityNetwork())
         assertNull(resolve.maxBitrate())
@@ -148,12 +158,7 @@ class ResolvePlaybackTest {
 
     @Test
     fun `on mobile data the mobile quality applies`() {
-        val resolve =
-            resolve(
-                MAX_BITRATE to 0,
-                MAX_BITRATE_MOBILE to 4_000_000,
-                network = QualityNetwork.MOBILE,
-            )
+        val resolve = resolve(caps(wifi = 0, mobile = 4_000_000), network = QualityNetwork.MOBILE)
 
         assertEquals(QualityNetwork.MOBILE, resolve.qualityNetwork())
         assertEquals(4_000_000, resolve.maxBitrate())
@@ -165,10 +170,9 @@ class ResolvePlaybackTest {
     fun `the TV app keeps its one quality on a metered network`() {
         val resolve =
             resolve(
-                MAX_BITRATE to 8_000_000,
-                MAX_BITRATE_MOBILE to 720_000,
+                caps(wifi = 8_000_000, mobile = 720_000),
                 network = QualityNetwork.MOBILE,
-                appVariant = AppVariant.TV,
+                qualityPerNetwork = false,
             )
 
         assertEquals(QualityNetwork.WIFI, resolve.qualityNetwork())
@@ -177,7 +181,7 @@ class ResolvePlaybackTest {
 
     @Test
     fun `a cap given to sources wins over the setting`() {
-        val resolve = resolve(MAX_BITRATE to 8_000_000)
+        val resolve = resolve(caps(wifi = 8_000_000))
 
         runBlocking { resolve.sources(itemId, maxBitrate = 720_000) }
         runBlocking { resolve.sources(itemId, maxBitrate = 0) }
@@ -188,11 +192,7 @@ class ResolvePlaybackTest {
     @Test
     fun `the stored cap is the one of the network asked for, whatever the network in use`() {
         val resolve =
-            resolve(
-                MAX_BITRATE to 8_000_000,
-                MAX_BITRATE_MOBILE to 720_000,
-                network = QualityNetwork.MOBILE,
-            )
+            resolve(caps(wifi = 8_000_000, mobile = 720_000), network = QualityNetwork.MOBILE)
 
         assertEquals(8_000_000, resolve.storedMaxBitrate(QualityNetwork.WIFI))
         assertEquals(720_000, resolve.storedMaxBitrate(QualityNetwork.MOBILE))
@@ -200,73 +200,153 @@ class ResolvePlaybackTest {
 
     @Test
     fun `the cap setting is the one of the network in use`() {
-        val values = arrayOf<Pair<String, Any>>(MAX_BITRATE to 8_000_000, MAX_BITRATE_MOBILE to 0)
+        fun settings() = caps(wifi = 8_000_000, mobile = 0)
 
-        assertEquals(8_000_000, resolve(*values).maxBitrateSetting())
-        assertEquals(0, resolve(*values, network = QualityNetwork.MOBILE).maxBitrateSetting())
+        assertEquals(8_000_000, resolve(settings()).maxBitrateSetting())
+        assertEquals(0, resolve(settings(), network = QualityNetwork.MOBILE).maxBitrateSetting())
         assertEquals(
             8_000_000,
-            resolve(*values, network = QualityNetwork.MOBILE, appVariant = AppVariant.TV)
+            resolve(settings(), network = QualityNetwork.MOBILE, qualityPerNetwork = false)
                 .maxBitrateSetting(),
         )
     }
 
     @Test
     fun `storing a cap writes the cap of the network asked for only`() {
-        val stored = mutableMapOf<String, Any?>(MAX_BITRATE to 8_000_000)
-        val resolve =
-            resolvePlayback(
-                fakeRole<PlaybackMedia> { _, method, _ -> error("Unexpected ${method.name}") },
-                writablePreferences(stored),
-                QualityNetwork.WIFI,
-            )
+        val settings = caps(wifi = 8_000_000)
+        val resolve = resolve(settings)
 
         resolve.storeMaxBitrate(QualityNetwork.MOBILE, 720_000)
 
         assertEquals(
-            mapOf<String, Any?>(MAX_BITRATE to 8_000_000, MAX_BITRATE_MOBILE to 720_000),
-            stored,
+            mapOf(QualityNetwork.WIFI to 8_000_000, QualityNetwork.MOBILE to 720_000),
+            settings.maxBitrates,
         )
         assertEquals(720_000, resolve.storedMaxBitrate(QualityNetwork.MOBILE))
         assertEquals(8_000_000, resolve.maxBitrateSetting(), "Wi-Fi in use: its cap is unchanged")
 
         resolve.storeMaxBitrate(QualityNetwork.WIFI, 0)
 
-        assertEquals(mapOf<String, Any?>(MAX_BITRATE to 0, MAX_BITRATE_MOBILE to 720_000), stored)
+        assertEquals(
+            mapOf(QualityNetwork.WIFI to 0, QualityNetwork.MOBILE to 720_000),
+            settings.maxBitrates,
+        )
         assertNull(resolve.maxBitrate())
+        assertEquals(emptyList(), requests, "storing asks the server nothing")
     }
 
     @Test
     fun `the preferred audio language is the stored one, or null`() {
         assertNull(resolve().preferredAudioLanguage())
-        assertEquals("nld", resolve(AUDIO_LANGUAGE to "nld").preferredAudioLanguage())
+        assertEquals(
+            "nld",
+            resolve(FakePlayerSettings(preferredAudioLanguage = "nld")).preferredAudioLanguage(),
+        )
     }
 
     @Test
     fun `sources returns the server's answer as it is`() {
-        val answer =
+        answer =
             listOf(
                 source("second", ItemSourceType.REMOTE, "https://server/second"),
                 source("first", ItemSourceType.LOCAL, "/films/first.mkv"),
             )
-        val media =
-            fakeRole<PlaybackMedia> { _, method, _ ->
-                when (method.kotlinName) {
-                    "getPlaybackSources" -> answer
-                    else -> error("Unexpected call to ${method.kotlinName}")
-                }
-            }
 
-        assertEquals(
-            answer,
-            runBlocking { resolvePlayback(media).sources(itemId, "first".toMediaSourceId()) },
-        )
+        assertEquals(answer, runBlocking { resolve().sources(itemId, "first".toMediaSourceId()) })
     }
 
+    @Test
+    fun `resolve asks once with the version and the cap, and gives the server's stream`() {
+        val remote =
+            source("source", ItemSourceType.REMOTE, "https://server/film")
+                .copy(transcoded = true, playSessionId = "session")
+        answer = listOf(source("other", ItemSourceType.REMOTE, "https://server/other"), remote)
+        val resolve = resolve(caps(wifi = 8_000_000))
+
+        val stream = runBlocking { resolve.resolve(itemId, "source".toMediaSourceId(), 720_000) }
+
+        assertEquals(
+            listOf(
+                listOf<Any?>(
+                    PlaybackTarget.LocalPlayer(PlayerEngineId.EXOPLAYER, true),
+                    "source",
+                    null,
+                    720_000,
+                )
+            ),
+            requests,
+        )
+        assertEquals(ResolvedStream(remote, cap = 720_000), stream)
+        assertEquals(false, stream?.downloaded)
+        assertEquals("https://server/film", stream?.url)
+        assertEquals(true, stream?.transcoded)
+        assertEquals("session", stream?.playSessionId)
+    }
+
+    @Test
+    fun `resolve asks with the cap of the network in use, and the original keeps a cap of 0`() {
+        answer = listOf(source("source", ItemSourceType.REMOTE, "https://server/film"))
+
+        val mobile = runBlocking {
+            resolve(caps(wifi = 0, mobile = 720_000), network = QualityNetwork.MOBILE)
+                .resolve(itemId)
+        }
+        val original = runBlocking { resolve(caps(wifi = 0)).resolve(itemId) }
+
+        assertEquals(listOf<Any?>(720_000, null), requests.map { it.last() }, "the caps asked for")
+        assertEquals(720_000, mobile?.cap)
+        assertEquals(0, original?.cap)
+        assertNull(original?.playSessionId)
+    }
+
+    @Test
+    fun `a finished download resolves with no cap, though the request had one`() {
+        val download = source("source", ItemSourceType.LOCAL, "/films/film.mkv")
+        answer = listOf(source("source", ItemSourceType.REMOTE, "https://server/film"), download)
+
+        val stream = runBlocking { resolve().resolve(itemId, maxBitrate = 4_000_000) }
+
+        assertEquals(4_000_000, requests.single().last())
+        assertEquals(ResolvedStream(download, cap = null), stream)
+        assertEquals(true, stream?.downloaded)
+        assertEquals("/films/film.mkv", stream?.url)
+    }
+
+    @Test
+    fun `nothing to play resolves to null`() {
+        answer = listOf(source("source", ItemSourceType.LOCAL, "/films/film.mkv.download"))
+
+        assertNull(runBlocking { resolve().resolve(itemId) })
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `sources asked for ahead resolve without a request`() {
+        val remote = source("second", ItemSourceType.REMOTE, "https://server/second")
+        val sources = listOf(source("first", ItemSourceType.REMOTE, "https://server/first"), remote)
+
+        val stream = resolve().resolved(sources, "second".toMediaSourceId(), 4_000_000)
+
+        assertEquals(ResolvedStream(remote, cap = 4_000_000), stream)
+        assertNull(resolve().resolved(emptyList(), null, 4_000_000))
+        assertEquals(emptyList(), requests)
+    }
+
+    private fun caps(wifi: Int, mobile: Int? = null) =
+        FakePlayerSettings(
+            maxBitrates =
+                listOfNotNull(
+                        QualityNetwork.WIFI to wifi,
+                        mobile?.let { QualityNetwork.MOBILE to it },
+                    )
+                    .toMap()
+                    .toMutableMap()
+        )
+
     private fun resolve(
-        vararg values: Pair<String, Any>,
+        settings: FakePlayerSettings = FakePlayerSettings(),
         network: QualityNetwork = QualityNetwork.WIFI,
-        appVariant: AppVariant = AppVariant.PHONE,
+        qualityPerNetwork: Boolean = true,
     ): ResolvePlayback {
         val media =
             fakeRole<PlaybackMedia> { _, method, args ->
@@ -275,12 +355,12 @@ class ResolvePlaybackTest {
                         assertEquals(itemId, args[0].asItemIdOrNull())
                         // The last argument is the continuation.
                         requests += args.toList().subList(1, args.size - 1)
-                        emptyList<ItemSource>()
+                        answer
                     }
                     else -> error("Unexpected call to ${method.kotlinName}")
                 }
             }
-        return resolvePlayback(media, testPreferences(values.toMap()), network, appVariant)
+        return ResolvePlayback(media, settings, FakeNetworkConnectivity(network), qualityPerNetwork)
     }
 
     private fun source(id: String, type: ItemSourceType, path: String) =
@@ -292,51 +372,4 @@ class ResolvePlaybackTest {
             size = 0L,
             mediaStreams = emptyList(),
         )
-
-    private companion object {
-        const val BACKEND = "pref_player_backend"
-        const val MAX_BITRATE = "pref_player_max_bitrate"
-        const val MAX_BITRATE_MOBILE = "pref_player_max_bitrate_mobile"
-        const val DOLBY_VISION = "pref_player_direct_play_dovi"
-        const val AUDIO_LANGUAGE = "pref_audio_language"
-    }
-
-    /** Preferences over [stored]: reads by key with the default, and an editor that puts Ints. */
-    private fun writablePreferences(stored: MutableMap<String, Any?>): AppPreferences {
-        fun editor(): SharedPreferences.Editor {
-            val put = mutableMapOf<String, Any?>()
-            lateinit var editor: SharedPreferences.Editor
-            editor =
-                fakeProxy(
-                    SharedPreferences.Editor::class.java.classLoader,
-                    arrayOf(SharedPreferences.Editor::class.java),
-                ) { _, method, args ->
-                    when (method.kotlinName) {
-                        "putInt" -> {
-                            put[args!![0] as String] = args[1]
-                            editor
-                        }
-                        "apply" -> stored.putAll(put)
-                        else -> error("Unexpected call to Editor.${method.kotlinName}")
-                    }
-                }
-                    as SharedPreferences.Editor
-            return editor
-        }
-        return AppPreferences(
-            fakeProxy(
-                SharedPreferences::class.java.classLoader,
-                arrayOf(SharedPreferences::class.java),
-            ) { _, method, args ->
-                when (method.kotlinName) {
-                    "getInt",
-                    "getString",
-                    "getBoolean" -> stored[args!![0] as String] ?: args[1]
-                    "edit" -> editor()
-                    else -> error("Unexpected call to ${method.kotlinName}")
-                }
-            }
-                as SharedPreferences
-        )
-    }
 }
