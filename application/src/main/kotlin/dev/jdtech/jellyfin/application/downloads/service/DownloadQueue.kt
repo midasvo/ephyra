@@ -280,13 +280,9 @@ class DownloadQueue(
     }
 
     /**
-     * Re-attaches every in-flight download from the DB. Call on app startup to recover queue state
-     * after process death. Unlike the old DownloadManager model (where DM continued running
-     * independently), the OkHttp engine is in-process and does NOT survive process death. So
-     * restored active partials are added as [EntryState.Pending] rather than Downloading, causing
-     * the pump to call startDownload -> downloadItem, which detects the existing source row and
-     * resumes from the partial file via Range. Ordering: restored actives sort before fresh
-     * pendings via their addedAt timestamp.
+     * Recovers the queue on app startup. Partial downloads re-enter as [EntryState.Pending] so the
+     * pump resumes them via Range. They sort before restored pending rows, which keep their
+     * original addedAt timestamps.
      */
     suspend fun restoreAll() {
         // CE (#573): subtitles of finished downloads that older builds left as `.download`.
@@ -313,6 +309,8 @@ class DownloadQueue(
         mutex.withLock {
             val known = _entries.value.associate { it.id to it.toStage() }
             val now = wallClock()
+            val oldestPendingAt = minOf(now, pending.minOfOrNull { it.addedAt } ?: now)
+            val partialAddedAt = oldestPendingAt.coerceAtLeast(Long.MIN_VALUE + 1) - 1
             // Row 29: restored active partials re-enter as Queued, so the pump drives the resume
             // through downloadItem (which detects the existing source row and does Range resume).
             // Each is decided against the queue as it was before the restore.
@@ -324,6 +322,7 @@ class DownloadQueue(
                         item.id,
                         restored.maxBitrate,
                         restored.smartQueued,
+                        addedAt = partialAddedAt,
                     )
                 decide(item.id, stage, event, now)
                     .stage
