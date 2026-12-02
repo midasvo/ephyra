@@ -1388,8 +1388,8 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   pinned tests stayed on `PlaylistManager` for the player's part (`PlaylistManagerQueueTest`).
   The moved tests check the `Item`; one more test there checks that the `PlayerItem` carries the
   trickplay of the source that plays and the chapters, which the old next-up and shuffle tests
-  read. `application` went from 273 to 311 tests, `player/local` from 428 to 415 (17 pinned, 31
-  moved, 1 added; 428 is `main` with #1134's test), `player/cast` stayed at 144 (proprietary) and
+  read. `application` went from 273 to 311 tests, `player/local` from 429 to 416 (17 pinned, 31
+  moved, 1 added; 429 is `main` with the tests of #1134 and #1116), `player/cast` stayed at 144 (proprietary) and
   45 (libre).
 - The review of PR 16 left four things for this PR, all done: `TranscodeAudio` logs a failure once;
   `TranscodeAudioTest` tests saved audio that was switched off on its own; the subtitles area lists
