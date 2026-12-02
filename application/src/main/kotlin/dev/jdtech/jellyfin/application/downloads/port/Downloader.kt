@@ -106,12 +106,8 @@ interface Downloader : DownloadDeleter {
      */
     suspend fun getActiveDownloads(): List<ActiveDownload>
 
-    /** Persists a pending queue entry so it can be re-queued after process death. */
-    suspend fun savePendingDownload(
-        item: Item,
-        maxBitrate: Int? = null,
-        smartQueued: Boolean = false,
-    )
+    /** Persists a pending entry with its queue timestamp for process restarts. */
+    suspend fun savePendingDownload(pending: PendingDownload)
 
     /** Removes a persisted pending entry (on start/remove/retry). */
     suspend fun removePendingDownload(itemId: ItemId)

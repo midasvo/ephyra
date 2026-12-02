@@ -486,7 +486,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice; no pending row is saved | `DownloadQueueRetryTransitionTest`, `DownloadQueueCharacterisationTest` |
 | 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | `DownloadQueueCharacterisationTest` |
 | 23 | Failed | Retry | Queued (counters at 0, `addedAt` now) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
-| 24 | Failed, flagged | ServerConfirmed | Queued, as row 23 | save the pending row | `DownloadQueueServerReturnTest` |
+| 24 | Failed, flagged | ServerConfirmed | Queued (retry count at 0, original `addedAt` kept, #1124) | save the pending row with the queue timestamp | `DownloadTransitionTest`, `DownloadQueueServerReturnTest`, `DownloadQueueCharacterisationTest` |
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | `DownloadQueueCharacterisationTest` |

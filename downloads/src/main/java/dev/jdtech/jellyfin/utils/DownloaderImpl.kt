@@ -951,21 +951,21 @@ class DownloaderImpl(
         }
     }
 
-    override suspend fun savePendingDownload(item: Item, maxBitrate: Int?, smartQueued: Boolean) =
+    override suspend fun savePendingDownload(pending: Downloader.PendingDownload) =
         withContext(Dispatchers.IO) {
             val kind =
-                when (item) {
+                when (pending.item) {
                     is Movie -> "MOVIE"
                     is Episode -> "EPISODE"
                     else -> return@withContext
                 }
             queuedDownloads.insertPendingDownload(
                 StoredPendingDownload(
-                    itemId = item.id,
+                    itemId = pending.item.id,
                     itemKind = kind,
-                    addedAt = System.currentTimeMillis(),
-                    maxBitrate = maxBitrate,
-                    smartQueued = smartQueued,
+                    addedAt = pending.addedAt,
+                    maxBitrate = pending.maxBitrate,
+                    smartQueued = pending.smartQueued,
                 )
             )
         }

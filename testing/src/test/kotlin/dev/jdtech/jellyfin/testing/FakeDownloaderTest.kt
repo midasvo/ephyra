@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.testing
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -46,7 +47,7 @@ class FakeDownloaderTest {
     @Test
     fun `pending rows are kept until they are removed`() = runTest {
         val downloader = FakeDownloader()
-        downloader.savePendingDownload(item, maxBitrate = 1, smartQueued = false)
+        downloader.savePendingDownload(Downloader.PendingDownload(item, 123L, 1, false))
         assertTrue(downloader.persistedPending.containsKey(item.id))
 
         downloader.removePendingDownload(item.id)

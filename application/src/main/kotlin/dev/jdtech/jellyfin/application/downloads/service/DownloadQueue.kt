@@ -460,11 +460,7 @@ class DownloadQueue(
         scope.launch(io) { requeueFailed(DownloadEvent.Retry) { it.id == id } }
     }
 
-    /**
-     * CE (#912): the server answers again, so the downloads that failed for want of it go on from
-     * their partial files, as if the user had pressed Retry. Others stay failed: a refusal by the
-     * server is no different now.
-     */
+    /** Resumes downloads at their original queue position when the server returns (#912, #1124). */
     private suspend fun retryAfterServerReturned(
         event: DownloadEvent = DownloadEvent.ServerConfirmed
     ) {
@@ -947,11 +943,8 @@ class DownloadQueue(
         }
 
     /**
-     * Carries out the machine's [DownloadEffect.SavePendingRow] and
-     * [DownloadEffect.DeletePendingRow]: reconciles the persisted `pending_downloads` row for [id]
-     * with the current queue entry. Serialized by [pendingRowMutex] so concurrent `enqueue`,
-     * `remove`, and `startDownload` completions cannot delete a newly queued row or leave a
-     * cancelled row behind (#1002, #1003).
+     * Reconciles the pending row for [id] with the current queue entry. [pendingRowMutex] prevents
+     * concurrent enqueue, remove and start completions from leaving stale rows (#1002, #1003).
      */
     private suspend fun syncPendingRow(id: ItemId) {
         pendingRowMutex.withLock {
@@ -959,7 +952,14 @@ class DownloadQueue(
             if (entry != null && entry.needsPendingRow()) {
                 var saved = false
                 try {
-                    downloader.savePendingDownload(entry.item, entry.maxBitrate, entry.smartQueued)
+                    downloader.savePendingDownload(
+                        Downloader.PendingDownload(
+                            entry.item,
+                            entry.addedAt,
+                            entry.maxBitrate,
+                            entry.smartQueued,
+                        )
+                    )
                     saved = true
                 } catch (e: Exception) {
                     log.error(e, "Failed to persist pending download ${entry.item.name}")

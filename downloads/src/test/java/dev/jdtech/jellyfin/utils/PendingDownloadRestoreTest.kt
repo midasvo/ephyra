@@ -47,17 +47,16 @@ class PendingDownloadRestoreTest {
     private val now = System.currentTimeMillis()
 
     @Test
-    fun `a pending row whose item resolves comes back with its time, quality and mark`() {
-        rows.add(row(resolves.id, "EPISODE", now - HOUR, maxBitrate = 2_000_000, smart = true))
+    fun `a pending download comes back with the saved queue time, quality and mark`() =
+        runBlocking {
+            val downloader = downloader()
+            val addedAt = now - HOUR
+            val saved = Downloader.PendingDownload(resolves, addedAt, 2_000_000, true)
+            downloader.savePendingDownload(saved)
 
-        val pending = runBlocking { downloader().getPendingDownloads() }
-
-        assertEquals(
-            listOf(Downloader.PendingDownload(resolves, now - HOUR, 2_000_000, true)),
-            pending,
-        )
-        assertEquals(listOf(resolves.id), rows.ids())
-    }
+            assertEquals(listOf(saved), downloader.getPendingDownloads())
+            assertEquals(listOf(resolves.id), rows.ids())
+        }
 
     @Test
     fun `a pending row whose item does not resolve is kept, but not queued`() {

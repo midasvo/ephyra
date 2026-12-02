@@ -91,7 +91,7 @@ class DownloadQueueCharacterisationTest {
         assertEquals(2_000_000, entry.maxBitrate)
         assertTrue(entry.smartQueued)
         assertEquals(
-            listOf(SavedPending(first.id, 2_000_000, true)),
+            listOf(SavedPending(first.id, entry.addedAt, 2_000_000, true)),
             downloader.savedPending.toList(),
         )
         assertEquals(emptyList(), downloader.removedPending.toList())
@@ -111,8 +111,8 @@ class DownloadQueueCharacterisationTest {
             assertTrue(entries.all { it.maxBitrate == 1_000_000 && !it.smartQueued })
             assertEquals(
                 listOf(
-                    SavedPending(second.id, 1_000_000, false),
-                    SavedPending(first.id, 1_000_000, false),
+                    SavedPending(second.id, entries[0].addedAt, 1_000_000, false),
+                    SavedPending(first.id, entries[1].addedAt, 1_000_000, false),
                 ),
                 downloader.savedPending.toList(),
             )
@@ -139,7 +139,10 @@ class DownloadQueueCharacterisationTest {
         assertNull(fresh.downloadId)
         assertTrue(fresh.addedAt >= failed.addedAt)
         assertEquals(1, queue.entries.value.size)
-        assertEquals(SavedPending(first.id, 3_000_000, false), downloader.savedPending.last())
+        assertEquals(
+            SavedPending(first.id, fresh.addedAt, 3_000_000, false),
+            downloader.savedPending.last(),
+        )
     }
 
     @Test
@@ -159,7 +162,10 @@ class DownloadQueueCharacterisationTest {
         assertNull(fresh.downloadId)
         assertNull(fresh.startedAt)
         assertEquals(1, queue.entries.value.size)
-        assertEquals(SavedPending(first.id, 4_000_000, false), downloader.savedPending.last())
+        assertEquals(
+            SavedPending(first.id, fresh.addedAt, 4_000_000, false),
+            downloader.savedPending.last(),
+        )
     }
 
     // Row 3: the user asking for a download Smart Downloads queued makes it theirs.
@@ -321,7 +327,10 @@ class DownloadQueueCharacterisationTest {
                 }
             assertNull(waiting.downloadId)
             assertTrue(waiting.retryAt!! >= before + 30_000L && waiting.retryAt <= before + 40_000L)
-            assertEquals(SavedPending(first.id, null, false), downloader.savedPending.single())
+            assertEquals(
+                SavedPending(first.id, waiting.addedAt, null, false),
+                downloader.savedPending.single(),
+            )
             assertEquals(0, downloader.starts.size)
             assertEquals(0, notifications().size)
         }
@@ -601,6 +610,54 @@ class DownloadQueueCharacterisationTest {
         assertEquals(first.id, downloader.starts.single().item.id)
         assertEquals(OLD_ID, downloader.starts.single().resumeDownloadId)
         assertEquals(listOf(first.id, second.id, third.id), restoredOrder)
+    }
+
+    @Test
+    fun `server recovery starts the earliest eligible episode`() = runTest {
+        val third = episode(3)
+        val fourth = episode(4)
+        val queued = wallClock() - 60_000L
+        downloader.active = listOf(Downloader.ActiveDownload(first, OLD_ID, null, false))
+        downloader.pending =
+            listOf(second, third, fourth).mapIndexed { index, item ->
+                Downloader.PendingDownload(item, queued + index, null, false)
+            }
+        var serverUp = true
+        downloader.onStart = { call ->
+            when {
+                !serverUp -> START_FAILED
+                call.item.id == first.id -> DownloadStart.Started(OLD_ID)
+                else -> DownloadStart.Started(START_ID)
+            }
+        }
+        val queue = queue(maxConcurrent = 1)
+        queue.restoreAll()
+        awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Downloading }
+
+        serverUp = false
+        downloader.progressOf[OLD_ID] = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L)
+        awaitEntry(queue, third) { it.state is DownloadQueue.EntryState.Failed }
+        assertTrue(entry(queue, second).state is DownloadQueue.EntryState.Failed)
+        val retryAt = checkNotNull(entry(queue, first).retryAt)
+        assertTrue(retryAt > wallClock())
+
+        serverUp = true
+        availability.confirm()
+        awaitCondition("No episode started after the server returned") {
+            downloader.starts.size == 4
+        }
+        assertTrue(retryAt > wallClock())
+        assertEquals(
+            listOf(first.id, second.id, third.id, second.id),
+            downloader.starts.map { it.item.id },
+        )
+        assertEquals(queued, entry(queue, second).addedAt)
+        assertEquals(queued + 1, entry(queue, third).addedAt)
+        assertEquals(queued + 1, downloader.persistedPending.getValue(third.id).addedAt)
+        assertEquals(
+            listOf(second.id, first.id, third.id, fourth.id),
+            queue.entries.value.map { it.id },
+        )
     }
 
     private fun usedUp(item: Item) =
