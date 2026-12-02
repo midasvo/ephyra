@@ -1913,7 +1913,8 @@ class MPVPlayer(
                     DISCONTINUITY_REASON_SEEK,
                 )
             }
-            play()
+            // #1121: playWhenReady stays as it was, as on ExoPlayer: a move while paused stays
+            // paused. The new file applies it when it is ready; an auto-advance plays itself.
         }
     }
 
