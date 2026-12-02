@@ -9,4 +9,4 @@
 1647 downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
 1100 application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
 # The Android side the queue left in downloads (step 6): ADR 0003 allows at most 150 lines.
-108 downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueueAndroid.kt
+113 downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueueAndroid.kt

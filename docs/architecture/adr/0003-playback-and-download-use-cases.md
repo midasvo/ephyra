@@ -51,7 +51,7 @@ PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
 its speed sample and the service's notice. What it needs from Android goes through four ports in
 `dev.jdtech.jellyfin.application.downloads.port`: `DownloadPump`, `DownloadFailureNotice`,
 `DownloadQueueTexts` and `DownloadQueueLog`. `downloads` implements them in
-`DownloadQueueAndroid.kt` (108 lines). What starts next is `nextDownloads` in `domain`. The queue
+`DownloadQueueAndroid.kt` (113 lines). What starts next is `nextDownloads` in `domain`. The queue
 tests moved with it and run on the JVM without Robolectric. The R24 ceiling of `DownloadQueue` went
 down from 1148 to 1100. The list is under "What PR 6 found".
 
@@ -612,7 +612,9 @@ written; none of these is a change of behaviour:
   makes `entries` emit again. `queueEntries` already compared that way.
 - There is no log port for all of `application` yet (Q5). `RepositoryLog` is the repository's and has
   no info level, so the queue has its own, `DownloadQueueLog`, with the three levels it writes
-  (info, warn, error). Q5 can fold it into the shared port.
+  (info, warn, error). Q5 can fold it into the shared port. Timber names a line's tag after the
+  class that logs it, so the adapter, `TimberDownloadQueueLog`, sets the tag `DownloadQueue`
+  itself. Without it, the queue's lines in logcat would have a new tag.
 - Three more files moved with the queue because it needs them and `application` cannot reach
   `downloads`. The speed sample (`DownloadSpeed.kt`) went to the service package with its test.
   The service's notice (`DownloadPumpNotice.kt`) went there too, because

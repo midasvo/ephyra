@@ -96,13 +96,18 @@ class DownloadQueueTextsImpl(private val context: Context, private val texts: Do
         }
 }
 
-/** The queue's log, to Timber, at the levels it wrote before the move. */
+/**
+ * The queue's log, to Timber, at the levels and under the tag it wrote before the move (Timber
+ * would otherwise name the tag after this object).
+ */
 object TimberDownloadQueueLog : DownloadQueueLog {
-    override fun info(message: String) = Timber.i(message)
+    private const val TAG = "DownloadQueue"
+
+    override fun info(message: String) = Timber.tag(TAG).i(message)
 
     override fun warn(error: Throwable?, message: String) =
-        if (error == null) Timber.w(message) else Timber.w(error, message)
+        Timber.tag(TAG).run { if (error == null) w(message) else w(error, message) }
 
     override fun error(error: Throwable?, message: String) =
-        if (error == null) Timber.e(message) else Timber.e(error, message)
+        Timber.tag(TAG).run { if (error == null) e(message) else e(error, message) }
 }
