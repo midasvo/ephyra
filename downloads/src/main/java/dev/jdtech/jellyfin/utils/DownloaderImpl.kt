@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
+import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
@@ -45,7 +46,6 @@ import dev.jdtech.jellyfin.repository.StoredPendingDownload
 import dev.jdtech.jellyfin.repository.StoredSource
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
-import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -233,6 +233,7 @@ class DownloaderImpl(
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
+        resumeDownloadId: Long?,
     ): DownloadStart = coroutineScope {
         val transcodeDolbyVision = settings.downloadTranscodeDolbyVision
         val allowMetered = settings.downloadOverMobileData
@@ -251,7 +252,7 @@ class DownloaderImpl(
         // server's copy of the item gives way in the fresh branch.
         val existingSource =
             try {
-                partialSourceOfServer(item, serverId)
+                partialSourceOfServer(item, serverId, resumeDownloadId)
             } catch (e: Exception) {
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
@@ -458,6 +459,7 @@ class DownloaderImpl(
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
+        resumeDownloadId: Long?,
     ): DownloadStart {
         val sources =
             try {
@@ -479,6 +481,7 @@ class DownloaderImpl(
             storageIndex = storageIndex,
             maxBitrate = maxBitrate,
             smartQueued = smartQueued,
+            resumeDownloadId = resumeDownloadId,
         )
     }
 
@@ -494,14 +497,19 @@ class DownloaderImpl(
 
     /**
      * The item's download in progress, when it is [serverId]'s (#718): another server's partial
-     * file is not resumed or completed with this server's URLs.
+     * file is not resumed or completed with this server's URLs. The one of download [id] if any, as
+     * a restore can bring back two partials of one item (#1109), else the first. Two rows that
+     * share one file (the path has no source id) are one download: both resume the first.
      */
-    private suspend fun partialSourceOfServer(item: Item, serverId: ServerId?) =
+    private suspend fun partialSourceOfServer(item: Item, serverId: ServerId?, id: Long? = null) =
         serverId
             ?.let { downloadSources.sourcesOfServer(item.id, it) }
             .orEmpty()
-            .firstOrNull { source ->
-                DownloadFiles.isPartial(source.path) && source.downloadId != null
+            .filter { source -> DownloadFiles.isPartial(source.path) && source.downloadId != null }
+            .let { all ->
+                all.firstOrNull { own ->
+                    own.downloadId == id && all.none { it.path == own.path && it !== own }
+                } ?: all.firstOrNull()
             }
 
     override suspend fun deleteItem(item: Item, source: ItemSource) {
@@ -943,21 +951,22 @@ class DownloaderImpl(
         }
     }
 
-    override suspend fun savePendingDownload(item: Item, maxBitrate: Int?, smartQueued: Boolean) =
+    override suspend fun savePendingDownload(pending: Downloader.PendingDownload) =
         withContext(Dispatchers.IO) {
             val kind =
-                when (item) {
+                when (pending.item) {
                     is Movie -> "MOVIE"
                     is Episode -> "EPISODE"
                     else -> return@withContext
                 }
             queuedDownloads.insertPendingDownload(
                 StoredPendingDownload(
-                    itemId = item.id,
+                    itemId = pending.item.id,
                     itemKind = kind,
-                    addedAt = System.currentTimeMillis(),
-                    maxBitrate = maxBitrate,
-                    smartQueued = smartQueued,
+                    addedAt = pending.addedAt,
+                    savedAt = System.currentTimeMillis(),
+                    maxBitrate = pending.maxBitrate,
+                    smartQueued = pending.smartQueued,
                 )
             )
         }
@@ -982,9 +991,7 @@ class DownloaderImpl(
                             else -> catalog.getEpisode(row.itemId)
                         }
                     } catch (e: Exception) {
-                        // Transient (offline, server down) or permanent (item deleted) —
-                        // we can't tell which. Keep the row and retry next launch, unless
-                        // it has been failing for so long it's clearly dead.
+                        // A recent row survives a failed lookup so the next launch can retry it.
                         Timber.w(
                             e,
                             "Failed to resolve pending download ${row.itemId.asString()}; keeping for retry",
@@ -1001,9 +1008,9 @@ class DownloaderImpl(
                                 row.smartQueued,
                             )
                         )
-                    row.addedAt < cutoff -> {
+                    row.savedAt < cutoff -> {
                         Timber.i(
-                            "Dropping stale pending download ${row.itemId.asString()} (>30 days unresolvable)"
+                            "Dropping unresolvable pending download ${row.itemId.asString()} (saved over 30 days ago)"
                         )
                         queuedDownloads.deletePendingDownload(row.itemId)
                     }

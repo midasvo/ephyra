@@ -41,6 +41,15 @@ the download id, or `Failed` with a `DownloadFailure` of `domain`), and `Progres
 replaces the private fakes of eight queue tests. The R24 ceilings went down: `DownloaderImpl` from
 1665 to 1639, `DownloadQueue` from 1158 to 1144. The list is under "What PR 5 found".
 
+PR 10 is done (2026-12-02), in three commits that share nothing. `playbackStopReport` is in
+`dev.jdtech.jellyfin.domain.playback.rule` and `PlayingSnapshot` in `.model`, with an unknown
+duration as `null`. `resolveAutoPlayNext` and `autoPlayNextFollowsServer` take an
+`AutoPlayNextSetting` that `PlayerSettings` returns, so they no longer read
+`settings.domain.Constants`. `matchSeriesTrack`, `seriesTrackChoice` and `normalizeLanguage` moved
+to `domain`; `serverAudioTracks` and `audioStreamIndex` stay in `player/local`, in
+`ServerAudioTracks.kt`. The two KDoc links to `PlayerViewModel` are plain text now. The rest is
+under "What PR 10 found".
+
 PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSteps` in
 `dev.jdtech.jellyfin.domain.playback.rule`, with no caller. P7 has today's order as a table of 43
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
@@ -52,6 +61,26 @@ confirmation and play after the sleep timer, and carries out what each step retu
 needed no change. A new `PlayerInvariantsTest` case fails when the view model reads the trackers'
 decisions itself. Its R24 ceiling went down from 2534 to 2530; why so little is under "What PR 12
 found".
+
+PR 13 is done (2026-12-02): `PlaybackReporter` is a service of `application`
+(`dev.jdtech.jellyfin.application.playback.service`). It takes each stream as a `ReportedStream`
+(the item, the version, the play session, transcoded or not, the start position), which the view
+model makes from the `PlayerItem`, and logs through `AppLog`
+(`dev.jdtech.jellyfin.application.log.port`), the one log port of `application` (Q5): the
+repository's `RepositoryLog` renamed, with `FallbackLog` folded into it, and `TimberAppLog` in
+`core`. The start report's `Job` left `PlayingSnapshot`: the service keeps it with the snapshot as a
+`ReportedItem`. `PlaybackReporterModule` in `player/local` still provides one per player. The 31
+tests of `PlaybackReporterTest` moved to `application` unchanged but for the stream value, and
+`PlayerInvariantsTest` reads the service's file there. The rest is under "What PR 13 found".
+
+PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
+(`dev.jdtech.jellyfin.application.downloads.service`), moved as a rename with its published view,
+its speed sample and the service's notice. What it needs from Android goes through four ports in
+`dev.jdtech.jellyfin.application.downloads.port`: `DownloadPump`, `DownloadFailureNotice`,
+`DownloadQueueTexts` and `DownloadQueueLog`. `downloads` implements them in
+`DownloadQueueAndroid.kt` (113 lines). What starts next is `nextDownloads` in `domain`. The queue
+tests moved with it and run on the JVM without Robolectric. The R24 ceiling of `DownloadQueue` went
+down from 1148 to 1100. The list is under "What PR 6 found".
 
 ## Context
 
@@ -484,14 +513,14 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice; no pending row is saved | `DownloadQueueRetryTransitionTest`, `DownloadQueueCharacterisationTest` |
 | 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | `DownloadQueueCharacterisationTest` |
 | 23 | Failed | Retry | Queued (counters at 0, `addedAt` now) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
-| 24 | Failed, flagged | ServerConfirmed | Queued, as row 23 | save the pending row | `DownloadQueueServerReturnTest` |
+| 24 | Failed, flagged | ServerConfirmed | Queued (retry count at 0, original `addedAt` kept, #1124) | save the pending row with the queue timestamp | `DownloadTransitionTest`, `DownloadQueueServerReturnTest`, `DownloadQueueCharacterisationTest` |
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | `DownloadQueueCharacterisationTest` |
 | 28 | Finished | Remove, or `clearCompleted` | (none) | a Remove deletes the pending row (there is none); otherwise none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | `DownloadQueueCharacterisationTest` |
-| 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued (`addedAt` now − 1; the pending rows restored with it are older, so they sort ahead of it, whatever the KDoc of `restoreAll` says) | none; its pending row, if any, is skipped | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
+| 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued with an `addedAt` supplied by the queue to sort ahead of restored pending rows (#1098). The entry keeps its download id for the resume (#1109) | none; its pending row, if any, is skipped | `DownloadTransitionTest`, `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
 | 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
-| 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays; dropped after 30 days; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
+| 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays for 30 days from its last write; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
 | 32 | (process start) | a partial row whose file was renamed before the stop (#848) | not in the queue | the downloader finishes the finalize inside the restore; when that fails the row stays for the next start and is never resumed (the partial file is gone) | `DownloadFinalizeFailureTest` |
 | 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task; the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
 
@@ -516,9 +545,9 @@ written; none of these is a change of behaviour:
   progress report, row 14. A change of stage clears the speed, as the poll does today.
 - Row 5's online and free slot are the queue's choice before it sends Start; the machine checks
   the stage, the attempt and `retryAt`. Rows 31 and 32 send no event: the queue never sees them.
-- Row 29 keeps today's order (`addedAt` now − 1), not the one the KDoc means (#1098): PR 3 must
-  keep PR 1's tests green, and the fix is one line in the machine and one in the pinned test, in a
-  `fix` PR of its own.
+- Row 29 initially kept the old order so PR 3 could preserve behaviour. The fix for #1098 gives
+  partial downloads priority over restored pending rows. The queue uses one millisecond before
+  the earlier of the restore time and the oldest pending timestamp, with a stable sort for ties.
 
 **What PR 3 found.** The queue decides through the machine; none of these changes what it does:
 - The entries stay what the queue stores, and the stage is made from an entry before each event
@@ -602,6 +631,43 @@ written; none of these is a change of behaviour:
   the table covers a file left with no row at all at a start; the orphan sweep is left to delete
   it, as in row 27.
 
+**What PR 6 found.** The queue is a service of `application`; what it shows and does is the same:
+- `EntryState.Failed` holds a `DownloadText` of `application`, not a `UiText`, which `application`
+  cannot name. The screens already read the queue through `DownloadEntry`, which held a
+  `DownloadText`, so they show the same. `DownloadText.Resource` is equal by value and
+  `UiText.StringResource` was not, so an otherwise equal list with a new text instance no longer
+  makes `entries` emit again. `queueEntries` already compared that way.
+- There is no log port for all of `application` yet (Q5). `RepositoryLog` is the repository's and has
+  no info level, so the queue has its own, `DownloadQueueLog`, with the three levels it writes
+  (info, warn, error). Q5 can fold it into the shared port. Timber names a line's tag after the
+  class that logs it, so the adapter, `TimberDownloadQueueLog`, sets the tag `DownloadQueue`
+  itself. Without it, the queue's lines in logcat would have a new tag.
+- Three more files moved with the queue because it needs them and `application` cannot reach
+  `downloads`. The speed sample (`DownloadSpeed.kt`) went to the service package with its test.
+  The service's notice (`DownloadPumpNotice.kt`) went there too, because
+  `DownloadQueueRetryTransitionTest` tests it. `estimateCappedDownloadSize` went to
+  `dev.jdtech.jellyfin.domain.downloads.rule`, because `DownloaderImpl` uses it as well.
+  `TestDownloadSettings` went to `testing`, because the tests of both modules use it.
+- The rule `nextDownloads` reads the queue as one snapshot and reads the wall clock on every round.
+  The pump used to read the list twice and the clock only when a slot was free and the device
+  online. A clock read has no effect. The list could change between the two reads before as well,
+  and each start still finds its entry again under the mutex and asks the machine (row 5), as it
+  did. A finalizing download holds a slot in the rule, as Running does; the queue never stores that
+  stage.
+- The entries are still the store. PR 3 said PR 6 could make the stages the store, but
+  `DownloadQueueMachineReviewTest` still writes the list by reflection and `downloads` still reads
+  `Entry`, so this waits for PR 7.
+- The tests changed only where Android was. The fake DAO under `RoomDownloadStore` became a fake of
+  the `DownloadSources` port (`queueSources`), so a Smart Downloads claim is one `clearSmartQueued`
+  call instead of the two DAO calls the store makes for it. `RoomDownloadStoreQueueCallsTest` in
+  `data` now checks those two calls and the source rows a remove reads. The notices are recorded by
+  item; `DownloadQueueAndroidTest` in `downloads` checks the notification's text ("Show ·
+  S01E01") and the words with their formatted sizes. `SQLiteFullException` in a finalize became
+  an `IllegalStateException`: the queue catches any `Exception`. The resource id of a refusal is the
+  test texts' own. The real one is checked in `DownloadFailureTextTest` and `DownloadQueueAndroidTest`.
+- The restore mapping moved without a change: `restoreAll`, `toStage` and `toEntry` are the same
+  code in the new package.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -612,7 +678,7 @@ orphan sweep.
 **Room.** No schema change in this series: what Room stores carries every stage that survives a
 restart today, and Failed, Paused and the retry counters are lost at process death today as well.
 Keeping Failed across a restart would change what the user sees after one, so it is its own
-decision (Q3), with a schema version 22. The lost pending row of a start that failed (#1002) needed
+decision (Q3) for a future schema version. The lost pending row of a start that failed (#1002) needed
 no schema change and was fixed on its own, in #1044.
 
 ## How a use case is shaped
@@ -651,8 +717,10 @@ no schema change and was fixed on its own, in #1044.
   failure that carries the exception. `CancellationException` is always rethrown. Texts for the
   user (`LoadErrorText`, `switchFailureText`, the download texts) are made outside `application`,
   from the exception or the reason.
-- **Logging.** `application` has no logger (R19). A service that logs takes a log port, as the
-  stored fallback takes `FallbackLog`, implemented over Timber in `core` (Q5).
+- **Logging.** `application` has no logger (R19). A service that logs takes the log port
+  `AppLog` (debug, warn, error), implemented over Timber in `core` as `TimberAppLog` with the tag
+  the lines had before (Q5; since PR 13, before which the repository had `RepositoryLog` and the
+  stored fallback `FallbackLog`).
 - **Hilt.** `application` declares no Hilt annotation and no `@Inject` (R19: no library but
   kotlinx). A feature module provides each service with `@Provides` in its `di/` package, as
   `ExternalRatingsModule` in `core` provides `ExternalRatingsService`: the player's services in
@@ -741,14 +809,14 @@ One flow per PR, smallest and best tested first. The marks:
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 landed later, with #1104 |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
-| 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
+| 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade. Done |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
-| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player |
+| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player. Done; `serverAudioTracks` and `audioStreamIndex` stayed in `player/local` |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
 | 12 | The view model uses the end of an item | VM 1042 to 1076 and 1225 to 1535 carry out the rule's steps | the order of the end of an item | the view model's part through 11 | Player (the checklist's playlist and autoplay lines) |
-| 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player |
+| 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player. Done: `ReportedStream`, `AppLog` |
 | 14 | Cast uses the shared stop rule | `CastPlaybackReporter` takes the stop's position and percentage from `domain` (Cast's clamp to 0..100 as an input), and Cast's three report calls go through the shared service; Cast's own gate (the receiver plays the current item, no load pending) stays | every Cast report | Cast's decider over the shared rule | Cast |
 | 15 | `ResolvePlayback` to `application` | the use case, with a resolved stream of our own | every request to the server | without `AppPreferences` | Player (a quality switch over https) |
 | 16 | Track preferences to `application` | `PlaylistManager`'s audio choice and the view model's remembering and applying | which tracks play | the order of apply, reset and read | Player (a series' saved choice and a movie) |
@@ -862,9 +930,9 @@ the series goes with it.
 |---|---|---|
 | Q1 | Shared services in `application` and rules in `domain`, or a new pure `playback` module | **`application` and `domain`.** A new module would add a layer the rules do not need; `application` is already the pure place every feature depends on |
 | Q2 | Packages for the new code now, ahead of #971 | **Yes, in the scheme #971 asks for: by area, then by what a thing is.** `dev.jdtech.jellyfin.domain.<area>.model` and `.rule`, `dev.jdtech.jellyfin.application.<area>.port` and `.service`, with `playback` and `downloads` as the areas. Moved code then needs no second move. Should #971 settle on other names, that PR renames these packages with the rest |
-| Q3 | Keep a failed download failed across a restart (schema version 22: the pending row kept until finished, with the stage and the retry count) | **Not in #970.** It changes what the user sees after a restart; an issue of its own once PR 3 has landed, with the upgrade check. The lost pending row of #1002 is separate and needs no schema change |
+| Q3 | Keep a failed download failed across a restart (keep the pending row until finished, with the stage and the retry count) | **Not in #970.** It changes what the user sees after a restart; an issue of its own once PR 3 has landed, with the upgrade check. The lost pending row of #1002 is separate and needs no schema change |
 | Q4 | May a pure move in `player/*` merge on the emulator checklist on both backends, without the owner's device check | **Yes, only when the test below passes (overseer, 2026-11-25).** Anything else in the player waits for the owner |
-| Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands |
+| Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands. Done in PR 13: `AppLog` |
 | Q6 | Cast's differences (no start position, no `PlaybackEvents`, two requests per item, the remembered audio dropped) | **Kept as they are in the moves; one issue each, fixed after PR 14** with a receiver to test on |
 | Q7 | The order: #967, #966 and #969 first, then the downloads, then the player | **Yes (overseer, 2026-11-25)** |
 
@@ -913,6 +981,26 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   `dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel`, which `domain` cannot see. It
   compiles, but the link no longer resolves. Changing it is not an `import` line, so step 10 or 13
   fixes it.
+
+**What PR 10 found.**
+- The setting reaches the rule as an enum of `domain`, `AutoPlayNextSetting` (`SERVER`, `ON`,
+  `OFF`), not as the stored string. `PlayerSettings.autoPlayNext` returns it, and `core` maps the
+  string in `AppPreferencesPorts.kt`: an unset or unknown value is `SERVER`, which is what the rule
+  did with it before. The rule's two tests for those values are now tests of that mapping
+  (`AutoPlayNextSettingTest` in `core`).
+- Only part of `SeriesTrackPreference.kt` could move. `audioStreamIndex` goes through
+  `serverAudioTracks`, which returns `ServerAudioTrack`, a `Parcelable` of `player/core`, so both
+  stay in `player/local` (`ServerAudioTracks.kt`, tested in `ServerAudioTracksTest`). They can
+  move with the track preferences in step 16, once the audio dialog has a type of its own.
+- `PlayingSnapshot` holds the start report's `Job`. That is kotlinx, so `domain` may name it, but
+  it is the service's state, not a rule's: step 13 may make it a value of the reports service.
+- `refreshPlayingSnapshotMovingOn` in the view model passed the snapshot's duration to
+  `closingOutroStartMs`, which found no closing outro for `C.TIME_UNSET` because the value is
+  negative. It now skips a snapshot without a duration. The result is the same, and the view
+  model stays at its R24 ceiling of 2534 lines.
+- `PlaybackReporter.updatePosition` still takes a known duration. `refreshPlayingSnapshot` turns
+  media3's `C.TIME_UNSET` away before it calls it, which is where the player's values come in, so
+  `C.TIME_UNSET` stays in the view model.
 
 **What PR 11 found.**
 - The Q4 test's first command dropped every rename, so a rename under `player/` of a file that is
@@ -976,6 +1064,33 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   after the autoplay wait. What each result does (the pause, the reports, the seeks, the card's
   state, `NavigateBack`) has no unit test: the view model cannot be built without Android. The
   emulator walk in the PR covers it.
+
+**What PR 13 found.**
+- `application` already had a log port of the shape Q5 asks for: `RepositoryLog` of #966 (debug,
+  warn, error), which this ADR did not name. It became `AppLog`, and `FallbackLog` was folded into
+  it, so there is one port and not a third. In `core`, `TimberRepositoryLog` and
+  `TimberFallbackLog` are now two `TimberAppLog`s with the tags they had (`MediaRepositoryImpl`,
+  `StoredFallbackKt`). The reporter's lines are tagged `PlaybackReporter`. Before, `DebugTree`
+  tagged the lines written inside a coroutine with the lambda's class (`PlaybackReporter$reportStopped`),
+  so a logcat filter on the exact tag sees them under the class name now. The text of every line is
+  unchanged.
+- The sketch above names the service `PlaybackReports`, which is the name of the repository's role
+  since #967. The service kept the name `PlaybackReporter`, which also keeps the calls that
+  `PlayerInvariantsTest` looks for.
+- The stream value is `ReportedStream` in the service's package, not a model of `domain`: only the
+  service uses it. The mapping from `PlayerItem` is new code in the view model's package
+  (`presentation/ReportedStreams.kt`), so the view model needs no import for it. With the old
+  import of the reporter replaced by the new one, it stays at 2534 lines, its R24 ceiling. It did
+  not shrink: this step changes three of its call sites and no logic.
+- The `Job` is kept as `ReportedItem` (the snapshot and the job), which `takePlaying` and
+  `onPlayerReleased` return and `reportStopped` takes. Its constructor and the job are `internal`,
+  so only the service reads the job. `playing` is still the plain `PlayingSnapshot`, which is all
+  the view model reads. `PlayingSnapshot` no longer imports kotlinx.
+- The tests already ran under `runTest` in virtual time, with a `StandardTestDispatcher` for the
+  report scope, since #765: the move changed nothing about their timing. 31 tests before and after.
+- `PlayerInvariantsTest` reads a file of another module now (`../../application/…` from
+  `player/local`). Two of its checks name the service's private state, `playingItem?.startJob`,
+  where they named `playing?.startJob`; they check the same lines.
 
 ## Consequences
 

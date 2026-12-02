@@ -19,7 +19,9 @@ interface Downloader : DownloadDeleter {
      * Null = original quality. When resuming an existing partial, the cap the partial was started
      * with (persisted on the source row) wins over this parameter. [smartQueued] marks the download
      * as queued by Smart Downloads, which lets it remove the download later; it is stored on the
-     * new source row.
+     * new source row. [resumeDownloadId] names the partial download to resume when the item has
+     * more than one (#1109); without it, or when no partial has that id, the item's first partial
+     * on the current server is resumed.
      */
     suspend fun downloadItem(
         item: Item,
@@ -27,6 +29,7 @@ interface Downloader : DownloadDeleter {
         storageIndex: Int = 0,
         maxBitrate: Int? = null,
         smartQueued: Boolean = false,
+        resumeDownloadId: Long? = null,
     ): DownloadStart
 
     /** Resolves the first available media source for the item and starts the download. */
@@ -35,6 +38,7 @@ interface Downloader : DownloadDeleter {
         storageIndex: Int = 0,
         maxBitrate: Int? = null,
         smartQueued: Boolean = false,
+        resumeDownloadId: Long? = null,
     ): DownloadStart
 
     suspend fun cancelDownload(item: Item, downloadId: Long)
@@ -102,12 +106,8 @@ interface Downloader : DownloadDeleter {
      */
     suspend fun getActiveDownloads(): List<ActiveDownload>
 
-    /** Persists a pending queue entry so it can be re-queued after process death. */
-    suspend fun savePendingDownload(
-        item: Item,
-        maxBitrate: Int? = null,
-        smartQueued: Boolean = false,
-    )
+    /** Persists a pending entry with its queue timestamp for process restarts. */
+    suspend fun savePendingDownload(pending: PendingDownload)
 
     /** Removes a persisted pending entry (on start/remove/retry). */
     suspend fun removePendingDownload(itemId: ItemId)
@@ -118,8 +118,8 @@ interface Downloader : DownloadDeleter {
      *
      * If an item cannot be resolved (server unreachable, item deleted), the row is **kept** for
      * retry on the next app start. Rows are only deleted when their [itemKind] is unrecognized, or
-     * when the row is older than 30 days and still cannot be resolved (indicating the item was
-     * likely permanently deleted server-side).
+     * when the row was last saved over 30 days ago and still cannot be resolved (indicating the
+     * item was likely permanently deleted server-side).
      */
     suspend fun getPendingDownloads(): List<PendingDownload>
 

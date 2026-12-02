@@ -166,12 +166,12 @@ object ArchitectureModel {
             "downloads" to
                 Module(
                     Layer.FEATURE,
-                    "The download engine (Downloader, DownloaderImpl, MediaDownloadEngine), DownloadQueue, smart downloads and their workers.",
+                    "The download engine (DownloaderImpl, MediaDownloadEngine), the Android side of the download queue (its service, notice and words), smart downloads and their workers.",
                 ),
             "application" to
                 Module(
                     Layer.APPLICATION,
-                    "Pure Kotlin: the repository's roles (ItemCatalog, ItemLists, PlaybackMedia, …) and their implementation MediaRepositoryImpl over the server's ports and the stores, the store ports (the roles of the server and download stores, PendingUserDataStore) and the event flows (DataChangeEvents, ReloadPolicy, …).",
+                    "Pure Kotlin: the repository's roles (ItemCatalog, ItemLists, PlaybackMedia, …) and their implementation MediaRepositoryImpl over the server's ports and the stores, the store ports (the roles of the server and download stores, PendingUserDataStore) the event flows (DataChangeEvents, ReloadPolicy, …) and the download queue (DownloadQueue, with its port Downloader).",
                 ),
             "domain" to
                 Module(

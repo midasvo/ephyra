@@ -27,7 +27,7 @@ areas:
     keywords: [subtitle, subtitles, captions, cc, track, tracks, audio track, audio language, subtitle language, subtitle delay, subtitle sync, subtitle style, ass override, pgs, vobsub, image subtitles, ass, srt, forced, sdh, external subtitle, series choice, jump, out of sync, TrackPicks, SeriesTrackPreference, SubtitleFiles, MpvSubtitleOptions]
     paths:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SeriesTrackPreference.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrackPicks.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleFiles.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/
@@ -37,7 +37,7 @@ areas:
     docs: [docs/track-test-series.md, docs/mpv-checklist.md, docs/tv-research/adr/0004-tv-player-ui.md]
     rules: [R6, R1, R2, R3, R4, R10, R12]
     tests:
-      - ./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*'
+      - ./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*' :domain:test --tests '*SeriesTrackPreference*'
       - ./gradlew :application:test --tests '*MediaRepositoryImplTest'
 
   - id: player
@@ -62,11 +62,11 @@ areas:
   - id: playback-reporting
     title: Playback reporting
     summary: "Telling the server what plays (start, progress and stop reports, the play session), so its dashboard, resume position and played state follow."
-    keywords: [playback report, playback reports, reporting, report, start report, stop report, progress report, play session, playSessionId, now playing, dashboard, activity, server shows, media source id, reported version, chosen version, default version, play method, second start, Sessions/Playing, PlaybackReporter, PlaybackStartGate, PlaybackStopReport, postPlaybackStart, postPlaybackStop, reportStart, reportStopped]
+    keywords: [playback report, playback reports, reporting, report, start report, stop report, progress report, play session, playSessionId, now playing, dashboard, activity, server shows, media source id, reported version, chosen version, default version, play method, second start, Sessions/Playing, PlaybackReporter, ReportedStream, PlaybackStartGate, PlaybackStopReport, postPlaybackStart, postPlaybackStop, reportStart, reportStopped]
     paths:
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStopReport.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStopReport.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/PlaybackPort.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinPlayback.kt
       - application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt
@@ -75,8 +75,8 @@ areas:
     docs: [docs/mpv-checklist.md]
     rules: [R14, R12, R1, R2]
     tests:
-      - ./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'
-      - ./gradlew :domain:test --tests '*PlaybackStartGate*'
+      - ./gradlew :application:test --tests '*PlaybackReporter*'
+      - ./gradlew :domain:test --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'
       - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'
 
   - id: downloads
@@ -84,7 +84,7 @@ areas:
     summary: "Keeping items on the device: the queue, the engine, smart downloads and playing them without the server."
     keywords: [download, downloads, downloading, downloaded, queue, smart download, storage, offline, without server, resume download, download quality, failed download, retry, unreachable, cut off, download button, canDownload, cannot download, music video download, home video download, DownloadQueue, DownloaderImpl, MediaDownloadEngine, DownloadState, DownloadStore, StoredFallback]
     paths:
-      - downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueue.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/models/DownloadState.kt
@@ -95,6 +95,7 @@ areas:
     docs: [docs/dev-environment.md, docs/open-decisions.md]
     rules: [R13, R15, R9, R4, R10, R1, R2, R24]
     tests:
+      - ./gradlew :application:test --tests '*DownloadQueue*'
       - ./gradlew :downloads:testDebugUnitTest
       - ./gradlew :application:test --tests '*StoredFallbackTest' --tests '*MediaRepositoryImplTest'
       - ./gradlew :data:testDebugUnitTest --tests '*StoredItemFallbackTest'

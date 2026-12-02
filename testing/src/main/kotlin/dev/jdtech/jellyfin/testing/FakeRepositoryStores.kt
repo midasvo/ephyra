@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
 import dev.jdtech.jellyfin.domain.ports.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.PlayState
@@ -14,7 +15,6 @@ import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DownloadSegmentsAndTrickplay
 import dev.jdtech.jellyfin.repository.DownloadUserData
 import dev.jdtech.jellyfin.repository.DownloadedFiles
-import dev.jdtech.jellyfin.repository.FallbackLog
 import dev.jdtech.jellyfin.repository.KnownServerState
 import dev.jdtech.jellyfin.repository.MarkedUserData
 import dev.jdtech.jellyfin.repository.MediaRepositoryImpl
@@ -146,7 +146,7 @@ class FakeRepositoryStores {
         syncRequester: UserDataSyncRequester = UserDataSyncRequester.NONE,
         knownServerState: KnownServerState = KnownServerState.NONE,
         storedLibraryNames: StoredLibraryNames = StoredLibraryNames.ENGLISH,
-        fallbackLog: FallbackLog = FallbackLog.NONE,
+        fallbackLog: AppLog = AppLog.NONE,
         /** [files], or the real files of a test that downloaded some. */
         downloadedFiles: DownloadedFiles = files,
         deviceCodecs: DeviceCodecs = DeviceCodecs.NONE,

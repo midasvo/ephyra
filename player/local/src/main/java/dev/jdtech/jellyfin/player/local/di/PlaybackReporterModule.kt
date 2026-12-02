@@ -4,9 +4,10 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.player.local.domain.PlaybackReporter
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackReports
+import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -29,11 +30,22 @@ object PlaybackReporterModule {
     @ApplicationScope
     fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob())
 
-    /** Not scoped: each player gets its own, with the state of its own reports. */
+    /**
+     * Not scoped: each player gets its own, with the state of its own reports. Step 13 of #970: the
+     * service is in `application`, which has no Hilt, so its dispatcher and its log are passed
+     * here. The log keeps the tag the lines had in debug builds before the move.
+     */
     @Provides
     fun providePlaybackReporter(
         reports: PlaybackReports,
         playbackEvents: PlaybackEvents,
         @ApplicationScope reportScope: CoroutineScope,
-    ): PlaybackReporter = PlaybackReporter(reports, playbackEvents, reportScope, Dispatchers.IO)
+    ): PlaybackReporter =
+        PlaybackReporter(
+            reports,
+            playbackEvents,
+            reportScope,
+            Dispatchers.IO,
+            TimberAppLog("PlaybackReporter"),
+        )
 }

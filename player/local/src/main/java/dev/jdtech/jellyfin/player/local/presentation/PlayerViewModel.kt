@@ -20,6 +20,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.device.NetworkSignals
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
@@ -34,8 +35,14 @@ import dev.jdtech.jellyfin.domain.playback.rule.SkipTarget
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimer
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
+import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
+import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdown
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextDecision
+import dev.jdtech.jellyfin.domain.playback.rule.autoPlayNextFollowsServer
+import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
+import dev.jdtech.jellyfin.domain.playback.rule.resolveAutoPlayNext
+import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
 import dev.jdtech.jellyfin.http.MediaHttpClient
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -63,28 +70,21 @@ import dev.jdtech.jellyfin.player.local.domain.DisplayRefreshRateManager
 import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
-import dev.jdtech.jellyfin.player.local.domain.PlaybackReporter
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ResolvePlayback
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.SessionTrackPicks
-import dev.jdtech.jellyfin.player.local.domain.StoredChoice
 import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
-import dev.jdtech.jellyfin.player.local.domain.TrackCandidate
 import dev.jdtech.jellyfin.player.local.domain.TrackChoices
 import dev.jdtech.jellyfin.player.local.domain.TrackPick
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
-import dev.jdtech.jellyfin.player.local.domain.autoPlayNextFollowsServer
 import dev.jdtech.jellyfin.player.local.domain.getTrackNames
 import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
-import dev.jdtech.jellyfin.player.local.domain.matchSeriesTrack
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
-import dev.jdtech.jellyfin.player.local.domain.resolveAutoPlayNext
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
-import dev.jdtech.jellyfin.player.local.domain.seriesTrackChoice
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
 import dev.jdtech.jellyfin.player.local.domain.toTrackPick
 import dev.jdtech.jellyfin.player.local.domain.trackPreferenceKey
@@ -774,7 +774,7 @@ constructor(
      * so this is where its play session becomes the one the reports name (#728).
      */
     private fun PlayerItem.toMediaItem(): MediaItem {
-        playbackReporter.onStreamQueued(this)
+        playbackReporter.onStreamQueued(toReportedStream())
         val streamUrl = mediaSourceUri
         val mediaSubtitles = externalSubtitles.map { externalSubtitle ->
             MediaItem.SubtitleConfiguration.Builder(externalSubtitle.uri)
@@ -954,7 +954,7 @@ constructor(
         refreshPlayingSnapshot()
         val current = playbackReporter.playing ?: return
         val outroStartMs =
-            segmentTracker.closingOutroStartMs(current.durationMs, hasNextItem = true) ?: return
+            current.durationMs?.let { segmentTracker.closingOutroStartMs(it, true) } ?: return
         if (current.positionMs >= outroStartMs) playbackReporter.markFinished()
     }
 
@@ -1146,7 +1146,7 @@ constructor(
                         // CE (#890): and owes nothing when a quality or audio switch replaced
                         // the stream taken above while this waited.
                         playbackReporter.onTransitionHandled(
-                            item,
+                            item.toReportedStream(),
                             ready = player.playbackState == ExoPlayer.STATE_READY,
                             reportedPlayer,
                             transition,
@@ -2051,7 +2051,7 @@ constructor(
         // CE (#870): the playing item's new stream owes a start. ExoPlayer reports the new playlist
         // as a transition to the same item, and onMediaItemTransition sees to it; mpv reports none.
         if (!enginePlayer.transitionsOnReplacedPlaylist) {
-            currentPlayerItem()?.let(playbackReporter::onStreamReplaced)
+            currentPlayerItem()?.toReportedStream()?.let(playbackReporter::onStreamReplaced)
         }
         player.prepare()
         // Keep playing (or paused) as before, whatever the player does with the flag on a new

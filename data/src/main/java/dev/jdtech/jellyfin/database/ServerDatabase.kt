@@ -42,7 +42,7 @@ import dev.jdtech.jellyfin.models.UserEntity
             PendingDownloadDto::class,
             SeriesTrackPreferenceDto::class,
         ],
-    version = 22,
+    version = 23,
     autoMigrations =
         [
             AutoMigration(from = 2, to = 3),
@@ -65,6 +65,7 @@ import dev.jdtech.jellyfin.models.UserEntity
             AutoMigration(from = 20, to = 21),
             // CE (#1076): movies.kind, "Movie" for the rows there are.
             AutoMigration(from = 21, to = 22),
+            AutoMigration(from = 22, to = 23),
         ],
 )
 @ColumnTypeConverters(Converters::class)

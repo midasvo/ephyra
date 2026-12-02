@@ -12,6 +12,9 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.application.downloads.service.DownloadPumpNotice
+import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.application.downloads.service.downloadPumpNotice
 import dev.jdtech.jellyfin.downloads.R as DownloadsR
 import dev.jdtech.jellyfin.utils.download.DownloadTexts
 import javax.inject.Inject
