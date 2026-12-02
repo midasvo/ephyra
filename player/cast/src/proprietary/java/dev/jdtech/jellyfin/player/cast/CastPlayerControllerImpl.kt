@@ -498,9 +498,9 @@ constructor(
     /**
      * Sends what [reporter] decided, and keeps the interval of the progress reports running while
      * an item plays. It is not started again while it runs: that would push the next report back
-     * with every status update.
+     * with every status update. Internal for `CastReportSendingTest`.
      */
-    private fun send(reports: List<CastReport>) {
+    internal fun send(reports: List<CastReport>) {
         reports.forEach { report ->
             when (report) {
                 is CastReport.Start -> sendStart(report)
