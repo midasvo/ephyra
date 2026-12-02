@@ -64,6 +64,14 @@ stage is decided in its composable, as before, and the view models' mapping is t
 `DownloadQueueStagesTest`). The R24 ceilings went down: `DownloaderImpl` from 1647 to 1629,
 `DownloadQueue` from 1100 to 1065. The list is under "What PR 7 found".
 
+PR 8 is done (2026-12-02): the rules `DownloaderImpl` held are in `domain`
+(`dev.jdtech.jellyfin.domain.downloads.rule`): the orphan sweep, the paths and file names, which
+streams are kept as files of their own, the percentage of a transfer, the metered and roaming rule
+the engine calls, and the finalize of a video and of an external track as steps
+(`FinalizeSteps.kt`). `DownloaderImpl` keeps the files, the rows and the engine. Their tests are
+plain JVM tests in `domain`, with a table for the sweep and one for the finalize. The R24 ceiling of
+`DownloaderImpl` went down from 1629 to 1493. The list is under "What PR 8 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -129,7 +137,8 @@ R19.
 4. **The life of one download is a state machine in `domain`**, with the engine as an adapter that
    only does I/O. Its table describes today's behaviour completely and is pinned by tests against
    the current code before it replaces anything. `DownloadState` stays what the rows say (no
-   schema change in this series); the stage does not decide it.
+   schema change in this series; #1124, a fix outside it, added schema 23); the stage does not
+   decide it.
 5. **One rule set for both players.** The local player and Cast call the same services and rules.
    Where Cast behaves differently today, the move keeps the difference as an explicit input, and a
    change of behaviour is a separate `fix` PR with its own issue.
@@ -682,6 +691,54 @@ written; none of these is a change of behaviour:
 - `DownloadQueueMachineReviewTest` still writes the list by reflection, now of entries that hold
   stages.
 
+**What PR 8 found.** The rules left `DownloaderImpl`; what it keeps and deletes is the same:
+- The finalize did not become effects of the machine's finalizing stage, as D4 says. The machine
+  already names the whole finalize with one effect, `Finalize(downloadId)`, and gets one answer
+  back, `Finalized` or `FinalizeFailed`. What happens inside depends on how each file operation
+  went: the rename, then the row's write, then perhaps the rename back. So the order is a rule in
+  steps of its own, `FinalizeSteps.kt` (`sourceFinalize`, `afterSourceRename`,
+  `afterSourceRowWrite`, and the same for an external track), as P7 has `EndOfItemSteps`.
+  `DownloaderImpl` reads the disk and the engine into `FinalizeFacts`, asks each step, and does the
+  work. The machine did not change.
+- The two finalizes differ in ways the table keeps (`FinalizeStepsTest`, rows F1 to F8 and T1 to
+  T9). A video renamed before a stop is recorded without a catch, so a failed write fails the
+  finalize with its exception and nothing is renamed back (F2); after its own rename, a failed
+  write is caught and renamed back (F7). A track the engine no longer knows (the repair at a
+  start) is taken when its file has bytes, whatever the engine said (T5), and keeps its row when
+  the rename fails (T8); one the engine knows loses its row (T7).
+- The facts are read before the first step. The finalize now checks both file names and asks the
+  engine also for a row that already has its final name, and the sweep checks the file of a row on
+  a volume it cannot see. These are reads; nothing else changed.
+- The progress was no longer written twice: PRs 5 and 7 had made one function of the two. Its
+  status is the engine's `EngineStatus`, a type of `application`, which `domain` cannot name, so
+  `transferPercent` takes two booleans, succeeded and running.
+- The metered and roaming rule was already one function, `shouldPauseTransfer` in the engine's
+  file. It moved as it was, with its nine tests. The queue still checks only that the device is
+  online; who applies which rule did not change.
+- The sweep's choice for a source row whose file is gone was in the loop of `sweepOrphans`, not in
+  the helpers. It moved too (`isGoneFinishedSource`, `sweepActiveSource`). The #848 repair's
+  check, `renamedBeforeStop`, stays in `DownloaderImpl`, because it asks the engine and the disk;
+  the rule takes its answer. It counts the final name only when it is a file (`isFile`), where the
+  finalize's own check takes anything that exists with bytes (`exists`). The two were left as they
+  are.
+- `trickplaySheetCount` is not named in step 8, but it is a rule of the same file, with a test of
+  its own, so it moved with the rest.
+- The subtitle job of #573 stays in `DownloaderImpl`: which engine status counts as running or as
+  failed, the job of up to 5 minutes, and the repair at a start read `EngineStatus` and the engine,
+  as "Outside the machine" below says. Only the rename of one track is a rule (T rows).
+- Rules of `DownloaderImpl` that step 8 does not name stayed: the 30-day limit and the kinds of a
+  pending row (`getPendingDownloads`), the choice of the partial row a resume takes (#1109), the
+  other server's copy (#718) and the choice of storage. They have Robolectric tests
+  (`PendingDownloadRestoreTest`, `ResumeOwnPartialTest`, `OtherServersCopyTest`). `DownloaderImpl`
+  is at 1493 lines, so the 1100 of "Done for #970" needs at least some of them moved.
+- Five pieces had no test of their own before the move: the extension of a stream URL, the name of
+  a track's file, which streams are downloaded as files of their own, the match a restart uses,
+  and the percentage. A first commit pulled them out of the class into functions of the same file,
+  unchanged, with tests; a second moved both. Four branches had no test either: a transfer the
+  engine has not finished, a row that is already final, a track whose rename fails while the
+  engine knows it, and a source row whose file is gone. `DownloadFinalizeFailureTest` and
+  `OrphanSweepTest` pin them on Robolectric.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -689,11 +746,13 @@ while a download is Running but not Paused, the finalize-later job of up to 5 mi
 knows the video. Also outside: the #848 repair of row 32 (the downloader's, at restore) and the
 orphan sweep.
 
-**Room.** No schema change in this series: what Room stores carries every stage that survives a
-restart today, and Failed, Paused and the retry counters are lost at process death today as well.
-Keeping Failed across a restart would change what the user sees after one, so it is its own
+**Room.** No PR of this series changes the schema: what Room stores carries every stage that
+survives a restart today, and Failed, Paused and the retry counters are lost at process death today
+as well. Keeping Failed across a restart would change what the user sees after one, so it is its own
 decision (Q3) for a future schema version. The lost pending row of a start that failed (#1002) needed
-no schema change and was fixed on its own, in #1044.
+no schema change and was fixed on its own, in #1044. A fix outside the series did change it: #1124
+(PR 1125, after PR 7) added schema 23, the pending row's `savedAt`, for the 30-day cleanup of rows
+whose item does not resolve (row 31). PR 8 and the upgrade checks after it start from schema 23.
 
 ## How a use case is shaped
 
@@ -823,7 +882,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade. Done |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads. Done |
-| 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
+| 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade. Done; the finalize is steps of its own, not effects of the machine |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
 | 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
@@ -910,14 +969,16 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
 - **The download table is long, and an implementer follows it row by row.** That is why PR 1 pins
   every row against the current code first: a row that is wrong here shows up as a failing
   characterisation test, not as a change of behaviour on a phone.
-- **Upgrades.** No schema change, but the restore mapping moves (PRs 3, 6, 8). The upgrade check
-  covers it; a mistake there loses downloads, not only state.
+- **Upgrades.** No schema change in this series (#1124 added schema 23 outside it, see "Room"), but
+  the restore mapping moves (PRs 3, 6, 8). The upgrade check covers it; a mistake there loses
+  downloads, not only state.
 - **Two vocabularies during the series.** Between PR 2 and PR 7 the queue publishes `EntryState`
   mapped from the stage; between PR 9 and PR 18 some rules are in `domain` and the services that use
   them are still in `player/local`. Each PR leaves the app working.
 - **Not done:** no rewrite of the player or of the download engine; no change of behaviour in a
-  move; no use case per repository call; no new domain events; no schema change; no change to
-  Cast's behaviour, in PR 14 either.
+  move; no use case per repository call; no new domain events; no schema change in a PR of this
+  series (schema 23 came from #1124, a fix outside it); no change to Cast's behaviour, in PR 14
+  either.
 
 Found while reading, filed to reproduce first rather than fixed in a move (both fixed since):
 - #1002: a download whose start fails while online, with the server away, loses its pending row
