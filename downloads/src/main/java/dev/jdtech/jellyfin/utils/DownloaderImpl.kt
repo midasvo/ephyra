@@ -19,6 +19,7 @@ import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemTrickplayInfo
 import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.MediaStream
 import dev.jdtech.jellyfin.models.MediaStreamId
 import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.Movie
@@ -658,21 +659,15 @@ class DownloaderImpl(
         // at a working deliveryUrl). That negotiation always happens when the video is
         // transcoded — the produced progressive stream carries no muxed subtitle tracks —
         // so embedded subtitles must be fetched as sidecars whenever source.transcoded.
-        for (mediaStream in
-            source.mediaStreams.filter {
-                it.isExternal || (source.transcoded && it.type == MediaStreamType.SUBTITLE)
-            }) {
+        for (mediaStream in source.sidecarStreams()) {
             val id = MediaStreamId.random()
             try {
                 val mediaStreamPath = mediaStream.path ?: continue
-                val streamExt =
-                    mediaStreamPath.substringAfterLast('.', "").takeIf { it.length in 1..5 }
-                        ?: "sub"
                 val streamPath =
                     File(
                             downloadsDir,
                             DownloadFiles.partialPath(
-                                "${sanitize(item.name).takeUtf8Bytes(MAX_SIDECAR_TITLE_BYTES)}.${source.id.asString()}.${id.asString()}.$streamExt"
+                                sidecarFileName(item.name, source.id, id, mediaStreamPath)
                             ),
                         )
                         .absolutePath
@@ -805,21 +800,10 @@ class DownloaderImpl(
         allowMetered: Boolean,
         allowRoaming: Boolean,
     ) {
-        val serverExternal =
-            serverSource.mediaStreams.filter {
-                it.isExternal || (serverSource.transcoded && it.type == MediaStreamType.SUBTITLE)
-            }
+        val serverExternal = serverSource.sidecarStreams()
         for (row in rows) {
             val downloadId = row.downloadId ?: continue
-            val url =
-                serverExternal
-                    .firstOrNull { s ->
-                        s.type == row.type &&
-                            s.language == row.language &&
-                            s.codec == row.codec &&
-                            s.title == row.title
-                    }
-                    ?.path
+            val url = serverExternal.sidecarFor(row.type, row.language, row.codec, row.title)?.path
             if (url == null) {
                 Timber.w(
                     "No server match for in-progress subtitle '${row.title}'; dropping stale row"
@@ -1079,12 +1063,12 @@ class DownloaderImpl(
      */
     private fun MediaDownloadEngine.Snapshot.toProgress(): Downloader.Progress {
         val progress =
-            when {
-                status == EngineStatus.SUCCEEDED -> 100
-                status == EngineStatus.RUNNING && totalBytes > 0 ->
-                    bytesDownloaded.times(100).div(totalBytes).toInt()
-                else -> -1
-            }
+            transferPercent(
+                succeeded = status == EngineStatus.SUCCEEDED,
+                running = status == EngineStatus.RUNNING,
+                bytesDownloaded = bytesDownloaded,
+                totalBytes = totalBytes,
+            )
         return Downloader.Progress(status, progress, bytesDownloaded, totalBytes, httpStatus)
     }
 
@@ -1537,14 +1521,6 @@ class DownloaderImpl(
         }
     }
 
-    /** Extracts the file extension from a stream URL, falling back to "mkv". */
-    private fun guessExtension(url: String): String {
-        // Jellyfin URLs look like .../stream.mkv?static=true&...
-        val path = url.substringBefore('?')
-        val ext = path.substringAfterLast('.', "").lowercase()
-        return if (ext.length in 1..5 && ext.all { it.isLetterOrDigit() }) ext else "mkv"
-    }
-
     private fun startImagesDownloader(item: Item) {
         val downloadImagesRequest =
             OneTimeWorkRequestBuilder<ImagesDownloaderWorker>()
@@ -1627,3 +1603,64 @@ internal fun String.takeUtf8Bytes(max: Int): String {
 /** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */
 private fun sanitize(name: String): String =
     name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Unknown" }
+
+/** Extracts the file extension from a stream URL, falling back to "mkv". */
+internal fun guessExtension(url: String): String {
+    // Jellyfin URLs look like .../stream.mkv?static=true&...
+    val path = url.substringBefore('?')
+    val ext = path.substringAfterLast('.', "").lowercase()
+    return if (ext.length in 1..5 && ext.all { it.isLetterOrDigit() }) ext else "mkv"
+}
+
+/**
+ * The file name of an external track of [itemName]'s source [sourceId], before the `.download`
+ * suffix: `<title>.<source id>.<stream id>.<ext>`. The extension is the one of [streamUrl] when it
+ * has one of one to five characters, else `sub`.
+ */
+internal fun sidecarFileName(
+    itemName: String,
+    sourceId: MediaSourceId,
+    streamId: MediaStreamId,
+    streamUrl: String,
+): String {
+    val streamExt = streamUrl.substringAfterLast('.', "").takeIf { it.length in 1..5 } ?: "sub"
+    return "${sanitize(itemName).takeUtf8Bytes(MAX_SIDECAR_TITLE_BYTES)}.${sourceId.asString()}.${streamId.asString()}.$streamExt"
+}
+
+/**
+ * The streams of a source that are downloaded as files of their own next to the video: the external
+ * ones, and every subtitle of a transcoded source. A transcode carries no subtitle track, so the
+ * server hands each embedded subtitle out as an external delivery for that request.
+ */
+internal fun ItemSource.sidecarStreams(): List<MediaStream> = mediaStreams.filter {
+    it.isExternal || (transcoded && it.type == MediaStreamType.SUBTITLE)
+}
+
+/**
+ * The server's stream a stored external track was downloaded from. No id links the two, so the
+ * type, language, codec and title must match; the first that does is taken.
+ */
+internal fun List<MediaStream>.sidecarFor(
+    type: MediaStreamType,
+    language: String,
+    codec: String,
+    title: String,
+): MediaStream? = firstOrNull {
+    it.type == type && it.language == language && it.codec == codec && it.title == title
+}
+
+/**
+ * The percentage a transfer shows: 100 once it [succeeded], its share of [totalBytes] while it is
+ * [running] with a known size, else -1 (not known).
+ */
+internal fun transferPercent(
+    succeeded: Boolean,
+    running: Boolean,
+    bytesDownloaded: Long,
+    totalBytes: Long,
+): Int =
+    when {
+        succeeded -> 100
+        running && totalBytes > 0 -> bytesDownloaded.times(100).div(totalBytes).toInt()
+        else -> -1
+    }

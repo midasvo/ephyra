@@ -230,6 +230,53 @@ class DownloadFinalizeFailureTest {
         assertEquals(source.path, sourceRow().path)
     }
 
+    @Test
+    fun `a download the engine has not finished is not finalized`() {
+        val source = downloadingSource()
+        File(source.path).writeBytes(VIDEO.copyOf(4))
+
+        assertFalse(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
+
+        assertEquals(source.path, sourceRow().path)
+        assertEquals(4L, File(source.path).length())
+        assertFalse(File(final(source)).exists())
+    }
+
+    @Test
+    fun `a row that has its final name already is finalized without touching the disk`() {
+        val source = downloadingSource()
+        File(source.path).writeBytes(VIDEO)
+        runBlocking { database().setSourceDownloaded(source.id, final(source), 1L) }
+
+        assertTrue(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
+
+        assertEquals(final(source), sourceRow().path)
+        assertTrue(File(source.path).exists(), "the file under the old name was touched")
+        assertFalse(File(final(source)).exists())
+    }
+
+    @Test
+    fun `a finished subtitle whose rename fails loses its row, and the video is finalized`() {
+        val source = downloadingSource()
+        val subtitle = subtitleRow(source)
+        transfer(source)
+        transfer(SUBTITLE_ID, subtitle.path)
+        // Something is in the way of the subtitle's final name.
+        File(subtitle.path.removeSuffix(".download"), "in-the-way").apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+        }
+
+        assertTrue(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
+
+        assertFinalized(source)
+        assertEquals(
+            emptyList(),
+            runBlocking { room.getServerDatabaseDao().getMediaStreamsBySourceId(source.id) },
+        )
+        assertTrue(File(subtitle.path).exists(), "the subtitle's file is kept")
+    }
+
     private fun assertKeptForRetry(source: ItemSourceEntity) {
         assertEquals(source.path, sourceRow().path)
         assertTrue(File(source.path).readBytes().contentEquals(VIDEO), "the finished file is gone")
