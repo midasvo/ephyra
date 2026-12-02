@@ -1166,8 +1166,25 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   step moves only them; the play session goes through the service with the queue (step 17), or
   stays where it is.
 - R25 is a text check, as R16 and R28 are: a call or a function reference of the three names counts,
-  a declaration (`fun postPlaybackStop(` in `MediaRepositoryImpl` and the role) and a comment do
-  not. "The report role after #967" is `PlaybackReports`, whose operations kept their names.
+  a declaration (`fun postPlaybackStop(` in `MediaRepositoryImpl` and the role, or an extension of
+  that name) and a comment do not. "The report role after #967" is `PlaybackReports`, whose
+  operations kept their names.
+- The independent review of the PR found that a class could still go around the role to the server's
+  playback port (`MediaServer.playback.reportStart`, `reportProgress`, `reportStopped`): the Cast
+  controller holds a `MediaServer`. R25 covers that too now: only `MediaRepositoryImpl`, which
+  implements the role over the port, and the adapter (`server/jellyfin`) call them. `testing` calls
+  them in its contract suites and is left out as a test dependency (R8). The port's names are only
+  taken as the port's when they are called on `playback` or in a file that names `PlaybackPort`,
+  because `PlaybackReporter.reportStopped`, `reportProgress` and `UserDataSyncPort.reportStopped`
+  share them. A call through a variable of another name in a file that never names the port would
+  pass; no such call exists. No other caller turned up.
+- `SyncWorker` tells the server that a downloaded item stopped, through `UserDataSyncPort.reportStopped`
+  (#584), when it syncs what was played without the server. That is a port and a flow of its own,
+  not a playback report of a running player, and R25 does not cover it.
+- The review also named two edge cases of the text check. A `//` inside a string was already handled:
+  `withoutComments` keeps string literals as they are, and a test of R25 says so now. An extension
+  declaration (`fun PlaybackReports.postPlaybackStop(`) was taken for a call; the declaration pattern
+  now allows type parameters and a receiver.
 - "New architecture rules" puts Cast's calls at `CastPlayerControllerImpl` 505, 520 and 535; on
   `main` before this step they were at 546, 561 and 576. The order of the PRs says R25 does not land
   without a receiver. It lands here, because this PR waits for the owner's receiver check before it

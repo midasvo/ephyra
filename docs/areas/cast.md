@@ -41,7 +41,7 @@ In `libre` builds, `CastSessionManagerImpl` and `CastPlayerControllerImpl` are n
 
 - **R1, R2**: no Jellyfin SDK types or `JellyfinApi` outside `server/jellyfin`.
 - **R10**: ids (`ItemId`, `MediaSourceId`) are value classes, serialized as strings in `CastCustomData`.
-- **R25**: only `PlaybackReporter` calls `postPlaybackStart`, `postPlaybackProgress` and `postPlaybackStop`. Cast's reports go through its `sendDecided*` functions; `setPlaySession` stays a direct call of `PlaybackReports`.
+- **R25**: only `PlaybackReporter` calls `postPlaybackStart`, `postPlaybackProgress` and `postPlaybackStop`, and only `MediaRepositoryImpl` the playback port's `reportStart`, `reportProgress` and `reportStopped`: the controller holds a `MediaServer`, but may not report through `mediaServer.playback`. Cast's reports go through its `sendDecided*` functions; `setPlaySession` stays a direct call of `PlaybackReports`.
 - **Flavour separation**: `libre` must stay free of Google Play Services and Cast SDK imports (`CastOptionsProvider` and `ReconnectionService` live only in `player/cast/src/proprietary/AndroidManifest.xml`). Every change in `player/cast/src/main/` or `app/phone/.../presentation/cast/` must compile in both `libre` and `proprietary` flavours (`compileLibreDebugKotlin` and `compileProprietaryDebugKotlin`).
 
 ## How to test it
