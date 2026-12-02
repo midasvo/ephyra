@@ -3,6 +3,9 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
+import dev.jdtech.jellyfin.domain.downloads.model.Transfer
+import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
@@ -14,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
@@ -51,16 +55,16 @@ class DownloadQueueRetryTransitionTest {
 
         queue.enqueueAll(listOf(first, second))
         await(queue) { entries ->
-            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
         }
         // The connection drops under both transfers: the engine fails them without a status.
         downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L)
         await(queue) { entries ->
-            entries.all { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
+            entries.all { it.stage is DownloadStage.Queued && it.retryCount == 1 }
         }
 
         val failed = published.filter { entries ->
-            entries.any { it.state is DownloadQueue.EntryState.Failed }
+            entries.any { it.stage is DownloadStage.Failed }
         }
         assertEquals(0, failed.size, message = "Published as failed before the retry: $failed")
         assertTrue(queue.entries.value.all { it.retryAt != null })
@@ -75,12 +79,12 @@ class DownloadQueueRetryTransitionTest {
         // From here on the pump is active: record every moment it is not.
         queue.pumpActive.onEach { if (!it) idle.add(queue.entries.value) }.launchIn(observer)
         await(queue) { entries ->
-            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
         }
 
         downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L)
         await(queue) { entries ->
-            entries.all { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
+            entries.all { it.stage is DownloadStage.Queued && it.retryCount == 1 }
         }
         letQueueRun(300)
 
@@ -94,7 +98,7 @@ class DownloadQueueRetryTransitionTest {
         val queue = queue(maxConcurrent = 2)
         queue.enqueueAll(listOf(first, second))
         await(queue) { entries ->
-            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            entries.size == 2 && entries.all { it.stage is DownloadStage.Running }
         }
 
         // The server refuses one for good (#383) and the other finishes.
@@ -103,9 +107,9 @@ class DownloadQueueRetryTransitionTest {
         downloader.progressOf[downloader.idOf.getValue(second.id)] = FakeDownloader.SUCCEEDED
 
         awaitIdle(queue)
-        val states = queue.entries.value.associate { it.id to it.state }
-        assertTrue(states.getValue(first.id) is DownloadQueue.EntryState.Failed)
-        assertEquals(DownloadQueue.EntryState.Completed, states.getValue(second.id))
+        val stages = queue.entries.value.associate { it.id to it.stage }
+        assertIs<DownloadStage.Failed>(stages.getValue(first.id))
+        assertIs<DownloadStage.Finished>(stages.getValue(second.id))
         assertFalse(hasDownloadWork(queue.entries.value))
     }
 
@@ -119,11 +123,11 @@ class DownloadQueueRetryTransitionTest {
             val later = episode(200 + round)
             val idle = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
             queue.enqueue(earlier)
-            await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
+            await(queue) { it.single().stage is DownloadStage.Running }
 
             downloader.progressOf[downloader.idOf.getValue(earlier.id)] = FakeDownloader.SUCCEEDED
             // Spread the enqueue around the moment the pump sees the completion and exits.
-            await(queue) { it.single().state is DownloadQueue.EntryState.Completed }
+            await(queue) { it.single().stage is DownloadStage.Finished }
             letQueueRun(round % 3L)
             queue.enqueue(later)
             assertTrue(
@@ -135,9 +139,7 @@ class DownloadQueueRetryTransitionTest {
                     .onEach { if (!it) idle.add(queue.entries.value) }
                     .launchIn(observer)
             await(queue) { entries ->
-                entries.any {
-                    it.id == later.id && it.state is DownloadQueue.EntryState.Downloading
-                }
+                entries.any { it.id == later.id && it.stage is DownloadStage.Running }
             }
             assertEquals(
                 0,
@@ -153,37 +155,21 @@ class DownloadQueueRetryTransitionTest {
 
     @Test
     fun `work is anything running, paused or waiting`() {
-        fun entry(
-            state: DownloadQueue.EntryState,
-            retryAt: Long? = null,
-            offline: Boolean = false,
-        ) =
-            DownloadQueue.Entry(
-                id = first.id,
-                item = first,
-                addedAt = 0L,
-                state = state,
-                retryAt = retryAt,
-                waitingForNetwork = offline,
-            )
-
         assertFalse(hasDownloadWork(emptyList()))
-        assertFalse(hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Failed(null)))))
-        assertFalse(hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Completed))))
-        assertTrue(hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Downloading))))
-        assertTrue(hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Paused))))
-        assertTrue(hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Pending))))
+        assertFalse(hasDownloadWork(listOf(failedEntry(first))))
+        assertFalse(hasDownloadWork(listOf(finishedEntry(first))))
+        assertTrue(hasDownloadWork(listOf(runningEntry(first))))
+        assertTrue(hasDownloadWork(listOf(pausedEntry(first))))
+        assertTrue(hasDownloadWork(listOf(queuedEntry(first))))
         // Waiting for a retry and waiting for the network are work too: this is #560.
-        assertTrue(
-            hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Pending, retryAt = 30_000L)))
-        )
-        assertTrue(hasDownloadWork(listOf(entry(DownloadQueue.EntryState.Pending, offline = true))))
+        assertTrue(hasDownloadWork(listOf(queuedEntry(first, retryAt = 30_000L))))
+        assertTrue(hasDownloadWork(listOf(queuedEntry(first, waitingForNetwork = true))))
         assertTrue(
             hasDownloadWork(
                 listOf(
-                    entry(DownloadQueue.EntryState.Failed(null)),
-                    entry(DownloadQueue.EntryState.Completed),
-                    entry(DownloadQueue.EntryState.Pending, retryAt = 30_000L),
+                    failedEntry(first),
+                    finishedEntry(first),
+                    queuedEntry(first, retryAt = 30_000L),
                 )
             )
         )
@@ -192,33 +178,41 @@ class DownloadQueueRetryTransitionTest {
     @Test
     fun `a failed download waits for a retry until its retries are used up`() {
         val failed =
-            DownloadQueue.Entry(
-                id = first.id,
-                item = first,
-                addedAt = 0L,
-                state = DownloadQueue.EntryState.Failed(null),
-                downloadId = 7L,
-                startedAt = 5L,
-                progress = 40,
-            )
+            failedEntry(
+                    first,
+                    transfer =
+                        Transfer(
+                            7L,
+                            startedAt = 5L,
+                            isTranscode = false,
+                            progress = TransferProgress(percent = 40),
+                        ),
+                )
+                .copy(progress = 40)
 
         val firstRetry = DownloadQueue.afterFailure(failed, permanent = false, now = 1_000L)
-        assertEquals(DownloadQueue.EntryState.Pending, firstRetry.state)
+        assertIs<DownloadStage.Queued>(firstRetry.stage)
         assertEquals(1, firstRetry.retryCount)
         assertEquals(31_000L, firstRetry.retryAt)
         assertNull(firstRetry.downloadId)
 
         val thirdRetry =
-            DownloadQueue.afterFailure(failed.copy(retryCount = 2), permanent = false, now = 1_000L)
-        assertEquals(DownloadQueue.EntryState.Pending, thirdRetry.state)
+            DownloadQueue.afterFailure(
+                failed.withFacts { it.copy(retryCount = 2) },
+                permanent = false,
+                now = 1_000L,
+            )
+        assertIs<DownloadStage.Queued>(thirdRetry.stage)
         assertEquals(3, thirdRetry.retryCount)
         assertEquals(601_000L, thirdRetry.retryAt)
 
         // No retries left: it ends as failed, as it was, and goes on when the server is back
         // (#912): the server gave no reason, it did not answer.
-        val usedUp = failed.copy(retryCount = 3)
+        val usedUp = failed.withFacts { it.copy(retryCount = 3) }
         assertEquals(
-            usedUp.copy(retryWhenServerReturns = true),
+            usedUp.copy(
+                stage = (usedUp.stage as DownloadStage.Failed).copy(resumesWhenServerReturns = true)
+            ),
             DownloadQueue.afterFailure(usedUp, permanent = false, now = 1_000L),
         )
         // Refused by the server for good (#383): failed at once, whatever retries are left, and
@@ -228,26 +222,13 @@ class DownloadQueueRetryTransitionTest {
 
     @Test
     fun `the notification says what the queue is doing`() {
-        fun entry(
-            state: DownloadQueue.EntryState,
-            retryAt: Long? = null,
-            offline: Boolean = false,
-        ) =
-            DownloadQueue.Entry(
-                id = UUID.randomUUID().toString().toItemId(),
-                item = first,
-                addedAt = 0L,
-                state = state,
-                retryAt = retryAt,
-                waitingForNetwork = offline,
-            )
-        val downloading = entry(DownloadQueue.EntryState.Downloading)
-        val queued = entry(DownloadQueue.EntryState.Pending)
-        val retrying = entry(DownloadQueue.EntryState.Pending, retryAt = 30_000L)
-        val offline = entry(DownloadQueue.EntryState.Pending, offline = true)
-        val paused = entry(DownloadQueue.EntryState.Paused)
-        val failed = entry(DownloadQueue.EntryState.Failed(null))
-        val done = entry(DownloadQueue.EntryState.Completed)
+        val downloading = runningEntry(first)
+        val queued = queuedEntry(first)
+        val retrying = queuedEntry(first, retryCount = 1, retryAt = 30_000L)
+        val offline = queuedEntry(first, waitingForNetwork = true)
+        val paused = pausedEntry(first)
+        val failed = failedEntry(first)
+        val done = finishedEntry(first)
 
         // Nothing to do: the notification keeps what it says until the service stops.
         assertNull(downloadPumpNotice(emptyList()))
@@ -272,7 +253,7 @@ class DownloadQueueRetryTransitionTest {
         // A retry that has started again is a download.
         assertEquals(
             DownloadPumpNotice.Downloading(1),
-            downloadPumpNotice(listOf(retrying.copy(state = DownloadQueue.EntryState.Downloading))),
+            downloadPumpNotice(listOf(runningEntry(first, retryCount = 1))),
         )
     }
 

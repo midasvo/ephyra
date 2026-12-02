@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
@@ -34,13 +35,13 @@ class DownloadQueueNetworkTest {
         awaitEntry(queue) { it.waitingForNetwork }
         letQueueRun(500)
         val waiting = entry(queue)
-        assertTrue(waiting.state is DownloadQueue.EntryState.Pending)
+        assertTrue(waiting.stage is DownloadStage.Queued)
         assertEquals(0, downloader.starts.size)
 
         downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
         connectivity.online = true
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+        awaitEntry(queue) { it.stage is DownloadStage.Running }
         assertFalse(entry(queue).waitingForNetwork)
         assertEquals(1, downloader.starts.size)
     }
@@ -56,14 +57,14 @@ class DownloadQueueNetworkTest {
 
         awaitEntry(queue) { it.waitingForNetwork }
         val waiting = entry(queue)
-        assertTrue(waiting.state is DownloadQueue.EntryState.Pending)
+        assertTrue(waiting.stage is DownloadStage.Queued)
         assertEquals(0, waiting.retryCount)
 
         downloader.onStart = null
         downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
         connectivity.online = true
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+        awaitEntry(queue) { it.stage is DownloadStage.Running }
         assertEquals(2, downloader.starts.size)
     }
 
@@ -73,9 +74,9 @@ class DownloadQueueNetworkTest {
         val queue = queue()
         queue.enqueue(item)
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
         // The queue makes the words from the downloader's reason.
-        val error = (entry(queue).state as DownloadQueue.EntryState.Failed).error
+        val error = entry(queue).failure
         assertEquals(TestQueueTexts.START_ERROR, (error as DownloadText.Resource).resId)
         assertFalse(entry(queue).waitingForNetwork)
     }

@@ -102,7 +102,10 @@ private fun DownloadStage?.ignored() = Transition(this, legal = false)
 private val DownloadStage?.isLive: Boolean
     get() = this != null && this !is Failed && this !is Finished
 
-private fun DownloadStage.withFacts(facts: DownloadFacts): DownloadStage =
+/**
+ * This stage with other [facts]: a claim by the user takes the Smart Downloads mark off (row 3).
+ */
+fun DownloadStage.withFacts(facts: DownloadFacts): DownloadStage =
     when (this) {
         is Queued -> copy(facts = facts)
         is Running -> copy(facts = facts)

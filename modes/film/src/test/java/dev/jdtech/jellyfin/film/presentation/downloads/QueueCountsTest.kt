@@ -1,24 +1,24 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
 /** #546: the Downloads header counts failed downloads apart from the ones still on their way. */
 class QueueCountsTest {
-    private fun entries(vararg statuses: DownloadStatus) = statuses.map { status ->
+    private fun entries(vararg statuses: DownloadStageView) = statuses.map { status ->
         ActiveDownload(
             item = dummyEpisode,
-            progress = DownloadProgress(status = status),
+            progress = DownloadProgress(stage = status),
             downloadId = null,
         )
     }
 
     @Test
     fun `every entry failed`() {
-        val counts = entries(DownloadStatus.FAILED, DownloadStatus.FAILED).queueCounts()
+        val counts = entries(DownloadStageView.FAILED, DownloadStageView.FAILED).queueCounts()
 
         assertEquals(QueueCounts(active = 0, failed = 2), counts)
     }
@@ -27,10 +27,10 @@ class QueueCountsTest {
     fun `running, waiting and failed entries`() {
         val counts =
             entries(
-                    DownloadStatus.DOWNLOADING,
-                    DownloadStatus.PAUSED,
-                    DownloadStatus.QUEUED,
-                    DownloadStatus.FAILED,
+                    DownloadStageView.RUNNING,
+                    DownloadStageView.PAUSED,
+                    DownloadStageView.QUEUED,
+                    DownloadStageView.FAILED,
                 )
                 .queueCounts()
 
@@ -40,7 +40,11 @@ class QueueCountsTest {
     @Test
     fun `nothing failed`() {
         val counts =
-            entries(DownloadStatus.PENDING, DownloadStatus.DOWNLOADING, DownloadStatus.COMPLETED)
+            entries(
+                    DownloadStageView.WAITING_FOR_NETWORK,
+                    DownloadStageView.RUNNING,
+                    DownloadStageView.FINISHED,
+                )
                 .queueCounts()
 
         assertEquals(QueueCounts(active = 3, failed = 0), counts)

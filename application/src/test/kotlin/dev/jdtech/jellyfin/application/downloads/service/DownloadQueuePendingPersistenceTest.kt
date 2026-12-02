@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
@@ -38,7 +39,7 @@ class DownloadQueuePendingPersistenceTest {
             val firstQueue = queue()
             firstQueue.enqueue(item, maxBitrate = 2_000_000, smartQueued = true)
 
-            awaitEntry(firstQueue) { it.state is DownloadQueue.EntryState.Failed }
+            awaitEntry(firstQueue) { it.stage is DownloadStage.Failed }
             awaitPumpIdle(firstQueue)
             val failed = entry(firstQueue)
             assertTrue(failed.retryWhenServerReturns)
@@ -52,7 +53,7 @@ class DownloadQueuePendingPersistenceTest {
             val restoredQueue = queue()
             restoredQueue.restoreAll()
 
-            awaitEntry(restoredQueue) { it.state is DownloadQueue.EntryState.Downloading }
+            awaitEntry(restoredQueue) { it.stage is DownloadStage.Running }
             val active = entry(restoredQueue)
             assertEquals(DOWNLOAD_ID, active.downloadId)
             assertEquals(2_000_000, active.maxBitrate)
@@ -68,7 +69,7 @@ class DownloadQueuePendingPersistenceTest {
             val firstQueue = queue()
             firstQueue.enqueue(item)
 
-            awaitEntry(firstQueue) { it.state is DownloadQueue.EntryState.Failed }
+            awaitEntry(firstQueue) { it.stage is DownloadStage.Failed }
             awaitPumpIdle(firstQueue)
             assertTrue(downloader.rows.containsKey(item.id))
 
@@ -77,7 +78,7 @@ class DownloadQueuePendingPersistenceTest {
             val restoredQueue = queue()
             restoredQueue.restoreAll()
 
-            awaitEntry(restoredQueue) { it.state is DownloadQueue.EntryState.Downloading }
+            awaitEntry(restoredQueue) { it.stage is DownloadStage.Running }
             awaitPendingRemoved()
         }
 
@@ -86,7 +87,7 @@ class DownloadQueuePendingPersistenceTest {
         downloader.startResult = START_FAILED
         val queue = queue()
         queue.enqueue(item)
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
         assertTrue(downloader.rows.containsKey(item.id))
 
         queue.remove(item.id)
@@ -123,7 +124,7 @@ class DownloadQueuePendingPersistenceTest {
             val queue = queue()
             queue.restoreAll()
 
-            awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+            awaitEntry(queue) { it.stage is DownloadStage.Running }
             assertEquals(1, queue.entries.value.size)
             assertEquals(DOWNLOAD_ID, queue.entries.value.single().downloadId)
             awaitPendingRemoved()
@@ -169,7 +170,7 @@ class DownloadQueuePendingPersistenceTest {
             assertEquals(2_000_000, downloader.rows[item.id]?.maxBitrate)
 
             releaseSecondStart.complete(Unit)
-            awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+            awaitEntry(queue) { it.stage is DownloadStage.Running }
             awaitPendingRemoved()
         }
 
@@ -208,9 +209,7 @@ class DownloadQueuePendingPersistenceTest {
             awaitAbsent(queue)
 
             val reEnqueue = async { queue.enqueue(item, maxBitrate = 2_000_000) }
-            awaitEntry(queue) {
-                it.state is DownloadQueue.EntryState.Pending && it.maxBitrate == 2_000_000
-            }
+            awaitEntry(queue) { it.stage is DownloadStage.Queued && it.maxBitrate == 2_000_000 }
 
             releaseRemove.complete(Unit)
             withTimeout(TIMEOUT_MS) { reEnqueue.await() }
@@ -218,7 +217,7 @@ class DownloadQueuePendingPersistenceTest {
             assertEquals(2_000_000, downloader.rows[item.id]?.maxBitrate)
 
             releaseSecondStart.complete(Unit)
-            awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+            awaitEntry(queue) { it.stage is DownloadStage.Running }
             awaitPendingRemoved()
         }
 

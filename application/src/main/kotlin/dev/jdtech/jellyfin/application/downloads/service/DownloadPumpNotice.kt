@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
+
 /** CE (#560): what the download service's notification says about the queue. */
 sealed interface DownloadPumpNotice {
     /** Something is transferring or about to; [count] is everything still to do. */
@@ -20,10 +22,12 @@ fun downloadPumpNotice(entries: List<DownloadQueue.Entry>): DownloadPumpNotice? 
     val work = entries.filter { it.isDownloadWork() }
     if (work.isEmpty()) return null
     val waitsForNetwork = { entry: DownloadQueue.Entry ->
-        entry.state is DownloadQueue.EntryState.Paused || entry.waitingForNetwork
+        val stage = entry.stage
+        stage is DownloadStage.Paused || (stage is DownloadStage.Queued && stage.waitingForNetwork)
     }
     val waitsForRetry = { entry: DownloadQueue.Entry ->
-        entry.state is DownloadQueue.EntryState.Pending && entry.retryAt != null
+        val stage = entry.stage
+        stage is DownloadStage.Queued && stage.retryAt != null
     }
     return when {
         // Running, or pending with nothing to wait for: it starts at the pump's next round.
