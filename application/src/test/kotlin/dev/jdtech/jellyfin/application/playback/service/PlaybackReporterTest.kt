@@ -773,4 +773,49 @@ class PlaybackReporterTest {
         advanceUntilIdle()
         assertFalse(s.dataChanges.playbackPending)
     }
+
+    @Test
+    fun `a decided start, progress and stop go out as they are, at once (step 14)`() = test { s ->
+        s.reporter.sendDecidedStart(itemId, transcoded = true)
+        s.reporter.sendDecidedProgress(itemId, 4_000L, isPaused = true, transcoded = true)
+        s.reporter.sendDecidedStop(itemId, 130_000L, playedPercentage = 100)
+        s.reporter.sendDecidedStop(nextId, 30_000L, playedPercentage = null)
+
+        assertEquals(
+            listOf(
+                "0: start $itemId true",
+                "0: progress $itemId 40000000 paused=true true",
+                "0: stop $itemId 1300000000 100",
+                "0: stop $nextId 300000000 null",
+            ),
+            s.reports,
+        )
+        // Cast's start names no position (Q6).
+        assertEquals(listOf<Long?>(null), s.fake.startPositions)
+    }
+
+    @Test
+    fun `a decided stop sends no playback event and leaves the local player's state alone`() =
+        test { s ->
+            val stopped = mutableListOf<ItemId>()
+            backgroundScope.launch { s.events.stopped.collect { stopped += it } }
+            s.openItem(item())
+            s.loaded()
+            advanceUntilIdle()
+
+            s.reporter.sendDecidedStop(nextId, 1_000L, playedPercentage = 1)
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), stopped)
+            assertTrue(s.dataChanges.playbackPending)
+            assertEquals(itemId, s.reporter.playing?.itemId)
+        }
+
+    @Test
+    fun `a decided report that fails throws to its caller`() = test { s ->
+        s.fake.failStart = true
+        val failure = runCatching { s.reporter.sendDecidedStart(itemId, transcoded = false) }
+        assertTrue(failure.exceptionOrNull() is IOException)
+        assertEquals(emptyList(), s.reports)
+    }
 }

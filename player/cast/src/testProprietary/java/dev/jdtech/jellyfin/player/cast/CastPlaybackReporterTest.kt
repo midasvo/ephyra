@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus.BUFFERING
@@ -595,5 +597,35 @@ class CastPlaybackReporterTest {
         reporter.positionChanged(a, 0L, 720_000L)
         assertEquals(listOf(CastReport.Progress(a, 0L, isPaused = false)), status(PLAYING, 0L))
         assertEquals(listOf(CastReport.Stop(a, 0L, playedPercentage = 0)), reporter.stop())
+    }
+
+    @Test
+    fun `the stop is the shared stop rule's, with the percentage clamped (step 14)`() {
+        // Cast's decider over playbackStopReport of domain: the position as the receiver gave it,
+        // the percentage within 0 and 100, none without a known duration.
+        val cases =
+            listOf(
+                0L to 1_200_000L,
+                8_639L to 4_466_294L,
+                50_000L to 120_000L,
+                1_190_000L to 1_200_000L,
+                1_200_000L to 1_200_000L,
+                130_000L to 120_000L,
+                30_000L to null,
+            )
+        cases.forEach { (positionMs, durationMs) ->
+            val reporter = CastPlaybackReporter(clock = { 0L })
+            assertEquals(listOf(CastReport.Start(a)), reporter.statusChanged(state(PLAYING)))
+            reporter.positionChanged(a, positionMs, durationMs ?: 0L)
+            val rule =
+                playbackStopReport(positionMs, durationMs, startSent = true, clampPercentage = true)
+
+            assertEquals(
+                listOf(CastReport.Stop(a, positionMs, rule?.playedPercentage)),
+                reporter.stop(),
+                "at $positionMs of $durationMs",
+            )
+            assertEquals(Ticks.fromMilliseconds(positionMs), rule?.positionTicks)
+        }
     }
 }

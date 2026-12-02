@@ -69,6 +69,8 @@ class CastPlayerControllerSeekTest {
                 mediaServer = FakeMediaServer(),
                 catalog = fakeRole<ItemCatalog> { _, _, _ -> null },
                 playbackReports = fakeRole<PlaybackReports> { _, _, _ -> Unit },
+                playbackReporter =
+                    playbackReporterOver(fakeRole<PlaybackReports> { _, _, _ -> Unit }),
                 sessionManager = FakeSession(),
                 playlistManagers = Provider<PlaylistManager> { error("unused in seek test") },
                 appPreferences = appPreferences,

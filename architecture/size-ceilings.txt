@@ -4,7 +4,7 @@
 # shrinks one of these files need not touch this list. The PRs of ADR 0003 lower the numbers as
 # they move code out. Moving code into a file of its own only to pass the check is a review finding.
 2530 player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
-1192 player/cast/src/proprietary/java/dev/jdtech/jellyfin/player/cast/CastPlayerControllerImpl.kt
+1190 player/cast/src/proprietary/java/dev/jdtech/jellyfin/player/cast/CastPlayerControllerImpl.kt
 609 player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/presentation/CastViewModel.kt
 1629 downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
 1065 application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt

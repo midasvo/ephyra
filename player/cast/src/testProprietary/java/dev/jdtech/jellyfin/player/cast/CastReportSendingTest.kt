@@ -37,10 +37,10 @@ import org.robolectric.annotation.Config
 
 /**
  * Step 14 of #970: what the server gets for each report [CastPlaybackReporter] decides, pinned
- * before the reports go through the shared reports service. The start carries no position, the
- * progress and the stop carry the receiver's position in ticks, the stop the percentage the decider
- * worked out, and each names whether the current item's stream is a transcode. A report that fails
- * is logged and the next one still goes out.
+ * before the reports went through the shared reports service (`PlaybackReporter`), and unchanged
+ * since. The start carries no position, the progress and the stop carry the receiver's position in
+ * ticks, the stop the percentage the decider worked out, and each names whether the current item's
+ * stream is a transcode. A report that fails is logged and the next one still goes out.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -99,6 +99,7 @@ class CastReportSendingTest {
                 mediaServer = FakeMediaServer(),
                 catalog = fakeRole<ItemCatalog> { _, _, _ -> null },
                 playbackReports = reports,
+                playbackReporter = playbackReporterOver(reports),
                 sessionManager = FakeSession(),
                 playlistManagers = Provider<PlaylistManager> { error("unused") },
                 appPreferences = AppPreferences(application.getSharedPreferences("cast-reports", 0)),
