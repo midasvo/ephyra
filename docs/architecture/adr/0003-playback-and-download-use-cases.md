@@ -108,7 +108,7 @@ the engine calls, and the finalize of a video and of an external track as steps
 plain JVM tests in `domain`, with a table for the sweep and one for the finalize. The R24 ceiling of
 `DownloaderImpl` went down from 1629 to 1493. The list is under "What PR 8 found".
 
-PR 15 is in review (2026-12-02) and waits for the owner's device check: `ResolvePlayback` is a use
+PR 15 is done (2026-12-02, PR 1133): `ResolvePlayback` is a use
 case of `application` (`dev.jdtech.jellyfin.application.playback.service`) and gives a
 `ResolvedStream` (the source that plays and the cap it was asked with). It reads the settings
 through `PlayerSettings`, which gained the preferred audio language and the cap per network, and
@@ -116,6 +116,17 @@ through `PlayerSettings`, which gained the preferred audio language and the cap 
 (`ResolvePlaybackModule`) and keeps building the `PlayerItem` from it. Its tests run on the JVM in
 `application`; what the queue asks for and carries was pinned first, in
 `PlaylistManagerResolvedStreamTest`. The rest is under "What PR 15 found".
+
+PR 16 is in review (2026-12-02): which tracks play is decided in `application`
+(`dev.jdtech.jellyfin.application.playback.service`), by two classes. `TrackPreferences` holds the
+view model's part: the choice of this session and of the series, read ahead, applied when the
+tracks change (the reset alone, or with the picks now or once the series' row is read) and
+remembered after a pick by hand. `TranscodeAudio` holds `PlaylistManager`'s part: the audio index a
+transcode is asked for, and the second request that asks for it. Tracks are a `TrackKind` of our
+own instead of media3's numbers; the rows keep the numbers they had. `ResolvedStream`'s constructor
+is internal. The order of apply, reset and read was pinned first, on a copy of the view model's
+code in `player/local`, and the same tests now run in `application` over fakes of `testing`. The
+R24 ceiling of `PlayerViewModel` went down from 2530 to 2443. The rest is under "What PR 16 found".
 
 ## Context
 
@@ -1298,6 +1309,35 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   `QualityNetwork` moved). `PlaylistManager` grew from 697 to 701 lines; it has no ceiling.
 - Cast is untouched: it resolves through the local `PlaylistManager`, as before, and asks for the
   receiver's source on its own.
+
+**What PR 16 found.**
+- Two classes, not one service. The view model's choice lives as long as the player and is read
+  ahead in its scope; the audio of a transcode reads the saved row fresh each time and remembers
+  what it asked for per item. They share no state, so one class would have held two unrelated
+  halves. The view model builds its `TrackPreferences` with `viewModelScope` (not through Hilt),
+  and `PlaylistManager` builds its `TranscodeAudio`; neither changed its constructor.
+- `trackSelections` reads every candidate before it returns the selections, on the same thread and
+  without a suspension, as the view model did. The view model still checks that the item is the
+  same after the series' row is read, then applies.
+- A saved row with a track type other than audio (1) or subtitles (3) is now dropped when it is
+  read. The app never writes one. The rows still hold media3's numbers (`TrackKind.storedType`), so
+  no Room migration was needed.
+- `serverAudioTracks` stays in `player/local`: it builds the player's track rows. Only the filter
+  of the streams a transcode can be asked for moved (`transcodeAudioStreams`), with
+  `audioStreamIndex`.
+- `ResolvedStream` is made only in `application` now, so a copy with another source is made there
+  too (`TranscodeAudio`'s second request).
+- Logs: the lines keep their tags (`PlayerViewModel`, `PlaylistManager`) through `TimberAppLog`. A
+  failed audio request now logs its exception with the stack trace.
+- Tests: the order was pinned on a copy in `player/local` first (26 tests), then moved.
+  `player/local` went from 434 to 427 tests, `application` from 228 to 273 (`TrackPreferencesTest`,
+  `SessionTrackPicksTest` with one more, `TranscodeAudioTest` with 11).
+- `PlayerViewModel` went from 2530 to 2443 lines and its ceiling with it. `PlaylistManager` went
+  from 701 to 620; it has no ceiling.
+- On a phone, a build of `main` and this branch chose the same audio and subtitle tracks, and asked
+  the server for the same audio index, in every step of the sequence on both players: a movie with
+  and without a preferred audio language, a series' choice over three episodes and back, after a
+  restart, subtitles off, a pick by hand and a quality switch, a version and a download.
 
 ## Consequences
 

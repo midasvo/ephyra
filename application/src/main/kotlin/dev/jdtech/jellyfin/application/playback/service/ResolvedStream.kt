@@ -10,8 +10,13 @@ import dev.jdtech.jellyfin.models.ItemSourceType
  * @property source the version that plays: a finished download, or a source of the server.
  * @property cap the cap the server was asked with, in bits per second (0 for the original), or null
  *   for a download, which has no cap to follow.
+ *
+ * Only `application` makes one ([ResolvePlayback] and [TranscodeAudio]): [ResolvePlayback] returns
+ * a local source only when it is a finished download, so [downloaded] never names a download that
+ * is still running.
  */
-data class ResolvedStream(val source: ItemSource, val cap: Int?) {
+@ConsistentCopyVisibility
+data class ResolvedStream internal constructor(val source: ItemSource, val cap: Int?) {
     /** A finished download plays, from the device. */
     val downloaded: Boolean
         get() = source.type == ItemSourceType.LOCAL

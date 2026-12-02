@@ -1,11 +1,9 @@
 package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
-import androidx.media3.common.C
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
-import dev.jdtech.jellyfin.application.playback.service.ResolvedStream
+import dev.jdtech.jellyfin.application.playback.service.TranscodeAudio
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
-import dev.jdtech.jellyfin.domain.playback.rule.normalizeLanguage
 import dev.jdtech.jellyfin.models.Chapter
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.EpisodeField
@@ -13,7 +11,6 @@ import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.Movie
@@ -26,6 +23,7 @@ import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
+import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Inject
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -42,6 +40,13 @@ internal constructor(
     private val trackPreferences: SeriesTrackPreferences,
     private val resolvePlayback: ResolvePlayback,
 ) {
+    /**
+     * CE (#580, #596, #834): the audio track a transcode carries; it keeps the track each item was
+     * last requested with (#970, step 16).
+     */
+    private val transcodeAudio =
+        TranscodeAudio(resolvePlayback, trackPreferences, TimberAppLog("PlaylistManager"))
+
     private var startItem: Item? = null
     private var items: List<Item> = emptyList()
 
@@ -73,13 +78,6 @@ internal constructor(
 
     /** CE (#657): one [appendNextSeason] at a time; see [getNextPlayerItem]. */
     private val nextSeasonMutex = Mutex()
-
-    /**
-     * CE (#580): the audio stream each item was last requested with, by the server's index. The
-     * stream of a transcode does not say which track it carries, so a quality switch from one
-     * transcode to another has only this to keep the track.
-     */
-    private val requestedAudio = HashMap<ItemId, Int>()
 
     private suspend fun fetchEpisodes(seriesId: ItemId, seasonId: ItemId): List<Episode> =
         catalog
@@ -526,7 +524,9 @@ internal constructor(
             if (local != null) {
                 null
             } else {
-                resolved?.let { withChosenAudio(it, selectedAudio, audioStreamIndex, maxBitrate) }
+                resolved?.let {
+                    transcodeAudio.choose(this, it, selectedAudio, audioStreamIndex, maxBitrate)
+                }
             }
         val stream = local ?: remote?.stream ?: throw NoSuchElementException()
         val mediaSource = stream.source
@@ -606,87 +606,6 @@ internal constructor(
             seasonId = if (this is Episode) seasonId else null,
             artworkUri = (images.primary ?: images.showPrimary)?.toUri(),
         )
-    }
-
-    /** A server stream, and the audio stream the server put in it when it is a transcode. */
-    private class RemoteSource(val stream: ResolvedStream, val audioStreamIndex: Int?)
-
-    /**
-     * CE (#580): a transcode carries one audio track, the server's default unless the request names
-     * another. So when [resolved] is a transcode and the user's track is not that default, its
-     * source is asked for once more, with the track. In order: the track picked in the audio dialog
-     * of a transcode ([pickedIndex], #596), the track playing now ([selectedAudio], on a quality
-     * switch), the choice saved for the series, the track this item was last requested with, the
-     * preferred audio language (#834). The language comes last so that it never undoes a pick: a
-     * pick is kept as the last requested track. A source that plays directly is returned as it is:
-     * the player selects among its tracks itself.
-     */
-    private suspend fun Item.withChosenAudio(
-        resolved: ResolvedStream,
-        selectedAudio: StoredChoice?,
-        pickedIndex: Int?,
-        maxBitrate: Int,
-    ): RemoteSource {
-        val source = resolved.source
-        if (!source.transcoded) return RemoteSource(resolved, null)
-        val default = RemoteSource(resolved, source.defaultAudioStreamIndex)
-        val index =
-            pickedIndex?.takeIf { picked ->
-                serverAudioTracks(source.mediaStreams).any { it.index == picked }
-            }
-                ?: selectedAudio?.let { audioStreamIndex(it, source.mediaStreams) }
-                ?: savedAudioChoice()?.let { audioStreamIndex(it, source.mediaStreams) }
-                ?: requestedAudio[id]
-                ?: preferredAudio(source)
-                ?: return default
-        requestedAudio[id] = index
-        if (index == source.defaultAudioStreamIndex) return default
-        return try {
-            resolvePlayback
-                .sources(id, source.id, audioStreamIndex = index, maxBitrate = maxBitrate)
-                .firstOrNull { it.id == source.id && it.type != ItemSourceType.LOCAL }
-                ?.let { RemoteSource(resolved.copy(source = it), index) } ?: default
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The default track is better than no playback.
-            Timber.e("Failed to request audio stream $index: $e")
-            default
-        }
-    }
-
-    /**
-     * CE (#834): the server's index of the first audio track of [source] in the preferred language,
-     * matched as a saved choice of only a language is. Null without a preference, without such a
-     * track, or when the server's default track has that language already.
-     */
-    private fun preferredAudio(source: ItemSource): Int? {
-        val language = normalizeLanguage(resolvePlayback.preferredAudioLanguage()) ?: return null
-        val defaultTrack =
-            serverAudioTracks(source.mediaStreams).firstOrNull {
-                it.index == source.defaultAudioStreamIndex
-            }
-        if (defaultTrack != null && normalizeLanguage(defaultTrack.language) == language) {
-            return null
-        }
-        return audioStreamIndex(StoredChoice(language, null, null), source.mediaStreams)
-    }
-
-    /** The audio track saved for this episode's series, or null: a movie has none. */
-    private suspend fun Item.savedAudioChoice(): StoredChoice? {
-        if (this !is Episode) return null
-        val preference =
-            try {
-                trackPreferences.getSeriesTrackPreferences(seriesId).firstOrNull {
-                    it.trackType == C.TRACK_TYPE_AUDIO && !it.disabled
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.e("Failed to read the series' track choice: $e")
-                null
-            } ?: return null
-        return StoredChoice(preference.language, preference.title, preference.positionInLanguage)
     }
 
     private fun List<Chapter>.toPlayerChapters(): List<PlayerChapter> {

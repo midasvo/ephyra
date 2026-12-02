@@ -22,6 +22,11 @@ import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
+import dev.jdtech.jellyfin.application.playback.service.TrackSelection
+import dev.jdtech.jellyfin.application.playback.service.TrackedItem
+import dev.jdtech.jellyfin.application.playback.service.TracksChoice
+import dev.jdtech.jellyfin.application.playback.service.trackSelections
 import dev.jdtech.jellyfin.device.NetworkSignals
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
@@ -42,7 +47,6 @@ import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdown
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextDecision
 import dev.jdtech.jellyfin.domain.playback.rule.autoPlayNextFollowsServer
-import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
 import dev.jdtech.jellyfin.domain.playback.rule.resolveAutoPlayNext
 import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
 import dev.jdtech.jellyfin.http.MediaHttpClient
@@ -53,8 +57,6 @@ import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.models.Segment
 import dev.jdtech.jellyfin.models.SegmentType
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
@@ -74,11 +76,9 @@ import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
-import dev.jdtech.jellyfin.player.local.domain.SessionTrackPicks
 import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
 import dev.jdtech.jellyfin.player.local.domain.TrackChoices
-import dev.jdtech.jellyfin.player.local.domain.TrackPick
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
@@ -87,8 +87,8 @@ import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
-import dev.jdtech.jellyfin.player.local.domain.toTrackPick
-import dev.jdtech.jellyfin.player.local.domain.trackPreferenceKey
+import dev.jdtech.jellyfin.player.local.domain.trackKindOf
+import dev.jdtech.jellyfin.player.local.domain.trackType
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
@@ -101,6 +101,7 @@ import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import dev.jdtech.jellyfin.settings.ports.StillWatchingSettings
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
+import dev.jdtech.jellyfin.utils.TimberAppLog
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -325,21 +326,17 @@ constructor(
     private var items: MutableList<PlayerItem> = mutableListOf()
 
     /**
-     * The item whose audio and subtitle choice was last applied, and how many audio and subtitle
-     * tracks it had then ([trackPreferenceKey]), so it happens once per set of tracks. CE (#596):
-     * mpv lists the subtitle files of an item after the tracks of the stream, and a choice for one
-     * of those found nothing to select when it was applied to the first list only.
+     * CE (#296, #580, #596): which audio and subtitle tracks play, and what a track picked by hand
+     * is remembered as (#970, step 16).
      */
-    private var appliedTrackPreferenceItemId: String? = null
-
-    /**
-     * CE (#296): the playing series' saved audio and subtitle choice, read from Room while its
-     * first item buffers. See [seriesTrackPreferences].
-     */
-    private var trackPreferences: Pair<ItemId, Deferred<List<SeriesTrackPreference>>>? = null
-
-    /** CE (#596): the tracks picked by hand in an item without a series, such as a movie. */
-    private val sessionTrackPicks = SessionTrackPicks()
+    private val trackPreferences =
+        TrackPreferences(
+            savedTrackPreferences,
+            account,
+            viewModelScope,
+            Dispatchers.IO,
+            TimberAppLog("PlayerViewModel"),
+        )
 
     private val displayRefreshRateManager = DisplayRefreshRateManager(playerSettings)
     private var loggedDisplayFrameRate: Float? = null
@@ -758,7 +755,7 @@ constructor(
 
             // Read the series' track choice alongside buffering, so it is there when the tracks
             // are.
-            startItem.seriesId?.let { seriesTrackPreferences(it) }
+            startItem.seriesId?.let { trackPreferences.readAhead(it) }
             player.setMediaItems(mediaItems, 0, startPosition)
             player.prepare()
             player.play()
@@ -1741,59 +1738,18 @@ constructor(
             TrackCandidate(format.language, format.label)
         }
 
-    /**
-     * Remembers the track at [index] of [candidates], picked by hand: for the rest of the series,
-     * or, in an item without a series (CE, #596), for as long as the player is open. Without that a
-     * movie fell back to its default tracks on every reload of the stream: a quality switch, or an
-     * audio switch while the server transcodes.
-     */
+    /** Remembers the track at [index] of [candidates], picked by hand: see [TrackPreferences]. */
     private fun rememberTrackChoice(
         trackType: @C.TrackType Int,
         index: Int,
         candidates: List<TrackCandidate> = playerCandidates(trackType),
     ) {
         val item = currentPlayerItem() ?: return
-        // Only subtitles can be remembered as off. Silent audio for a whole series is never wanted.
-        if (index == -1 && trackType != C.TRACK_TYPE_TEXT) return
-        val choice = if (index == -1) null else seriesTrackChoice(candidates, index)
-        val seriesId = item.seriesId
-        if (seriesId == null) {
-            // A track with neither a language nor a title cannot be found again after a reload.
-            if (index != -1 && choice == null) {
-                sessionTrackPicks.forget(item.itemId, trackType)
-            } else {
-                sessionTrackPicks.remember(item.itemId, TrackPick(trackType, choice))
-            }
-            return
-        }
-        val userId = signedInUserId() ?: return
-        val preference =
-            if (index == -1) {
-                SeriesTrackPreference(userId, seriesId, trackType, disabled = true)
-            } else {
-                if (choice == null) return
-                SeriesTrackPreference(
-                    userId,
-                    seriesId,
-                    trackType,
-                    disabled = false,
-                    language = choice.language,
-                    title = choice.title,
-                    positionInLanguage = choice.positionInLanguage,
-                )
-            }
-        // Also the choice for the series' next items, read back once written (#296).
-        trackPreferences =
-            seriesId to
-                viewModelScope.async(Dispatchers.IO) {
-                    try {
-                        savedTrackPreferences.saveSeriesTrackPreference(preference)
-                    } catch (e: Exception) {
-                        Timber.e(e)
-                    }
-                    readSeriesTrackPreferences(seriesId)
-                }
+        val kind = trackKindOf(trackType) ?: return
+        trackPreferences.remember(item.tracked(), kind, candidates, index)
     }
+
+    private fun PlayerItem.tracked() = TrackedItem(itemId, seriesId)
 
     override fun onTracksChanged(tracks: Tracks) {
         handleDisplayRefreshRate(tracks)
@@ -1803,9 +1759,9 @@ constructor(
             tracks.groups.count { it.type == C.TRACK_TYPE_AUDIO || it.type == C.TRACK_TYPE_TEXT }
         val itemId = player.currentMediaItem?.mediaId
         if (selectableTracks == 0 || itemId == null) return
-        val key = trackPreferenceKey(itemId, selectableTracks)
-        if (key == appliedTrackPreferenceItemId) return
-        appliedTrackPreferenceItemId = key
+        val choice =
+            trackPreferences.onTracks(itemId, selectableTracks, currentPlayerItem()?.tracked())
+                ?: return
 
         // Back to the global behaviour first, so a choice made in an earlier episode or series does
         // not carry over.
@@ -1815,44 +1771,35 @@ constructor(
                 parameters.clearOverridesOfType(trackType).setTrackTypeDisabled(trackType, false)
         }
         val reset = parameters.build()
-
-        val item = currentPlayerItem()
-        val preferences = item?.seriesId?.let { seriesTrackPreferences(it) }
-        // CE (#596): an item without a series has the picks of this session instead.
-        val sessionPicks =
-            if (item != null && item.seriesId == null) sessionTrackPicks.of(item.itemId)
-            else emptyList()
-        if (preferences == null && sessionPicks.isEmpty()) {
+        if (choice !is TracksChoice.Apply) {
             player.trackSelectionParameters = reset
             return
         }
         // Normally read while the item buffered (#296): then the choice goes in with the reset, as
         // one track selection before the first frame, and nothing switches or rebuffers after it.
         // Otherwise reset now and apply the choice once it is read.
-        val ready = preferences?.isCompleted ?: true
+        val ready = choice.ready
         if (!ready) player.trackSelectionParameters = reset
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val stored = preferences?.await()?.map { it.toTrackPick() } ?: sessionPicks
+            val picks = choice.picks()
             if (player.currentMediaItem?.mediaId != itemId) return@launch
 
             var applied = (if (ready) reset else player.trackSelectionParameters).buildUpon()
-            for (pick in stored) {
-                val trackType = pick.trackType
-                val choice = pick.choice
-                if (choice == null) {
-                    if (trackType == C.TRACK_TYPE_TEXT) {
-                        applied = applied.setTrackTypeDisabled(trackType, true)
-                    }
-                    continue
-                }
-                val groups = supportedGroups(trackType)
-                val group =
-                    matchSeriesTrack(choice, playerCandidates(trackType))?.let { groups[it] }
-                        ?: continue
+            for (selection in trackSelections(picks) { playerCandidates(it.trackType) }) {
+                val trackType = selection.kind.trackType
                 applied =
-                    applied
-                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                        .setTrackTypeDisabled(trackType, false)
+                    when (selection) {
+                        is TrackSelection.Off -> applied.setTrackTypeDisabled(trackType, true)
+                        is TrackSelection.Select ->
+                            applied
+                                .setOverrideForType(
+                                    TrackSelectionOverride(
+                                        supportedGroups(trackType)[selection.index].mediaTrackGroup,
+                                        0,
+                                    )
+                                )
+                                .setTrackTypeDisabled(trackType, false)
+                    }
             }
             player.trackSelectionParameters = applied.build()
         }
@@ -1905,40 +1852,6 @@ constructor(
             }
         }
     }
-
-    /**
-     * The saved choice for [seriesId], read on IO once per series and kept for its next items. Null
-     * without a logged-in user. A read error gives no choice, as if none was saved.
-     */
-    private fun seriesTrackPreferences(seriesId: ItemId): Deferred<List<SeriesTrackPreference>>? {
-        trackPreferences?.let { (id, preferences) -> if (id == seriesId) return preferences }
-        if (signedInUserId() == null) return null
-        val preferences =
-            viewModelScope.async(Dispatchers.IO) { readSeriesTrackPreferences(seriesId) }
-        trackPreferences = seriesId to preferences
-        return preferences
-    }
-
-    /**
-     * The signed-in user, or null without one: the repository throws then, and the player keeps no
-     * track choice.
-     */
-    private fun signedInUserId(): UserId? =
-        try {
-            account.getUserId()
-        } catch (_: IllegalStateException) {
-            null
-        }
-
-    private suspend fun readSeriesTrackPreferences(seriesId: ItemId): List<SeriesTrackPreference> =
-        try {
-            savedTrackPreferences.getSeriesTrackPreferences(seriesId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.e(e)
-            emptyList()
-        }
 
     /**
      * CE (#596): the file's audio streams when [trackType] is audio and the server transcodes the
@@ -2025,7 +1938,7 @@ constructor(
         // CE (#726): one switch at a time, see StreamSwitches. An episode's pick is saved for its
         // series: once it is written, the other queued episodes are requested with it as well.
         streamSwitches.selectAudio(item.itemId, track.index, item.audioStreamIndex) {
-            if (item.seriesId != null) trackPreferences?.second?.await()
+            trackPreferences.awaitSaved(item.tracked())
         }
     }
 
@@ -2046,7 +1959,7 @@ constructor(
         val position = player.currentPosition
         val playWhenReady = player.playWhenReady
         items = rebuilt.toMutableList()
-        appliedTrackPreferenceItemId = null
+        trackPreferences.tracksReplaced()
         player.setMediaItems(rebuilt.map { it.toMediaItem() }, currentIndex, position)
         // CE (#870): the playing item's new stream owes a start. ExoPlayer reports the new playlist
         // as a transition to the same item, and onMediaItemTransition sees to it; mpv reports none.
