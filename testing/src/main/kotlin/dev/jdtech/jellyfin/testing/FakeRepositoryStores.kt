@@ -23,6 +23,8 @@ import dev.jdtech.jellyfin.repository.ResumeThresholdsStore
 import dev.jdtech.jellyfin.repository.StoredLibraryNames
 import dev.jdtech.jellyfin.repository.StoredUsers
 import dev.jdtech.jellyfin.repository.UserDataSyncRequester
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 
 /**
  * #966: [DownloadUserData] in memory: a row per user and item, with its play state and whether it
@@ -148,6 +150,9 @@ class FakeRepositoryStores {
         /** [files], or the real files of a test that downloaded some. */
         downloadedFiles: DownloadedFiles = files,
         deviceCodecs: DeviceCodecs = DeviceCodecs.NONE,
+        /** #1104: `Dispatchers.IO` and the system clock as in the app, or a test's own. */
+        io: CoroutineDispatcher = Dispatchers.IO,
+        clock: () -> Long = System::currentTimeMillis,
     ): MediaRepositoryImpl =
         MediaRepositoryImpl(
             server = server,
@@ -162,6 +167,8 @@ class FakeRepositoryStores {
             currentServer = currentServer,
             nextUpMaxDays = nextUpMaxDays,
             resumeThresholds = resumeThresholds,
+            io = io,
+            clock = clock,
             syncRequester = syncRequester,
             knownServerState = knownServerState,
             storedLibraryNames = storedLibraryNames,
