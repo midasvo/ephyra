@@ -22,10 +22,10 @@ import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.testing.FakeRoles
+import dev.jdtech.jellyfin.testing.TestCurrentServerId
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
-import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import java.io.File
 import javax.inject.Provider
 import kotlin.test.assertEquals

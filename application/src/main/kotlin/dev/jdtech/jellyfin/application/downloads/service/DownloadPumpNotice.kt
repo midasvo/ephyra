@@ -1,7 +1,7 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
 /** CE (#560): what the download service's notification says about the queue. */
-internal sealed interface DownloadPumpNotice {
+sealed interface DownloadPumpNotice {
     /** Something is transferring or about to; [count] is everything still to do. */
     data class Downloading(val count: Int) : DownloadPumpNotice
 
@@ -16,7 +16,7 @@ internal sealed interface DownloadPumpNotice {
  * The notice for [entries], or null when they hold no work: the notification then keeps what it
  * says until the service stops.
  */
-internal fun downloadPumpNotice(entries: List<DownloadQueue.Entry>): DownloadPumpNotice? {
+fun downloadPumpNotice(entries: List<DownloadQueue.Entry>): DownloadPumpNotice? {
     val work = entries.filter { it.isDownloadWork() }
     if (work.isEmpty()) return null
     val waitsForNetwork = { entry: DownloadQueue.Entry ->

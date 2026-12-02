@@ -1,19 +1,12 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
-import android.database.sqlite.SQLiteFullException
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
@@ -25,19 +18,14 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#848): a download whose transfer finished but whose finalizing (the rename of the `.download`
  * file, the Room write) failed was published as Completed at 100%, while the item was not there. It
  * now ends as failed, with Retry, and is never shown as completed.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueFinalizeTest {
     private val item = episode()
     private val downloader =
@@ -51,7 +39,7 @@ class DownloadQueueFinalizeTest {
         }
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
-    @After
+    @AfterEach
     fun tearDown() {
         observer.cancel()
     }
@@ -64,7 +52,7 @@ class DownloadQueueFinalizeTest {
 
     @Test
     fun `a download whose finalizing throws ends as failed, never as completed`() = runTest {
-        downloader.finalize = { throw SQLiteFullException("database or disk is full") }
+        downloader.finalize = { throw IllegalStateException("database or disk is full") }
         assertFailsToFinalize()
     }
 
@@ -117,7 +105,7 @@ class DownloadQueueFinalizeTest {
         assertEquals(0, completed.size, message = "Published as completed: $completed")
         val entry = queue.entries.value.single()
         val error = (entry.state as DownloadQueue.EntryState.Failed).error
-        assertEquals(TestDownloadTexts.DOWNLOADING_ERROR, (error as UiText.StringResource).resId)
+        assertEquals(TestQueueTexts.DOWNLOADING_ERROR, (error as DownloadText.Resource).resId)
         // A local failure the queue cannot fix by itself waits for the user's Retry: no auto-retry
         // that downloads the file again behind their back.
         assertEquals(0, entry.retryCount)
@@ -144,17 +132,8 @@ class DownloadQueueFinalizeTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = RoomDownloadStore(database()),
+            downloadSources = unusedSources(),
         )
-
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, _ ->
-            throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-        }
-            as ServerDatabaseDao
 
     private fun episode() =
         Episode(

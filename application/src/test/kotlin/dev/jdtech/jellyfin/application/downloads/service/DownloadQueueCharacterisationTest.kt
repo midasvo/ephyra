@@ -1,28 +1,20 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
-import android.app.Notification
-import android.app.NotificationManager
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.repository.ServerAvailability
 import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.FakeDownloader.SavedPending
-import dev.jdtech.jellyfin.testing.asItemId
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -42,13 +34,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 
 /**
  * #970, ADR 0003, PR 1: the rows of the download state machine's table that no test pinned, each
@@ -61,8 +48,6 @@ import org.robolectric.annotation.Config
  * (`QueueVirtualTime.kt`). Rows 21 and 22 need a download with its retries used up: [lastAttempt]
  * runs the 12.5 minutes of backoff that takes in no real time.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueCharacterisationTest {
     private val first = episode(1)
     private val second = episode(2)
@@ -84,9 +69,10 @@ class DownloadQueueCharacterisationTest {
     private val connectivity = FakeConnectivity()
     private val availability = FakeAvailability()
     private val database = FakeDatabase()
+    private val notices = RecordedNotices()
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
-    @After
+    @AfterEach
     fun tearDown() {
         observer.cancel()
         // The queue needs no cleanup: it runs on the test's backgroundScope, which runTest cancels.
@@ -193,10 +179,7 @@ class DownloadQueueCharacterisationTest {
             // Only the mark changes: the quality stays and no row is saved again.
             assertEquals(1_000_000, entry.maxBitrate)
             assertEquals(1, downloader.savedPending.size)
-            assertEquals(
-                listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
-                database.cleared(first.id),
-            )
+            assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
         }
 
     @Test
@@ -210,10 +193,7 @@ class DownloadQueueCharacterisationTest {
         val entry = queue.entries.value.single()
         assertEquals(DownloadQueue.EntryState.Downloading, entry.state)
         assertFalse(entry.smartQueued)
-        assertEquals(
-            listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
-            database.cleared(first.id),
-        )
+        assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
         assertEquals(1, downloader.starts.size)
     }
 
@@ -375,7 +355,7 @@ class DownloadQueueCharacterisationTest {
 
         val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
         assertFalse(failed.retryWhenServerReturns)
-        assertEquals(listOf("Show · S01E01"), awaitNotifications(1))
+        assertEquals(listOf(first.id), awaitNotifications(1))
     }
 
     // Row 21: retries used up. Flagged only without a status; the notice either way.
@@ -391,7 +371,7 @@ class DownloadQueueCharacterisationTest {
             assertNull((failed.state as DownloadQueue.EntryState.Failed).error)
             assertTrue(failed.retryWhenServerReturns)
             assertEquals(3, failed.retryCount)
-            assertEquals(listOf("Show · S01E01"), awaitNotifications(1))
+            assertEquals(listOf(first.id), awaitNotifications(1))
             // A failure that stays failed keeps no pending row of its own making.
             assertEquals(saved, downloader.savedPending.toList())
         }
@@ -407,16 +387,16 @@ class DownloadQueueCharacterisationTest {
 
             val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
             val error = (failed.state as DownloadQueue.EntryState.Failed).error
-            assertEquals(listOf<Any>(503), (error as UiText.StringResource).args.toList())
+            assertEquals(listOf<Any>(503), (error as DownloadText.Resource).args.toList())
             assertFalse(failed.retryWhenServerReturns)
-            assertEquals(listOf("Show · S01E01"), awaitNotifications(1))
+            assertEquals(listOf(first.id), awaitNotifications(1))
         }
 
     @Test
     fun `row 21, afterFailure flags a used-up failure only when it has no status`() {
         val refused =
             usedUp(first)
-                .copy(state = DownloadQueue.EntryState.Failed(UiText.StringResource(1, 503)))
+                .copy(state = DownloadQueue.EntryState.Failed(DownloadText.Resource(1, 503)))
         assertFalse(
             DownloadQueue.afterFailure(refused, permanent = false, now = 0L).retryWhenServerReturns
         )
@@ -454,7 +434,7 @@ class DownloadQueueCharacterisationTest {
             assertFalse(again.retryWhenServerReturns)
             assertEquals(starts + 1, downloader.starts.size)
             // It was failed for good first, so the notice went out.
-            assertEquals(listOf("Show · S01E01"), awaitNotifications(1))
+            assertEquals(listOf(first.id), awaitNotifications(1))
         }
 
     // PR 4: what took minutes of real time, in virtual time.
@@ -646,15 +626,10 @@ class DownloadQueueCharacterisationTest {
         }
     }
 
-    private fun notificationManager() =
-        RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
+    /** The items of the failure notices, in order (step 6: the notice is a port). */
+    private fun notifications(): List<ItemId> = notices.items.map { it.id }
 
-    private fun notifications(): List<String> =
-        shadowOf(notificationManager()).allNotifications.map {
-            it.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-        }
-
-    private fun TestScope.awaitNotifications(count: Int): List<String> {
+    private fun TestScope.awaitNotifications(count: Int): List<ItemId> {
         awaitCondition("Expected $count notices: ${notifications()}") {
             notifications().size >= count
         }
@@ -706,30 +681,19 @@ class DownloadQueueCharacterisationTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
-            downloadSources = RoomDownloadStore(database.dao),
+            downloadSources = database.sources,
             connectivity = connectivity,
             serverAvailability = availability,
+            failureNotice = notices,
         )
 
-    /** The DAO behind the download store: no source rows, and a record of the cleared marks. */
+    /** The download store: no source rows, and a record of the Smart Downloads marks cleared. */
     private class FakeDatabase {
         private val calls = CopyOnWriteArrayList<Pair<String, ItemId>>()
 
         fun cleared(itemId: ItemId) = calls.filter { it.second == itemId }.map { it.first }
 
-        val dao =
-            fakeProxy(
-                ServerDatabaseDao::class.java.classLoader,
-                arrayOf(ServerDatabaseDao::class.java),
-            ) { _, method, args ->
-                when (val name = method.kotlinName) {
-                    "getSources" -> emptyList<Any>()
-                    "clearPendingDownloadSmartQueued",
-                    "clearSourceSmartQueued" -> calls.add(name to args!![0].asItemId()).let {}
-                    else -> throw NotImplementedError("ServerDatabaseDao.$name")
-                }
-            }
-                as ServerDatabaseDao
+        val sources = queueSources(onClearSmartQueued = { calls.add("clearSmartQueued" to it) })
     }
 
     private class FakeConnectivity : NetworkConnectivity {

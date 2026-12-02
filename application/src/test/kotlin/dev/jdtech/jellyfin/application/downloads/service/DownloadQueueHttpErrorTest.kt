@@ -1,45 +1,33 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.downloads.R as DownloadsR
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.repository.DownloadText
+import dev.jdtech.jellyfin.repository.StoredSource
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.asItemIdOrNull
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#383): a download the server refuses shows why, with its Retry, instead of waiting through
  * three auto-retries. A server error that may pass keeps its auto-retries.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueHttpErrorTest {
     private val item = episode()
 
     private val partialRow =
-        ItemSourceEntity(
+        StoredSource(
             id = "source".toMediaSourceId(),
             itemId = item.id,
             name = "Original",
@@ -59,8 +47,8 @@ class DownloadQueueHttpErrorTest {
             assertEquals(0, entry.retryCount)
             assertNull(entry.retryAt)
             val error = (entry.state as DownloadQueue.EntryState.Failed).error
-            val resource = error as UiText.StringResource
-            assertEquals(DownloadsR.string.ce_download_error_server, resource.resId)
+            val resource = error as DownloadText.Resource
+            assertEquals(TestQueueTexts.SERVER_REFUSED, resource.resId)
             assertEquals(listOf(404), resource.args.toList())
             // It stays failed: no auto-retry is waiting.
             letQueueRun(500)
@@ -123,21 +111,9 @@ class DownloadQueueHttpErrorTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = RoomDownloadStore(database()),
+            downloadSources =
+                queueSources(sources = { id -> listOf(partialRow).filter { it.itemId == id } }),
         )
-
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, args ->
-            when (method.kotlinName) {
-                "getSources" ->
-                    listOf(partialRow).filter { it.itemId == args?.firstOrNull().asItemIdOrNull() }
-                else -> throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-            }
-        }
-            as ServerDatabaseDao
 
     private fun episode() =
         Episode(

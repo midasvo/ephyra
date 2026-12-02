@@ -46,6 +46,15 @@ PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSte
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
 under `player/` through (#1112). What looks wrong in today's order is under "What PR 11 found".
 
+PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
+(`dev.jdtech.jellyfin.application.downloads.service`), moved as a rename with its published view,
+its speed sample and the service's notice. What it needs from Android goes through four ports in
+`dev.jdtech.jellyfin.application.downloads.port`: `DownloadPump`, `DownloadFailureNotice`,
+`DownloadQueueTexts` and `DownloadQueueLog`. `downloads` implements them in
+`DownloadQueueAndroid.kt` (113 lines). What starts next is `nextDownloads` in `domain`. The queue
+tests moved with it and run on the JVM without Robolectric. The R24 ceiling of `DownloadQueue` went
+down from 1148 to 1100. The list is under "What PR 6 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -595,6 +604,43 @@ written; none of these is a change of behaviour:
   the table covers a file left with no row at all at a start; the orphan sweep is left to delete
   it, as in row 27.
 
+**What PR 6 found.** The queue is a service of `application`; what it shows and does is the same:
+- `EntryState.Failed` holds a `DownloadText` of `application`, not a `UiText`, which `application`
+  cannot name. The screens already read the queue through `DownloadEntry`, which held a
+  `DownloadText`, so they show the same. `DownloadText.Resource` is equal by value and
+  `UiText.StringResource` was not, so an otherwise equal list with a new text instance no longer
+  makes `entries` emit again. `queueEntries` already compared that way.
+- There is no log port for all of `application` yet (Q5). `RepositoryLog` is the repository's and has
+  no info level, so the queue has its own, `DownloadQueueLog`, with the three levels it writes
+  (info, warn, error). Q5 can fold it into the shared port. Timber names a line's tag after the
+  class that logs it, so the adapter, `TimberDownloadQueueLog`, sets the tag `DownloadQueue`
+  itself. Without it, the queue's lines in logcat would have a new tag.
+- Three more files moved with the queue because it needs them and `application` cannot reach
+  `downloads`. The speed sample (`DownloadSpeed.kt`) went to the service package with its test.
+  The service's notice (`DownloadPumpNotice.kt`) went there too, because
+  `DownloadQueueRetryTransitionTest` tests it. `estimateCappedDownloadSize` went to
+  `dev.jdtech.jellyfin.domain.downloads.rule`, because `DownloaderImpl` uses it as well.
+  `TestDownloadSettings` went to `testing`, because the tests of both modules use it.
+- The rule `nextDownloads` reads the queue as one snapshot and reads the wall clock on every round.
+  The pump used to read the list twice and the clock only when a slot was free and the device
+  online. A clock read has no effect. The list could change between the two reads before as well,
+  and each start still finds its entry again under the mutex and asks the machine (row 5), as it
+  did. A finalizing download holds a slot in the rule, as Running does; the queue never stores that
+  stage.
+- The entries are still the store. PR 3 said PR 6 could make the stages the store, but
+  `DownloadQueueMachineReviewTest` still writes the list by reflection and `downloads` still reads
+  `Entry`, so this waits for PR 7.
+- The tests changed only where Android was. The fake DAO under `RoomDownloadStore` became a fake of
+  the `DownloadSources` port (`queueSources`), so a Smart Downloads claim is one `clearSmartQueued`
+  call instead of the two DAO calls the store makes for it. `RoomDownloadStoreQueueCallsTest` in
+  `data` now checks those two calls and the source rows a remove reads. The notices are recorded by
+  item; `DownloadQueueAndroidTest` in `downloads` checks the notification's text ("Show ·
+  S01E01") and the words with their formatted sizes. `SQLiteFullException` in a finalize became
+  an `IllegalStateException`: the queue catches any `Exception`. The resource id of a refusal is the
+  test texts' own. The real one is checked in `DownloadFailureTextTest` and `DownloadQueueAndroidTest`.
+- The restore mapping moved without a change: `restoreAll`, `toStage` and `toEntry` are the same
+  code in the new package.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -734,7 +780,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 landed later, with #1104 |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
-| 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
+| 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade. Done |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |

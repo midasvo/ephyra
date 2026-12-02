@@ -43,6 +43,15 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/Downloader.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
+    downloadQueue = component 'DownloadQueue' {
+      description 'The download scheduler (#970, ADR 0003 step 6: a service in application): entries, slots, retries, restore after process death. application/downloads/service/DownloadQueue.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt 'Source'
+      link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
+    }
+    downloadPumpPort = port 'DownloadPump' {
+      description 'What keeps the app alive while the download queue has work; downloads implements it, with the failure notice, the words and the log. application/downloads/port/DownloadPump.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadPump.kt 'Source'
+    }
     mediaRepositoryImpl = component 'MediaRepositoryImpl' {
       description 'The server in use with the stores (#966: in application): stored fallback, local sources, write then report. repository/MediaRepositoryImpl.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt 'Source'
@@ -166,9 +175,9 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
-    downloadQueue = component 'DownloadQueue' {
-      description 'The scheduler: entries, slots, retries, restore after process death. core/presentation/downloader/DownloadQueue.kt'
-      link https://github.com/midasvo/ephyra/blob/main/downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueue.kt 'Source'
+    downloadQueueAndroid = component 'DownloadQueueAndroid' {
+      description 'The Android side of the download queue (ADR 0003 step 6): the pump service, the failure notification, the words, the log. core/presentation/downloader/DownloadQueueAndroid.kt'
+      link https://github.com/midasvo/ephyra/blob/main/downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueueAndroid.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
     downloadPump = component 'DownloadPumpService' {
@@ -186,19 +195,21 @@ model {
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
 
-    downloadQueue -> downloadPump 'starts it while there is work'
+    downloadQueueAndroid -> downloadPump 'starts it while there is work'
     downloaderImpl -> mediaDownloadEngine 'starts and cancels transfers'
-    smartDownloads -> downloadQueue 'queues the next episodes'
   }
 
+  ephyra.application.downloadQueue -> ephyra.application.downloadPumpPort 'starts it while there is work'
+  ephyra.downloads.downloadQueueAndroid -> ephyra.application.downloadPumpPort 'implements'
+  ephyra.downloads.smartDownloads -> ephyra.application.downloadQueue 'queues the next episodes'
   ephyra.downloads.downloaderImpl -> ephyra.application.downloader 'implements'
-  ephyra.downloads.downloadQueue -> ephyra.application.downloader 'starts, polls, cancels downloads'
+  ephyra.application.downloadQueue -> ephyra.application.downloader 'starts, polls, cancels downloads'
   ephyra.downloads.smartDownloads -> ephyra.application.downloader 'deletes watched episodes'
 
   ephyra.downloads.downloaderImpl -> ephyra.application.downloadedItemRows 'writes the item rows'
   ephyra.downloads.downloaderImpl -> ephyra.application.playbackMedia 'sources, segments, trickplay'
   ephyra.downloads.downloaderImpl -> ephyra.application.downloadSettings 'mobile data, roaming'
-  ephyra.downloads.downloadQueue -> ephyra.application.downloadSettings 'how many at once, where'
+  ephyra.application.downloadQueue -> ephyra.application.downloadSettings 'how many at once, where'
   ephyra.downloads.smartDownloads -> ephyra.application.itemCatalog 'next episodes'
 
   extend ephyra.serverJellyfin {
@@ -303,7 +314,7 @@ model {
   ephyra.core.syncWorker -> ephyra.application.pendingUserDataStore 'sends and clears the rows'
   ephyra.core.syncWorker -> ephyra.domain.playState 'merges with the server'
   ephyra.application.downloader -> ephyra.application.downloadDeleter 'extends'
-  ephyra.downloads.downloadQueue -> ephyra.application.downloadQueuePort 'implements'
+  ephyra.application.downloadQueue -> ephyra.application.downloadQueuePort 'implements'
   ephyra.downloads.smartDownloads -> ephyra.application.smartDownloadChecker 'implements'
   ephyra.core.syncWorker -> ephyra.application.smartDownloadChecker 'checks after a sync'
   ephyra.core.downloaderViewModel -> ephyra.application.downloadQueuePort 'entries, enqueue, remove'

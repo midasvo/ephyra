@@ -1,36 +1,25 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#530): a download queued or started without a network waits for it ("Waiting for network")
  * and starts by itself when it returns, instead of failing with "Unknown error".
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueNetworkTest {
     private val item = episode()
     private val connectivity = FakeConnectivity()
@@ -87,7 +76,7 @@ class DownloadQueueNetworkTest {
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         // The queue makes the words from the downloader's reason.
         val error = (entry(queue).state as DownloadQueue.EntryState.Failed).error
-        assertEquals(TestDownloadTexts.START_ERROR, (error as UiText.StringResource).resId)
+        assertEquals(TestQueueTexts.START_ERROR, (error as DownloadText.Resource).resId)
         assertFalse(entry(queue).waitingForNetwork)
     }
 
@@ -106,18 +95,9 @@ class DownloadQueueNetworkTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = RoomDownloadStore(database()),
+            downloadSources = unusedSources(),
             connectivity = connectivity,
         )
-
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, _ ->
-            throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-        }
-            as ServerDatabaseDao
 
     private class FakeConnectivity : NetworkConnectivity {
         @Volatile var online = true

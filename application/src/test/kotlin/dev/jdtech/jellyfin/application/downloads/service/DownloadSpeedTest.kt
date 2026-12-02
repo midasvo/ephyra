@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
