@@ -72,6 +72,10 @@ class HiddenTimeTest {
                 val raw = ${tripleQuote}LocalDateTime.now()${tripleQuote}
                 val stamped = "at ${'$'}{System.currentTimeMillis()}, not Instant.now()"
                 val nested = ${tripleQuote}${'$'}{listOf("${'$'}{TimeSource.Monotonic}").map { "}" }}${tripleQuote}
+                val choice = "${'$'}{if (flag) '}' else System.nanoTime()}"
+                val listing = ${tripleQuote}
+                import java.lang.System.currentTimeMillis
+                ${tripleQuote}
                 val quote = '"'
                 fun `the user's "clock"`() = Unit
 
@@ -104,6 +108,7 @@ class HiddenTimeTest {
                 "import kotlinx.coroutines.Dispatchers.IO",
                 "System.currentTimeMillis",
                 "TimeSource.Monotonic",
+                "System.nanoTime",
                 "Dispatchers",
                 "Dispatchers",
                 "System.currentTimeMillis",
@@ -176,9 +181,9 @@ class HiddenTimeTest {
          * imports that hide one (see the class).
          */
         fun hiddenTimeIn(code: String): List<String> {
-            val withoutComments = UuidBoundaryTest.withoutComments(code)
+            val withoutText = withoutStringText(UuidBoundaryTest.withoutComments(code))
             val imports =
-                IMPORT.findAll(withoutComments)
+                IMPORT.findAll(withoutText)
                     .filter { match ->
                         val name = match.groupValues[1].replace("`", "")
                         val alias = match.groupValues[2]
@@ -191,12 +196,9 @@ class HiddenTimeTest {
                     }
                     .map { it.value.trim() }
             val inCode =
-                HIDDEN_TIME.findAll(
-                        withoutStringText(withoutComments).replace(IMPORT_OR_PACKAGE, "")
-                    )
-                    .map { match ->
-                        match.groupValues.drop(1).filter { it.isNotEmpty() }.joinToString(".")
-                    }
+                HIDDEN_TIME.findAll(withoutText.replace(IMPORT_OR_PACKAGE, "")).map { match ->
+                    match.groupValues.drop(1).filter { it.isNotEmpty() }.joinToString(".")
+                }
             return (imports + inCode).toList()
         }
 
@@ -213,10 +215,8 @@ class HiddenTimeTest {
                     code.startsWith(TRIPLE_QUOTE, i) -> i = string(code, i + 3, raw = true, out)
                     code[i] == '"' -> i = string(code, i + 1, raw = false, out)
                     code[i] == '\'' -> {
-                        val from = if (code.getOrNull(i + 1) == '\\') i + 3 else i + 2
-                        val close = code.indexOf('\'', from)
                         out.append("' '")
-                        i = if (close < 0) code.length else close + 1
+                        i = charLiteralEnd(code, i)
                     }
                     // A name in backticks (a test's name) may hold a quote.
                     code[i] == '`' -> {
@@ -228,6 +228,13 @@ class HiddenTimeTest {
                 }
             }
             return out.toString()
+        }
+
+        /** The index after the character literal whose opening quote is at [start]. */
+        private fun charLiteralEnd(code: String, start: Int): Int {
+            val from = if (code.getOrNull(start + 1) == '\\') start + 3 else start + 2
+            val close = code.indexOf('\'', from)
+            return if (close < 0) code.length else close + 1
         }
 
         private const val TRIPLE_QUOTE = "\"\"\""
@@ -274,6 +281,7 @@ class HiddenTimeTest {
                     code.startsWith(TRIPLE_QUOTE, i) ->
                         i = string(code, i + 3, raw = true, StringBuilder())
                     code[i] == '"' -> i = string(code, i + 1, raw = false, StringBuilder())
+                    code[i] == '\'' -> i = charLiteralEnd(code, i)
                     code[i] == '{' -> {
                         depth++
                         i++
