@@ -77,8 +77,8 @@ fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
         DownloadEvent.Retry ->
             // Row 23.
             if (this is Failed) requeued(now) else ignored()
-        DownloadEvent.ServerConfirmed -> serverConfirmed(now)
-        is DownloadEvent.ServerConfirmedDuringPoll -> serverConfirmedDuringPoll(event, now)
+        DownloadEvent.ServerConfirmed -> serverConfirmed()
+        is DownloadEvent.ServerConfirmedDuringPoll -> serverConfirmedDuringPoll(event)
         DownloadEvent.Remove -> remove()
         DownloadEvent.ClearFinished ->
             // Row 28.
@@ -272,14 +272,14 @@ private fun DownloadStage?.finalizeFailed(event: DownloadEvent.FinalizeFailed): 
         ignored()
     }
 
-/** Rows 23 and 24: queued again from the start of the line, its retries counted afresh. */
-private fun Failed.requeued(now: Long): Transition =
-    Transition(Queued(facts.copy(addedAt = now, retryCount = 0)), listOf(SavePendingRow))
+/** Rows 23 and 24: manual Retry uses the current time; server recovery keeps the queue time. */
+private fun Failed.requeued(addedAt: Long): Transition =
+    Transition(Queued(facts.copy(addedAt = addedAt, retryCount = 0)), listOf(SavePendingRow))
 
-private fun DownloadStage?.serverConfirmed(now: Long): Transition =
+private fun DownloadStage?.serverConfirmed(): Transition =
     when {
         // Row 24.
-        this is Failed && resumesWhenServerReturns -> requeued(now)
+        this is Failed && resumesWhenServerReturns -> requeued(facts.addedAt)
         // Row 25.
         this is Failed -> Transition(this)
         else -> ignored()
@@ -287,14 +287,13 @@ private fun DownloadStage?.serverConfirmed(now: Long): Transition =
 
 /** Row 22: a confirmation from after the poll began, applied as row 24. */
 private fun DownloadStage?.serverConfirmedDuringPoll(
-    event: DownloadEvent.ServerConfirmedDuringPoll,
-    now: Long,
+    event: DownloadEvent.ServerConfirmedDuringPoll
 ): Transition {
     val confirmedAt = event.confirmedAt
     // A difference, as the clock is monotonic and may wrap.
     val afterPoll = confirmedAt != null && confirmedAt - event.polledAt >= 0
     return when {
-        this is Failed && resumesWhenServerReturns && afterPoll -> requeued(now)
+        afterPoll -> serverConfirmed()
         this is Failed -> Transition(this)
         else -> ignored()
     }

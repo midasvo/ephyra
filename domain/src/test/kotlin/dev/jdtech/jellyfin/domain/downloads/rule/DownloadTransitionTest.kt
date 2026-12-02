@@ -87,8 +87,8 @@ class DownloadTransitionTest {
         )
 
     /** What a fresh queue entry of [item] queued at [NOW] is. */
-    private fun requeued(from: DownloadFacts) =
-        Transition(Queued(from.copy(addedAt = NOW, retryCount = 0)), listOf(SavePendingRow))
+    private fun requeued(from: DownloadFacts, addedAt: Long = from.addedAt) =
+        Transition(Queued(from.copy(addedAt = addedAt, retryCount = 0)), listOf(SavePendingRow))
 
     @Test
     fun `row 1, an enqueue queues the download now and saves its pending row`() {
@@ -448,7 +448,7 @@ class DownloadTransitionTest {
                 flagged,
                 Failed(facts, DownloadFailure.NoSources, resumesWhenServerReturns = true),
             )) {
-            assertEquals(requeued(stage.facts), stage.on(Retry, NOW))
+            assertEquals(requeued(stage.facts, addedAt = NOW), stage.on(Retry, NOW))
         }
     }
 

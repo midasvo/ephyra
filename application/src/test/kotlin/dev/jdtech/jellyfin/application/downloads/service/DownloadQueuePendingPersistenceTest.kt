@@ -3,7 +3,6 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
@@ -268,19 +267,9 @@ class DownloadQueuePendingPersistenceTest {
         @Volatile var onRemovePendingDownload: (suspend () -> Unit)? = null
         val rows = ConcurrentHashMap<ItemId, Downloader.PendingDownload>()
 
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) {
-            super.savePendingDownload(item, maxBitrate, smartQueued)
-            rows[item.id] =
-                Downloader.PendingDownload(
-                    item = item,
-                    addedAt = System.currentTimeMillis(),
-                    maxBitrate = maxBitrate,
-                    smartQueued = smartQueued,
-                )
+        override suspend fun savePendingDownload(pending: Downloader.PendingDownload) {
+            super.savePendingDownload(pending)
+            rows[pending.item.id] = pending
         }
 
         override suspend fun removePendingDownload(itemId: ItemId) {

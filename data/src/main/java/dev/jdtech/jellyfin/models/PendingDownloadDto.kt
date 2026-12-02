@@ -18,4 +18,6 @@ data class PendingDownloadDto(
     val maxBitrate: Int? = null,
     /** True when Smart Downloads queued this item, so the download stays removable by it. */
     @ColumnInfo(defaultValue = "0") val smartQueued: Boolean = false,
+    /** Null for rows written before queue order and expiry used separate timestamps. */
+    @ColumnInfo(defaultValue = "NULL") val savedAt: Long? = null,
 )
