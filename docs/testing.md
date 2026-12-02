@@ -127,7 +127,7 @@ once per subclass, so more tests run than are written.
 | A new Room schema version | `ServerDatabaseMigrationTest`: its target is the highest schema in `data/schemas/`, so a version without a migration fails it. Add the rows the new version must keep |
 | A ViewModel | A test in the same module with `FakeMediaServer` or a small fake, `setMain` and `runTest`: `SearchViewModelTest`, `HomeViewModelUserSwitchTest` |
 | A phone or TV screen | A Robolectric test of the stateless layout with the Compose test rule: `HomeScreenLayoutTest`, `MainScreenTest`. For TV, test where focus lands |
-| The player | Unit tests in `player/local` for the logic (`PlaylistManagerQueueTest`, `PlaybackReporterTest`, the `Mpv*Test` classes), then [mpv-checklist.md](mpv-checklist.md) on both backends. A line that must never come back gets a test in `PlayerInvariantsTest` |
+| The player | Unit tests in `player/local` for the logic (`PlaylistManagerQueueTest`, the `Mpv*Test` classes), in `application` for the reports (`PlaybackReporterTest`), then [mpv-checklist.md](mpv-checklist.md) on both backends. A line that must never come back gets a test in `PlayerInvariantsTest` |
 | Cast | `player/cast/src/testProprietary/`; compile both flavours |
 | A string | Follow the `translate-strings` skill, then `python3 .claude/skills/translate-strings/scripts/check-translations.py` |
 | A doc, a rename or a move | `python3 .claude/skills/start-work/scripts/check-docs.py`. When the change touches a file an area guide names, `check-guides-follow.py` in the same folder |

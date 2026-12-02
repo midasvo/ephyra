@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.repository
 
+import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.models.isUnanswered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -12,18 +13,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 const val STORED_FALLBACK_TIMEOUT_MS = 3_000L
 
 /**
- * #899: where the fallbacks below say why they used the stored copy. This module has no logger (it
- * is pure Kotlin); the callers pass one that writes to theirs.
- */
-fun interface FallbackLog {
-    fun warn(error: Throwable?, message: String)
-
-    companion object {
-        val NONE = FallbackLog { _, _ -> }
-    }
-}
-
-/**
  * CE (#281): the server's answer, or the copy stored in Room when the server fails or takes longer
  * than [timeoutMs]. Downloaded items and the shows and seasons they belong to are in Room, so they
  * open and play while the server is unreachable.
@@ -34,7 +23,7 @@ fun interface FallbackLog {
 suspend fun <T> serverOrStored(
     stored: (suspend () -> T)?,
     timeoutMs: Long = STORED_FALLBACK_TIMEOUT_MS,
-    log: FallbackLog = FallbackLog.NONE,
+    log: AppLog = AppLog.NONE,
     server: suspend () -> T,
 ): T {
     if (stored == null) return server()
@@ -61,7 +50,7 @@ suspend fun <T> serverOrStored(
 suspend fun <T> serverOrStoredList(
     stored: List<T>,
     timeoutMs: Long = STORED_FALLBACK_TIMEOUT_MS,
-    log: FallbackLog = FallbackLog.NONE,
+    log: AppLog = AppLog.NONE,
     server: suspend () -> List<T>,
 ): List<T> =
     serverOrStored(
@@ -82,7 +71,7 @@ suspend fun <T> serverOrStoredList(
  */
 suspend fun <T> serverOrStoredWhenUnanswered(
     stored: (suspend () -> T)?,
-    log: FallbackLog = FallbackLog.NONE,
+    log: AppLog = AppLog.NONE,
     server: suspend () -> T,
 ): T {
     if (stored == null) return server()

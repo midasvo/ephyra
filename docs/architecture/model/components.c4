@@ -43,6 +43,11 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/Downloader.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
+    playbackReporter = component 'PlaybackReporter' {
+      description 'Start, progress and stop reports to the server, in their order (#970: a service of application since step 13; the player hands it a ReportedStream). application/playback/service/PlaybackReporter.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt 'Source'
+      link https://midasvo.nl/ephyra/dev/areas/playback-reporting/ 'Guide: playback reporting'
+    }
     mediaRepositoryImpl = component 'MediaRepositoryImpl' {
       description 'The server in use with the stores (#966: in application): stored fallback, local sources, write then report. repository/MediaRepositoryImpl.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt 'Source'
@@ -112,10 +117,6 @@ model {
       description 'The play queue: next and previous episodes. domain/PlaylistManager.kt'
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt 'Source'
     }
-    playbackReporter = component 'PlaybackReporter' {
-      description 'Start, progress and stop reports to the server. domain/PlaybackReporter.kt'
-      link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt 'Source'
-    }
     trackPicks = component 'Track choice' {
       description 'Audio and subtitle choice, remembered per series. domain/TrackPicks.kt, domain/ServerAudioTracks.kt; the matching is a rule in the domain module, playback/rule/SeriesTrackPreference.kt'
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrackPicks.kt 'Source: TrackPicks.kt'
@@ -143,7 +144,6 @@ model {
 
     playerViewModel -> resolvePlayback 'opens an item'
     playerViewModel -> playlistManager 'next, previous'
-    playerViewModel -> playbackReporter 'position, pause, stop'
     playerViewModel -> trackPicks 'picks tracks'
     playerViewModel -> playerEngine 'builds the player'
     playerViewModel -> playbackService 'hands it the media session'
@@ -155,7 +155,8 @@ model {
   ephyra.playerLocal.playerViewModel -> ephyra.application.playbackMedia 'segments, trickplay, chapters'
   ephyra.playerLocal.resolvePlayback -> ephyra.application.playbackMedia 'getPlaybackSources'
   ephyra.playerLocal.playlistManager -> ephyra.application.itemCatalog 'episodes'
-  ephyra.playerLocal.playbackReporter -> ephyra.application.playbackReports 'reports, user data'
+  ephyra.playerLocal.playerViewModel -> ephyra.application.playbackReporter 'position, pause, stop'
+  ephyra.application.playbackReporter -> ephyra.application.playbackReports 'reports, user data'
   ephyra.playerLocal.resolvePlayback -> ephyra.domain.downloadState 'a finished download first'
 
   extend ephyra.downloads {
