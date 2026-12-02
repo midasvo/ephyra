@@ -5,11 +5,11 @@ Status: works on both engines, phone and TV, as of 2026-11-23 (`main` at `b24b19
 ## Start here
 
 - The player is `PlayerViewModel` in `player/local`; both engines are a media3 `Player`, so shared code reads media3 `Tracks`, never an engine class (rule R6).
-- Which tracks start: `domain/SeriesTrackPreference.kt` and `domain/TrackPicks.kt`. Subtitle files: `domain/SubtitleFiles.kt`, then `engine/exo/` or `engine/mpv/MpvSubtitleFiles.kt`.
+- Which tracks start: `SeriesTrackPreference.kt` (in `domain/.../playback/rule/` since step 10 of ADR 0003), `domain/ServerAudioTracks.kt` and `domain/TrackPicks.kt`. Subtitle files: `domain/SubtitleFiles.kt`, then `engine/exo/` or `engine/mpv/MpvSubtitleFiles.kt`.
 - Styles: `AppPreferences` → `core/.../SubtitleStyle.kt` (ExoPlayer) or `engine/mpv/MpvSubtitleOptions.kt` (mpv).
 - What the server sends: the device profile in `server/jellyfin/.../JellyfinDeviceProfiles.kt`.
 - Ports: `SeriesTrackPreferences` (`getSeriesTrackPreferences`, `saveSeriesTrackPreference`), `PlaybackPort` (the `audioStreamIndex` of a `PlaybackRequest`, for a transcode), `EnginePlayer` (`setSubtitleDelayMs`).
-- Test fast: `./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*'`. On a device: Tracks Movie, Image Subs Movie, Tracks Show on the test server.
+- Test fast: `./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*' :domain:test --tests '*SeriesTrackPreference*'`. On a device: Tracks Movie, Image Subs Movie, Tracks Show on the test server.
 - Before the PR: `docs/mpv-checklist.md` on both backends, and `docs/track-test-series.md` for the series choice.
 - Seen before: transcodes drop embedded tracks (#597, #613), a delay after a seek (#650), the ASS override on mpv (#833).
 
@@ -30,7 +30,8 @@ Both engines are a media3 `Player` to the rest of the app: `MPVPlayer` extends `
 | Path | What |
 |---|---|
 | [PlayerViewModel.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt) | `trackChoices`, `switchToTrack`, `rememberTrackChoice`, `onTracksChanged`, `setSubtitleDelay`, the sync cues |
-| [domain/SeriesTrackPreference.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SeriesTrackPreference.kt) | `normalizeLanguage`, `matchSeriesTrack`: finding a stored choice again in the next file |
+| [domain/.../playback/rule/SeriesTrackPreference.kt](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt) | `normalizeLanguage`, `matchSeriesTrack`, `seriesTrackChoice`: finding a stored choice again in the next file. Tested in `:domain:test` |
+| [domain/ServerAudioTracks.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/ServerAudioTracks.kt) | `serverAudioTracks`, `audioStreamIndex`: the server's audio streams of a transcode, and the one a stored choice names |
 | [domain/TrackPicks.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrackPicks.kt) | `TrackChoices`, `TrackPick`, `SessionTrackPicks` (movies), `trackPreferenceKey` |
 | [domain/SubtitleFiles.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleFiles.kt) | Which subtitles of a source load as files, in dialog order |
 | [domain/StreamSwitches.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/StreamSwitches.kt) | Quality and transcode audio switches; the latest one wins |
@@ -67,13 +68,14 @@ Unit tests, no device (`player/local`, `data` and `server/jellyfin` have no flav
 
 ```bash
 ./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*' --tests '*StreamSwitches*' --tests '*AudioChoice*' --tests '*SwitchFailureText*' --tests '*PlayerInvariantsTest'
+./gradlew :domain:test --tests '*SeriesTrackPreference*'
 ./gradlew :application:test --tests '*MediaRepositoryImplTest'
 ./gradlew :data:testDebugUnitTest --tests '*RoomStoredReadsTest'
 ./gradlew :server:jellyfin:testDebugUnitTest --tests '*JellyfinDeviceProfilesTest' --tests '*PlaybackSourceMappingTest'
 ./gradlew :core:testLibreDebugUnitTest --tests '*SubtitleStyleTest'
 ```
 
-They cover: series matching (`MediaRepositoryImplTest`, `RoomStoredReadsTest`, `SessionTrackPicksTest`, `PlaylistManagerAudioChoiceTest`), names (`TrackNamesTest`), files (`SubtitleFilesTest`, `ImageSubtitleFilesTest` with `src/test/resources/subtitles/`, `SubtitleFileMediaPeriodTest`, `MpvSubtitleFilesTest`), delay (`SubtitleDelayMediaPeriodTest`, `SubtitleReplaySampleStreamTest`), sync cues (`AutoSyncSubtitleCueParserTest`), mpv style (`MpvSubtitleOptionsTest`).
+They cover: series matching (`SeriesTrackPreferenceTest` in `domain`, `ServerAudioTracksTest`, `MediaRepositoryImplTest`, `RoomStoredReadsTest`, `SessionTrackPicksTest`, `PlaylistManagerAudioChoiceTest`), names (`TrackNamesTest`), files (`SubtitleFilesTest`, `ImageSubtitleFilesTest` with `src/test/resources/subtitles/`, `SubtitleFileMediaPeriodTest`, `MpvSubtitleFilesTest`), delay (`SubtitleDelayMediaPeriodTest`, `SubtitleReplaySampleStreamTest`), sync cues (`AutoSyncSubtitleCueParserTest`), mpv style (`MpvSubtitleOptionsTest`).
 
 On the test server ([docs/dev-environment.md](../dev-environment.md), `tools/test-server/setup.sh`, the `test-server` skill):
 

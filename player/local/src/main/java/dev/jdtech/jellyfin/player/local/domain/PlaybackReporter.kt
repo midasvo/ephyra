@@ -1,8 +1,9 @@
 package dev.jdtech.jellyfin.player.local.domain
 
-import androidx.media3.common.C
+import dev.jdtech.jellyfin.domain.playback.model.PlayingSnapshot
 import dev.jdtech.jellyfin.domain.playback.rule.PlaybackStartGate
 import dev.jdtech.jellyfin.domain.playback.rule.ReportedPause
+import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.models.asString
@@ -19,28 +20,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-
-/**
- * The item the server was told is playing, with the last known position and duration. Used to
- * report playback stopped for the item being left when the player's `onMediaItemTransition` fires,
- * which covers every item change (auto-advance, next/previous buttons, gestures, media-session and
- * remote controls, the outro "Next episode" button) on both backends.
- *
- * `null` before the first transition, after the player is released, and after the still-watching
- * prompt already reported the finished item (so the transition that follows does not report it
- * again).
- *
- * [startJob] is the item's playback start report, `null` until it is sent. Until the duration is
- * known, [positionMs] is the position playback was asked to start at (#461).
- */
-data class PlayingSnapshot(
-    val itemId: ItemId,
-    val positionMs: Long,
-    val durationMs: Long,
-    val startJob: Job? = null,
-    /** CE (#616): left from its closing outro, so the stop reports it as played to the end. */
-    val finished: Boolean = false,
-)
 
 /**
  * CE (#890): one item transition as [PlaybackReporter.onItemTransition] saw it, handed back to
@@ -166,7 +145,7 @@ class PlaybackReporter(
         playing =
             when {
                 previous != null && previous.itemId == newId -> previous
-                newId != null -> PlayingSnapshot(newId, 0L, C.TIME_UNSET)
+                newId != null -> PlayingSnapshot(newId, 0L, durationMs = null)
                 else -> null
             }
         return ItemTransition(stopJob, ++transitionSeq)
@@ -265,7 +244,7 @@ class PlaybackReporter(
                 }
             }
         playing = playing?.let {
-            if (it.durationMs == C.TIME_UNSET) {
+            if (it.durationMs == null) {
                 it.copy(positionMs = item.playbackPosition, startJob = start)
             } else {
                 it.copy(startJob = start)

@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.core.settings.SharedPreferencesResumeThresholdsStore
+import dev.jdtech.jellyfin.domain.playback.model.AutoPlayNextSetting
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.toUserId
@@ -17,6 +18,7 @@ import dev.jdtech.jellyfin.repository.NetworkTimeouts
 import dev.jdtech.jellyfin.repository.NextUpMaxDays
 import dev.jdtech.jellyfin.repository.ResumeThresholdsStore
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.ports.DetailPageSettings
 import dev.jdtech.jellyfin.settings.ports.DetailSections
 import dev.jdtech.jellyfin.settings.ports.HomeSettings
@@ -118,8 +120,8 @@ class AppPreferencesPlayerSettings @Inject constructor(private val preferences: 
     override val backgroundAudio: Boolean
         get() = preferences.getValue(preferences.playerBackgroundAudio)
 
-    override val autoPlayNext: String?
-        get() = preferences.getValue(preferences.playerAutoPlayNext)
+    override val autoPlayNext: AutoPlayNextSetting
+        get() = autoPlayNextSetting(preferences.getValue(preferences.playerAutoPlayNext))
 
     override val trickplay: Boolean
         get() = preferences.getValue(preferences.playerTrickplay)
@@ -130,6 +132,17 @@ class AppPreferencesPlayerSettings @Inject constructor(private val preferences: 
     override val directPlayDolbyVision: Boolean
         get() = preferences.getValue(preferences.playerDirectPlayDolbyVision)
 }
+
+/**
+ * The stored "Play next episode automatically" value as the setting. Unset and unknown values
+ * follow the server, as they did when the player read the string itself.
+ */
+internal fun autoPlayNextSetting(value: String?): AutoPlayNextSetting =
+    when (value) {
+        Constants.PlayerAutoPlayNext.ON -> AutoPlayNextSetting.ON
+        Constants.PlayerAutoPlayNext.OFF -> AutoPlayNextSetting.OFF
+        else -> AutoPlayNextSetting.SERVER
+    }
 
 /** #969: [StillWatchingSettings] from the prompt's preferences, read on every call. */
 @Singleton
