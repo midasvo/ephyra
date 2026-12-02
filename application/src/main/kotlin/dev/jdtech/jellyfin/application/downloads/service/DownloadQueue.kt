@@ -616,7 +616,7 @@ class DownloadQueue(
                             val item = entry.item
                             scope.launch(io) {
                                 try {
-                                    downloader.retryFailedMediaStreams(item)
+                                    downloader.retryFailedMediaStreams(item, dlId)
                                 } catch (e: Exception) {
                                     log.warn(e, "Failed to retry media streams for ${item.name}")
                                 }

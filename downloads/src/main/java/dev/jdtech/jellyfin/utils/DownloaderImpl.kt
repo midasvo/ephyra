@@ -659,13 +659,12 @@ class DownloaderImpl(
      * legitimately downloading/paused, or it would restart an in-flight transfer from zero for
      * nothing.
      *
-     * Finds the source the same way the resume branch of [downloadItem] does: the queue dedups by
-     * item id, so there is at most one in-progress (`.download`-suffixed) source per item.
+     * Finds the source as the resume branch of [downloadItem] does: [downloadId]'s partial (#1118).
      */
-    override suspend fun retryFailedMediaStreams(item: Item) {
+    override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) {
         val dbSourceDto =
             try {
-                partialSourceOfServer(item, currentServerId.get())
+                partialSourceOfServer(item, currentServerId.get(), downloadId)
             } catch (e: Exception) {
                 Timber.w(e, "Failed to load source for media-stream retry check on ${item.name}")
                 return

@@ -48,9 +48,10 @@ interface Downloader : DownloadDeleter {
      * in-progress source whose engine task has failed or gone missing. Unlike the main video
      * download, these sidecar downloads have no retry/backoff of their own — a transient failure
      * otherwise permanently drops that subtitle track with no recovery. Cheap no-op when there is
-     * nothing incomplete, so safe to call periodically.
+     * nothing incomplete, so safe to call periodically. With [downloadId], the partial of that
+     * download, as an item can have two after a restore (#1118); without it, the item's first.
      */
-    suspend fun retryFailedMediaStreams(item: Item)
+    suspend fun retryFailedMediaStreams(item: Item, downloadId: Long? = null)
 
     override suspend fun deleteItem(item: Item, source: ItemSource)
 

@@ -336,7 +336,7 @@ class DownloadQueueMachineReviewTest {
             cancelled.add(downloadId)
         }
 
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
+        override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) = Unit
 
         override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
 
