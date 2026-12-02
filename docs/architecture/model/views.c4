@@ -39,7 +39,7 @@ views {
     title 'Components: player/local'
     description 'Level 3. The player behind PlayerEngine (ADR 0001, decision 4) and its use cases, which reach the server and the downloads through the roles of the repository (#967).'
     include ephyra.playerLocal, ephyra.playerLocal.*
-    include ephyra.application.itemCatalog, ephyra.application.playbackMedia, ephyra.application.playbackReports, ephyra.application.seriesTrackPreferences, ephyra.domain.downloadState
+    include ephyra.application.playbackReporter, ephyra.application.itemCatalog, ephyra.application.playbackMedia, ephyra.application.playbackReports, ephyra.application.seriesTrackPreferences, ephyra.domain.downloadState
   }
 
   view downloads of ephyra.downloads {

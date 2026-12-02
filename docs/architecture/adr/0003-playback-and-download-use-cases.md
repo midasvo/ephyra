@@ -55,6 +55,17 @@ PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSte
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
 under `player/` through (#1112). What looks wrong in today's order is under "What PR 11 found".
 
+PR 13 is done (2026-12-02): `PlaybackReporter` is a service of `application`
+(`dev.jdtech.jellyfin.application.playback.service`). It takes each stream as a `ReportedStream`
+(the item, the version, the play session, transcoded or not, the start position), which the view
+model makes from the `PlayerItem`, and logs through `AppLog`
+(`dev.jdtech.jellyfin.application.log.port`), the one log port of `application` (Q5): the
+repository's `RepositoryLog` renamed, with `FallbackLog` folded into it, and `TimberAppLog` in
+`core`. The start report's `Job` left `PlayingSnapshot`: the service keeps it with the snapshot as a
+`ReportedItem`. `PlaybackReporterModule` in `player/local` still provides one per player. The 31
+tests of `PlaybackReporterTest` moved to `application` unchanged but for the stream value, and
+`PlayerInvariantsTest` reads the service's file there. The rest is under "What PR 13 found".
+
 PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
 (`dev.jdtech.jellyfin.application.downloads.service`), moved as a rename with its published view,
 its speed sample and the service's notice. What it needs from Android goes through four ports in
@@ -740,8 +751,10 @@ no schema change and was fixed on its own, in #1044.
   failure that carries the exception. `CancellationException` is always rethrown. Texts for the
   user (`LoadErrorText`, `switchFailureText`, the download texts) are made outside `application`,
   from the exception or the reason.
-- **Logging.** `application` has no logger (R19). A service that logs takes a log port, as the
-  stored fallback takes `FallbackLog`, implemented over Timber in `core` (Q5).
+- **Logging.** `application` has no logger (R19). A service that logs takes the log port
+  `AppLog` (debug, warn, error), implemented over Timber in `core` as `TimberAppLog` with the tag
+  the lines had before (Q5; since PR 13, before which the repository had `RepositoryLog` and the
+  stored fallback `FallbackLog`).
 - **Hilt.** `application` declares no Hilt annotation and no `@Inject` (R19: no library but
   kotlinx). A feature module provides each service with `@Provides` in its `di/` package, as
   `ExternalRatingsModule` in `core` provides `ExternalRatingsService`: the player's services in
@@ -837,7 +850,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player. Done; `serverAudioTracks` and `audioStreamIndex` stayed in `player/local` |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
 | 12 | The view model uses the end of an item | VM 1042 to 1076 and 1225 to 1535 carry out the rule's steps | the order of the end of an item | the view model's part through 11 | Player (the checklist's playlist and autoplay lines) |
-| 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player |
+| 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player. Done: `ReportedStream`, `AppLog` |
 | 14 | Cast uses the shared stop rule | `CastPlaybackReporter` takes the stop's position and percentage from `domain` (Cast's clamp to 0..100 as an input), and Cast's three report calls go through the shared service; Cast's own gate (the receiver plays the current item, no load pending) stays | every Cast report | Cast's decider over the shared rule | Cast |
 | 15 | `ResolvePlayback` to `application` | the use case, with a resolved stream of our own | every request to the server | without `AppPreferences` | Player (a quality switch over https) |
 | 16 | Track preferences to `application` | `PlaylistManager`'s audio choice and the view model's remembering and applying | which tracks play | the order of apply, reset and read | Player (a series' saved choice and a movie) |
@@ -953,7 +966,7 @@ the series goes with it.
 | Q2 | Packages for the new code now, ahead of #971 | **Yes, in the scheme #971 asks for: by area, then by what a thing is.** `dev.jdtech.jellyfin.domain.<area>.model` and `.rule`, `dev.jdtech.jellyfin.application.<area>.port` and `.service`, with `playback` and `downloads` as the areas. Moved code then needs no second move. Should #971 settle on other names, that PR renames these packages with the rest |
 | Q3 | Keep a failed download failed across a restart (keep the pending row until finished, with the stage and the retry count) | **Not in #970.** It changes what the user sees after a restart; an issue of its own once PR 3 has landed, with the upgrade check. The lost pending row of #1002 is separate and needs no schema change |
 | Q4 | May a pure move in `player/*` merge on the emulator checklist on both backends, without the owner's device check | **Yes, only when the test below passes (overseer, 2026-11-25).** Anything else in the player waits for the owner |
-| Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands |
+| Q5 | One log port for `application` (debug, warn, error over Timber in `core`), or one per service as `FallbackLog` | **One log port**, `FallbackLog` folded into it when PR 13 lands. Done in PR 13: `AppLog` |
 | Q6 | Cast's differences (no start position, no `PlaybackEvents`, two requests per item, the remembered audio dropped) | **Kept as they are in the moves; one issue each, fixed after PR 14** with a receiver to test on |
 | Q7 | The order: #967, #966 and #969 first, then the downloads, then the player | **Yes (overseer, 2026-11-25)** |
 
@@ -1055,6 +1068,33 @@ Both commands must print nothing. A PR for which either prints a line is marked 
     its wait and the position after it, so the countdown may get one item's id with another's
     position. No row: the steps take what the view model reads, and step 12 must read in the
     same order.
+
+**What PR 13 found.**
+- `application` already had a log port of the shape Q5 asks for: `RepositoryLog` of #966 (debug,
+  warn, error), which this ADR did not name. It became `AppLog`, and `FallbackLog` was folded into
+  it, so there is one port and not a third. In `core`, `TimberRepositoryLog` and
+  `TimberFallbackLog` are now two `TimberAppLog`s with the tags they had (`MediaRepositoryImpl`,
+  `StoredFallbackKt`). The reporter's lines are tagged `PlaybackReporter`. Before, `DebugTree`
+  tagged the lines written inside a coroutine with the lambda's class (`PlaybackReporter$reportStopped`),
+  so a logcat filter on the exact tag sees them under the class name now. The text of every line is
+  unchanged.
+- The sketch above names the service `PlaybackReports`, which is the name of the repository's role
+  since #967. The service kept the name `PlaybackReporter`, which also keeps the calls that
+  `PlayerInvariantsTest` looks for.
+- The stream value is `ReportedStream` in the service's package, not a model of `domain`: only the
+  service uses it. The mapping from `PlayerItem` is new code in the view model's package
+  (`presentation/ReportedStreams.kt`), so the view model needs no import for it. With the old
+  import of the reporter replaced by the new one, it stays at 2534 lines, its R24 ceiling. It did
+  not shrink: this step changes three of its call sites and no logic.
+- The `Job` is kept as `ReportedItem` (the snapshot and the job), which `takePlaying` and
+  `onPlayerReleased` return and `reportStopped` takes. Its constructor and the job are `internal`,
+  so only the service reads the job. `playing` is still the plain `PlayingSnapshot`, which is all
+  the view model reads. `PlayingSnapshot` no longer imports kotlinx.
+- The tests already ran under `runTest` in virtual time, with a `StandardTestDispatcher` for the
+  report scope, since #765: the move changed nothing about their timing. 31 tests before and after.
+- `PlayerInvariantsTest` reads a file of another module now (`../../application/…` from
+  `player/local`). Two of its checks name the service's private state, `playingItem?.startJob`,
+  where they named `playing?.startJob`; they check the same lines.
 
 ## Consequences
 
