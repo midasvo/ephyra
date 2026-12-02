@@ -302,7 +302,7 @@ model {
   ephyra.core.userDataSync -> ephyra.application.pendingUserDataStore 'anything waiting?'
   ephyra.core.syncWorker -> ephyra.application.pendingUserDataStore 'sends and clears the rows'
   ephyra.core.syncWorker -> ephyra.domain.playState 'merges with the server'
-  ephyra.downloads.downloader -> ephyra.application.downloadDeleter 'extends'
+  ephyra.application.downloader -> ephyra.application.downloadDeleter 'extends'
   ephyra.downloads.downloadQueue -> ephyra.application.downloadQueuePort 'implements'
   ephyra.downloads.smartDownloads -> ephyra.application.smartDownloadChecker 'implements'
   ephyra.core.syncWorker -> ephyra.application.smartDownloadChecker 'checks after a sync'
