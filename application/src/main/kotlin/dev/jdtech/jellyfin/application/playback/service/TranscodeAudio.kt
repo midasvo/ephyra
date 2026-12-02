@@ -103,7 +103,7 @@ class TranscodeAudio(
             throw e
         } catch (e: Exception) {
             // The default track is better than no playback.
-            log.error(e, "Failed to request audio stream $index: $e")
+            log.error(e, "Failed to request audio stream $index")
             default
         }
     }
@@ -136,7 +136,7 @@ class TranscodeAudio(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                log.error(e, "Failed to read the series' track choice: $e")
+                log.error(e, "Failed to read the series' track choice")
                 null
             } ?: return null
         return StoredChoice(preference.language, preference.title, preference.positionInLanguage)
