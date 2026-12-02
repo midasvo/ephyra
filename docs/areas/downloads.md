@@ -1,6 +1,6 @@
 # Downloads
 
-Status: built and in use on phones; the TV app has no downloads. Open: [#1098](https://github.com/midasvo/ephyra/issues/1098), the order after a restart (see the pitfalls). The queue decides through the state machine of ADR 0003 since its step 3 ([#970](https://github.com/midasvo/ephyra/issues/970)). As of 2026-12-01.
+Status: built and in use on phones; the TV app has no downloads. Open: [#1098](https://github.com/midasvo/ephyra/issues/1098), the order after a restart (see the pitfalls). The queue decides through the state machine of ADR 0003 since its step 3, and takes its clocks, dispatcher and scope from its constructor since step 4 ([#970](https://github.com/midasvo/ephyra/issues/970)). As of 2026-12-01.
 
 ## Start here
 
@@ -26,7 +26,7 @@ A download keeps an item (a movie or an episode) on the device so it plays witho
 | [`downloads/.../core/presentation/downloader/SmartDownloads.kt`](../../downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/SmartDownloads.kt), [`SmartDownloadPlanner.kt`](../../downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/SmartDownloadPlanner.kt) | Smart downloads; the planner is pure and tested |
 | [`downloads/.../core/presentation/downloader/DownloadPumpService.kt`](../../downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadPumpService.kt) | Foreground service that keeps the process alive while the queue has work |
 | [`downloads/.../work/`](../../downloads/src/main/java/dev/jdtech/jellyfin/work/) | `OrphanSweepWorker`, `ImagesDownloaderWorker` |
-| [`downloads/.../di/`](../../downloads/src/main/java/dev/jdtech/jellyfin/di/) | The module's Hilt bindings |
+| [`downloads/.../di/`](../../downloads/src/main/java/dev/jdtech/jellyfin/di/) | The module's Hilt bindings. `DownloaderModule.provideDownloadQueue` builds the queue with the wall clock, `System.nanoTime`, `Dispatchers.IO` and a scope that lives as long as the app (ADR 0003 step 4) |
 | [`domain/.../models/DownloadState.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/models/DownloadState.kt) | `DownloadState` and `DownloadFiles`: the only place that knows the `.download` suffix |
 | [`domain/.../domain/downloads/`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/) | The download state machine of ADR 0003 ([#970](https://github.com/midasvo/ephyra/issues/970)): `DownloadStage`, `DownloadEvent`, `DownloadEffect` and `DownloadStage?.on`, tested row by row in `DownloadTransitionTest`. `DownloadQueue` decides through it since step 3 of the ADR and carries out its effects; its `Entry` and `EntryState` are the published view of each stage (`DownloadQueueStages.kt`) |
 | [`application/.../repository/DownloadSources.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/DownloadSources.kt) | One of the roles of the download store (#967: `DownloadList`, `DownloadedItemRows`, `DownloadSources`, `DownloadMediaStreams`, `DownloadSegmentsAndTrickplay`, `DownloadUserData`, `QueuedDownloads`); the row types are in `StoredDownloads.kt`; Room implementation in [`data/.../database/RoomDownloadStore.kt`](../../data/src/main/java/dev/jdtech/jellyfin/database/RoomDownloadStore.kt) |
@@ -73,6 +73,8 @@ Unit tests, pure modules first:
 One class: add `--tests '*MediaDownloadEngineResumeTest*'`.
 
 `DownloadQueueCharacterisationTest` and `PendingDownloadRestoreTest` pin the rows of the download table in ADR 0003 that no other test covered, each named by its row number ([#970](https://github.com/midasvo/ephyra/issues/970)). A change that fails one of them changes what the queue does today, so it goes in a `fix` PR with its own issue, and the ADR's table changes with it. The `downloads` tests build the real stores over Room (`testImplementation(projects.data)`) and fake the settings with `TestDownloadSettings`.
+
+The `DownloadQueue*Test` classes run the queue in the virtual time of `runTest` (`QueueVirtualTime.kt`, ADR 0003 step 4). `queueInVirtualTime` gives the queue the test's scheduler, `backgroundScope` and clocks that read the virtual time, and `runQueueUntil` moves that time on until the queue gets where the test expects. A backoff of minutes takes no real time, so no test sleeps. Only `DownloadQueueMachineReviewTest` still writes the queue's list by reflection, for two entries of one item that no short run of events reaches. The queue's coroutines run on the test's scope, so an exception that escapes one fails the test instead of vanishing on the queue's own scope. That includes a fake that throws `NotImplementedError`.
 
 On a device: the test server (`docs/dev-environment.md`, `tools/test-server/setup.sh`, `test-server` skill) at `http://10.0.2.2:8096` from an emulator.
 

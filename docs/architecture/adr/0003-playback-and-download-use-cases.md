@@ -19,6 +19,15 @@ of PR 1 and the other queue tests pass unchanged. Rule R24 landed with it
 (`architecture/size-ceilings.txt`, `SizeCeilingTest`). Where this ADR and the code differed, the
 code won; the list is under "What PR 3 found".
 
+PR 4 is done (2026-12-01): `DownloadQueue` takes its wall clock, its monotonic clock, its dispatcher
+and its scope as constructor parameters, and `DownloaderModule.provideDownloadQueue` passes the real
+ones. The `DownloadQueue*Test` classes run under `runTest` in virtual time (`QueueVirtualTime.kt`),
+with no `Thread.sleep`; three tests were added for the backoff, the #912 guard and the server's
+return. Only `DownloadQueueMachineReviewTest` still writes the queue's list by reflection, for a
+failed and a queued entry of one item that no short run of events reaches. The queue grew by one
+line, and its R24 ceiling went down from 1163 to 1158.
+R26 did not land with it; why is under "What PR 4 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -437,6 +446,35 @@ written; none of these is a change of behaviour:
   (`NetworkChanged`, `ServerConfirmed`, `ServerConfirmedDuringPoll`, `ClearFinished`), which apply
   to some stages only.
 
+**What PR 4 found.** The clocks, dispatcher and scope are injected; nothing the queue does changed:
+- The queue is not in `application` yet (PR 6), so Hilt builds it with a `@Provides` in
+  `DownloaderModule`, which passes each value, instead of an `@Inject` constructor. The constructor
+  keeps defaults for the four new parameters, so `DownloadTrickplayRestartTest`, which runs a real
+  engine in real time, builds it as before.
+- The clocks are two `() -> Long` parameters, `wallClock` and `monotonicClock` (ns). Every coroutine
+  the queue launches runs on the injected dispatcher inside the injected scope, as the old scope ran
+  on `Dispatchers.IO`.
+- The queue never started a download before its `retryAt`, for two reasons: its own filter, and the
+  machine's check of row 5. A test that drops only the filter still passes.
+- PR 1's tests reached the used-up retries of rows 21 and 22 by writing the queue's list through
+  reflection. They now run the 12.5 minutes of backoff in virtual time, so their counts of starts and
+  saved rows are taken after the retries, just before the last attempt fails. The assertions are
+  the same.
+- On the test's scope an exception that escapes a queue coroutine fails the test. One fake answered a
+  remove's read of the source rows with `NotImplementedError`, which is an `Error`, not an
+  `Exception`: the remove's coroutine ended there unseen, after the entry was gone. The fake now
+  answers with no rows. The production code does the same as before.
+- With one thread and virtual time, the race in `a download queued as the last one finishes finds
+  the pump active` (an enqueue at the moment the pump exits) no longer happens in different orders
+  across its rounds. The mutex still decides that race; the test now checks the order in which it
+  runs.
+- R26 does not land here. It does not pass today, contrary to what "New architecture rules" says:
+  `MediaRepositoryImpl` in `application` calls `withContext(Dispatchers.IO)` in most of its
+  operations and reads `System.currentTimeMillis()` and `LocalDateTime.now()` itself, and
+  `ExternalRatingsService` and `ReloadPolicy` default to `System::currentTimeMillis` (allowed, as a
+  constructor default). The rule waits for a change that injects the repository's dispatcher and
+  clock, or for an allowlist entry with its own issue.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -574,7 +612,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None. Done: `DownloadQueueCharacterisationTest`, `PendingDownloadRestoreTest` |
 | 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None. Done: `DownloadTransitionTest` |
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
-| 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads |
+| 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 not yet |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
@@ -638,8 +676,9 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
   through the service (`CastPlayerControllerImpl` 505, 520 and 535 call them until then).
 - **R26: no hidden time in the pure modules.** `domain` names no clock and no `Dispatchers`;
   `application` names them only as a constructor parameter's default. `delay` is fine: virtual
-  time covers it. Kept because it is what lets every service run under `runTest`, and it passes
-  today (only `ProfileLock`'s default dispatcher). Lands with PR 4.
+  time covers it. Kept because it is what lets every service run under `runTest`. Planned for PR 4,
+  but it does not pass today: `MediaRepositoryImpl` names `Dispatchers.IO` and the clock itself
+  (see "What PR 4 found"). It lands once that is settled.
 - **R27, deferred until after PR 18: the player's rules import no media3.** Mappers import media3
   by their nature (`isNewEndOfItem`'s player constants, `toPlayerItem` with `C` and `toUri`), so
   the rule waits until what is left of the player's `domain` package is either moved to `domain`

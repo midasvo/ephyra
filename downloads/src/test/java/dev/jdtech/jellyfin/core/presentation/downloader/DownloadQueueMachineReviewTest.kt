@@ -18,24 +18,19 @@ import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.test.fail
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
-import org.junit.After
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -51,25 +46,14 @@ class DownloadQueueMachineReviewTest {
     private val downloader = FakeDownloader()
     private val connectivity = FakeConnectivity()
     private val database = FakeDatabase()
-    private val queues = mutableListOf<DownloadQueue>()
-
-    @After
-    fun tearDown() {
-        // The queue has no shutdown yet (step 4 injects its scope): stop its pump by reflection.
-        for (queue in queues) {
-            val field = DownloadQueue::class.java.getDeclaredField("scope")
-            field.isAccessible = true
-            (field.get(queue) as CoroutineScope).cancel()
-        }
-    }
 
     @Test
-    fun `a user enqueue claims every restored entry of an item, the smart one first`() {
+    fun `a user enqueue claims every restored entry of an item, the smart one first`() = runTest {
         restoreTwice(firstSmart = true)
     }
 
     @Test
-    fun `a user enqueue claims every restored entry of an item, the smart one last`() {
+    fun `a user enqueue claims every restored entry of an item, the smart one last`() = runTest {
         restoreTwice(firstSmart = false)
     }
 
@@ -77,7 +61,7 @@ class DownloadQueueMachineReviewTest {
      * A restore can bring back two partial rows of one item. A user's enqueue makes each live entry
      * theirs, keeps what each one holds, and clears the stored mark once.
      */
-    private fun restoreTwice(firstSmart: Boolean) {
+    private suspend fun TestScope.restoreTwice(firstSmart: Boolean) {
         connectivity.online = false
         downloader.active =
             listOf(
@@ -85,10 +69,10 @@ class DownloadQueueMachineReviewTest {
                 Downloader.ActiveDownload(first, 2L, maxBitrate = 2_000_000, !firstSmart),
             )
         val queue = queue()
-        runBlocking { queue.restoreAll() }
+        queue.restoreAll()
         assertEquals(2, queue.entries.value.size)
 
-        runBlocking { queue.enqueueAll(listOf(first)) }
+        queue.enqueueAll(listOf(first))
 
         val entries = queue.entries.value
         assertEquals(listOf(false, false), entries.map { it.smartQueued })
@@ -100,14 +84,14 @@ class DownloadQueueMachineReviewTest {
     }
 
     @Test
-    fun `an auto-retry waits its backoff from after the finalize of the same poll`() {
+    fun `an auto-retry waits its backoff from after the finalize of the same poll`() = runTest {
         downloader.finalize = {
             delay(FINALIZE_MS)
-            downloader.finalizedAt = System.currentTimeMillis()
+            downloader.finalizedAt = wallClock()
             true
         }
         val queue = queue()
-        runBlocking { queue.enqueueAll(listOf(first, second)) }
+        queue.enqueueAll(listOf(first, second))
         await(queue) { entries ->
             entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
         }
@@ -131,14 +115,14 @@ class DownloadQueueMachineReviewTest {
     }
 
     @Test
-    fun `a user enqueue clears the mark on an ended entry of an item it claims`() {
+    fun `a user enqueue clears the mark on an ended entry of an item it claims`() = runTest {
         connectivity.online = false
         val queue = queue()
         val failedSmart = entry(DownloadQueue.EntryState.Failed(null), smart = true)
         val queued = entry(DownloadQueue.EntryState.Pending, smart = false)
         seed(queue, failedSmart, queued)
 
-        runBlocking { queue.enqueueAll(listOf(first)) }
+        queue.enqueueAll(listOf(first))
 
         assertEquals(2, queue.entries.value.size)
         assertEquals(listOf(false, false), queue.entries.value.map { it.smartQueued })
@@ -149,37 +133,32 @@ class DownloadQueueMachineReviewTest {
     }
 
     @Test
-    fun `a user enqueue of an item takes over its live entry, not an ended one before it`() {
-        connectivity.online = false
-        val queue = queue()
-        val failed = entry(DownloadQueue.EntryState.Failed(null), smart = false)
-        val queued = entry(DownloadQueue.EntryState.Pending, smart = true)
-        seed(queue, failed, queued)
+    fun `a user enqueue of an item takes over its live entry, not an ended one before it`() =
+        runTest {
+            connectivity.online = false
+            val queue = queue()
+            val failed = entry(DownloadQueue.EntryState.Failed(null), smart = false)
+            val queued = entry(DownloadQueue.EntryState.Pending, smart = true)
+            seed(queue, failed, queued)
 
-        runBlocking { queue.enqueue(first) }
+            queue.enqueue(first)
 
-        // Not the whole entry: the pump may mark the queued one as waiting for the network
-        // meanwhile, which this test is not about.
-        val entries = queue.entries.value
-        assertEquals(failed, entries[0])
-        assertEquals(listOf(failed.state, queued.state), entries.map { it.state })
-        assertEquals(listOf(failed.addedAt, queued.addedAt), entries.map { it.addedAt })
-        assertEquals(listOf(false, false), entries.map { it.smartQueued })
-        assertEquals(
-            listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
-            database.cleared(first.id),
-        )
-    }
+            assertEquals(listOf(failed, queued.copy(smartQueued = false)), queue.entries.value)
+            assertEquals(
+                listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
+                database.cleared(first.id),
+            )
+        }
 
     @Test
-    fun `two restored entries of one item both start, each with its own download`() {
+    fun `two restored entries of one item both start, each with its own download`() = runTest {
         downloader.active =
             listOf(
                 Downloader.ActiveDownload(first, 1L, maxBitrate = null, smartQueued = false),
                 Downloader.ActiveDownload(first, 2L, maxBitrate = null, smartQueued = false),
             )
         val queue = queue()
-        runBlocking { queue.restoreAll() }
+        queue.restoreAll()
 
         // The entries as they were when both had started: a later poll still applies its
         // updates by item ID (#1106), which this test is not about.
@@ -202,7 +181,11 @@ class DownloadQueueMachineReviewTest {
             smartQueued = smart,
         )
 
-    /** Puts [entries] in the queue's list as they are, in this order, as a restore can leave it. */
+    /**
+     * Puts [entries] in the queue's list as they are, in this order, as a restore can leave it. No
+     * sequence of events reaches a failed and a queued entry of one item in a few steps, so this
+     * one still writes the list by reflection.
+     */
     @Suppress("UNCHECKED_CAST")
     private fun seed(queue: DownloadQueue, vararg entries: DownloadQueue.Entry) {
         val field = DownloadQueue::class.java.getDeclaredField("_entries")
@@ -210,30 +193,27 @@ class DownloadQueueMachineReviewTest {
         (field.get(queue) as MutableStateFlow<List<DownloadQueue.Entry>>).value = entries.toList()
     }
 
-    /** Waits until the entries match, and returns them as they were then. */
-    private fun await(
+    /**
+     * Runs the queue's virtual time until the entries match, and returns them. Nothing runs between
+     * the match and the return.
+     */
+    private fun TestScope.await(
         queue: DownloadQueue,
         matches: (List<DownloadQueue.Entry>) -> Boolean,
     ): List<DownloadQueue.Entry> {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val entries = queue.entries.value
-            if (matches(entries)) return entries
-            Thread.sleep(10)
+        runQueueUntil({ "The queue never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            matches(queue.entries.value)
         }
-        fail("The queue never reached the state: ${queue.entries.value}")
+        return queue.entries.value
     }
 
-    private fun queue(): DownloadQueue =
-        DownloadQueue(
-                downloader = downloader,
-                settings = TestDownloadSettings(maxConcurrentDownloads = 2),
-                downloadSources = RoomDownloadStore(database.dao),
-                context = RuntimeEnvironment.getApplication(),
-                texts = TestDownloadTexts,
-                connectivity = connectivity,
-            )
-            .also(queues::add)
+    private fun TestScope.queue(): DownloadQueue =
+        queueInVirtualTime(
+            downloader = downloader,
+            settings = TestDownloadSettings(maxConcurrentDownloads = 2),
+            downloadSources = RoomDownloadStore(database.dao),
+            connectivity = connectivity,
+        )
 
     /** The DAO behind the download store: a record of the cleared Smart Downloads marks. */
     private class FakeDatabase {

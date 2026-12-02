@@ -21,17 +21,15 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.fail
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -56,34 +54,35 @@ class DownloadQueueHttpErrorTest {
     private val downloader = FakeDownloader()
 
     @Test
-    fun `a download the server refuses fails at once with the status and is not auto-retried`() {
-        val queue = refusedDownload(404)
+    fun `a download the server refuses fails at once with the status and is not auto-retried`() =
+        runTest {
+            val queue = refusedDownload(404)
 
-        val entry = entry(queue)
-        assertEquals(0, entry.retryCount)
-        assertNull(entry.retryAt)
-        val error = (entry.state as DownloadQueue.EntryState.Failed).error
-        val resource = error as UiText.StringResource
-        assertEquals(DownloadsR.string.ce_download_error_server, resource.resId)
-        assertEquals(listOf(404), resource.args.toList())
-        // It stays failed: no auto-retry is waiting.
-        Thread.sleep(500)
-        assertEquals(DownloadQueue.EntryState.Failed::class, entry(queue).state::class)
-        assertEquals(1, downloader.starts)
-    }
+            val entry = entry(queue)
+            assertEquals(0, entry.retryCount)
+            assertNull(entry.retryAt)
+            val error = (entry.state as DownloadQueue.EntryState.Failed).error
+            val resource = error as UiText.StringResource
+            assertEquals(DownloadsR.string.ce_download_error_server, resource.resId)
+            assertEquals(listOf(404), resource.args.toList())
+            // It stays failed: no auto-retry is waiting.
+            letQueueRun(500)
+            assertEquals(DownloadQueue.EntryState.Failed::class, entry(queue).state::class)
+            assertEquals(1, downloader.starts)
+        }
 
     @Test
-    fun `a server error that may pass is still auto-retried`() {
+    fun `a server error that may pass is still auto-retried`() = runTest {
         downloader.startResult = DOWNLOAD_ID to null
         downloader.progress = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, 503)
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
     }
 
     @Test
-    fun `retry starts a refused download again`() {
+    fun `retry starts a refused download again`() = runTest {
         val queue = refusedDownload(404)
         downloader.progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
 
@@ -94,49 +93,41 @@ class DownloadQueueHttpErrorTest {
     }
 
     @Test
-    fun `cancelling a refused download removes its partial download`() {
+    fun `cancelling a refused download removes its partial download`() = runTest {
         val queue = refusedDownload(404)
 
         queue.remove(item.id)
 
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (downloader.cancelled.isEmpty() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20)
-        }
+        runQueueWhile(TIMEOUT_MS) { downloader.cancelled.isEmpty() }
         assertEquals(listOf(item.id to DOWNLOAD_ID), downloader.cancelled.toList())
     }
 
-    private fun refusedDownload(code: Int): DownloadQueue {
+    private suspend fun TestScope.refusedDownload(code: Int): DownloadQueue {
         downloader.startResult = DOWNLOAD_ID to null
         downloader.progress = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, code)
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         return queue
     }
 
     private fun entry(queue: DownloadQueue) = queue.entries.value.first { it.id == item.id }
 
-    private fun awaitEntry(queue: DownloadQueue, matches: (DownloadQueue.Entry) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val entry = queue.entries.value.firstOrNull { it.id == item.id }
-            if (entry != null && matches(entry)) return
-            Thread.sleep(20)
+    private fun TestScope.awaitEntry(
+        queue: DownloadQueue,
+        matches: (DownloadQueue.Entry) -> Boolean,
+    ) {
+        runQueueUntil({ "Entry never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.firstOrNull { it.id == item.id }?.let(matches) == true
         }
-        fail("Entry never reached the state: ${queue.entries.value}")
     }
 
-    private fun queue(): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(): DownloadQueue =
+        queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
         )
-    }
 
     private fun database() =
         fakeProxy(

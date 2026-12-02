@@ -24,16 +24,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -48,60 +46,62 @@ class DownloadQueuePendingPersistenceTest {
     private val downloader = FakeDownloader()
 
     @Test
-    fun `start failing online keeps pending row so restoreAll recovers it after process death`() {
-        val unreachable = UiText.StringResource(TestDownloadTexts.START_ERROR)
-        downloader.startResult = -1L to unreachable
+    fun `start failing online keeps pending row so restoreAll recovers it after process death`() =
+        runTest {
+            val unreachable = UiText.StringResource(TestDownloadTexts.START_ERROR)
+            downloader.startResult = -1L to unreachable
 
-        val firstQueue = queue()
-        runBlocking { firstQueue.enqueue(item, maxBitrate = 2_000_000, smartQueued = true) }
+            val firstQueue = queue()
+            firstQueue.enqueue(item, maxBitrate = 2_000_000, smartQueued = true)
 
-        awaitEntry(firstQueue) { it.state is DownloadQueue.EntryState.Failed }
-        awaitPumpIdle(firstQueue)
-        val failed = entry(firstQueue)
-        assertTrue(failed.retryWhenServerReturns)
-        assertTrue(
-            downloader.persistedPending.containsKey(item.id),
-            "Pending row should stay persisted when start fails before writing a source row",
-        )
+            awaitEntry(firstQueue) { it.state is DownloadQueue.EntryState.Failed }
+            awaitPumpIdle(firstQueue)
+            val failed = entry(firstQueue)
+            assertTrue(failed.retryWhenServerReturns)
+            assertTrue(
+                downloader.persistedPending.containsKey(item.id),
+                "Pending row should stay persisted when start fails before writing a source row",
+            )
 
-        // Simulate process death and restart once the server is reachable again.
-        downloader.startResult = DOWNLOAD_ID to null
-        val restoredQueue = queue()
-        runBlocking { restoredQueue.restoreAll() }
+            // Simulate process death and restart once the server is reachable again.
+            downloader.startResult = DOWNLOAD_ID to null
+            val restoredQueue = queue()
+            restoredQueue.restoreAll()
 
-        awaitEntry(restoredQueue) { it.state is DownloadQueue.EntryState.Downloading }
-        val active = entry(restoredQueue)
-        assertEquals(DOWNLOAD_ID, active.downloadId)
-        assertEquals(2_000_000, active.maxBitrate)
-        assertTrue(active.smartQueued)
-        awaitPendingRemoved()
-    }
-
-    @Test
-    fun `start throwing online keeps pending row so restoreAll recovers it after process death`() {
-        downloader.onDownloadItem = { throw IllegalStateException("server unreachable") }
-
-        val firstQueue = queue()
-        runBlocking { firstQueue.enqueue(item) }
-
-        awaitEntry(firstQueue) { it.state is DownloadQueue.EntryState.Failed }
-        awaitPumpIdle(firstQueue)
-        assertTrue(downloader.persistedPending.containsKey(item.id))
-
-        downloader.onDownloadItem = null
-        downloader.startResult = DOWNLOAD_ID to null
-        val restoredQueue = queue()
-        runBlocking { restoredQueue.restoreAll() }
-
-        awaitEntry(restoredQueue) { it.state is DownloadQueue.EntryState.Downloading }
-        awaitPendingRemoved()
-    }
+            awaitEntry(restoredQueue) { it.state is DownloadQueue.EntryState.Downloading }
+            val active = entry(restoredQueue)
+            assertEquals(DOWNLOAD_ID, active.downloadId)
+            assertEquals(2_000_000, active.maxBitrate)
+            assertTrue(active.smartQueued)
+            awaitPendingRemoved()
+        }
 
     @Test
-    fun `removing a download whose start failed online drops its pending row`() {
+    fun `start throwing online keeps pending row so restoreAll recovers it after process death`() =
+        runTest {
+            downloader.onDownloadItem = { throw IllegalStateException("server unreachable") }
+
+            val firstQueue = queue()
+            firstQueue.enqueue(item)
+
+            awaitEntry(firstQueue) { it.state is DownloadQueue.EntryState.Failed }
+            awaitPumpIdle(firstQueue)
+            assertTrue(downloader.persistedPending.containsKey(item.id))
+
+            downloader.onDownloadItem = null
+            downloader.startResult = DOWNLOAD_ID to null
+            val restoredQueue = queue()
+            restoredQueue.restoreAll()
+
+            awaitEntry(restoredQueue) { it.state is DownloadQueue.EntryState.Downloading }
+            awaitPendingRemoved()
+        }
+
+    @Test
+    fun `removing a download whose start failed online drops its pending row`() = runTest {
         downloader.startResult = -1L to UiText.StringResource(TestDownloadTexts.START_ERROR)
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
         assertTrue(downloader.persistedPending.containsKey(item.id))
 
@@ -110,65 +110,66 @@ class DownloadQueuePendingPersistenceTest {
         awaitPendingRemoved()
 
         val restoredQueue = queue()
-        runBlocking { restoredQueue.restoreAll() }
+        restoredQueue.restoreAll()
         assertEquals(emptyList(), restoredQueue.entries.value)
     }
 
     @Test
-    fun `restoreAll skips leftover pending row when active source exists and drops it on resume`() {
-        val now = System.currentTimeMillis()
-        downloader.persistedPending[item.id] =
-            Downloader.PendingDownload(
-                item = item,
-                addedAt = now - 10_000L,
-                maxBitrate = 3_000_000,
-                smartQueued = true,
-            )
-        downloader.active =
-            listOf(
-                Downloader.ActiveDownload(
+    fun `restoreAll skips leftover pending row when active source exists and drops it on resume`() =
+        runTest {
+            val now = wallClock()
+            downloader.persistedPending[item.id] =
+                Downloader.PendingDownload(
                     item = item,
-                    downloadId = OLD_DOWNLOAD_ID,
+                    addedAt = now - 10_000L,
                     maxBitrate = 3_000_000,
                     smartQueued = true,
                 )
-            )
-        downloader.startResult = DOWNLOAD_ID to null
+            downloader.active =
+                listOf(
+                    Downloader.ActiveDownload(
+                        item = item,
+                        downloadId = OLD_DOWNLOAD_ID,
+                        maxBitrate = 3_000_000,
+                        smartQueued = true,
+                    )
+                )
+            downloader.startResult = DOWNLOAD_ID to null
 
-        val queue = queue()
-        runBlocking { queue.restoreAll() }
+            val queue = queue()
+            queue.restoreAll()
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
-        assertEquals(1, queue.entries.value.size)
-        assertEquals(DOWNLOAD_ID, queue.entries.value.single().downloadId)
-        awaitPendingRemoved()
-    }
-
-    @Test
-    fun `cancelling and re-enqueueing during a succeeding start preserves the new pending row`() {
-        val firstStartEntered = CompletableDeferred<Unit>()
-        val releaseFirstStart = CompletableDeferred<Unit>()
-        val secondStartEntered = CompletableDeferred<Unit>()
-        val releaseSecondStart = CompletableDeferred<Unit>()
-        val calls = AtomicInteger(0)
-
-        downloader.onDownloadItem = {
-            when (calls.incrementAndGet()) {
-                1 -> {
-                    firstStartEntered.complete(Unit)
-                    releaseFirstStart.await()
-                    OLD_DOWNLOAD_ID to null
-                }
-                else -> {
-                    secondStartEntered.complete(Unit)
-                    releaseSecondStart.await()
-                    DOWNLOAD_ID to null
-                }
-            }
+            awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+            assertEquals(1, queue.entries.value.size)
+            assertEquals(DOWNLOAD_ID, queue.entries.value.single().downloadId)
+            awaitPendingRemoved()
         }
 
-        val queue = queue()
-        runBlocking {
+    @Test
+    fun `cancelling and re-enqueueing during a succeeding start preserves the new pending row`() =
+        runTest {
+            val firstStartEntered = CompletableDeferred<Unit>()
+            val releaseFirstStart = CompletableDeferred<Unit>()
+            val secondStartEntered = CompletableDeferred<Unit>()
+            val releaseSecondStart = CompletableDeferred<Unit>()
+            val calls = AtomicInteger(0)
+
+            downloader.onDownloadItem = {
+                when (calls.incrementAndGet()) {
+                    1 -> {
+                        firstStartEntered.complete(Unit)
+                        releaseFirstStart.await()
+                        OLD_DOWNLOAD_ID to null
+                    }
+                    else -> {
+                        secondStartEntered.complete(Unit)
+                        releaseSecondStart.await()
+                        DOWNLOAD_ID to null
+                    }
+                }
+            }
+
+            val queue = queue()
             queue.enqueue(item, maxBitrate = 1_000_000)
             withTimeout(TIMEOUT_MS) { firstStartEntered.await() }
 
@@ -187,43 +188,42 @@ class DownloadQueuePendingPersistenceTest {
             awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
             awaitPendingRemoved()
         }
-    }
 
     @Test
-    fun `removing and re-enqueueing while a start drops its pending row preserves the new pending row`() {
-        val removeEntered = CompletableDeferred<Unit>()
-        val releaseRemove = CompletableDeferred<Unit>()
-        val secondStartEntered = CompletableDeferred<Unit>()
-        val releaseSecondStart = CompletableDeferred<Unit>()
-        val startCalls = AtomicInteger(0)
-        val removeCalls = AtomicInteger(0)
+    fun `removing and re-enqueueing while a start drops its pending row preserves the new pending row`() =
+        runTest {
+            val removeEntered = CompletableDeferred<Unit>()
+            val releaseRemove = CompletableDeferred<Unit>()
+            val secondStartEntered = CompletableDeferred<Unit>()
+            val releaseSecondStart = CompletableDeferred<Unit>()
+            val startCalls = AtomicInteger(0)
+            val removeCalls = AtomicInteger(0)
 
-        downloader.onDownloadItem = {
-            when (startCalls.incrementAndGet()) {
-                1 -> OLD_DOWNLOAD_ID to null
-                else -> {
-                    secondStartEntered.complete(Unit)
-                    releaseSecondStart.await()
-                    DOWNLOAD_ID to null
+            downloader.onDownloadItem = {
+                when (startCalls.incrementAndGet()) {
+                    1 -> OLD_DOWNLOAD_ID to null
+                    else -> {
+                        secondStartEntered.complete(Unit)
+                        releaseSecondStart.await()
+                        DOWNLOAD_ID to null
+                    }
                 }
             }
-        }
-        downloader.onRemovePendingDownload = {
-            if (removeCalls.incrementAndGet() == 1) {
-                removeEntered.complete(Unit)
-                releaseRemove.await()
+            downloader.onRemovePendingDownload = {
+                if (removeCalls.incrementAndGet() == 1) {
+                    removeEntered.complete(Unit)
+                    releaseRemove.await()
+                }
             }
-        }
 
-        val queue = queue()
-        runBlocking {
+            val queue = queue()
             queue.enqueue(item, maxBitrate = 1_000_000)
             withTimeout(TIMEOUT_MS) { removeEntered.await() }
 
             queue.remove(item.id)
             awaitAbsent(queue)
 
-            val reEnqueue = async(Dispatchers.IO) { queue.enqueue(item, maxBitrate = 2_000_000) }
+            val reEnqueue = async { queue.enqueue(item, maxBitrate = 2_000_000) }
             awaitEntry(queue) {
                 it.state is DownloadQueue.EntryState.Pending && it.maxBitrate == 2_000_000
             }
@@ -237,66 +237,46 @@ class DownloadQueuePendingPersistenceTest {
             awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
             awaitPendingRemoved()
         }
-    }
 
     private fun entry(queue: DownloadQueue) = queue.entries.value.first { it.id == item.id }
 
-    private fun awaitEntry(queue: DownloadQueue, matches: (DownloadQueue.Entry) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val entry = queue.entries.value.firstOrNull { it.id == item.id }
-            if (entry != null && matches(entry)) return
-            Thread.sleep(20)
+    private fun TestScope.awaitEntry(
+        queue: DownloadQueue,
+        matches: (DownloadQueue.Entry) -> Boolean,
+    ) {
+        runQueueUntil({ "Entry never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.firstOrNull { it.id == item.id }?.let(matches) == true
         }
-        fail("Entry never reached the state: ${queue.entries.value}")
     }
 
-    private fun awaitAbsent(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (queue.entries.value.none { it.id == item.id }) return
-            Thread.sleep(20)
+    private fun TestScope.awaitAbsent(queue: DownloadQueue) {
+        runQueueUntil({ "Entry was never removed: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.none { it.id == item.id }
         }
-        fail("Entry was never removed: ${queue.entries.value}")
     }
 
-    private fun awaitPumpIdle(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (!queue.pumpActive.value) return
-            Thread.sleep(20)
+    private fun TestScope.awaitPumpIdle(queue: DownloadQueue) {
+        runQueueUntil({ "Pump never went idle: ${queue.entries.value}" }, TIMEOUT_MS) {
+            !queue.pumpActive.value
         }
-        fail("Pump never went idle: ${queue.entries.value}")
     }
 
-    private fun awaitPendingRemoved() {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (!downloader.persistedPending.containsKey(item.id)) return
-            Thread.sleep(20)
-        }
+    private fun TestScope.awaitPendingRemoved() {
+        runQueueWhile(TIMEOUT_MS) { downloader.persistedPending.containsKey(item.id) }
         assertFalse(downloader.persistedPending.containsKey(item.id))
     }
 
-    private fun awaitCancelled(downloadId: Long) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (downloader.cancelled.isNotEmpty()) break
-            Thread.sleep(20)
-        }
+    private fun TestScope.awaitCancelled(downloadId: Long) {
+        runQueueWhile(TIMEOUT_MS) { downloader.cancelled.isEmpty() }
         assertEquals(listOf(item.id to downloadId), downloader.cancelled.toList())
     }
 
-    private fun queue(): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(): DownloadQueue =
+        queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
         )
-    }
 
     private fun database() =
         fakeProxy(
