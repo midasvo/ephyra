@@ -187,8 +187,8 @@ class DownloadQueueMachineReviewTest {
         // #1106: the poll applied its updates by item ID, so both entries took the last one.
         downloader.progress =
             mapOf(
-                a to Downloader.Progress(DownloadStatus.RUNNING, 10, 10L, 100L),
-                b to Downloader.Progress(DownloadStatus.RUNNING, 50, 50L, 100L),
+                a to Downloader.Progress(EngineStatus.RUNNING, 10, 10L, 100L),
+                b to Downloader.Progress(EngineStatus.RUNNING, 50, 50L, 100L),
             )
         val polled =
             await(queue) { entries ->
