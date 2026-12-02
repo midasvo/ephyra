@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import android.content.SharedPreferences
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.PlaybackTarget
@@ -7,9 +8,11 @@ import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.QualityNetwork
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
+import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
@@ -182,6 +185,84 @@ class ResolvePlaybackTest {
         assertEquals(listOf<Any?>(720_000, null), requests.map { it.last() }, "the caps asked for")
     }
 
+    @Test
+    fun `the stored cap is the one of the network asked for, whatever the network in use`() {
+        val resolve =
+            resolve(
+                MAX_BITRATE to 8_000_000,
+                MAX_BITRATE_MOBILE to 720_000,
+                network = QualityNetwork.MOBILE,
+            )
+
+        assertEquals(8_000_000, resolve.storedMaxBitrate(QualityNetwork.WIFI))
+        assertEquals(720_000, resolve.storedMaxBitrate(QualityNetwork.MOBILE))
+    }
+
+    @Test
+    fun `the cap setting is the one of the network in use`() {
+        val values = arrayOf<Pair<String, Any>>(MAX_BITRATE to 8_000_000, MAX_BITRATE_MOBILE to 0)
+
+        assertEquals(8_000_000, resolve(*values).maxBitrateSetting())
+        assertEquals(0, resolve(*values, network = QualityNetwork.MOBILE).maxBitrateSetting())
+        assertEquals(
+            8_000_000,
+            resolve(*values, network = QualityNetwork.MOBILE, appVariant = AppVariant.TV)
+                .maxBitrateSetting(),
+        )
+    }
+
+    @Test
+    fun `storing a cap writes the cap of the network asked for only`() {
+        val stored = mutableMapOf<String, Any?>(MAX_BITRATE to 8_000_000)
+        val resolve =
+            resolvePlayback(
+                fakeRole<PlaybackMedia> { _, method, _ -> error("Unexpected ${method.name}") },
+                writablePreferences(stored),
+                QualityNetwork.WIFI,
+            )
+
+        resolve.storeMaxBitrate(QualityNetwork.MOBILE, 720_000)
+
+        assertEquals(
+            mapOf<String, Any?>(MAX_BITRATE to 8_000_000, MAX_BITRATE_MOBILE to 720_000),
+            stored,
+        )
+        assertEquals(720_000, resolve.storedMaxBitrate(QualityNetwork.MOBILE))
+        assertEquals(8_000_000, resolve.maxBitrateSetting(), "Wi-Fi in use: its cap is unchanged")
+
+        resolve.storeMaxBitrate(QualityNetwork.WIFI, 0)
+
+        assertEquals(mapOf<String, Any?>(MAX_BITRATE to 0, MAX_BITRATE_MOBILE to 720_000), stored)
+        assertNull(resolve.maxBitrate())
+    }
+
+    @Test
+    fun `the preferred audio language is the stored one, or null`() {
+        assertNull(resolve().preferredAudioLanguage())
+        assertEquals("nld", resolve(AUDIO_LANGUAGE to "nld").preferredAudioLanguage())
+    }
+
+    @Test
+    fun `sources returns the server's answer as it is`() {
+        val answer =
+            listOf(
+                source("second", ItemSourceType.REMOTE, "https://server/second"),
+                source("first", ItemSourceType.LOCAL, "/films/first.mkv"),
+            )
+        val media =
+            fakeRole<PlaybackMedia> { _, method, _ ->
+                when (method.kotlinName) {
+                    "getPlaybackSources" -> answer
+                    else -> error("Unexpected call to ${method.kotlinName}")
+                }
+            }
+
+        assertEquals(
+            answer,
+            runBlocking { resolvePlayback(media).sources(itemId, "first".toMediaSourceId()) },
+        )
+    }
+
     private fun resolve(
         vararg values: Pair<String, Any>,
         network: QualityNetwork = QualityNetwork.WIFI,
@@ -217,5 +298,45 @@ class ResolvePlaybackTest {
         const val MAX_BITRATE = "pref_player_max_bitrate"
         const val MAX_BITRATE_MOBILE = "pref_player_max_bitrate_mobile"
         const val DOLBY_VISION = "pref_player_direct_play_dovi"
+        const val AUDIO_LANGUAGE = "pref_audio_language"
+    }
+
+    /** Preferences over [stored]: reads by key with the default, and an editor that puts Ints. */
+    private fun writablePreferences(stored: MutableMap<String, Any?>): AppPreferences {
+        fun editor(): SharedPreferences.Editor {
+            val put = mutableMapOf<String, Any?>()
+            lateinit var editor: SharedPreferences.Editor
+            editor =
+                fakeProxy(
+                    SharedPreferences.Editor::class.java.classLoader,
+                    arrayOf(SharedPreferences.Editor::class.java),
+                ) { _, method, args ->
+                    when (method.kotlinName) {
+                        "putInt" -> {
+                            put[args!![0] as String] = args[1]
+                            editor
+                        }
+                        "apply" -> stored.putAll(put)
+                        else -> error("Unexpected call to Editor.${method.kotlinName}")
+                    }
+                }
+                    as SharedPreferences.Editor
+            return editor
+        }
+        return AppPreferences(
+            fakeProxy(
+                SharedPreferences::class.java.classLoader,
+                arrayOf(SharedPreferences::class.java),
+            ) { _, method, args ->
+                when (method.kotlinName) {
+                    "getInt",
+                    "getString",
+                    "getBoolean" -> stored[args!![0] as String] ?: args[1]
+                    "edit" -> editor()
+                    else -> error("Unexpected call to ${method.kotlinName}")
+                }
+            }
+                as SharedPreferences
+        )
     }
 }
