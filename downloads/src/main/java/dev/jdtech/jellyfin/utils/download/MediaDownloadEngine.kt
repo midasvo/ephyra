@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.utils.download
 
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.di.DownloadHttpClient
+import dev.jdtech.jellyfin.domain.downloads.rule.shouldPauseTransfer
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.io.File
 import java.io.IOException
@@ -21,25 +22,7 @@ import okhttp3.OkHttpClient
 import timber.log.Timber
 
 // Pure helpers (file-top-level so they are unit-testable) ----------------------
-
-/**
- * Decides whether a transfer should be paused given the current network state and the user's
- * metered/roaming allowances. Offline always pauses; metered/roaming pause when the corresponding
- * allowance flag is false.
- */
-internal fun shouldPauseTransfer(
-    isOnline: Boolean,
-    isMetered: Boolean,
-    isRoaming: Boolean,
-    allowMetered: Boolean,
-    allowRoaming: Boolean,
-): Boolean =
-    when {
-        !isOnline -> true
-        isMetered && !allowMetered -> true
-        isRoaming && !allowRoaming -> true
-        else -> false
-    }
+// The network rule, shouldPauseTransfer, is in domain (ADR 0003 step 8).
 
 /** Plan returned by [resolveResumePlan] describing where to seek and what the total size is. */
 internal data class ResumePlan(

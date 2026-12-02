@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.utils
+package dev.jdtech.jellyfin.domain.downloads.rule
 
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
