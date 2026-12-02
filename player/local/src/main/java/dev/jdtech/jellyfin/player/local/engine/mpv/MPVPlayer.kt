@@ -1940,6 +1940,9 @@ class MPVPlayer(
             initialSeekTo = 0L
             return false
         }
+        // #1116: until mpv reports the seek, the position that stood still is stale; it must not
+        // count as standing at the end.
+        stallWatch.reset()
         mpv.command(
             arrayOf("seek", "${initialSeekTo.toDouble().div(C.MILLIS_PER_SECOND)}", "absolute")
         )
