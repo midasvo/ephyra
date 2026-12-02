@@ -84,9 +84,10 @@ fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
             // Row 28.
             if (this is Finished) Transition(null) else ignored()
         is DownloadEvent.RestoredPartial ->
-            // Row 29. Today's order, #1098: `now - 1` sorts after the pending rows restored with
-            // it, which are older, though the KDoc of `restoreAll` means the opposite.
-            restored(DownloadFacts(event.itemId, event.maxBitrate, event.smartQueued, now - 1))
+            // Row 29.
+            restored(
+                DownloadFacts(event.itemId, event.maxBitrate, event.smartQueued, event.addedAt)
+            )
         is DownloadEvent.RestoredPending ->
             // Row 30.
             restored(

@@ -89,10 +89,15 @@ sealed interface DownloadEvent {
 
     /**
      * At process start, a partial row with no engine task whose item was found (row 29). Rows 31
-     * and 32 never reach the machine: the downloader keeps or repairs those rows.
+     * and 32 never reach the machine: the downloader keeps or repairs those rows. [addedAt] places
+     * the partial ahead of the restored pending rows in the queue.
      */
-    data class RestoredPartial(val itemId: ItemId, val maxBitrate: Int?, val smartQueued: Boolean) :
-        DownloadEvent
+    data class RestoredPartial(
+        val itemId: ItemId,
+        val maxBitrate: Int?,
+        val smartQueued: Boolean,
+        val addedAt: Long,
+    ) : DownloadEvent
 
     /** At process start, a pending row whose item resolves (row 30). */
     data class RestoredPending(
