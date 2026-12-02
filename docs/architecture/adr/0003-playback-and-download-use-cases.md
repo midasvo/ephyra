@@ -491,7 +491,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 27 | Finalizing | Remove | (none) | as row 26: the source of that id is deleted, partial or final. The finalize's late result is dropped. A rename that lands between the two leaves a final file without a row, which the orphan sweep deletes after a day | `DownloadQueueCharacterisationTest` |
 | 28 | Finished | Remove, or `clearCompleted` | (none) | a Remove deletes the pending row (there is none); otherwise none: the entry leaves the list, the files stay. Deleting a finished download is `Downloader.deleteItem`, called by the view models, outside the machine | `DownloadQueueCharacterisationTest` |
-| 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued (`addedAt` now − 1; the pending rows restored with it are older, so they sort ahead of it, whatever the KDoc of `restoreAll` says); the entry keeps the row's download id for its start, so two partial rows of one item each resume their own (#1109) | none; its pending row, if any, is skipped | `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
+| 29 | (process start) | Restored from a partial row with no engine task, item found in Room | Queued with an `addedAt` supplied by the queue to sort ahead of restored pending rows (#1098). The entry keeps its download id for the resume (#1109) | none; its pending row, if any, is skipped | `DownloadTransitionTest`, `DownloadQueueCancelTest`, `DownloadQueuePendingPersistenceTest`; the order: `DownloadQueueCharacterisationTest` |
 | 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
 | 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays; dropped after 30 days; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
 | 32 | (process start) | a partial row whose file was renamed before the stop (#848) | not in the queue | the downloader finishes the finalize inside the restore; when that fails the row stays for the next start and is never resumed (the partial file is gone) | `DownloadFinalizeFailureTest` |
@@ -518,9 +518,9 @@ written; none of these is a change of behaviour:
   progress report, row 14. A change of stage clears the speed, as the poll does today.
 - Row 5's online and free slot are the queue's choice before it sends Start; the machine checks
   the stage, the attempt and `retryAt`. Rows 31 and 32 send no event: the queue never sees them.
-- Row 29 keeps today's order (`addedAt` now − 1), not the one the KDoc means (#1098): PR 3 must
-  keep PR 1's tests green, and the fix is one line in the machine and one in the pinned test, in a
-  `fix` PR of its own.
+- Row 29 initially kept the old order so PR 3 could preserve behaviour. The fix for #1098 gives
+  partial downloads priority over restored pending rows. The queue uses one millisecond before
+  the earlier of the restore time and the oldest pending timestamp, with a stable sort for ties.
 
 **What PR 3 found.** The queue decides through the machine; none of these changes what it does:
 - The entries stay what the queue stores, and the stage is made from an entry before each event

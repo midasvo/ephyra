@@ -570,29 +570,37 @@ class DownloadQueueCharacterisationTest {
     // Row 30, with row 29 next to it: what restoreAll puts back, and in what order.
 
     @Test
-    fun `row 30, a pending row comes back queued with the time it was added`() = runTest {
+    fun `rows 29 and 30, a restored partial starts before older pending rows`() = runTest {
         connectivity.online = false
         val queued = wallClock() - 60_000L
+        val third = episode(3)
         downloader.pending =
-            listOf(Downloader.PendingDownload(second, queued, maxBitrate = 2_000_000, true))
+            listOf(
+                Downloader.PendingDownload(third, queued + 1, maxBitrate = null, false),
+                Downloader.PendingDownload(second, queued, maxBitrate = 2_000_000, true),
+            )
         downloader.active =
             listOf(Downloader.ActiveDownload(first, OLD_ID, maxBitrate = null, smartQueued = false))
-        val queue = queue()
+        val queue = queue(maxConcurrent = 1)
 
         queue.restoreAll()
 
-        await(queue) { entries -> entries.size == 2 && entries.all { it.waitingForNetwork } }
+        await(queue) { entries -> entries.size == 3 && entries.all { it.waitingForNetwork } }
         val restored = entry(queue, second)
         assertEquals(DownloadQueue.EntryState.Pending, restored.state)
         assertEquals(queued, restored.addedAt)
         assertEquals(2_000_000, restored.maxBitrate)
         assertTrue(restored.smartQueued)
-        // Today a pending row added before the restart sorts ahead of a restored partial download,
-        // whose addedAt is the restart's time less 1 ms: the order is by addedAt alone.
-        assertEquals(listOf(second.id, first.id), queue.entries.value.map { it.id })
+        val restoredOrder = queue.entries.value.map { it.id }
         // Nothing is saved or removed: the rows are already there.
         assertEquals(emptyList(), downloader.savedPending.toList())
         assertEquals(emptyList(), downloader.removedPending.toList())
+
+        connectivity.online = true
+        awaitCondition("No restored download started") { downloader.starts.isNotEmpty() }
+        assertEquals(first.id, downloader.starts.single().item.id)
+        assertEquals(OLD_ID, downloader.starts.single().resumeDownloadId)
+        assertEquals(listOf(first.id, second.id, third.id), restoredOrder)
     }
 
     private fun usedUp(item: Item) =
