@@ -109,7 +109,7 @@ open class FakeDownloader : Downloader {
         cancelled.add(item.id to downloadId)
     }
 
-    override suspend fun retryFailedMediaStreams(item: Item) {
+    override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) {
         mediaStreamRetries.add(item.id)
     }
 
