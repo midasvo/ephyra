@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.player.local.domain
 
-import androidx.media3.common.C
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.asString
@@ -689,7 +688,7 @@ class PlaybackReporterTest {
         s.transition(item(position = 120_000L))
         s.loaded()
         advanceUntilIdle()
-        assertEquals(C.TIME_UNSET, s.reporter.playing?.durationMs)
+        assertNull(s.reporter.playing?.durationMs)
         s.transition(item(id = nextId))
         advanceUntilIdle()
         assertEquals(listOf("0: start $itemId false", "0: stop $itemId 1200000000 null"), s.reports)

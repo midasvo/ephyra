@@ -941,7 +941,7 @@ constructor(
         refreshPlayingSnapshot()
         val current = playbackReporter.playing ?: return
         val outroStartMs =
-            segmentTracker.closingOutroStartMs(current.durationMs, hasNextItem = true) ?: return
+            current.durationMs?.let { segmentTracker.closingOutroStartMs(it, true) } ?: return
         if (current.positionMs >= outroStartMs) playbackReporter.markFinished()
     }
 
