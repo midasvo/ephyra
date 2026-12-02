@@ -31,5 +31,6 @@ The Konsist rules in `architecture/`, read from the names of their tests. Run th
 | R22 | no adapter file names a port of another adapter | [AdapterPortsTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/AdapterPortsTest.kt) |
 | R23 | no view model outside settings takes AppPreferences or a Context | [ViewModelSettingsTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/ViewModelSettingsTest.kt) |
 | R24 | the largest files of playback and downloads stay under their line ceilings | [SizeCeilingTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/SizeCeilingTest.kt) |
+| R25 | only the reports service calls the report operations, and only the repository the port's | [ReportSenderTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/ReportSenderTest.kt) |
 | R26 | domain names no dispatcher and no clock, application only as a constructor default | [HiddenTimeTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/HiddenTimeTest.kt) |
 | R28 | no production file outside device and the apps asks Android about networks or permissions | [DeviceAdapterTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/DeviceAdapterTest.kt) |

@@ -17,6 +17,7 @@ import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.images.WebImage
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.domain.ports.MediaServer
 import dev.jdtech.jellyfin.domain.ports.PlaybackRequest
 import dev.jdtech.jellyfin.domain.ports.capMbpsToBitsPerSecond
@@ -27,7 +28,6 @@ import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.looksLikeJellyfinId
 import dev.jdtech.jellyfin.models.toItemId
@@ -85,6 +85,7 @@ constructor(
     private val mediaServer: MediaServer,
     private val catalog: ItemCatalog,
     private val playbackReports: PlaybackReports,
+    private val playbackReporter: PlaybackReporter,
     private val sessionManager: CastSessionManager,
     private val playlistManagers: Provider<PlaylistManager>,
     private val appPreferences: AppPreferences,
@@ -496,11 +497,12 @@ constructor(
     }
 
     /**
-     * Sends what [reporter] decided, and keeps the interval of the progress reports running while
-     * an item plays. It is not started again while it runs: that would push the next report back
-     * with every status update.
+     * Sends what [reporter] decided through the shared reports service (step 14 of #970), and keeps
+     * the interval of the progress reports running while an item plays. It is not started again
+     * while it runs: that would push the next report back with every status update. Internal for
+     * `CastReportSendingTest`.
      */
-    private fun send(reports: List<CastReport>) {
+    internal fun send(reports: List<CastReport>) {
         reports.forEach { report ->
             when (report) {
                 is CastReport.Start -> sendStart(report)
@@ -543,11 +545,7 @@ constructor(
         scope.launch {
             try {
                 // The receiver's position is not read here, so the start sends none, as before.
-                playbackReports.postPlaybackStart(
-                    itemId = itemId,
-                    positionTicks = null,
-                    transcoded = transcoded,
-                )
+                playbackReporter.sendDecidedStart(itemId = itemId, transcoded = transcoded)
             } catch (e: Exception) {
                 Timber.e(e, "Failed to report start for ${itemId.asString()}")
             }
@@ -558,9 +556,9 @@ constructor(
         val transcoded = isTranscoded(report.itemId)
         scope.launch {
             try {
-                playbackReports.postPlaybackProgress(
+                playbackReporter.sendDecidedProgress(
                     itemId = report.itemId,
-                    positionTicks = Ticks.fromMilliseconds(report.positionMs),
+                    positionMs = report.positionMs,
                     isPaused = report.isPaused,
                     transcoded = transcoded,
                 )
@@ -573,9 +571,9 @@ constructor(
     private fun sendStop(report: CastReport.Stop) {
         scope.launch {
             try {
-                playbackReports.postPlaybackStop(
+                playbackReporter.sendDecidedStop(
                     itemId = report.itemId,
-                    positionTicks = Ticks.fromMilliseconds(report.positionMs),
+                    positionMs = report.positionMs,
                     playedPercentage = report.playedPercentage,
                 )
             } catch (e: Exception) {

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus
 import kotlin.math.abs
@@ -135,11 +136,17 @@ internal class CastPlaybackReporter(
         val itemId = reportingItemId ?: return emptyList()
         reportingItemId = null
         clearPendingSeek()
-        val playedPercentage =
-            durations[itemId]?.let {
-                (positionMs.toFloat() / it.toFloat() * 100).toInt().coerceIn(0, 100)
-            }
-        return listOf(CastReport.Stop(itemId, positionMs, playedPercentage))
+        // The shared stop rule (step 14 of #970), with Cast's clamp of the percentage to 0..100.
+        // The start of this item was reported, so a stop is always owed; without a known duration
+        // it has no percentage.
+        val report =
+            playbackStopReport(
+                positionMs,
+                durations[itemId],
+                startSent = true,
+                clampPercentage = true,
+            )
+        return listOf(CastReport.Stop(itemId, positionMs, report?.playedPercentage))
     }
 
     /** Forgets the durations: the playlist they belong to is gone. */

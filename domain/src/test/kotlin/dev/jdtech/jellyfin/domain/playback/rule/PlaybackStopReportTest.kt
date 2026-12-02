@@ -72,4 +72,58 @@ class PlaybackStopReportTest {
             ),
         )
     }
+
+    @Test
+    fun `without the clamp a position past the end is more than a hundred percent`() {
+        // The local player's stop, as it was before step 14 of #970.
+        assertEquals(
+            PlaybackStopReport(positionTicks = 130_000L * 10000, playedPercentage = 108),
+            playbackStopReport(positionMs = 130_000L, durationMs = 120_000L, startSent = true),
+        )
+        assertEquals(
+            PlaybackStopReport(positionTicks = -1_000L * 10000, playedPercentage = 0),
+            playbackStopReport(positionMs = -1_000L, durationMs = 120_000L, startSent = true),
+        )
+    }
+
+    @Test
+    fun `with the clamp the percentage stays within 0 and 100, and the position as it is`() {
+        // Cast's stop (#626): the position is reported as the receiver gave it.
+        assertEquals(
+            PlaybackStopReport(positionTicks = 130_000L * 10000, playedPercentage = 100),
+            playbackStopReport(
+                positionMs = 130_000L,
+                durationMs = 120_000L,
+                startSent = true,
+                clampPercentage = true,
+            ),
+        )
+        assertEquals(
+            PlaybackStopReport(positionTicks = -60_000L * 10000, playedPercentage = 0),
+            playbackStopReport(
+                positionMs = -60_000L,
+                durationMs = 120_000L,
+                startSent = true,
+                clampPercentage = true,
+            ),
+        )
+        assertEquals(
+            PlaybackStopReport(positionTicks = 50_000L * 10000, playedPercentage = 41),
+            playbackStopReport(
+                positionMs = 50_000L,
+                durationMs = 120_000L,
+                startSent = true,
+                clampPercentage = true,
+            ),
+        )
+        assertEquals(
+            PlaybackStopReport(positionTicks = 30_000L * 10000, playedPercentage = null),
+            playbackStopReport(
+                positionMs = 30_000L,
+                durationMs = null,
+                startSent = true,
+                clampPercentage = true,
+            ),
+        )
+    }
 }
