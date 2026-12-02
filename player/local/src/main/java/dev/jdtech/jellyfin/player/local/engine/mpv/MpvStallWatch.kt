@@ -59,6 +59,19 @@ internal class MpvStallWatch(
 
     companion object {
         /**
+         * Whether [positionMs] is within [END_TOLERANCE_MS] of [durationMs]: standing still there
+         * is the end of the file, not a stall (#1116).
+         */
+        fun standsAtEnd(positionMs: Long?, durationMs: Long?): Boolean =
+            positionMs != null &&
+                durationMs != null &&
+                durationMs > 0 &&
+                durationMs - positionMs <= END_TOLERANCE_MS
+
+        /** A few frames: mpv's last frame starts one frame before the duration (#1116). */
+        const val END_TOLERANCE_MS = 250L
+
+        /**
          * Long enough that a moment's hiccup does not flash a spinner; mpv's own position updates
          * come many times a second while it plays.
          */
