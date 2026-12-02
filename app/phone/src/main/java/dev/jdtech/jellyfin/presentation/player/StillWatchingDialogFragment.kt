@@ -13,8 +13,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.BasePlayerActivity
+import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
 import dev.jdtech.jellyfin.player.local.R
-import dev.jdtech.jellyfin.player.local.domain.StillWatchingTracker
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import java.lang.IllegalStateException
 import kotlinx.coroutines.delay

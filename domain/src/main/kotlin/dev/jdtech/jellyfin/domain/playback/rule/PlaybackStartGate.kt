@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.domain.playback.rule
 
 /**
  * CE (#601): when an item's playback start report goes out. Not before the player has loaded the

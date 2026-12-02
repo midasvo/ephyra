@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.player.local.presentation
 
 import android.content.Context
+import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.player.local.R
-import dev.jdtech.jellyfin.player.local.domain.SleepTimerOption
 
 /** CE (#298): the name of a sleep timer choice, as the phone and TV dialogs list it. */
 fun SleepTimerOption.label(context: Context): String =
