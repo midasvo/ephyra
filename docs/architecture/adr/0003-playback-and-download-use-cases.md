@@ -835,10 +835,11 @@ git fetch origin
 #    renames are detected on the whole diff first, so a move from player/ to domain/ shows as R,
 #    not as a deletion. A changed rename of any other file, a changed build file, or an added or
 #    deleted file under player/, prints (#1112).
-#    The path is matched after a tab, so docs/player/… does not count.
+#    The path is matched after a tab, so docs/player/… does not count; git quotes a path with
+#    unusual characters ("player/…"), hence the optional quote.
 git diff -M --name-status origin/main...HEAD \
   | grep -vE '^R100[[:space:]]|^R[0-9]+[[:space:]][^[:space:]]*\.kt[[:space:]]' \
-  | grep -E '[[:space:]]player/' | grep -vE '^M[[:space:]].*\.kt$'
+  | grep -E '[[:space:]]"?player/' | grep -vE '^M[[:space:]].*\.kt$'
 # 2. No changed Kotlin line other than package and import lines.
 git diff -M -U0 origin/main...HEAD -- '*.kt' | grep '^[+-]' | grep -v '^\(+++\|---\)' \
   | grep -v '^[+-]\(package\|import\) ' | grep -v '^[+-]$'
@@ -872,7 +873,8 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   It now drops only exact renames (`R100`) and renames of Kotlin files, which command 2 reads. Fed
   a made-up list, it prints an `R090` xml under `player/`, a modified build file, an added and a
   deleted file, and not an `R100` xml, an `R095` Kotlin move, a modified Kotlin file or anything
-  under `docs/player/`. On PR 9's range it prints nothing. Its middle stage is `grep -E` with
+  under `docs/player/`. A path git quotes (`"player/…"`, non-ASCII) counts too. On PR 9's range
+  it prints nothing. Its middle stage is `grep -E` with
   `[[:space:]]`, not `grep -P '\t'`, for the same reason as the last one.
 - P7's decision said the outro skip uses the same steps as the end of an item. It does not (see
   "Done in PR 11" under P7), so the rule has outro steps of its own. P7 also said autoplay is
