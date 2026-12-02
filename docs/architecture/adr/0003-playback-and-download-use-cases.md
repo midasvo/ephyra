@@ -734,8 +734,9 @@ written; none of these is a change of behaviour:
   start) is taken when its file has bytes, whatever the engine said (T5), and keeps its row when
   the rename fails (T8); one the engine knows loses its row (T7).
 - The facts are read before the first step. The finalize now checks both file names and asks the
-  engine also for a row that already has its final name, and the sweep checks the file of a row on
-  a volume it cannot see. These are reads; nothing else changed.
+  engine also for a row that already has its final name, and for a subtitle whose task is gone
+  (the answer is then not used). The sweep checks the file of a row on a volume it cannot see,
+  and whether it was renamed before a stop. These are reads; nothing else changed.
 - The progress was no longer written twice: PRs 5 and 7 had made one function of the two. Its
   status is the engine's `EngineStatus`, a type of `application`, which `domain` cannot name, so
   `transferPercent` takes two booleans, succeeded and running.

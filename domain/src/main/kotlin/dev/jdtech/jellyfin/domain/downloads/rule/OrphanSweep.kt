@@ -94,9 +94,10 @@ private fun sameSweepPath(a: String, b: String): Boolean =
  * not make sweep decisions about them. ([File.separator] is `/` on Android; it lets the unit tests
  * run on Windows too.)
  */
-fun isUnderMountedRoot(path: String, mountedRoots: List<String>): Boolean = mountedRoots.any {
-    path.startsWith("$it/") || path.startsWith("$it${File.separator}")
-}
+internal fun isUnderMountedRoot(path: String, mountedRoots: List<String>): Boolean =
+    mountedRoots.any {
+        path.startsWith("$it/") || path.startsWith("$it${File.separator}")
+    }
 
 /**
  * Returns true if the sweep removes a finished download whose row has [path]: its file is gone

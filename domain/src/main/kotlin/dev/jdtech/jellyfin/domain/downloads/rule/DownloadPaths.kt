@@ -58,7 +58,7 @@ private const val MAX_SIDECAR_TITLE_BYTES = 150
 /**
  * The longest start of this string that is at most [max] bytes in UTF-8, never half a character.
  */
-fun String.takeUtf8Bytes(max: Int): String {
+internal fun String.takeUtf8Bytes(max: Int): String {
     var bytes = 0
     var end = 0
     while (end < length) {
