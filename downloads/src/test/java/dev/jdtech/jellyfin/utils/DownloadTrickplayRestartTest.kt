@@ -7,6 +7,8 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
@@ -46,6 +48,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.CancellationException
@@ -261,16 +264,14 @@ class DownloadTrickplayRestartTest {
         File(trickplayDir, "0").writeText("sheet 0")
 
         val downloader = newProcessDownloader()
-        val (resumedId, error) =
-            runBlocking {
-                val active = downloader.getActiveDownloads().single()
-                downloader.downloadItem(active.item, maxBitrate = active.maxBitrate)
-            }
-        assertTrue(resumedId > 0L, "Expected resume download id, got error=$error")
+        val start = runBlocking {
+            val active = downloader.getActiveDownloads().single()
+            downloader.downloadItem(active.item, maxBitrate = active.maxBitrate)
+        }
+        val resumedId = assertIs<DownloadStart.Started>(start, "Expected a resume").downloadId
         val deadline = System.currentTimeMillis() + 5_000L
         while (
-            runBlocking { downloader.getProgress(resumedId).status } !=
-                dev.jdtech.jellyfin.utils.download.DownloadStatus.SUCCESSFUL &&
+            runBlocking { downloader.getProgress(resumedId).status } != EngineStatus.SUCCEEDED &&
                 System.currentTimeMillis() < deadline
         ) {
             Thread.sleep(20)
@@ -287,9 +288,8 @@ class DownloadTrickplayRestartTest {
         val downloader = newProcessDownloader()
         val episodeWithoutTrickplay = serverEpisode(trickplayInfo = null)
 
-        val (downloadId, error) =
-            runBlocking { downloader.downloadItem(episodeWithoutTrickplay, sourceId) }
-        assertTrue(downloadId > 0L, "Expected valid download id, got error=$error")
+        val start = runBlocking { downloader.downloadItem(episodeWithoutTrickplay, sourceId) }
+        assertIs<DownloadStart.Started>(start, "Expected a started download")
 
         val storedInfo = runBlocking { dao.getTrickplayInfo(sourceId) }?.toItemTrickplayInfo()
         assertEquals(info, storedInfo)
@@ -302,17 +302,15 @@ class DownloadTrickplayRestartTest {
         // The server's answer when Trickplay was asked: a map, here without this source.
         val episodeWithoutThisSource = serverEpisode(trickplayInfo = emptyMap())
 
-        val (downloadId, error) =
-            runBlocking { downloader.downloadItem(episodeWithoutThisSource, sourceId) }
-        assertTrue(downloadId > 0L, "Expected valid download id, got error=$error")
+        val start = runBlocking { downloader.downloadItem(episodeWithoutThisSource, sourceId) }
+        val downloadId = assertIs<DownloadStart.Started>(start, "Expected a start").downloadId
         // The caller's map is the server's answer: the start does not ask again.
         assertEquals(emptyList(), catalogCalls.toList())
         assertEquals(null, runBlocking { dao.getTrickplayInfo(sourceId) })
 
         val deadline = System.currentTimeMillis() + 5_000L
         while (
-            runBlocking { downloader.getProgress(downloadId).status } !=
-                dev.jdtech.jellyfin.utils.download.DownloadStatus.SUCCESSFUL &&
+            runBlocking { downloader.getProgress(downloadId).status } != EngineStatus.SUCCEEDED &&
                 System.currentTimeMillis() < deadline
         ) {
             Thread.sleep(20)
@@ -551,7 +549,6 @@ class DownloadTrickplayRestartTest {
             currentServerId = TestCurrentServerId(serverId),
             workManagerProvider = Provider { WorkManager.getInstance(context) },
             engine = engine,
-            texts = TestDownloadTexts,
         )
     }
 

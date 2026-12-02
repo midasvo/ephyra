@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
@@ -9,14 +12,11 @@ import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.testing.asItemId
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -100,9 +100,9 @@ class DownloadQueueMachineReviewTest {
         downloader.progress =
             mapOf(
                 downloader.idOf.getValue(first.id) to
-                    Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, httpStatus = 503),
+                    Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, httpStatus = 503),
                 downloader.idOf.getValue(second.id) to
-                    Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L),
+                    Downloader.Progress(EngineStatus.SUCCEEDED, 100, 10L, 10L),
             )
         await(queue) { entries -> entries.any { it.id == first.id && it.retryAt != null } }
 
@@ -187,8 +187,8 @@ class DownloadQueueMachineReviewTest {
         // #1106: the poll applied its updates by item ID, so both entries took the last one.
         downloader.progress =
             mapOf(
-                a to Downloader.Progress(DownloadStatus.RUNNING, 10, 10L, 100L),
-                b to Downloader.Progress(DownloadStatus.RUNNING, 50, 50L, 100L),
+                a to Downloader.Progress(EngineStatus.RUNNING, 10, 10L, 100L),
+                b to Downloader.Progress(EngineStatus.RUNNING, 50, 50L, 100L),
             )
         val polled =
             await(queue) { entries ->
@@ -313,11 +313,11 @@ class DownloadQueueMachineReviewTest {
         val cancelled = CopyOnWriteArrayList<Long>()
         private val nextId = AtomicLong(100L)
 
-        private fun start(item: Item): Pair<Long, UiText?> {
+        private fun start(item: Item): DownloadStart {
             val id = nextId.incrementAndGet()
             idOf[item.id] = id
             starts.add(id)
-            return id to null
+            return DownloadStart.Started(id)
         }
 
         override suspend fun downloadItem(
@@ -348,7 +348,7 @@ class DownloadQueueMachineReviewTest {
         override suspend fun getProgress(downloadIds: List<Long>): Map<Long, Downloader.Progress> {
             val now = progress
             return downloadIds.associateWith {
-                now[it] ?: Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
+                now[it] ?: Downloader.Progress(EngineStatus.RUNNING, 0, 0L, -1L)
             }
         }
 

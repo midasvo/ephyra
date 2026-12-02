@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.utils
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
@@ -19,7 +20,6 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Provider
@@ -178,7 +178,6 @@ class PendingDownloadRestoreTest {
             TestCurrentServerId(),
             Provider { error("No WorkManager in this test") },
             MediaDownloadEngine(OkHttpClient(), Offline),
-            TestDownloadTexts,
         )
     }
 

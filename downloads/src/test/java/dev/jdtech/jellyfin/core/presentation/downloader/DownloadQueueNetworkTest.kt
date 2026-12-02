@@ -1,21 +1,17 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
@@ -50,21 +46,22 @@ class DownloadQueueNetworkTest {
         letQueueRun(500)
         val waiting = entry(queue)
         assertTrue(waiting.state is DownloadQueue.EntryState.Pending)
-        assertEquals(0, downloader.starts)
+        assertEquals(0, downloader.starts.size)
 
-        downloader.startResult = DOWNLOAD_ID to null
+        downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
         connectivity.online = true
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
         assertFalse(entry(queue).waitingForNetwork)
-        assertEquals(1, downloader.starts)
+        assertEquals(1, downloader.starts.size)
     }
 
     @Test
     fun `a start that fails because the network went away waits instead of failing`() = runTest {
-        val unreachable = UiText.StringResource(TestDownloadTexts.START_ERROR)
-        downloader.onStart = { connectivity.online = false }
-        downloader.startResult = -1L to unreachable
+        downloader.onStart = {
+            connectivity.online = false
+            START_FAILED
+        }
         val queue = queue()
         queue.enqueue(item)
 
@@ -73,23 +70,24 @@ class DownloadQueueNetworkTest {
         assertTrue(waiting.state is DownloadQueue.EntryState.Pending)
         assertEquals(0, waiting.retryCount)
 
-        downloader.onStart = {}
-        downloader.startResult = DOWNLOAD_ID to null
+        downloader.onStart = null
+        downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
         connectivity.online = true
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
-        assertEquals(2, downloader.starts)
+        assertEquals(2, downloader.starts.size)
     }
 
     @Test
     fun `a start that fails while online still fails with its reason`() = runTest {
-        val unreachable = UiText.StringResource(TestDownloadTexts.START_ERROR)
-        downloader.startResult = -1L to unreachable
+        downloader.startResult = START_FAILED
         val queue = queue()
         queue.enqueue(item)
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
-        assertEquals(unreachable, (entry(queue).state as DownloadQueue.EntryState.Failed).error)
+        // The queue makes the words from the downloader's reason.
+        val error = (entry(queue).state as DownloadQueue.EntryState.Failed).error
+        assertEquals(TestDownloadTexts.START_ERROR, (error as UiText.StringResource).resId)
         assertFalse(entry(queue).waitingForNetwork)
     }
 
@@ -129,65 +127,6 @@ class DownloadQueueNetworkTest {
         override fun isMetered() = false
 
         override fun isRoaming() = false
-    }
-
-    private class FakeDownloader : Downloader {
-        @Volatile var startResult: Pair<Long, UiText?> = -1L to null
-        @Volatile var onStart: () -> Unit = {}
-        @Volatile var starts = 0
-
-        private fun start(): Pair<Long, UiText?> {
-            starts++
-            onStart()
-            return startResult
-        }
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) = Unit
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        override suspend fun getProgress(downloadId: Long?) = running
-
-        override suspend fun getProgress(downloadIds: List<Long>) = downloadIds.associateWith {
-            running
-        }
-
-        override suspend fun getActiveDownloads() = emptyList<Downloader.ActiveDownload>()
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
-
-        override suspend fun removePendingDownload(itemId: ItemId) = Unit
-
-        override suspend fun getPendingDownloads() = emptyList<Downloader.PendingDownload>()
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long) = false
-
-        private val running = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
     }
 
     private fun episode() =

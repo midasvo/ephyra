@@ -3,12 +3,14 @@ package dev.jdtech.jellyfin.utils
 import android.content.Context
 import android.os.Environment
 import android.os.StatFs
-import android.text.format.Formatter
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import dev.jdtech.jellyfin.downloads.R as DownloadsR
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
@@ -21,7 +23,6 @@ import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Playable
 import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.looksLikeJellyfinId
@@ -43,7 +44,6 @@ import dev.jdtech.jellyfin.repository.StoredMediaStream
 import dev.jdtech.jellyfin.repository.StoredPendingDownload
 import dev.jdtech.jellyfin.repository.StoredSource
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
-import dev.jdtech.jellyfin.utils.download.DownloadTexts
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
@@ -183,8 +183,6 @@ class DownloaderImpl(
     // not set up WorkManager; it is only needed once an image download is started (#250).
     private val workManagerProvider: Provider<WorkManager>,
     private val engine: MediaDownloadEngine,
-    // CE (#901): the texts of core's resources.
-    private val texts: DownloadTexts,
     private val dataChanges: DataChangeEvents = DataChangeEvents(),
     // CE (#573): the subtitles still downloading when their video finished. Tests shorten both.
     private val mediaStreamFinalizeTimeoutMs: Long = MEDIA_STREAM_FINALIZE_TIMEOUT_MS,
@@ -195,6 +193,9 @@ class DownloaderImpl(
         private const val PENDING_DOWNLOAD_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
         private const val MEDIA_STREAM_FINALIZE_TIMEOUT_MS = 5L * 60 * 1000
         private const val MEDIA_STREAM_FINALIZE_POLL_MS = 1_000L
+
+        /** What [getProgress] reports for an id the engine has no task for. */
+        private val NO_TASK = Downloader.Progress(EngineStatus.FAILED, 0, -1L, -1L)
     }
 
     private val mediaStreamFinalizeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -232,7 +233,7 @@ class DownloaderImpl(
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
-    ): Pair<Long, UiText?> = coroutineScope {
+    ): DownloadStart = coroutineScope {
         val transcodeDolbyVision = settings.downloadTranscodeDolbyVision
         val allowMetered = settings.downloadOverMobileData
         val allowRoaming = settings.downloadWhenRoaming
@@ -297,12 +298,12 @@ class DownloaderImpl(
                     item = item,
                     useCallerTrickplay = false,
                 )
-                Pair(existingDownloadId, null)
+                DownloadStart.Started(existingDownloadId)
             } catch (e: Exception) {
                 // On ANY exception in the RESUME branch: do NOT delete the item.
                 // Keep the partial so the next attempt can resume from where it left off.
                 Timber.e(e, "Failed to resume download for ${item.name}")
-                Pair(-1L, mapDownloadError(e))
+                DownloadStart.Failed(DownloadFailure.StartError(e))
             }
         }
 
@@ -339,7 +340,7 @@ class DownloaderImpl(
                             Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED
                         }
                     }
-                } ?: return@coroutineScope Pair(-1, texts.storageUnavailable())
+                } ?: return@coroutineScope DownloadStart.Failed(DownloadFailure.StorageUnavailable)
             val extension = guessExtension(source.path)
             val relativePath = buildDownloadPath(item, source.id, extension)
             val destFile =
@@ -355,12 +356,8 @@ class DownloaderImpl(
                 }
             val stats = StatFs(storageLocation.path)
             if (stats.availableBytes < expectedSize) {
-                return@coroutineScope Pair(
-                    -1,
-                    texts.notEnoughStorage(
-                        Formatter.formatFileSize(context, expectedSize),
-                        Formatter.formatFileSize(context, stats.availableBytes),
-                    ),
+                return@coroutineScope DownloadStart.Failed(
+                    DownloadFailure.NotEnoughStorage(expectedSize, stats.availableBytes)
                 )
             }
 
@@ -430,7 +427,7 @@ class DownloaderImpl(
             ensureTrickplayData(item.id, sourceId, item)
 
             startImagesDownloader(item)
-            return@coroutineScope Pair(downloadId, null)
+            return@coroutineScope DownloadStart.Started(downloadId)
         } catch (e: Exception) {
             // Cancel the engine task first — deleteItem() only removes rows/files via the
             // source DB row, which may not have been inserted yet.
@@ -452,7 +449,7 @@ class DownloaderImpl(
                 Timber.e(e, "Failed to clean up failed download")
             }
             Timber.e(e)
-            return@coroutineScope Pair(-1, mapDownloadError(e))
+            return@coroutineScope DownloadStart.Failed(DownloadFailure.StartError(e))
         }
     }
 
@@ -461,7 +458,7 @@ class DownloaderImpl(
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
-    ): Pair<Long, UiText?> {
+    ): DownloadStart {
         val sources =
             try {
                 media.getMediaSources(
@@ -472,14 +469,10 @@ class DownloaderImpl(
                 )
             } catch (e: Exception) {
                 Timber.e(e, "Failed to resolve media sources for ${item.name}")
-                return Pair(-1, mapDownloadError(e))
+                return DownloadStart.Failed(DownloadFailure.StartError(e))
             }
         val sourceId =
-            sources.firstOrNull()?.id
-                ?: return Pair(
-                    -1,
-                    UiText.StringResource(DownloadsR.string.download_error_no_sources),
-                )
+            sources.firstOrNull()?.id ?: return DownloadStart.Failed(DownloadFailure.NoSources)
         return downloadItem(
             item = item,
             sourceId = sourceId,
@@ -617,62 +610,15 @@ class DownloaderImpl(
         }
     }
 
-    override suspend fun getProgress(downloadId: Long?): Downloader.Progress {
-        if (downloadId == null) {
-            return Downloader.Progress(DownloadStatus.FAILED, 0, -1L, -1L)
-        }
-        val snapshot =
-            engine.snapshot(downloadId)
-                ?: return Downloader.Progress(DownloadStatus.FAILED, 0, -1L, -1L)
-        val progress =
-            when (snapshot.status) {
-                DownloadStatus.SUCCESSFUL -> 100
-                DownloadStatus.RUNNING ->
-                    if (snapshot.totalBytes > 0) {
-                        snapshot.bytesDownloaded.times(100).div(snapshot.totalBytes).toInt()
-                    } else {
-                        -1
-                    }
-                else -> -1
-            }
-        return Downloader.Progress(
-            snapshot.status,
-            progress,
-            snapshot.bytesDownloaded,
-            snapshot.totalBytes,
-            snapshot.httpStatus,
-        )
-    }
+    override suspend fun getProgress(downloadId: Long?): Downloader.Progress =
+        downloadId?.let(engine::snapshot)?.toProgress() ?: NO_TASK
 
     override suspend fun getProgress(downloadIds: List<Long>): Map<Long, Downloader.Progress> {
         if (downloadIds.isEmpty()) return emptyMap()
         val snapshots = engine.snapshots(downloadIds)
         val result = mutableMapOf<Long, Downloader.Progress>()
         for (id in downloadIds) {
-            val snapshot = snapshots[id]
-            if (snapshot == null) {
-                result[id] = Downloader.Progress(DownloadStatus.FAILED, 0, -1L, -1L)
-            } else {
-                val progress =
-                    when (snapshot.status) {
-                        DownloadStatus.SUCCESSFUL -> 100
-                        DownloadStatus.RUNNING ->
-                            if (snapshot.totalBytes > 0) {
-                                snapshot.bytesDownloaded.times(100).div(snapshot.totalBytes).toInt()
-                            } else {
-                                -1
-                            }
-                        else -> -1
-                    }
-                result[id] =
-                    Downloader.Progress(
-                        snapshot.status,
-                        progress,
-                        snapshot.bytesDownloaded,
-                        snapshot.totalBytes,
-                        snapshot.httpStatus,
-                    )
-            }
+            result[id] = snapshots[id]?.toProgress() ?: NO_TASK
         }
         return result
     }
@@ -1122,7 +1068,35 @@ class DownloaderImpl(
         return !File(source.path).exists() && finalFile.isFile && finalFile.length() > 0
     }
 
-    private fun mapDownloadError(e: Throwable): UiText = texts.startError(e)
+    /**
+     * The port's view of an engine snapshot. A status the engine does not have counts as failed,
+     * without an HTTP status, as the queue read it before #970's step 5.
+     */
+    private fun MediaDownloadEngine.Snapshot.toProgress(): Downloader.Progress {
+        val engineStatus =
+            when (status) {
+                DownloadStatus.PENDING -> EngineStatus.PENDING
+                DownloadStatus.RUNNING -> EngineStatus.RUNNING
+                DownloadStatus.PAUSED -> EngineStatus.PAUSED
+                DownloadStatus.SUCCESSFUL -> EngineStatus.SUCCEEDED
+                DownloadStatus.FAILED -> EngineStatus.FAILED
+                else -> null
+            }
+        val progress =
+            when {
+                engineStatus == EngineStatus.SUCCEEDED -> 100
+                engineStatus == EngineStatus.RUNNING && totalBytes > 0 ->
+                    bytesDownloaded.times(100).div(totalBytes).toInt()
+                else -> -1
+            }
+        return Downloader.Progress(
+            engineStatus ?: EngineStatus.FAILED,
+            progress,
+            bytesDownloaded,
+            totalBytes,
+            httpStatus.takeIf { engineStatus != null },
+        )
+    }
 
     override suspend fun sweepOrphans() =
         withContext(Dispatchers.IO) {

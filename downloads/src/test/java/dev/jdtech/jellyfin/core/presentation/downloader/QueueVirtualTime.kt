@@ -1,12 +1,15 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.DownloadSettings
 import dev.jdtech.jellyfin.repository.DownloadSources
 import dev.jdtech.jellyfin.repository.ServerAvailability
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
+import java.io.IOException
 import kotlin.test.fail
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -21,6 +24,12 @@ import org.robolectric.RuntimeEnvironment
  * test ends, so no pump outlives it) and clocks that read the scheduler's time. A test waits by
  * moving that time on, so a backoff of minutes takes no real time and no test sleeps.
  */
+
+/**
+ * A start that failed for want of the server, as the downloader reports it. The queue shows
+ * [TestDownloadTexts.START_ERROR] for it.
+ */
+internal val START_FAILED = DownloadStart.Failed(DownloadFailure.StartError(IOException("gone")))
 
 /** The wall clock the queue reads in a test: a fixed date plus the virtual time. */
 internal fun TestScope.wallClock(): Long = WALL_CLOCK_START_MS + testScheduler.currentTime

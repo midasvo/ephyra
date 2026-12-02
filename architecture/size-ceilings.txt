@@ -6,5 +6,5 @@
 2530 player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
 1192 player/cast/src/proprietary/java/dev/jdtech/jellyfin/player/cast/CastPlayerControllerImpl.kt
 609 player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/presentation/CastViewModel.kt
-1665 downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
-1158 downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueue.kt
+1639 downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
+1144 downloads/src/main/java/dev/jdtech/jellyfin/core/presentation/downloader/DownloadQueue.kt

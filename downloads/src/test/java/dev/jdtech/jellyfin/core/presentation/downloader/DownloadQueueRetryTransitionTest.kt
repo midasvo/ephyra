@@ -1,20 +1,18 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -47,7 +45,7 @@ import org.robolectric.annotation.Config
 class DownloadQueueRetryTransitionTest {
     private val first = episode(1)
     private val second = episode(2)
-    private val downloader = FakeDownloader()
+    private val downloader = PerItemDownloader()
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
     @After
@@ -66,7 +64,7 @@ class DownloadQueueRetryTransitionTest {
             entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
         }
         // The connection drops under both transfers: the engine fails them without a status.
-        downloader.progress = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L)
+        downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L)
         await(queue) { entries ->
             entries.all { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
         }
@@ -90,7 +88,7 @@ class DownloadQueueRetryTransitionTest {
             entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
         }
 
-        downloader.progress = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L)
+        downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L)
         await(queue) { entries ->
             entries.all { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
         }
@@ -111,9 +109,8 @@ class DownloadQueueRetryTransitionTest {
 
         // The server refuses one for good (#383) and the other finishes.
         downloader.progressOf[downloader.idOf.getValue(first.id)] =
-            Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, 404)
-        downloader.progressOf[downloader.idOf.getValue(second.id)] =
-            Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+            Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, 404)
+        downloader.progressOf[downloader.idOf.getValue(second.id)] = FakeDownloader.SUCCEEDED
 
         awaitIdle(queue)
         val states = queue.entries.value.associate { it.id to it.state }
@@ -134,8 +131,7 @@ class DownloadQueueRetryTransitionTest {
             queue.enqueue(earlier)
             await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
 
-            downloader.progressOf[downloader.idOf.getValue(earlier.id)] =
-                Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+            downloader.progressOf[downloader.idOf.getValue(earlier.id)] = FakeDownloader.SUCCEEDED
             // Spread the enqueue around the moment the pump sees the completion and exits.
             await(queue) { it.single().state is DownloadQueue.EntryState.Completed }
             letQueueRun(round % 3L)
@@ -160,8 +156,7 @@ class DownloadQueueRetryTransitionTest {
             )
             watch.cancel()
 
-            downloader.progressOf[downloader.idOf.getValue(later.id)] =
-                Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+            downloader.progressOf[downloader.idOf.getValue(later.id)] = FakeDownloader.SUCCEEDED
             awaitIdle(queue)
         }
     }
@@ -323,59 +318,14 @@ class DownloadQueueRetryTransitionTest {
             as ServerDatabaseDao
 
     /** Every item gets its own download id; [progress] is what the engine reports for all. */
-    private class FakeDownloader : Downloader {
-        @Volatile var progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
-        val progressOf = ConcurrentHashMap<Long, Downloader.Progress>()
+    private class PerItemDownloader : FakeDownloader() {
         val idOf = ConcurrentHashMap<ItemId, Long>()
 
-        private fun start(item: Item): Pair<Long, UiText?> =
-            idOf.getOrPut(item.id) { idOf.size + 1L } to null
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start(item)
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start(item)
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) = Unit
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        override suspend fun getProgress(downloadId: Long?) =
-            downloadId?.let { progressOf[it] } ?: progress
-
-        override suspend fun getProgress(downloadIds: List<Long>) = downloadIds.associateWith {
-            progressOf[it] ?: progress
+        init {
+            onStart = { call ->
+                DownloadStart.Started(idOf.getOrPut(call.item.id) { idOf.size + 1L })
+            }
         }
-
-        override suspend fun getActiveDownloads() = emptyList<Downloader.ActiveDownload>()
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
-
-        override suspend fun removePendingDownload(itemId: ItemId) = Unit
-
-        override suspend fun getPendingDownloads() = emptyList<Downloader.PendingDownload>()
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long) = true
     }
 
     private fun episode(number: Int) =

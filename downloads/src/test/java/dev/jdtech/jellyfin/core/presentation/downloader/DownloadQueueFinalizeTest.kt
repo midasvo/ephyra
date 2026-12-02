@@ -2,25 +2,20 @@ package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
 import android.database.sqlite.SQLiteFullException
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +40,15 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class DownloadQueueFinalizeTest {
     private val item = episode()
-    private val downloader = FakeDownloader()
+    private val downloader =
+        FakeDownloader().apply {
+            // Each start is a new transfer that runs until the test says it is done; a retried
+            // one finds its file complete and finishes at once.
+            onStart = {
+                progress = if (starts.size > 1) FakeDownloader.SUCCEEDED else FakeDownloader.RUNNING
+                DownloadStart.Started(starts.size.toLong())
+            }
+        }
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
     @After
@@ -71,14 +74,14 @@ class DownloadQueueFinalizeTest {
         val queue = queue()
         queue.enqueue(item)
         await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
-        downloader.progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+        downloader.progress = FakeDownloader.SUCCEEDED
         await(queue) { it.single().state is DownloadQueue.EntryState.Failed }
 
         downloader.finalize = { true }
         queue.retry(item.id)
         await(queue) { it.single().state == DownloadQueue.EntryState.Completed }
 
-        assertEquals(2, downloader.starts.get())
+        assertEquals(2, downloader.starts.size)
         assertEquals(100, queue.entries.value.single().progress)
     }
 
@@ -88,12 +91,12 @@ class DownloadQueueFinalizeTest {
         val queue = queue()
         queue.enqueue(item)
         await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
-        downloader.progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+        downloader.progress = FakeDownloader.SUCCEEDED
         await(queue) { it.single().state == DownloadQueue.EntryState.Completed }
 
         val entry = queue.entries.value.single()
         assertEquals(100, entry.progress)
-        assertEquals(1, downloader.finalizes.get())
+        assertEquals(1, downloader.finalized.size)
         awaitIdle(queue)
     }
 
@@ -104,7 +107,7 @@ class DownloadQueueFinalizeTest {
         queue.enqueue(item)
         await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
 
-        downloader.progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+        downloader.progress = FakeDownloader.SUCCEEDED
         await(queue) { it.single().state is DownloadQueue.EntryState.Failed }
         awaitIdle(queue)
 
@@ -119,7 +122,7 @@ class DownloadQueueFinalizeTest {
         // that downloads the file again behind their back.
         assertEquals(0, entry.retryCount)
         assertNull(entry.retryAt)
-        assertEquals(1, downloader.starts.get())
+        assertEquals(1, downloader.starts.size)
     }
 
     private fun TestScope.awaitIdle(queue: DownloadQueue) {
@@ -152,73 +155,6 @@ class DownloadQueueFinalizeTest {
             throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
         }
             as ServerDatabaseDao
-
-    private class FakeDownloader : Downloader {
-        @Volatile var progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
-        @Volatile var finalize: () -> Boolean = { true }
-        val starts = AtomicInteger()
-        val finalizes = AtomicInteger()
-
-        private fun start(): Pair<Long, UiText?> {
-            // Each start is a new transfer that runs until the test says it is done.
-            progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
-            return starts.incrementAndGet().toLong() to null
-        }
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ): Pair<Long, UiText?> {
-            val started = start()
-            // The retried transfer finds its file complete and finishes at once.
-            if (starts.get() > 1)
-                progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
-            return started
-        }
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) = Unit
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        override suspend fun getProgress(downloadId: Long?) = progress
-
-        override suspend fun getProgress(downloadIds: List<Long>) = downloadIds.associateWith {
-            progress
-        }
-
-        override suspend fun getActiveDownloads() = emptyList<Downloader.ActiveDownload>()
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
-
-        override suspend fun removePendingDownload(itemId: ItemId) = Unit
-
-        override suspend fun getPendingDownloads() = emptyList<Downloader.PendingDownload>()
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long): Boolean {
-            finalizes.incrementAndGet()
-            return finalize()
-        }
-    }
 
     private fun episode() =
         Episode(
