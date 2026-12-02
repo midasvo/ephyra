@@ -78,14 +78,19 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
     }
 
     /** Removes visible programs and leaves hidden rows for dismissal reconciliation. */
-    fun clearVisible() {
-        try {
-            for (program in readPublished().orEmpty()) {
-                if (program.browsable) deleteProgram(program.programId)
+    fun clearVisible(): Boolean {
+        val programs = readPublished() ?: return false
+        var cleared = true
+        for (program in programs) {
+            if (!program.browsable) continue
+            try {
+                deleteProgram(program.programId)
+            } catch (e: Exception) {
+                Timber.w(e, "Watch Next: could not delete program %d", program.programId)
+                cleared = false
             }
-        } catch (e: Exception) {
-            Timber.w(e, "Watch Next: could not clear the visible programs")
         }
+        return cleared
     }
 
     private fun deleteProgram(programId: Long) {

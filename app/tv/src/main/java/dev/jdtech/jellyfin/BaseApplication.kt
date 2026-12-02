@@ -30,6 +30,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
 
@@ -66,17 +67,17 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         appPreferences.removeOfflineMode()
         appPreferences.useTvImageCacheSize()
 
-        databaseReady =
-            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).async {
-                databaseStartup.canOpen().also { ready ->
-                    if (ready) {
-                        watchNextSync.start()
-                        serverSessionKeeper.get().start()
-                    } else {
-                        watchNextSync.clearPublished()
-                    }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        databaseReady = scope.async {
+            databaseStartup.canOpen().also { ready ->
+                if (ready) {
+                    watchNextSync.start()
+                    serverSessionKeeper.get().start()
+                } else {
+                    scope.launch(Dispatchers.IO) { watchNextSync.requestRecoveryCleanup() }
                 }
             }
+        }
     }
 
     @OptIn(ExperimentalCoilApi::class, ExperimentalTime::class)

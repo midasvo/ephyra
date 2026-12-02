@@ -7,6 +7,8 @@ import android.database.MatrixCursor
 import android.net.Uri
 import androidx.tvprovider.media.tv.TvContractCompat
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +22,7 @@ class WatchNextPublisherTest {
     @Test
     fun `clearing during database recovery keeps hidden dismissal rows`() {
         val deleted = mutableListOf<Uri>()
+        var failFirstDelete = true
         val provider =
             object : ContentProvider() {
                 override fun onCreate() = true
@@ -41,6 +44,10 @@ class WatchNextPublisherTest {
                     selection: String?,
                     selectionArgs: Array<out String>?,
                 ): Int {
+                    if (failFirstDelete) {
+                        failFirstDelete = false
+                        error("TvProvider is temporarily unavailable")
+                    }
                     deleted.add(uri)
                     return 1
                 }
@@ -58,7 +65,9 @@ class WatchNextPublisherTest {
             }
         ShadowContentResolver.registerProviderInternal("android.media.tv", provider)
 
-        WatchNextPublisher(RuntimeEnvironment.getApplication()).clearVisible()
+        val publisher = WatchNextPublisher(RuntimeEnvironment.getApplication())
+        assertFalse(publisher.clearVisible())
+        assertTrue(publisher.clearVisible())
 
         assertEquals(listOf(TvContractCompat.buildWatchNextProgramUri(12L)), deleted)
     }

@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -31,7 +32,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -45,11 +45,7 @@ import timber.log.Timber
 @Singleton
 class WatchNextSync
 @Inject
-constructor(
-    private val workManager: WorkManager,
-    private val playbackEvents: PlaybackEvents,
-    private val publisher: WatchNextPublisher,
-) {
+constructor(private val workManager: WorkManager, private val playbackEvents: PlaybackEvents) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
 
@@ -80,13 +76,20 @@ constructor(
     }
 
     /** Removes visible launcher entries while the database cannot be opened. */
-    suspend fun clearPublished() {
-        withContext(Dispatchers.IO) { watchNextSyncLock.withLock { publisher.clearVisible() } }
+    fun requestRecoveryCleanup() {
+        workManager.enqueueUniqueWork(
+            RECOVERY_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<WatchNextSyncWorker>()
+                .setInputData(workDataOf(RECOVERY_CLEANUP to true))
+                .build(),
+        )
     }
 
     private companion object {
         const val WORK_NAME = "watch_next_sync"
         const val PERIODIC_WORK_NAME = "watch_next_sync_periodic"
+        const val RECOVERY_WORK_NAME = "watch_next_recovery_cleanup"
         const val PERIODIC_HOURS = 3L
         val networkConstraints =
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -109,10 +112,17 @@ constructor(
 ) : CoroutineWorker(context, workerParams) {
 
     // The periodic and the one-off sync are separate unique works, so they can run at once.
-    override suspend fun doWork(): Result = watchNextSyncLock.withLock { sync() }
+    override suspend fun doWork(): Result = syncLock.withLock {
+        when {
+            !databaseStartup.canOpen() ->
+                if (publisher.clearVisible() || runAttemptCount >= MAX_RETRIES) Result.success()
+                else Result.retry()
+            inputData.getBoolean(RECOVERY_CLEANUP, false) -> Result.success()
+            else -> sync()
+        }
+    }
 
     private suspend fun sync(): Result {
-        if (!databaseStartup.canOpen()) return Result.success()
         val userId = serverSession.get().userId?.asString()
         if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
             publisher.clear()
@@ -157,7 +167,8 @@ constructor(
 
     private companion object {
         const val MAX_RETRIES = 3
+        val syncLock = Mutex()
     }
 }
 
-private val watchNextSyncLock = Mutex()
+private const val RECOVERY_CLEANUP = "recovery_cleanup"
