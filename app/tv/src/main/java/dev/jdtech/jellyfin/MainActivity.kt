@@ -11,11 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.ce.ui.focus.DirectionKeyClock
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextLink
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
+import dev.jdtech.jellyfin.core.presentation.database.DatabaseStartupError
 import dev.jdtech.jellyfin.core.presentation.localnetwork.LocalLocalNetworkBlock
 import dev.jdtech.jellyfin.core.presentation.localnetwork.LocalNetworkBlock
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
@@ -27,6 +30,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.setup.presentation.localnetwork.LocalNetworkBlockViewModel
 import dev.jdtech.jellyfin.viewmodels.MainViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -40,12 +44,28 @@ class MainActivity : ComponentActivity() {
     /** A Watch Next program the user selected on the launcher (#138), until it is opened. */
     private var watchNextLink by mutableStateOf<WatchNextLink?>(null)
 
+    private var databaseReady = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Not again after a configuration change or process restore: the link was opened then.
         if (savedInstanceState == null) watchNextLink = readWatchNextLink(intent)
 
+        lifecycleScope.launch {
+            databaseReady = (application as BaseApplication).databaseReady.await()
+            if (databaseReady) {
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    localNetworkBlockViewModel.refresh()
+                }
+                showMainContent()
+            } else {
+                setContent { FindroidTheme { DatabaseStartupError() } }
+            }
+        }
+    }
+
+    private fun showMainContent() {
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -86,7 +106,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Access may have changed in the system settings.
-        localNetworkBlockViewModel.refresh()
+        if (databaseReady) localNetworkBlockViewModel.refresh()
     }
 
     // CE: every D-pad key, also one that no focused element sees (cold start, Main's drawer).
@@ -103,7 +123,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // The launcher's row is what the user sees next: bring it up to date with this session.
-        watchNextSync.requestSync()
+        if (databaseReady) watchNextSync.requestSync()
     }
 
     /** A link for another user than the current one opens the app without playing it. */

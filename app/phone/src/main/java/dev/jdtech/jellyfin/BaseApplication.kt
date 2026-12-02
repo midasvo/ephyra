@@ -25,6 +25,7 @@ import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
+import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.JellyfinImageCacheStrategy
 import dev.jdtech.jellyfin.utils.JellyfinImageSizeInterceptor
@@ -35,8 +36,10 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
@@ -56,6 +59,11 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
     @Inject lateinit var userDataSync: UserDataSync
 
     @Inject lateinit var serverReachability: ServerReachability
+
+    @Inject lateinit var databaseStartup: ServerDatabaseStartup
+
+    internal lateinit var databaseReady: Deferred<Boolean>
+        private set
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -91,6 +99,13 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         // CE (#837): the one streaming quality becomes the one for Wi-Fi and for mobile data.
         appPreferences.migrateMaxBitratePerNetwork()
 
+        databaseReady =
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).async {
+                databaseStartup.canOpen().also { if (it) startBackgroundServices() }
+            }
+    }
+
+    private fun startBackgroundServices() {
         // Smart Downloads reacts to the player reporting a stop, which can happen at any time.
         smartDownloads.start()
 

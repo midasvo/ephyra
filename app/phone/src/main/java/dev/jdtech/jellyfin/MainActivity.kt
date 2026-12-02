@@ -14,7 +14,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.core.presentation.database.DatabaseStartupError
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadPumpService
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
@@ -35,6 +37,7 @@ import dev.jdtech.jellyfin.viewmodels.MainViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -59,6 +62,16 @@ class MainActivity : AppCompatActivity() {
 
         enableEdgeToEdge()
 
+        lifecycleScope.launch {
+            if ((application as BaseApplication).databaseReady.await()) {
+                showMainContent()
+            } else {
+                setContent { FindroidTheme { DatabaseStartupError() } }
+            }
+        }
+    }
+
+    private fun showMainContent() {
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             // CE (#633): a sync that sent offline progress reloads the screen on display too.

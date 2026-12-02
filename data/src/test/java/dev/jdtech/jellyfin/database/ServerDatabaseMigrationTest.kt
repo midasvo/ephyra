@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.jdtech.jellyfin.data.di.DatabaseModule
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.MediaStreamEntity
@@ -30,6 +31,7 @@ import dev.jdtech.jellyfin.models.toUserId
 import dev.jdtech.jellyfin.repository.StoredPendingDownload
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -46,8 +48,7 @@ import org.robolectric.annotation.Config
  * the series track preferences.
  *
  * The target is the highest schema in `data/schemas/`, not a fixed number. A new version that has
- * no migration fails every test here with "no migration path"; in the app it would hit
- * `fallbackToDestructiveMigration` and silently wipe the database instead.
+ * no migration fails these tests and prevents the app from opening the database.
  *
  * CE (#633): the offline position's row also gets a last played time when it waits to be sent.
  *
@@ -83,6 +84,31 @@ class ServerDatabaseMigrationTest {
     @Test fun `schema 19 migrates with its data`() = migratesWithData(19)
 
     @Test fun `schema 20 migrates with its data`() = migratesWithData(20)
+
+    @Test
+    fun `an older build leaves a newer database intact`() = runBlocking {
+        val file = context.getDatabasePath("servers")
+        val newerVersion = latest + 1
+        helper(file).createDatabase(latest).use { connection ->
+            connection.insertRows(latest)
+            connection.execSQL("PRAGMA user_version = $newerVersion")
+        }
+
+        val database = DatabaseModule.provideServerDatabase(context)
+        try {
+            assertFalse(ServerDatabaseStartup(database).canOpen())
+            assertTrue(runCatching { database.getServerDatabaseDao().getServers() }.isFailure)
+        } finally {
+            database.close()
+        }
+
+        AndroidSQLiteDriver().open(file.path).use { connection ->
+            assertEquals(newerVersion.toLong(), connection.long("PRAGMA user_version"))
+            assertEquals(SERVER, connection.text("SELECT id FROM servers"))
+            assertEquals(USER, connection.text("SELECT id FROM users"))
+            assertEquals(EPISODE, connection.text("SELECT itemId FROM pending_downloads"))
+        }
+    }
 
     /**
      * CE (#770): two saved servers, each with its address, user and download, all survive the
