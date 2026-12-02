@@ -84,7 +84,7 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
         for (program in programs) {
             if (!program.browsable) continue
             try {
-                deleteProgram(program.programId)
+                if (deleteProgram(program.programId) < 0) cleared = false
             } catch (e: Exception) {
                 Timber.w(e, "Watch Next: could not delete program %d", program.programId)
                 cleared = false
@@ -93,13 +93,12 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
         return cleared
     }
 
-    private fun deleteProgram(programId: Long) {
+    private fun deleteProgram(programId: Long): Int =
         context.contentResolver.delete(
             TvContractCompat.buildWatchNextProgramUri(programId),
             null,
             null,
         )
-    }
 
     /** Removes all of this app's programs. */
     fun clear() {

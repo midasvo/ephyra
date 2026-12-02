@@ -22,7 +22,7 @@ class WatchNextPublisherTest {
     @Test
     fun `clearing during database recovery keeps hidden dismissal rows`() {
         val deleted = mutableListOf<Uri>()
-        var failFirstDelete = true
+        var deleteAttempts = 0
         val provider =
             object : ContentProvider() {
                 override fun onCreate() = true
@@ -44,12 +44,12 @@ class WatchNextPublisherTest {
                     selection: String?,
                     selectionArgs: Array<out String>?,
                 ): Int {
-                    if (failFirstDelete) {
-                        failFirstDelete = false
-                        error("TvProvider is temporarily unavailable")
-                    }
                     deleted.add(uri)
-                    return 1
+                    return when (++deleteAttempts) {
+                        1 -> -1
+                        2 -> error("TvProvider is temporarily unavailable")
+                        else -> 0
+                    }
                 }
 
                 override fun getType(uri: Uri): String? = null
@@ -67,8 +67,9 @@ class WatchNextPublisherTest {
 
         val publisher = WatchNextPublisher(RuntimeEnvironment.getApplication())
         assertFalse(publisher.clearVisible())
+        assertFalse(publisher.clearVisible())
         assertTrue(publisher.clearVisible())
 
-        assertEquals(listOf(TvContractCompat.buildWatchNextProgramUri(12L)), deleted)
+        assertEquals(List(3) { TvContractCompat.buildWatchNextProgramUri(12L) }, deleted)
     }
 }

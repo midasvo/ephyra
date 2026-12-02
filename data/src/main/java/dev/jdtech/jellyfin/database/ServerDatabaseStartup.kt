@@ -2,12 +2,21 @@ package dev.jdtech.jellyfin.database
 
 import androidx.room3.useReaderConnection
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
-/** Opens the same Room instance the stores use before starting database-backed services. */
+/** Shares the result of opening Room with the launcher and background workers for this process. */
+@Singleton
 class ServerDatabaseStartup @Inject constructor(private val database: ServerDatabase) {
-    suspend fun canOpen(): Boolean =
+    private val lock = Mutex()
+    private var opened: Boolean? = null
+
+    suspend fun canOpen(): Boolean = lock.withLock { opened ?: open().also { opened = it } }
+
+    private suspend fun open(): Boolean =
         try {
             database.useReaderConnection { true }
         } catch (e: CancellationException) {

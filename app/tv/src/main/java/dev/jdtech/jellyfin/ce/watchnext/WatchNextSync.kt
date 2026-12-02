@@ -113,12 +113,15 @@ constructor(
 
     // The periodic and the one-off sync are separate unique works, so they can run at once.
     override suspend fun doWork(): Result = syncLock.withLock {
-        when {
-            !databaseStartup.canOpen() ->
-                if (publisher.clearVisible() || runAttemptCount >= MAX_RETRIES) Result.success()
-                else Result.retry()
-            inputData.getBoolean(RECOVERY_CLEANUP, false) -> Result.success()
-            else -> sync()
+        val ready = databaseStartup.canOpen()
+        if (inputData.getBoolean(RECOVERY_CLEANUP, false)) {
+            when {
+                ready || publisher.clearVisible() -> Result.success()
+                runAttemptCount < MAX_RETRIES -> Result.retry()
+                else -> Result.failure()
+            }
+        } else {
+            if (ready) sync() else Result.success()
         }
     }
 
