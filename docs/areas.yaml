@@ -62,7 +62,7 @@ areas:
   - id: playback-reporting
     title: Playback reporting
     summary: "Telling the server what plays (start, progress and stop reports, the play session), so its dashboard, resume position and played state follow."
-    keywords: [playback report, playback reports, reporting, report, start report, stop report, progress report, play session, playSessionId, now playing, dashboard, activity, server shows, media source id, reported version, chosen version, default version, play method, second start, Sessions/Playing, PlaybackReporter, ReportedStream, PlaybackStartGate, PlaybackStopReport, postPlaybackStart, postPlaybackStop, reportStart, reportStopped]
+    keywords: [playback report, playback reports, reporting, report, start report, stop report, progress report, play session, playSessionId, now playing, dashboard, activity, server shows, media source id, reported version, chosen version, default version, play method, second start, Sessions/Playing, PlaybackReporter, ReportedStream, PlaybackStartGate, PlaybackStopReport, postPlaybackStart, postPlaybackStop, reportStart, reportStopped, CastPlaybackReporter, sendDecidedStop, one sender]
     paths:
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt
@@ -73,7 +73,7 @@ areas:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/repository/PlaySessions.kt
     docs: [docs/mpv-checklist.md]
-    rules: [R14, R12, R1, R2]
+    rules: [R14, R12, R1, R2, R25]
     tests:
       - ./gradlew :application:test --tests '*PlaybackReporter*'
       - ./gradlew :domain:test --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'
@@ -131,7 +131,7 @@ areas:
       - player/cast/src/debug/java/dev/jdtech/jellyfin/player/cast/debug/FakeCast.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/cast/CastHost.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/cast/
-    rules: [R1, R2, R10]
+    rules: [R1, R2, R10, R25]
     tests:
       - ./gradlew :player:cast:testProprietaryDebugUnitTest
       - ./gradlew :app:phone:compileLibreDebugKotlin :app:phone:compileProprietaryDebugKotlin

@@ -73,6 +73,15 @@ repository's `RepositoryLog` renamed, with `FallbackLog` folded into it, and `Ti
 tests of `PlaybackReporterTest` moved to `application` unchanged but for the stream value, and
 `PlayerInvariantsTest` reads the service's file there. The rest is under "What PR 13 found".
 
+PR 14 is in review (2026-12-02) and waits for the owner's check on a real receiver: Cast's stop
+takes its percentage from `playbackStopReport`, which has Cast's clamp to 0..100 as an input
+(`clampPercentage`), and `CastPlayerControllerImpl` sends Cast's three reports through
+`PlaybackReporter` (`sendDecidedStart`, `sendDecidedProgress`, `sendDecidedStop`). Cast keeps its
+own gate. R25 landed with it (`ReportSenderTest`), with no baseline. `CastReportSendingTest` pinned
+what the server gets for each Cast report before the move and passes unchanged after it. The R24
+ceiling of `CastPlayerControllerImpl` went down from 1192 to 1190. The rest is under "What PR 14
+found".
+
 PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
 (`dev.jdtech.jellyfin.application.downloads.service`), moved as a rename with its published view,
 its speed sample and the service's notice. What it needs from Android goes through four ports in
@@ -1132,6 +1141,41 @@ Both commands must print nothing. A PR for which either prints a line is marked 
 - `PlayerInvariantsTest` reads a file of another module now (`../../application/…` from
   `player/local`). Two of its checks name the service's private state, `playingItem?.startJob`,
   where they named `playing?.startJob`; they check the same lines.
+
+**What PR 14 found.**
+- The service had no way in for a report that another class has already decided: every operation
+  of the local player reads the player, keeps state and sends `PlaybackEvents`. It got three that
+  send what they are given at once, in the caller's coroutine, and let a failure through:
+  `sendDecidedStart` (no position, Q6), `sendDecidedProgress` and `sendDecidedStop`, with positions
+  in milliseconds that the service turns into ticks. They read and change none of the local
+  player's state and send no `PlaybackEvents` (Q6). Cast still launches each call in its own scope
+  on the main thread and catches and logs a failure with the same Timber line as before, so what
+  reaches the repository, on which thread, and the log are unchanged.
+- The two stops did the same arithmetic: a float division, times 100, truncated to an `Int`. Clamping
+  was the only difference. Cast's stop without a known duration (no percentage) is the rule's stop
+  with `startSent = true`, since Cast stops only an item whose start it reported. Cast never stores
+  a duration of 0 or less, and the rule treats one as unknown as well. So the rule took one input,
+  `clampPercentage`, and its other callers pass nothing.
+- `CastReport.Stop` keeps the position in milliseconds and takes only the percentage from the rule.
+  The rule's `positionTicks` is the same value (a test says so), and keeping the type kept the 41
+  tests of `CastPlaybackReporterTest` unchanged.
+- Cast takes a `PlaybackReporter` from `PlaybackReporterModule`, as "How a use case is shaped" says
+  it would. It is unscoped, and the controller is a singleton, so Cast has one. Its scope, dispatcher
+  and the local player's state go unused there.
+- `setPlaySession` is still called by Cast directly. R25 names the three report operations, and this
+  step moves only them; the play session goes through the service with the queue (step 17), or
+  stays where it is.
+- R25 is a text check, as R16 and R28 are: a call or a function reference of the three names counts,
+  a declaration (`fun postPlaybackStop(` in `MediaRepositoryImpl` and the role) and a comment do
+  not. "The report role after #967" is `PlaybackReports`, whose operations kept their names.
+- "New architecture rules" puts Cast's calls at `CastPlayerControllerImpl` 505, 520 and 535; on
+  `main` before this step they were at 546, 561 and 576. The order of the PRs says R25 does not land
+  without a receiver. It lands here, because this PR waits for the owner's receiver check before it
+  merges.
+- The debug stand-in (`FakeCastPlayerController`) replaces the whole controller, so on an emulator
+  no Cast report reaches the server, before or after this step. The emulator shows that the
+  stand-in and the local player's reports still work; what a receiver's session sends is the
+  owner's check.
 
 ## Consequences
 
