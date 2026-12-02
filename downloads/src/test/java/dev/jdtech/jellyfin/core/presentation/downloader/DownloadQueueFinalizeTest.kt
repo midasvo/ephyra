@@ -23,18 +23,17 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.fail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -55,22 +54,22 @@ class DownloadQueueFinalizeTest {
     }
 
     @Test
-    fun `a download whose finalizing returns false ends as failed, never as completed`() {
+    fun `a download whose finalizing returns false ends as failed, never as completed`() = runTest {
         downloader.finalize = { false }
         assertFailsToFinalize()
     }
 
     @Test
-    fun `a download whose finalizing throws ends as failed, never as completed`() {
+    fun `a download whose finalizing throws ends as failed, never as completed`() = runTest {
         downloader.finalize = { throw SQLiteFullException("database or disk is full") }
         assertFailsToFinalize()
     }
 
     @Test
-    fun `retry after a failed finalizing finishes the download`() {
+    fun `retry after a failed finalizing finishes the download`() = runTest {
         downloader.finalize = { false }
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
         downloader.progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
         await(queue) { it.single().state is DownloadQueue.EntryState.Failed }
@@ -84,10 +83,10 @@ class DownloadQueueFinalizeTest {
     }
 
     @Test
-    fun `a download that finalizes is completed as before`() {
+    fun `a download that finalizes is completed as before`() = runTest {
         downloader.finalize = { true }
         val queue = queue()
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
         downloader.progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
         await(queue) { it.single().state == DownloadQueue.EntryState.Completed }
@@ -98,11 +97,11 @@ class DownloadQueueFinalizeTest {
         awaitIdle(queue)
     }
 
-    private fun assertFailsToFinalize() {
+    private suspend fun TestScope.assertFailsToFinalize() {
         val queue = queue()
         val published = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
         queue.entries.onEach { published.add(it) }.launchIn(observer)
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
 
         downloader.progress = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
@@ -123,34 +122,27 @@ class DownloadQueueFinalizeTest {
         assertEquals(1, downloader.starts.get())
     }
 
-    private fun awaitIdle(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (!queue.pumpActive.value) return
-            Thread.sleep(10)
+    private fun TestScope.awaitIdle(queue: DownloadQueue) {
+        runQueueUntil({ "The pump never went idle: ${queue.entries.value}" }, TIMEOUT_MS) {
+            !queue.pumpActive.value
         }
-        fail("The pump never went idle: ${queue.entries.value}")
     }
 
-    private fun await(queue: DownloadQueue, matches: (List<DownloadQueue.Entry>) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (matches(queue.entries.value)) return
-            Thread.sleep(10)
+    private fun TestScope.await(
+        queue: DownloadQueue,
+        matches: (List<DownloadQueue.Entry>) -> Boolean,
+    ) {
+        runQueueUntil({ "The queue never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            matches(queue.entries.value)
         }
-        fail("The queue never reached the state: ${queue.entries.value}")
     }
 
-    private fun queue(): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(): DownloadQueue =
+        queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
         )
-    }
 
     private fun database() =
         fakeProxy(

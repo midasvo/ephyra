@@ -21,7 +21,6 @@ import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -29,14 +28,13 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.fail
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -64,11 +62,11 @@ class DownloadQueueCancelTest {
     private val downloader = FakeDownloader()
 
     @Test
-    fun `cancelling a download restored at start removes its partial download`() {
+    fun `cancelling a download restored at start removes its partial download`() = runTest {
         downloader.active = listOf(Downloader.ActiveDownload(item, ROW_DOWNLOAD_ID, null, false))
         // No free slot, so the restored entry stays Pending as it does behind another download.
         val queue = queue(maxConcurrent = 0)
-        runBlocking { queue.restoreAll() }
+        queue.restoreAll()
         awaitState(queue) { it is DownloadQueue.EntryState.Pending }
 
         queue.remove(item.id)
@@ -77,11 +75,11 @@ class DownloadQueueCancelTest {
     }
 
     @Test
-    fun `cancelling a download that waits for its retry removes its partial download`() {
+    fun `cancelling a download that waits for its retry removes its partial download`() = runTest {
         downloader.startResult = ROW_DOWNLOAD_ID to null
         downloader.progressStatus = DownloadStatus.FAILED
         val queue = queue(maxConcurrent = 1)
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitState(queue) { it is DownloadQueue.EntryState.Pending && retried(queue) }
 
         queue.remove(item.id)
@@ -90,10 +88,10 @@ class DownloadQueueCancelTest {
     }
 
     @Test
-    fun `cancelling a failed download removes its partial download`() {
+    fun `cancelling a failed download removes its partial download`() = runTest {
         downloader.startResult = -1L to null
         val queue = queue(maxConcurrent = 1)
-        runBlocking { queue.enqueue(item) }
+        queue.enqueue(item)
         awaitState(queue) { it is DownloadQueue.EntryState.Failed }
 
         queue.remove(item.id)
@@ -102,31 +100,31 @@ class DownloadQueueCancelTest {
     }
 
     @Test
-    fun `cancelling and re-enqueueing during a start cancels old task instead of attaching to new entry`() {
-        storedSources = emptyList()
-        val firstStartEntered = CompletableDeferred<Unit>()
-        val releaseFirstStart = CompletableDeferred<Unit>()
-        val secondStartEntered = CompletableDeferred<Unit>()
-        val releaseSecondStart = CompletableDeferred<Unit>()
-        val calls = AtomicInteger(0)
+    fun `cancelling and re-enqueueing during a start cancels old task instead of attaching to new entry`() =
+        runTest {
+            storedSources = emptyList()
+            val firstStartEntered = CompletableDeferred<Unit>()
+            val releaseFirstStart = CompletableDeferred<Unit>()
+            val secondStartEntered = CompletableDeferred<Unit>()
+            val releaseSecondStart = CompletableDeferred<Unit>()
+            val calls = AtomicInteger(0)
 
-        downloader.onDownloadItem = { _ ->
-            when (calls.incrementAndGet()) {
-                1 -> {
-                    firstStartEntered.complete(Unit)
-                    releaseFirstStart.await()
-                    OLD_START_DOWNLOAD_ID to null
-                }
-                else -> {
-                    secondStartEntered.complete(Unit)
-                    releaseSecondStart.await()
-                    NEW_START_DOWNLOAD_ID to null
+            downloader.onDownloadItem = { _ ->
+                when (calls.incrementAndGet()) {
+                    1 -> {
+                        firstStartEntered.complete(Unit)
+                        releaseFirstStart.await()
+                        OLD_START_DOWNLOAD_ID to null
+                    }
+                    else -> {
+                        secondStartEntered.complete(Unit)
+                        releaseSecondStart.await()
+                        NEW_START_DOWNLOAD_ID to null
+                    }
                 }
             }
-        }
 
-        val queue = queue(maxConcurrent = 1)
-        runBlocking {
+            val queue = queue(maxConcurrent = 1)
             queue.enqueue(item, maxBitrate = 1_000_000)
             withTimeout(TIMEOUT_MS) { firstStartEntered.await() }
 
@@ -152,34 +150,33 @@ class DownloadQueueCancelTest {
             assertEquals(2_000_000, finalEntry.maxBitrate)
             assertEquals(listOf(item.id to OLD_START_DOWNLOAD_ID), downloader.cancelled.toList())
         }
-    }
 
     @Test
-    fun `cancelling and re-enqueueing during a failing start does not fail the new entry`() {
-        storedSources = emptyList()
-        val firstStartEntered = CompletableDeferred<Unit>()
-        val releaseFirstStart = CompletableDeferred<Unit>()
-        val secondStartEntered = CompletableDeferred<Unit>()
-        val releaseSecondStart = CompletableDeferred<Unit>()
-        val calls = AtomicInteger(0)
+    fun `cancelling and re-enqueueing during a failing start does not fail the new entry`() =
+        runTest {
+            storedSources = emptyList()
+            val firstStartEntered = CompletableDeferred<Unit>()
+            val releaseFirstStart = CompletableDeferred<Unit>()
+            val secondStartEntered = CompletableDeferred<Unit>()
+            val releaseSecondStart = CompletableDeferred<Unit>()
+            val calls = AtomicInteger(0)
 
-        downloader.onDownloadItem = { _ ->
-            when (calls.incrementAndGet()) {
-                1 -> {
-                    firstStartEntered.complete(Unit)
-                    releaseFirstStart.await()
-                    -1L to UiText.DynamicString("stale start error")
-                }
-                else -> {
-                    secondStartEntered.complete(Unit)
-                    releaseSecondStart.await()
-                    NEW_START_DOWNLOAD_ID to null
+            downloader.onDownloadItem = { _ ->
+                when (calls.incrementAndGet()) {
+                    1 -> {
+                        firstStartEntered.complete(Unit)
+                        releaseFirstStart.await()
+                        -1L to UiText.DynamicString("stale start error")
+                    }
+                    else -> {
+                        secondStartEntered.complete(Unit)
+                        releaseSecondStart.await()
+                        NEW_START_DOWNLOAD_ID to null
+                    }
                 }
             }
-        }
 
-        val queue = queue(maxConcurrent = 1)
-        runBlocking {
+            val queue = queue(maxConcurrent = 1)
             queue.enqueue(item, maxBitrate = 1_000_000)
             withTimeout(TIMEOUT_MS) { firstStartEntered.await() }
 
@@ -201,22 +198,21 @@ class DownloadQueueCancelTest {
             assertEquals(NEW_START_DOWNLOAD_ID, finalEntry.downloadId)
             assertEquals(emptyList(), downloader.cancelled.toList())
         }
-    }
 
     @Test
-    fun `cancelling during a start that fails offline does not re-persist the pending download`() {
-        storedSources = emptyList()
-        val startEntered = CompletableDeferred<Unit>()
-        val releaseStart = CompletableDeferred<Unit>()
+    fun `cancelling during a start that fails offline does not re-persist the pending download`() =
+        runTest {
+            storedSources = emptyList()
+            val startEntered = CompletableDeferred<Unit>()
+            val releaseStart = CompletableDeferred<Unit>()
 
-        downloader.onDownloadItem = { _ ->
-            startEntered.complete(Unit)
-            releaseStart.await()
-            -1L to UiText.DynamicString("network lost")
-        }
+            downloader.onDownloadItem = { _ ->
+                startEntered.complete(Unit)
+                releaseStart.await()
+                -1L to UiText.DynamicString("network lost")
+            }
 
-        val queue = queue(maxConcurrent = 1)
-        runBlocking {
+            val queue = queue(maxConcurrent = 1)
             queue.enqueue(item, maxBitrate = 1_000_000)
             withTimeout(TIMEOUT_MS) { startEntered.await() }
 
@@ -231,31 +227,30 @@ class DownloadQueueCancelTest {
             assertEquals(emptyList(), queue.entries.value)
             assertEquals(savedBeforeFinish, downloader.savedPending.size)
         }
-    }
 
     @Test
-    fun `cancelling while persisting a wait-for-network retry drops the recreated pending row`() {
-        storedSources = emptyList()
-        val startEntered = CompletableDeferred<Unit>()
-        val releaseStart = CompletableDeferred<Unit>()
-        val saveEntered = CompletableDeferred<Unit>()
-        val releaseSave = CompletableDeferred<Unit>()
-        val saveCalls = AtomicInteger(0)
+    fun `cancelling while persisting a wait-for-network retry drops the recreated pending row`() =
+        runTest {
+            storedSources = emptyList()
+            val startEntered = CompletableDeferred<Unit>()
+            val releaseStart = CompletableDeferred<Unit>()
+            val saveEntered = CompletableDeferred<Unit>()
+            val releaseSave = CompletableDeferred<Unit>()
+            val saveCalls = AtomicInteger(0)
 
-        downloader.onDownloadItem = { _ ->
-            startEntered.complete(Unit)
-            releaseStart.await()
-            -1L to UiText.DynamicString("network lost")
-        }
-        downloader.onSavePendingDownload = {
-            if (saveCalls.incrementAndGet() == 2) {
-                saveEntered.complete(Unit)
-                releaseSave.await()
+            downloader.onDownloadItem = { _ ->
+                startEntered.complete(Unit)
+                releaseStart.await()
+                -1L to UiText.DynamicString("network lost")
             }
-        }
+            downloader.onSavePendingDownload = {
+                if (saveCalls.incrementAndGet() == 2) {
+                    saveEntered.complete(Unit)
+                    releaseSave.await()
+                }
+            }
 
-        val queue = queue(maxConcurrent = 1)
-        runBlocking {
+            val queue = queue(maxConcurrent = 1)
             queue.enqueue(item, maxBitrate = 1_000_000)
             withTimeout(TIMEOUT_MS) { startEntered.await() }
 
@@ -271,56 +266,41 @@ class DownloadQueueCancelTest {
             assertEquals(emptyList(), queue.entries.value)
             assertFalse(downloader.persistedPending.containsKey(item.id))
         }
-    }
 
     private fun retried(queue: DownloadQueue) =
         queue.entries.value.firstOrNull { it.id == item.id }?.retryCount == 1
 
-    private fun awaitAbsent(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (queue.entries.value.none { it.id == item.id }) return
-            Thread.sleep(20)
+    private fun TestScope.awaitAbsent(queue: DownloadQueue) {
+        runQueueUntil({ "Entry was never removed: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.none { it.id == item.id }
         }
-        fail("Entry was never removed: ${queue.entries.value}")
     }
 
-    private fun awaitPumpIdle(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (!queue.pumpActive.value) return
-            Thread.sleep(20)
+    private fun TestScope.awaitPumpIdle(queue: DownloadQueue) {
+        runQueueUntil({ "Pump never went idle: ${queue.entries.value}" }, TIMEOUT_MS) {
+            !queue.pumpActive.value
         }
-        fail("Pump never went idle: ${queue.entries.value}")
     }
 
-    private fun awaitState(queue: DownloadQueue, matches: (DownloadQueue.EntryState) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            val state = queue.entries.value.firstOrNull { it.id == item.id }?.state
-            if (state != null && matches(state)) return
-            Thread.sleep(20)
+    private fun TestScope.awaitState(
+        queue: DownloadQueue,
+        matches: (DownloadQueue.EntryState) -> Boolean,
+    ) {
+        runQueueUntil({ "Entry never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            queue.entries.value.firstOrNull { it.id == item.id }?.state?.let(matches) == true
         }
-        fail("Entry never reached the state: ${queue.entries.value}")
     }
 
-    private fun awaitCancelled(downloadId: Long) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (downloader.cancelled.isNotEmpty()) break
-            Thread.sleep(20)
-        }
+    private fun TestScope.awaitCancelled(downloadId: Long) {
+        runQueueWhile(TIMEOUT_MS) { downloader.cancelled.isEmpty() }
         assertEquals(listOf(item.id to downloadId), downloader.cancelled.toList())
     }
 
-    private fun queue(maxConcurrent: Int): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(maxConcurrent: Int): DownloadQueue {
+        return queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
             connectivity =
                 object : NetworkConnectivity {
                     override fun isOnline() = online

@@ -16,8 +16,9 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     // The rules read the tree, not this module's classes: rerun them when a source or build file
-    // changes anywhere, and when a baseline changes.
+    // changes anywhere, and when a baseline or the size ceilings (R24) change.
     inputs.dir(layout.projectDirectory.dir("baseline"))
+    inputs.file(layout.projectDirectory.file("size-ceilings.txt"))
     inputs
         .files(
             rootProject.fileTree(rootProject.projectDir) {

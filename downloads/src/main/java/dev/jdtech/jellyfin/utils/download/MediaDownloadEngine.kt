@@ -97,13 +97,6 @@ internal fun parseContentRangeTotal(header: String?): Long {
 }
 
 /**
- * True when the server's [code] will not change by asking again: every 4xx except 408 (request
- * timeout) and 429 (too many requests). Those two and every 5xx are worth retrying later.
- */
-internal fun isPermanentHttpFailure(code: Int): Boolean =
-    code in 400..499 && code != 408 && code != 429
-
-/**
  * The server answered with an HTTP error. Not a lost connection, so it must not be treated as one
  * (#383): the engine fails at once and keeps [code] for the queue to show.
  */

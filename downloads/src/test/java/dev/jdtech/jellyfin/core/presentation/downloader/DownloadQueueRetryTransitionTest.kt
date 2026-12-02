@@ -16,7 +16,6 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -24,18 +23,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -58,12 +56,12 @@ class DownloadQueueRetryTransitionTest {
     }
 
     @Test
-    fun `downloads that fail into a retry are never published as failed`() {
+    fun `downloads that fail into a retry are never published as failed`() = runTest {
         val queue = queue(maxConcurrent = 2)
         val published = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
         queue.entries.onEach { published.add(it) }.launchIn(observer)
 
-        runBlocking { queue.enqueueAll(listOf(first, second)) }
+        queue.enqueueAll(listOf(first, second))
         await(queue) { entries ->
             entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
         }
@@ -81,10 +79,10 @@ class DownloadQueueRetryTransitionTest {
     }
 
     @Test
-    fun `the pump stays active while downloads wait for their retry`() {
+    fun `the pump stays active while downloads wait for their retry`() = runTest {
         val queue = queue(maxConcurrent = 2)
         val idle = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
-        runBlocking { queue.enqueueAll(listOf(first, second)) }
+        queue.enqueueAll(listOf(first, second))
         assertTrue(queue.pumpActive.value)
         // From here on the pump is active: record every moment it is not.
         queue.pumpActive.onEach { if (!it) idle.add(queue.entries.value) }.launchIn(observer)
@@ -96,7 +94,7 @@ class DownloadQueueRetryTransitionTest {
         await(queue) { entries ->
             entries.all { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
         }
-        Thread.sleep(300)
+        letQueueRun(300)
 
         assertTrue(hasDownloadWork(queue.entries.value))
         assertTrue(queue.pumpActive.value)
@@ -104,9 +102,9 @@ class DownloadQueueRetryTransitionTest {
     }
 
     @Test
-    fun `the pump goes idle once every download has failed for good or finished`() {
+    fun `the pump goes idle once every download has failed for good or finished`() = runTest {
         val queue = queue(maxConcurrent = 2)
-        runBlocking { queue.enqueueAll(listOf(first, second)) }
+        queue.enqueueAll(listOf(first, second))
         await(queue) { entries ->
             entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
         }
@@ -125,7 +123,7 @@ class DownloadQueueRetryTransitionTest {
     }
 
     @Test
-    fun `a download queued as the last one finishes finds the pump active`() {
+    fun `a download queued as the last one finishes finds the pump active`() = runTest {
         // The pump decides to stop and a new download arrives at the same moment: whichever comes
         // first, the pump is active once enqueue returns and stays so until that download is done.
         repeat(6) { round ->
@@ -133,15 +131,15 @@ class DownloadQueueRetryTransitionTest {
             val earlier = episode(100 + round)
             val later = episode(200 + round)
             val idle = CopyOnWriteArrayList<List<DownloadQueue.Entry>>()
-            runBlocking { queue.enqueue(earlier) }
+            queue.enqueue(earlier)
             await(queue) { it.single().state is DownloadQueue.EntryState.Downloading }
 
             downloader.progressOf[downloader.idOf.getValue(earlier.id)] =
                 Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
             // Spread the enqueue around the moment the pump sees the completion and exits.
             await(queue) { it.single().state is DownloadQueue.EntryState.Completed }
-            Thread.sleep(round % 3L)
-            runBlocking { queue.enqueue(later) }
+            letQueueRun(round % 3L)
+            queue.enqueue(later)
             assertTrue(
                 queue.pumpActive.value,
                 message = "Round $round: no pump for the new download",
@@ -293,34 +291,27 @@ class DownloadQueueRetryTransitionTest {
         )
     }
 
-    private fun awaitIdle(queue: DownloadQueue) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (!queue.pumpActive.value) return
-            Thread.sleep(10)
+    private fun TestScope.awaitIdle(queue: DownloadQueue) {
+        runQueueUntil({ "The pump never went idle: ${queue.entries.value}" }, TIMEOUT_MS) {
+            !queue.pumpActive.value
         }
-        fail("The pump never went idle: ${queue.entries.value}")
     }
 
-    private fun await(queue: DownloadQueue, matches: (List<DownloadQueue.Entry>) -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (matches(queue.entries.value)) return
-            Thread.sleep(10)
+    private fun TestScope.await(
+        queue: DownloadQueue,
+        matches: (List<DownloadQueue.Entry>) -> Boolean,
+    ) {
+        runQueueUntil({ "The queue never reached the state: ${queue.entries.value}" }, TIMEOUT_MS) {
+            matches(queue.entries.value)
         }
-        fail("The queue never reached the state: ${queue.entries.value}")
     }
 
-    private fun queue(maxConcurrent: Int): DownloadQueue {
-        val context = RuntimeEnvironment.getApplication()
-        return DownloadQueue(
+    private fun TestScope.queue(maxConcurrent: Int): DownloadQueue =
+        queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
             downloadSources = RoomDownloadStore(database()),
-            context = context,
-            texts = TestDownloadTexts,
         )
-    }
 
     private fun database() =
         fakeProxy(
