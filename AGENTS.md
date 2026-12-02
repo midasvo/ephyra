@@ -6,8 +6,9 @@ The app is **Ephyra**, a fork of [Findroid](https://github.com/jarnedemeulemeest
 
 ## Where to start
 
-- **Find the area before reading code.** `docs/areas.yaml` is the index of the app: per area the keywords, the files to open first, its docs, its rules and a fast test command. The same pages are the development site, https://midasvo.nl/ephyra/dev/. The steps (Claude Code has them as the `start-work` skill, `.claude/skills/start-work/SKILL.md`, which any agent can read as plain Markdown):
-  1. Read `docs/areas.yaml` whole and match the task against each entry's keywords, title and summary. Take the area of the behaviour that is wrong first, and name a second one if the task touches it.
+- **Start work.** Codex finds `start-work` at `.agents/skills/start-work/SKILL.md`. The shared workflow is in `.claude/skills/start-work/SKILL.md` and any agent can read it directly. Before starting a GitHub issue, check `git status --short --branch` and compare the checkout with a refreshed `origin/main`. For a new fix on a stale or dirty checkout, use a separate worktree from `origin/main` and keep any existing work.
+- **Find the area before reading code.** `docs/areas.yaml` lists each area's keywords, starting paths, docs, rules and fast test command. The same pages are on the development site, https://midasvo.nl/ephyra/dev/.
+  1. Use the issue's area entry when it clearly identifies the affected behaviour. If the area is unclear, read the whole index and match the task against its keywords, titles and summaries. Name a second area when the task touches it.
   2. If `docs/areas/<id>.md` exists, read its "Start here" block, then only the sections the task needs. Without a guide, open the entry's paths and docs, and say that the area has no guide.
   3. Check the map against the tree: `python3 .claude/skills/start-work/scripts/check-docs.py`. Where a doc and the code differ, the code is right.
   4. For a bug, read the guide's pitfalls, then search the issues: `gh issue list --repo midasvo/ephyra --search "<words>" --state all`. An open issue that matches is often the bug itself.

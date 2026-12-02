@@ -9,7 +9,10 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
+import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadFailureNotification
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadPumpStarter
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueueTextsImpl
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
@@ -36,11 +39,11 @@ import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
 import dev.jdtech.jellyfin.testing.FakeRoles
+import dev.jdtech.jellyfin.testing.TestCurrentServerId
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
-import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.io.File
 import java.util.UUID
@@ -145,8 +148,9 @@ class DownloadTrickplayRestartTest {
                 downloader = downloader,
                 settings = TestDownloadSettings(maxConcurrentDownloads = 1),
                 downloadSources = store,
-                context = context,
-                texts = TestDownloadTexts,
+                pump = DownloadPumpStarter(context),
+                failureNotice = DownloadFailureNotification(context, TestDownloadTexts),
+                texts = DownloadQueueTextsImpl(context, TestDownloadTexts),
             )
         runBlocking { queue.restoreAll() }
 

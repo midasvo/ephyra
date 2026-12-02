@@ -12,7 +12,7 @@ model {
       link https://github.com/midasvo/ephyra/tree/main/app/tv 'Source'
     }
     application = application 'application' {
-      description 'Pure Kotlin: the repository\'s roles (ItemCatalog, ItemLists, PlaybackMedia, …) and their implementation MediaRepositoryImpl over the server\'s ports and the stores, the store ports (the roles of the server and download stores, PendingUserDataStore) and the event flows (DataChangeEvents, ReloadPolicy, …).'
+      description 'Pure Kotlin: the repository\'s roles (ItemCatalog, ItemLists, PlaybackMedia, …) and their implementation MediaRepositoryImpl over the server\'s ports and the stores, the store ports (the roles of the server and download stores, PendingUserDataStore) the event flows (DataChangeEvents, ReloadPolicy, …) and the download queue (DownloadQueue, with its port Downloader).'
       link https://github.com/midasvo/ephyra/tree/main/application 'Source'
     }
     architecture = tooling 'architecture' {
@@ -44,7 +44,7 @@ model {
       link https://github.com/midasvo/ephyra/tree/main/domain 'Source'
     }
     downloads = feature 'downloads' {
-      description 'The download engine (Downloader, DownloaderImpl, MediaDownloadEngine), DownloadQueue, smart downloads and their workers.'
+      description 'The download engine (DownloaderImpl, MediaDownloadEngine), the Android side of the download queue (its service, notice and words), smart downloads and their workers.'
       link https://github.com/midasvo/ephyra/tree/main/downloads 'Source'
     }
     http = shared 'http' {

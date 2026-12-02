@@ -1,19 +1,14 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.Application
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.ServerAvailability
 import dev.jdtech.jellyfin.testing.FakeDownloader
-import dev.jdtech.jellyfin.testing.fakeProxy
-import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,18 +17,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#912): a download that failed for want of the server (also after an app restart with the
  * server still away) goes on by itself when the server is confirmed again, instead of staying
  * failed until the user presses Retry. One the server refused stays failed.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class DownloadQueueServerReturnTest {
     private val item = episode()
     private val availability = FakeAvailability()
@@ -108,26 +98,12 @@ class DownloadQueueServerReturnTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = RoomDownloadStore(database()),
+            // No source rows. A remove reads them, and the NotImplementedError it met before ended
+            // the remove's coroutine on the queue's own scope, where no test saw it; on the test's
+            // scope it fails the test.
+            downloadSources = queueSources(),
             serverAvailability = availability,
         )
-
-    /**
-     * No source rows. A remove reads them, and the NotImplementedError it met before ended the
-     * remove's coroutine on the queue's own scope, where no test saw it; on the test's scope it
-     * fails the test.
-     */
-    private fun database() =
-        fakeProxy(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, _ ->
-            when (method.kotlinName) {
-                "getSources" -> emptyList<Any>()
-                else -> throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
-            }
-        }
-            as ServerDatabaseDao
 
     private class FakeAvailability : ServerAvailability {
         private val confirmed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

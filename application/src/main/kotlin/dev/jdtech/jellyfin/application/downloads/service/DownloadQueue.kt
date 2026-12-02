@@ -1,13 +1,9 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.Context
-import android.os.Build
-import android.text.format.Formatter
-import androidx.core.app.NotificationCompat
-import androidx.core.content.getSystemService
-import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.application.downloads.port.DownloadFailureNotice
+import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueLog
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueTexts
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
@@ -17,15 +13,15 @@ import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
 import dev.jdtech.jellyfin.domain.downloads.rule.Transition
+import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
+import dev.jdtech.jellyfin.domain.downloads.rule.mayStart
+import dev.jdtech.jellyfin.domain.downloads.rule.nextDownloads
 import dev.jdtech.jellyfin.domain.downloads.rule.on
 import dev.jdtech.jellyfin.domain.downloads.rule.retryBackoffMs
-import dev.jdtech.jellyfin.downloads.R as DownloadsR
 import dev.jdtech.jellyfin.models.DownloadFiles
-import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.Playable
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.DownloadEntry
@@ -36,9 +32,6 @@ import dev.jdtech.jellyfin.repository.DownloadSources
 import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.repository.ServerAvailability
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.DownloadTexts
-import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
-import dev.jdtech.jellyfin.utils.download.failureText
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -54,7 +47,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import timber.log.Timber
 
 /**
  * CE (#560): whether [entries] hold anything the queue still has to do: a download that is running
@@ -84,14 +76,21 @@ private val DownloadEvent.isBroadcast: Boolean
  * (`DownloadStage?.on`), and the queue carries out its effects. The queue still chooses what starts
  * next, when it polls and which slots are free. [Entry] and [EntryState] are the published view of
  * each download's stage (`DownloadQueueStages.kt`).
+ *
+ * Step 6: a service of `application`, pure Kotlin. What it needs from Android is behind ports that
+ * `downloads` implements: the service that keeps the app alive ([pump]), the notice of a failure
+ * ([failureNotice]), the words for a failure ([texts]) and the log. The choice of what starts next
+ * is a rule of `domain` ([nextDownloads]). `DownloaderModule` builds it as a singleton.
  */
 class DownloadQueue(
     private val downloader: Downloader,
     private val settings: DownloadSettings,
     private val downloadSources: DownloadSources,
-    @ApplicationContext private val context: Context,
-    // CE (#901): the texts of core's resources.
-    private val texts: DownloadTexts,
+    private val pump: DownloadPump,
+    private val failureNotice: DownloadFailureNotice,
+    // CE (#901): the words, made from core's resources in `downloads`.
+    private val texts: DownloadQueueTexts,
+    private val log: DownloadQueueLog = DownloadQueueLog.NONE,
     private val dataChanges: DataChangeEvents = DataChangeEvents(),
     private val connectivity: NetworkConnectivity = AlwaysOnline,
     // CE (#912): a download that failed for want of the server goes on when the server is back.
@@ -113,7 +112,7 @@ class DownloadQueue(
 
         data object Completed : EntryState
 
-        data class Failed(val error: UiText?) : EntryState
+        data class Failed(val error: DownloadText?) : EntryState
     }
 
     data class Entry(
@@ -168,6 +167,8 @@ class DownloadQueue(
          * never attaches to a newer entry for the same item.
          */
         val startAttemptId: Long? = null,
+        /** #1109: the partial download a start resumes, kept while the entry is Pending. */
+        val resumeDownloadId: Long? = null,
     )
 
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
@@ -255,7 +256,7 @@ class DownloadQueue(
         try {
             downloadSources.clearSmartQueued(itemId)
         } catch (e: Exception) {
-            Timber.e(e, "Failed to mark download ${itemId.asString()} as user-started")
+            log.error(e, "Failed to mark download ${itemId.asString()} as user-started")
         }
     }
 
@@ -279,39 +280,37 @@ class DownloadQueue(
     }
 
     /**
-     * Re-attaches every in-flight download from the DB. Call on app startup to recover queue state
-     * after process death. Unlike the old DownloadManager model (where DM continued running
-     * independently), the OkHttp engine is in-process and does NOT survive process death. So
-     * restored active partials are added as [EntryState.Pending] rather than Downloading, causing
-     * the pump to call startDownload -> downloadItem, which detects the existing source row and
-     * resumes from the partial file via Range. Ordering: restored actives sort before fresh
-     * pendings via their addedAt timestamp.
+     * Recovers the queue on app startup. Partial downloads re-enter as [EntryState.Pending] so the
+     * pump resumes them via Range. They sort before restored pending rows, which keep their
+     * original addedAt timestamps.
      */
     suspend fun restoreAll() {
         // CE (#573): subtitles of finished downloads that older builds left as `.download`.
         try {
             downloader.finalizeFinishedMediaStreams()
         } catch (e: Exception) {
-            Timber.e(e, "Failed to finalize the subtitles of finished downloads")
+            log.error(e, "Failed to finalize the subtitles of finished downloads")
         }
         val active =
             try {
                 downloader.getActiveDownloads()
             } catch (e: Exception) {
-                Timber.e(e, "Failed to query active downloads for restore")
+                log.error(e, "Failed to query active downloads for restore")
                 emptyList()
             }
         val pending =
             try {
                 downloader.getPendingDownloads()
             } catch (e: Exception) {
-                Timber.e(e, "Failed to query pending downloads for restore")
+                log.error(e, "Failed to query pending downloads for restore")
                 emptyList()
             }
         if (active.isEmpty() && pending.isEmpty()) return
         mutex.withLock {
             val known = _entries.value.associate { it.id to it.toStage() }
             val now = wallClock()
+            val oldestPendingAt = minOf(now, pending.minOfOrNull { it.addedAt } ?: now)
+            val partialAddedAt = oldestPendingAt.coerceAtLeast(Long.MIN_VALUE + 1) - 1
             // Row 29: restored active partials re-enter as Queued, so the pump drives the resume
             // through downloadItem (which detects the existing source row and does Range resume).
             // Each is decided against the queue as it was before the restore.
@@ -323,11 +322,13 @@ class DownloadQueue(
                         item.id,
                         restored.maxBitrate,
                         restored.smartQueued,
+                        addedAt = partialAddedAt,
                     )
                 decide(item.id, stage, event, now)
                     .stage
                     ?.takeIf { it != stage }
                     ?.toEntry(item, previous = null)
+                    ?.copy(resumeDownloadId = restored.downloadId)
             }
             // Row 30: a pending row of an item restored above, or already queued, is skipped.
             val activeStages = addedActive.associate { it.id to it.toStage() }
@@ -426,7 +427,7 @@ class DownloadQueue(
                     try {
                         downloader.cancelDownload(removed.item, dlId)
                     } catch (e: Exception) {
-                        Timber.e(e, "Failed to cancel download for ${removed.item.name}")
+                        log.error(e, "Failed to cancel download for ${removed.item.name}")
                     }
                 }
             }
@@ -448,7 +449,7 @@ class DownloadQueue(
                     .filter { DownloadFiles.isPartial(it.path) }
                     .mapNotNull { it.downloadId }
             } catch (e: Exception) {
-                Timber.e(e, "Failed to read the source rows of ${entry.item.name}")
+                log.error(e, "Failed to read the source rows of ${entry.item.name}")
                 emptyList()
             }
         return (listOfNotNull(downloadId) + fromRows).distinct()
@@ -459,16 +460,12 @@ class DownloadQueue(
         scope.launch(io) { requeueFailed(DownloadEvent.Retry) { it.id == id } }
     }
 
-    /**
-     * CE (#912): the server answers again, so the downloads that failed for want of it go on from
-     * their partial files, as if the user had pressed Retry. Others stay failed: a refusal by the
-     * server is no different now.
-     */
+    /** Resumes downloads at their original queue position when the server returns (#912, #1124). */
     private suspend fun retryAfterServerReturned(
         event: DownloadEvent = DownloadEvent.ServerConfirmed
     ) {
         if (requeueFailed(event)) {
-            Timber.i("Server reachable again: resuming the downloads that failed without it")
+            log.info("Server reachable again: resuming the downloads that failed without it")
         }
     }
 
@@ -550,13 +547,13 @@ class DownloadQueue(
             // Keep the app process alive while we have work to pump. The service
             // stops itself once the pump is no longer active.
             _pumpActive.value = true
-            DownloadPumpService.start(context)
+            pump.start()
             pumpJob =
                 scope.launch(io) {
                     try {
                         pump()
                     } catch (e: Exception) {
-                        Timber.e(e, "DownloadQueue pump crashed")
+                        log.error(e, "DownloadQueue pump crashed")
                         // Nothing pumps any more: let the service go. The next ensurePump()
                         // starts both again.
                         _pumpActive.value = false
@@ -640,7 +637,7 @@ class DownloadQueue(
                                 try {
                                     downloader.retryFailedMediaStreams(item)
                                 } catch (e: Exception) {
-                                    Timber.w(e, "Failed to retry media streams for ${item.name}")
+                                    log.warn(e, "Failed to retry media streams for ${item.name}")
                                 }
                             }
                         }
@@ -711,15 +708,16 @@ class DownloadQueue(
                             try {
                                 downloader.finalizeDownload(finalize.downloadId)
                             } catch (e: Exception) {
-                                Timber.e(e, "finalizeDownload threw for ${done.before.item.name}")
+                                log.error(e, "finalizeDownload threw for ${done.before.item.name}")
                                 false
                             }
                         if (!finalized) {
                             // CE (#848), row 18: the transfer is done but the file is not where
                             // the item is played from, so it is not completed. The downloader keeps
                             // the finished `.download` file and its row: Retry finalizes it again.
-                            Timber.e(
-                                "Failed to finalize ${done.before.item.name} (id=${finalize.downloadId})"
+                            log.error(
+                                null,
+                                "Failed to finalize ${done.before.item.name} (id=${finalize.downloadId})",
                             )
                         }
                         val event =
@@ -755,7 +753,7 @@ class DownloadQueue(
                         // nothing else in flight looked finished in between.
                         if (stage is DownloadStage.Queued) {
                             autoRetried.add(done.before.id)
-                            Timber.i(
+                            log.info(
                                 "Auto-retry #${stage.facts.retryCount} for ${done.before.item.name} in ${retryBackoffMs(done.before.retryCount) / 1000}s"
                             )
                         }
@@ -787,7 +785,7 @@ class DownloadQueue(
                         dataChanges.onChanged()
                     }
                     // Notify for the failures that stay failed.
-                    exhausted.forEach { notifyFailure(it.item) }
+                    exhausted.forEach { failureNotice.notifyFailed(it.item) }
                     for (done in polled.values) {
                         if (done.stage is DownloadStage.Finished) {
                             done.before.downloadId?.let { lastSamples.remove(it) }
@@ -801,16 +799,10 @@ class DownloadQueue(
             val online = connectivity.isOnline()
             markWaitingForNetwork(waiting = !online)
             val maxConcurrent = settings.maxConcurrentDownloads
-            val currentlyActive =
-                _entries.value.count {
-                    it.state is EntryState.Downloading || it.state is EntryState.Paused
-                }
-            val freeSlots = (maxConcurrent - currentlyActive).coerceAtLeast(0)
-            if (online && freeSlots > 0) {
-                val now = wallClock()
-                val pending = _entries.value.filter { it.mayStart(now) }.take(freeSlots)
-                for (entry in pending) startDownload(entry)
-            }
+            // The choice is the rule of `domain`: a running or paused download holds its slot.
+            val pending =
+                nextDownloads(_entries.value, { it.toStage() }, wallClock(), maxConcurrent, online)
+            for (entry in pending) startDownload(entry)
 
             // 3. Decide whether to keep pumping (under mutex to avoid starvation race
             //    with enqueue calling ensurePump between our check and our nulling of
@@ -881,9 +873,10 @@ class DownloadQueue(
                     storageIndex = storageIndex,
                     maxBitrate = activeEntry.maxBitrate,
                     smartQueued = activeEntry.smartQueued,
+                    resumeDownloadId = activeEntry.resumeDownloadId,
                 )
             } catch (e: Exception) {
-                Timber.e(e, "downloadItem threw for ${activeEntry.item.name}")
+                log.error(e, "downloadItem threw for ${activeEntry.item.name}")
                 // A generic text: the exception's own message could show URLs or a stack.
                 DownloadStart.Failed(DownloadFailure.DownloadingError)
             }
@@ -930,14 +923,13 @@ class DownloadQueue(
             try {
                 downloader.cancelDownload(activeEntry.item, orphan.downloadId)
             } catch (e: Exception) {
-                Timber.e(e, "Failed to clean up orphaned download ${activeEntry.item.name}")
+                log.error(e, "Failed to clean up orphaned download ${activeEntry.item.name}")
             }
         }
     }
 
-    /** Waiting, not being started, and past its retry time. */
-    private fun Entry.mayStart(now: Long): Boolean =
-        state is EntryState.Pending && startAttemptId == null && (retryAt == null || retryAt <= now)
+    /** Waiting, not being started, and past its retry time: the rule of `domain`. */
+    private fun Entry.mayStart(now: Long): Boolean = toStage().mayStart(now)
 
     /**
      * Whether the `pending_downloads` row of a download with this entry is kept: while it is
@@ -951,11 +943,8 @@ class DownloadQueue(
         }
 
     /**
-     * Carries out the machine's [DownloadEffect.SavePendingRow] and
-     * [DownloadEffect.DeletePendingRow]: reconciles the persisted `pending_downloads` row for [id]
-     * with the current queue entry. Serialized by [pendingRowMutex] so concurrent `enqueue`,
-     * `remove`, and `startDownload` completions cannot delete a newly queued row or leave a
-     * cancelled row behind (#1002, #1003).
+     * Reconciles the pending row for [id] with the current queue entry. [pendingRowMutex] prevents
+     * concurrent enqueue, remove and start completions from leaving stale rows (#1002, #1003).
      */
     private suspend fun syncPendingRow(id: ItemId) {
         pendingRowMutex.withLock {
@@ -963,10 +952,17 @@ class DownloadQueue(
             if (entry != null && entry.needsPendingRow()) {
                 var saved = false
                 try {
-                    downloader.savePendingDownload(entry.item, entry.maxBitrate, entry.smartQueued)
+                    downloader.savePendingDownload(
+                        Downloader.PendingDownload(
+                            entry.item,
+                            entry.addedAt,
+                            entry.maxBitrate,
+                            entry.smartQueued,
+                        )
+                    )
                     saved = true
                 } catch (e: Exception) {
-                    Timber.e(e, "Failed to persist pending download ${entry.item.name}")
+                    log.error(e, "Failed to persist pending download ${entry.item.name}")
                 }
                 if (saved) {
                     val dropped = mutex.withLock {
@@ -976,7 +972,7 @@ class DownloadQueue(
                         try {
                             downloader.removePendingDownload(id)
                         } catch (e: Exception) {
-                            Timber.e(e, "Failed to drop stale pending row for ${entry.item.name}")
+                            log.error(e, "Failed to drop stale pending row for ${entry.item.name}")
                         }
                     }
                 }
@@ -984,7 +980,7 @@ class DownloadQueue(
                 try {
                     downloader.removePendingDownload(id)
                 } catch (e: Exception) {
-                    Timber.e(e, "Failed to drop persisted pending row for ${id.asString()}")
+                    log.error(e, "Failed to drop persisted pending row for ${id.asString()}")
                 }
             }
         }
@@ -1003,16 +999,16 @@ class DownloadQueue(
     ): Transition {
         val transition = stage.on(event, now)
         if (!transition.legal && !event.isBroadcast) {
-            Timber.w(
-                "Download ${id.asString()}: $event does not apply to ${stage?.javaClass?.simpleName}"
+            log.warn(
+                null,
+                "Download ${id.asString()}: $event does not apply to ${stage?.javaClass?.simpleName}",
             )
         }
         return transition
     }
 
     /** The text of a failure: of a start (row 10) or one the poll decided (rows 18, 20, 21). */
-    private fun failureText(reason: DownloadFailure): UiText =
-        texts.failureText(reason) { bytes -> Formatter.formatFileSize(context, bytes) }
+    private fun failureText(reason: DownloadFailure): DownloadText = texts.failureText(reason)
 
     /** Marks the Pending entries as waiting for the network, or clears the mark (#530). */
     private suspend fun markWaitingForNetwork(waiting: Boolean) {
@@ -1032,38 +1028,6 @@ class DownloadQueue(
                 }
             )
         }
-    }
-
-    private fun notifyFailure(item: Item) {
-        val nm = context.getSystemService<NotificationManager>() ?: return
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                nm.getNotificationChannel(FAILURE_CHANNEL_ID) == null
-        ) {
-            nm.createNotificationChannel(
-                NotificationChannel(
-                    FAILURE_CHANNEL_ID,
-                    context.getString(DownloadsR.string.download_failures_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                )
-            )
-        }
-        val title =
-            if (item is Episode) {
-                "${item.seriesName} · S%02dE%02d".format(item.parentIndexNumber, item.indexNumber)
-            } else {
-                item.name
-            }
-        val notification =
-            NotificationCompat.Builder(context, FAILURE_CHANNEL_ID)
-                .setSmallIcon(texts.failedNotificationIcon)
-                .setContentTitle(context.getString(texts.failedNotificationTitle))
-                .setContentText(title)
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .build()
-        // Use item hashCode as id so each failed item gets its own notification.
-        nm.notify(item.id.hashCode(), notification)
     }
 
     /** For a queue built by hand, as the tests do: connectivity is not part of what they test. */
@@ -1086,8 +1050,7 @@ class DownloadQueue(
                         is DownloadQueue.EntryState.Downloading -> DownloadEntryState.Downloading
                         is DownloadQueue.EntryState.Paused -> DownloadEntryState.Paused
                         is DownloadQueue.EntryState.Completed -> DownloadEntryState.Completed
-                        is DownloadQueue.EntryState.Failed ->
-                            DownloadEntryState.Failed(s.error?.toDownloadText())
+                        is DownloadQueue.EntryState.Failed -> DownloadEntryState.Failed(s.error)
                     },
                 downloadId = downloadId,
                 progress = progress,
@@ -1098,14 +1061,6 @@ class DownloadQueue(
                 bytesPerSecond = bytesPerSecond,
                 waitingForNetwork = waitingForNetwork,
             )
-
-        private fun UiText.toDownloadText(): DownloadText =
-            when (this) {
-                is UiText.DynamicString -> DownloadText.Dynamic(value)
-                is UiText.StringResource -> DownloadText.Resource(resId, *args)
-            }
-
-        private const val FAILURE_CHANNEL_ID = "download_failures"
 
         /** Minimum gap between checks for failed external subtitle/media-stream downloads. */
         private const val MEDIA_STREAM_RETRY_INTERVAL_MS = 30_000L

@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.core.presentation.downloader
+package dev.jdtech.jellyfin.application.downloads.service
 
 /** How often the queue polls the engine (#901: was `Constants.DOWNLOAD_POLL_INTERVAL_MS`). */
 internal const val DOWNLOAD_POLL_INTERVAL_MS = 1000L
