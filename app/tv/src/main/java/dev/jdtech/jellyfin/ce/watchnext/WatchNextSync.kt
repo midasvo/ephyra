@@ -79,9 +79,9 @@ constructor(
         )
     }
 
-    /** Removes launcher entries while the database cannot be opened, keeping dismissal history. */
+    /** Removes visible launcher entries while the database cannot be opened. */
     suspend fun clearPublished() {
-        withContext(Dispatchers.IO) { watchNextSyncLock.withLock { publisher.clear() } }
+        withContext(Dispatchers.IO) { watchNextSyncLock.withLock { publisher.clearVisible() } }
     }
 
     private companion object {

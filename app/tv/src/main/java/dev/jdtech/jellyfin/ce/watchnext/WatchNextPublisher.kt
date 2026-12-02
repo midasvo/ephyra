@@ -66,13 +66,7 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
                 .filter { it.programId !in plan.deletes && it.itemId != null }
                 .associate { it.itemId!! to it.programId }
                 .toMutableMap()
-        for (programId in plan.deletes) {
-            context.contentResolver.delete(
-                TvContractCompat.buildWatchNextProgramUri(programId),
-                null,
-                null,
-            )
-        }
+        for (programId in plan.deletes) deleteProgram(programId)
         for ((programId, entry) in plan.updates) {
             helper.updateWatchNextProgram(entry.toProgram(userId), programId)
         }
@@ -81,6 +75,25 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
             if (programId > 0) programs[entry.itemId] = programId
         }
         return programs
+    }
+
+    /** Removes visible programs and leaves hidden rows for dismissal reconciliation. */
+    fun clearVisible() {
+        try {
+            for (program in readPublished().orEmpty()) {
+                if (program.browsable) deleteProgram(program.programId)
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "Watch Next: could not clear the visible programs")
+        }
+    }
+
+    private fun deleteProgram(programId: Long) {
+        context.contentResolver.delete(
+            TvContractCompat.buildWatchNextProgramUri(programId),
+            null,
+            null,
+        )
     }
 
     /** Removes all of this app's programs. */

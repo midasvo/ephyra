@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.core.os.BundleCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -46,19 +47,26 @@ class MainActivity : ComponentActivity() {
     private var watchNextLink by mutableStateOf<WatchNextLink?>(null)
 
     private var databaseReady = false
-    private var pendingWatchNextIntent: Intent? = null
+    private var pendingWatchNextLink: WatchNextLink? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Not again after a configuration change or process restore: the link was opened then.
-        if (savedInstanceState == null) pendingWatchNextIntent = intent
+        val pendingIntent =
+            if (savedInstanceState == null) intent
+            else
+                BundleCompat.getParcelable(
+                    savedInstanceState,
+                    PENDING_WATCH_NEXT,
+                    Intent::class.java,
+                )
+        pendingWatchNextLink = WatchNextLink.fromIntent(pendingIntent)
 
         lifecycleScope.launch {
             databaseReady = (application as BaseApplication).databaseReady.await()
             if (databaseReady) {
-                watchNextLink = pendingWatchNextIntent?.let(::readWatchNextLink)
-                pendingWatchNextIntent = null
+                watchNextLink = pendingWatchNextLink?.takeIf(::isCurrentUserLink)
+                pendingWatchNextLink = null
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     localNetworkBlockViewModel.refresh()
                 }
@@ -113,6 +121,14 @@ class MainActivity : ComponentActivity() {
         if (databaseReady) localNetworkBlockViewModel.refresh()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable(
+            PENDING_WATCH_NEXT,
+            (pendingWatchNextLink ?: watchNextLink)?.toIntent(this),
+        )
+    }
+
     // CE: every D-pad key, also one that no focused element sees (cold start, Main's drawer).
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         DirectionKeyClock.onKeyEvent(event)
@@ -121,10 +137,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val link = WatchNextLink.fromIntent(intent) ?: return
         if (databaseReady) {
-            readWatchNextLink(intent)?.let { watchNextLink = it }
+            if (isCurrentUserLink(link)) watchNextLink = link
         } else {
-            pendingWatchNextIntent = intent
+            pendingWatchNextLink = link
         }
     }
 
@@ -135,8 +152,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A link for another user than the current one opens the app without playing it. */
-    private fun readWatchNextLink(intent: Intent?): WatchNextLink? =
-        WatchNextLink.fromIntent(intent)?.takeIf {
-            it.userId == serverSession.get().userId?.asString()
-        }
+    private fun isCurrentUserLink(link: WatchNextLink): Boolean =
+        link.userId == serverSession.get().userId?.asString()
+
+    private companion object {
+        const val PENDING_WATCH_NEXT = "pending_watch_next"
+    }
 }
