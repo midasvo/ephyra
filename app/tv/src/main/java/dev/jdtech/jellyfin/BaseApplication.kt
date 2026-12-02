@@ -15,6 +15,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
@@ -38,7 +39,7 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var serverSessionKeeper: ServerSessionKeeper
+    @Inject lateinit var serverSessionKeeper: Lazy<ServerSessionKeeper>
 
     @Inject lateinit var watchNextSync: WatchNextSync
 
@@ -70,7 +71,9 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
                 databaseStartup.canOpen().also { ready ->
                     if (ready) {
                         watchNextSync.start()
-                        serverSessionKeeper.start()
+                        serverSessionKeeper.get().start()
+                    } else {
+                        watchNextSync.clearPublished()
                     }
                 }
             }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.ce.ui.focus.DirectionKeyClock
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextLink
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val localNetworkBlockViewModel: LocalNetworkBlockViewModel by viewModels()
 
-    @Inject lateinit var serverSession: ServerSession
+    @Inject lateinit var serverSession: Lazy<ServerSession>
 
     @Inject lateinit var watchNextSync: WatchNextSync
 
@@ -45,16 +46,19 @@ class MainActivity : ComponentActivity() {
     private var watchNextLink by mutableStateOf<WatchNextLink?>(null)
 
     private var databaseReady = false
+    private var pendingWatchNextIntent: Intent? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Not again after a configuration change or process restore: the link was opened then.
-        if (savedInstanceState == null) watchNextLink = readWatchNextLink(intent)
+        if (savedInstanceState == null) pendingWatchNextIntent = intent
 
         lifecycleScope.launch {
             databaseReady = (application as BaseApplication).databaseReady.await()
             if (databaseReady) {
+                watchNextLink = pendingWatchNextIntent?.let(::readWatchNextLink)
+                pendingWatchNextIntent = null
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     localNetworkBlockViewModel.refresh()
                 }
@@ -86,7 +90,7 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(
                         LocalLocalNetworkBlock provides block,
                         LocalSpoilers provides Spoilers(state.hideSpoilers),
-                        LocalServerSession provides serverSession,
+                        LocalServerSession provides serverSession.get(),
                     ) {
                         NavigationRoot(
                             hasServers = state.hasServers,
@@ -117,7 +121,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        readWatchNextLink(intent)?.let { watchNextLink = it }
+        if (databaseReady) {
+            readWatchNextLink(intent)?.let { watchNextLink = it }
+        } else {
+            pendingWatchNextIntent = intent
+        }
     }
 
     override fun onStop() {
@@ -128,5 +136,7 @@ class MainActivity : ComponentActivity() {
 
     /** A link for another user than the current one opens the app without playing it. */
     private fun readWatchNextLink(intent: Intent?): WatchNextLink? =
-        WatchNextLink.fromIntent(intent)?.takeIf { it.userId == serverSession.userId?.asString() }
+        WatchNextLink.fromIntent(intent)?.takeIf {
+            it.userId == serverSession.get().userId?.asString()
+        }
 }

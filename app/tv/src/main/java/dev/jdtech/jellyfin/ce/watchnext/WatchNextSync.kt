@@ -11,8 +11,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.domain.ports.ServerSession
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.repository.ItemCatalog
@@ -29,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -42,7 +45,11 @@ import timber.log.Timber
 @Singleton
 class WatchNextSync
 @Inject
-constructor(private val workManager: WorkManager, private val playbackEvents: PlaybackEvents) {
+constructor(
+    private val workManager: WorkManager,
+    private val playbackEvents: PlaybackEvents,
+    private val publisher: WatchNextPublisher,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
 
@@ -72,6 +79,11 @@ constructor(private val workManager: WorkManager, private val playbackEvents: Pl
         )
     }
 
+    /** Removes launcher entries while the database cannot be opened, keeping dismissal history. */
+    suspend fun clearPublished() {
+        withContext(Dispatchers.IO) { watchNextSyncLock.withLock { publisher.clear() } }
+    }
+
     private companion object {
         const val WORK_NAME = "watch_next_sync"
         const val PERIODIC_WORK_NAME = "watch_next_sync_periodic"
@@ -88,7 +100,8 @@ constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val appPreferences: AppPreferences,
-    private val serverSession: ServerSession,
+    private val serverSession: Lazy<ServerSession>,
+    private val databaseStartup: ServerDatabaseStartup,
     private val lists: Provider<ItemLists>,
     private val catalog: Provider<ItemCatalog>,
     private val publisher: WatchNextPublisher,
@@ -96,10 +109,11 @@ constructor(
 ) : CoroutineWorker(context, workerParams) {
 
     // The periodic and the one-off sync are separate unique works, so they can run at once.
-    override suspend fun doWork(): Result = syncLock.withLock { sync() }
+    override suspend fun doWork(): Result = watchNextSyncLock.withLock { sync() }
 
     private suspend fun sync(): Result {
-        val userId = serverSession.userId?.asString()
+        if (!databaseStartup.canOpen()) return Result.success()
+        val userId = serverSession.get().userId?.asString()
         if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
             publisher.clear()
             store.clear()
@@ -143,6 +157,7 @@ constructor(
 
     private companion object {
         const val MAX_RETRIES = 3
-        val syncLock = Mutex()
     }
 }
+
+private val watchNextSyncLock = Mutex()
