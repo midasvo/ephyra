@@ -72,6 +72,8 @@ class HiddenTimeTest {
                 val raw = ${tripleQuote}LocalDateTime.now()${tripleQuote}
                 val stamped = "at ${'$'}{System.currentTimeMillis()}, not Instant.now()"
                 val nested = ${tripleQuote}${'$'}{listOf("${'$'}{TimeSource.Monotonic}").map { "}" }}${tripleQuote}
+                val short = "at ${'$'}Dispatchers, \${'$'}Instant and ${'$'} alone"
+                val commented = "${'$'}{1 /* } */ + System.nanoTime()} ${'$'}{1 /* Instant.now() */}"
                 val choice = "${'$'}{if (flag) '}' else System.nanoTime()}"
                 val listing = ${tripleQuote}
                 import java.lang.System.currentTimeMillis
@@ -108,6 +110,8 @@ class HiddenTimeTest {
                 "import kotlinx.coroutines.Dispatchers.IO",
                 "System.currentTimeMillis",
                 "TimeSource.Monotonic",
+                "Dispatchers",
+                "System.nanoTime",
                 "System.nanoTime",
                 "Dispatchers",
                 "Dispatchers",
@@ -241,7 +245,7 @@ class HiddenTimeTest {
 
         /**
          * Reads the string whose text starts at [start] and appends its templates' expressions to
-         * [out]; returns the index after its closing quote.
+         * [out], without their comments; returns the index after its closing quote.
          */
         private fun string(code: String, start: Int, raw: Boolean, out: StringBuilder): Int {
             out.append('"')
@@ -262,9 +266,20 @@ class HiddenTimeTest {
                     !raw && code[i] == '\\' -> i += 2
                     code.startsWith("\${", i) -> {
                         val end = templateEnd(code, i + 2)
-                        out.append(' ').append(withoutStringText(code.substring(i + 2, end)))
-                        out.append(' ')
+                        val expression =
+                            UuidBoundaryTest.withoutComments(code.substring(i + 2, end))
+                        out.append(' ').append(withoutStringText(expression)).append(' ')
                         i = end + 1
+                    }
+                    // A short template, `$name`: the name is code.
+                    code[i] == '$' &&
+                        code.getOrNull(i + 1)?.let { it.isLetter() || it == '_' } == true -> {
+                        var end = i + 1
+                        while (
+                            end < code.length && (code[end].isLetterOrDigit() || code[end] == '_')
+                        ) end++
+                        out.append(' ').append(code, i + 1, end).append(' ')
+                        i = end
                     }
                     else -> i++
                 }
@@ -282,6 +297,10 @@ class HiddenTimeTest {
                         i = string(code, i + 3, raw = true, StringBuilder())
                     code[i] == '"' -> i = string(code, i + 1, raw = false, StringBuilder())
                     code[i] == '\'' -> i = charLiteralEnd(code, i)
+                    code.startsWith("//", i) ->
+                        i = code.indexOf('\n', i).let { if (it < 0) code.length else it }
+                    code.startsWith("/*", i) ->
+                        i = code.indexOf("*/", i + 2).let { if (it < 0) code.length else it + 2 }
                     code[i] == '{' -> {
                         depth++
                         i++
