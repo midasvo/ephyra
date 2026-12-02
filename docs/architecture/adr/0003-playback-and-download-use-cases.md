@@ -26,7 +26,7 @@ with no `Thread.sleep`; three tests were added for the backoff, the #912 guard a
 return. Only `DownloadQueueMachineReviewTest` still writes the queue's list by reflection, for a
 failed and a queued entry of one item that no short run of events reaches. The queue grew by one
 line, and its R24 ceiling went down from 1163 to 1158.
-R26 did not land with it; why is under "What PR 4 found".
+R26 did not land with it; why is under "What PR 4 found". It landed with #1104.
 
 PR 9 is done (2026-12-02): six player rules are in `domain` (`dev.jdtech.jellyfin.domain.playback.rule`),
 moved as renames with their tests: `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`,
@@ -553,7 +553,7 @@ written; none of these is a change of behaviour:
   operations and reads `System.currentTimeMillis()` and `LocalDateTime.now()` itself, and
   `ExternalRatingsService` and `ReloadPolicy` default to `System::currentTimeMillis` (allowed, as a
   constructor default). The rule waits for a change that injects the repository's dispatcher and
-  clock, or for an allowlist entry with its own issue.
+  clock, or for an allowlist entry with its own issue. #1104 did the first, and R26 landed with it.
 
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
@@ -692,7 +692,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None. Done: `DownloadQueueCharacterisationTest`, `PendingDownloadRestoreTest` |
 | 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None. Done: `DownloadTransitionTest` |
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
-| 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 not yet |
+| 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 landed later, with #1104 |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
@@ -757,8 +757,11 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
 - **R26: no hidden time in the pure modules.** `domain` names no clock and no `Dispatchers`;
   `application` names them only as a constructor parameter's default. `delay` is fine: virtual
   time covers it. Kept because it is what lets every service run under `runTest`. Planned for PR 4,
-  but it does not pass today: `MediaRepositoryImpl` names `Dispatchers.IO` and the clock itself
-  (see "What PR 4 found"). It lands once that is settled.
+  but it did not pass then: `MediaRepositoryImpl` named `Dispatchers.IO` and the clock itself (see
+  "What PR 4 found"). #1104 gave the repository both as constructor parameters (no defaults;
+  `MediaRepositoryModule` in `core` passes them) and landed the rule (`HiddenTimeTest`), with no
+  baseline. The defaults it allows are `ProfileLock`'s dispatcher and the clocks of
+  `ExternalRatingsService` and `ReloadPolicy`.
 - **R27, deferred until after PR 18: the player's rules import no media3.** Mappers import media3
   by their nature (`isNewEndOfItem`'s player constants, `toPlayerItem` with `C` and `toUri`), so
   the rule waits until what is left of the player's `domain` package is either moved to `domain`
