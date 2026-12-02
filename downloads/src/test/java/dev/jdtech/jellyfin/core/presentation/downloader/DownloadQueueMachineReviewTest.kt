@@ -160,8 +160,6 @@ class DownloadQueueMachineReviewTest {
         val queue = queue()
         queue.restoreAll()
 
-        // The entries as they were when both had started: a later poll still applies its
-        // updates by item ID (#1106), which this test is not about.
         val started =
             await(queue) { entries ->
                 entries.size == 2 &&
@@ -170,6 +168,60 @@ class DownloadQueueMachineReviewTest {
         assertEquals(downloader.starts.toSet(), started.mapNotNull { it.downloadId }.toSet())
         assertEquals(2, downloader.starts.size)
         assertEquals(emptyList(), downloader.cancelled.toList())
+    }
+
+    @Test
+    fun `a poll updates each restored entry of one item from its own download`() = runTest {
+        downloader.active =
+            listOf(
+                Downloader.ActiveDownload(first, 1L, maxBitrate = null, smartQueued = false),
+                Downloader.ActiveDownload(first, 2L, maxBitrate = null, smartQueued = false),
+            )
+        val queue = queue()
+        queue.restoreAll()
+        await(queue) { entries ->
+            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
+        }
+        val (a, b) = downloader.starts
+
+        // #1106: the poll applied its updates by item ID, so both entries took the last one.
+        downloader.progress =
+            mapOf(
+                a to Downloader.Progress(DownloadStatus.RUNNING, 10, 10L, 100L),
+                b to Downloader.Progress(DownloadStatus.RUNNING, 50, 50L, 100L),
+            )
+        val polled =
+            await(queue) { entries ->
+                entries.all { it.bytesDownloaded == 10L || it.bytesDownloaded == 50L }
+            }
+
+        assertEquals(
+            mapOf(a to 10L, b to 50L),
+            polled.associate { it.downloadId to it.bytesDownloaded },
+        )
+    }
+
+    @Test
+    fun `a start takes the entry the pump chose, not a sibling still in its backoff`() = runTest {
+        val queue = queue()
+        val backingOff =
+            entry(DownloadQueue.EntryState.Pending, smart = false)
+                .copy(retryCount = 1, retryAt = wallClock() + 60_000L)
+        val ready = entry(DownloadQueue.EntryState.Pending, smart = false).copy(addedAt = 1L)
+        seed(queue, backingOff, ready)
+
+        // Any enqueue starts the pump.
+        queue.enqueueAll(listOf(second))
+
+        // #1106: the start looked the entry up again by item ID, found the one in backoff, and
+        // the machine refused to start it, so the ready one waited for that backoff.
+        val started =
+            await(queue) { entries ->
+                entries.any { it.addedAt == 1L && it.state is DownloadQueue.EntryState.Downloading }
+            }
+        val waiting = started.single { it.addedAt == 0L }
+        assertEquals(DownloadQueue.EntryState.Pending, waiting.state)
+        assertEquals(backingOff.retryAt, waiting.retryAt)
     }
 
     private fun entry(state: DownloadQueue.EntryState, smart: Boolean) =
