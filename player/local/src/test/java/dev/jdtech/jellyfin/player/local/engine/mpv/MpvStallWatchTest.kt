@@ -2,6 +2,8 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import dev.jdtech.jellyfin.player.local.engine.mpv.MpvStallWatch.Verdict
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -98,5 +100,16 @@ class MpvStallWatchTest {
         tick(null)
         assertEquals(Verdict.STALLED, tick(null))
         assertEquals(Verdict.MOVING, tick(0L))
+    }
+
+    @Test
+    fun `standing still on the last frame is the end of the file (#1116)`() {
+        // Test Show S02E02 after a paused seek to its end: mpv stood at 89958 of 90023 ms.
+        assertTrue(MpvStallWatch.standsAtEnd(89_958L, 90_023L))
+        assertTrue(MpvStallWatch.standsAtEnd(90_023L, 90_023L))
+        assertFalse(MpvStallWatch.standsAtEnd(60_000L, 90_023L), "a stall mid-item")
+        assertFalse(MpvStallWatch.standsAtEnd(89_958L, null), "duration unknown")
+        assertFalse(MpvStallWatch.standsAtEnd(null, 90_023L), "no position")
+        assertFalse(MpvStallWatch.standsAtEnd(0L, 0L), "a live stream has no duration")
     }
 }

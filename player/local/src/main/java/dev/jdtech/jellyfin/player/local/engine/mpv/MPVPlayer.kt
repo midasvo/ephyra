@@ -660,8 +660,14 @@ class MPVPlayer(
                     setPlayerStateAndNotifyIfChanged(playbackState = STATE_READY)
                 }
             MpvStallWatch.Verdict.STALLED ->
-                // mpv's own buffering shows already; only the give-up applies to it.
-                if (!stalledBuffering && !mpvBuffering) {
+                if (MpvStallWatch.standsAtEnd(currentPositionMs, currentDurationMs)) {
+                    // #1116: played on from a paused seek to the last frame, mpv sets no
+                    // eof-reached and stands there; that is the end of the item.
+                    Timber.i("mpv stands still at its end ($currentPositionMs ms), ending the item")
+                    clearStall()
+                    onEndOfFile()
+                } else if (!stalledBuffering && !mpvBuffering) {
+                    // mpv's own buffering shows already; only the give-up applies to it.
                     stalledBuffering = true
                     Timber.w(
                         "mpv reports playing, but the position stood still at " +
@@ -686,6 +692,47 @@ class MPVPlayer(
                     stop = false,
                 )
             }
+        }
+    }
+
+    /**
+     * mpv reached the end of the file (`eof-reached`), or stands still at it (#1116): end the item,
+     * or pause before the next one.
+     */
+    private fun onEndOfFile() {
+        // #445: a lost connection reaches the end of the file too. It must not end the item,
+        // report it finished or advance to the next one.
+        val outcome = streamBreak.atEndOfFile(currentDurationMs)
+        Timber.d("mpv end of file, $streamBreak, duration $currentDurationMs: $outcome")
+        if (outcome is MpvStreamBreak.Outcome.Broken) {
+            onStreamBroken(outcome)
+            return
+        }
+        if (currentMediaItemIndex < (internalMediaItems.size - 1)) {
+            if (pauseAtEndOfMediaItems) {
+                setPlayerStateAndNotifyIfChanged(
+                    playWhenReady = false,
+                    playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM,
+                    playbackState = STATE_READY,
+                )
+            } else {
+                val oldPosition = currentPositionInfo()
+                prepareMediaItem(currentMediaItemIndex + 1)
+                notifyPositionDiscontinuity(
+                    oldPosition,
+                    positionInfo(currentMediaItemIndex + 1, initialSeekTo),
+                    DISCONTINUITY_REASON_AUTO_TRANSITION,
+                )
+                play()
+            }
+        } else {
+            setPlayerStateAndNotifyIfChanged(
+                playWhenReady = false,
+                playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM,
+                playbackState = STATE_ENDED,
+            )
+            // No reset: like ExoPlayer the player stays ENDED until a seek or a new prepare, and
+            // a seek must still reach mpv.
         }
     }
 
@@ -745,46 +792,7 @@ class MPVPlayer(
                 "eof-reached" -> {
                     // #474: after a break mpv holds the file paused at its end; a video reinit
                     // (the surface coming back) reaches the end again, which is no new error.
-                    if (value && isPlayerReady && playerError == null) {
-                        // #445: a lost connection reaches the end of the file too. It must not
-                        // end the item, report it finished or advance to the next one.
-                        val outcome = streamBreak.atEndOfFile(currentDurationMs)
-                        Timber.d(
-                            "mpv end of file, $streamBreak, duration $currentDurationMs: $outcome"
-                        )
-                        if (outcome is MpvStreamBreak.Outcome.Broken) {
-                            onStreamBroken(outcome)
-                            return@post
-                        }
-                        if (currentMediaItemIndex < (internalMediaItems.size - 1)) {
-                            if (pauseAtEndOfMediaItems) {
-                                setPlayerStateAndNotifyIfChanged(
-                                    playWhenReady = false,
-                                    playWhenReadyChangeReason =
-                                        PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM,
-                                    playbackState = STATE_READY,
-                                )
-                            } else {
-                                val oldPosition = currentPositionInfo()
-                                prepareMediaItem(currentMediaItemIndex + 1)
-                                notifyPositionDiscontinuity(
-                                    oldPosition,
-                                    positionInfo(currentMediaItemIndex + 1, initialSeekTo),
-                                    DISCONTINUITY_REASON_AUTO_TRANSITION,
-                                )
-                                play()
-                            }
-                        } else {
-                            setPlayerStateAndNotifyIfChanged(
-                                playWhenReady = false,
-                                playWhenReadyChangeReason =
-                                    PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM,
-                                playbackState = STATE_ENDED,
-                            )
-                            // No reset: like ExoPlayer the player stays ENDED until a seek or a
-                            // new prepare, and a seek must still reach mpv.
-                        }
-                    }
+                    if (value && isPlayerReady && playerError == null) onEndOfFile()
                 }
                 "paused-for-cache" -> {
                     if (isPlayerReady) {
