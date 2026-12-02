@@ -86,6 +86,8 @@ class HiddenTimeTest {
                 fun zoned() = ZonedDateTime .now(ZoneId.of("UTC"))
 
                 val clocks = listOf(Clock.systemUTC(), TimeSource.Monotonic, System :: nanoTime)
+
+                fun utc() = (Clock::systemUTC)().millis()
             }
             """
                 .trimIndent()
@@ -110,6 +112,7 @@ class HiddenTimeTest {
                 "Clock.systemUTC",
                 "TimeSource.Monotonic",
                 "System.nanoTime",
+                "Clock.systemUTC",
             )
         assertEquals(
             outsideDefaults,
@@ -131,9 +134,9 @@ class HiddenTimeTest {
         /**
          * A dispatcher or a clock, as written in code: `Dispatchers`, `System.nanoTime` and
          * `System::currentTimeMillis`, `now` of a `java.time` type (`Instant.now()`,
-         * `LocalDateTime::now`), `Clock.systemUTC()` and the like, `TimeSource.Monotonic`, also
-         * fully qualified. Each alternative has two groups, the type and the member (none for
-         * `Dispatchers`).
+         * `LocalDateTime::now`), `Clock.systemUTC()` and the like (also `Clock::systemUTC`),
+         * `TimeSource.Monotonic`, also fully qualified. Each alternative has two groups, the type
+         * and the member (none for `Dispatchers`).
          */
         val HIDDEN_TIME =
             Regex(
@@ -141,8 +144,8 @@ class HiddenTimeTest {
                     """(?<!\w)(System)\s*(?:\.|::)\s*(currentTimeMillis|nanoTime)\b|""" +
                     """(?<!\w)(Instant|LocalDateTime|LocalDate|LocalTime|ZonedDateTime|""" +
                     """OffsetDateTime|OffsetTime|Year|YearMonth|MonthDay)\s*(?:\.|::)\s*(now)\b|""" +
-                    """(?<!\w)(Clock)\s*\.\s*(system\w*|System)\b|""" +
-                    """(?<!\w)(TimeSource)\s*\.\s*(Monotonic)\b"""
+                    """(?<!\w)(Clock)\s*(?:\.|::)\s*(system\w*|System)\b|""" +
+                    """(?<!\w)(TimeSource)\s*(?:\.|::)\s*(Monotonic)\b"""
             )
 
         /** The types whose alias hides a dispatcher or a clock. */
