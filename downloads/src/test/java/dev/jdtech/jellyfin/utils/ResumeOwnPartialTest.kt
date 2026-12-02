@@ -12,6 +12,10 @@ import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.MediaStream
+import dev.jdtech.jellyfin.models.MediaStreamEntity
+import dev.jdtech.jellyfin.models.MediaStreamId
+import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toItemId
@@ -30,6 +34,8 @@ import java.io.File
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -45,6 +51,7 @@ import org.robolectric.annotation.Config
 /**
  * #1109: a restore can bring back two partial rows of one item, each with its own download id. A
  * start that names its download resumes that partial; one that names none resumes the item's first.
+ * The subtitle retry of an entry looks at its own partial's subtitles (#1118).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -63,6 +70,22 @@ class ResumeOwnPartialTest {
     private val database: ServerDatabaseDao = room.getServerDatabaseDao()
     private val dir = File(context.cacheDir, "resume-own-partial").apply { mkdirs() }
 
+    private val engine =
+        MediaDownloadEngine(
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(503)
+                        .message("Unavailable")
+                        .body("".toResponseBody())
+                        .build()
+                }
+                .build(),
+            Online,
+        )
+
     private val downloader: DownloaderImpl by lazy {
         val repository =
             FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
@@ -77,21 +100,6 @@ class ResumeOwnPartialTest {
                 }
             }
         val store = RoomDownloadStore(database)
-        val engine =
-            MediaDownloadEngine(
-                OkHttpClient.Builder()
-                    .addInterceptor { chain ->
-                        Response.Builder()
-                            .request(chain.request())
-                            .protocol(Protocol.HTTP_1_1)
-                            .code(503)
-                            .message("Unavailable")
-                            .body("".toResponseBody())
-                            .build()
-                    }
-                    .build(),
-                Online,
-            )
         DownloaderImpl(
             context,
             store,
@@ -124,7 +132,25 @@ class ResumeOwnPartialTest {
             type = ItemSourceType.REMOTE,
             path = "http://server.invalid/Videos/${id.asString()}/stream",
             size = 100L,
-            mediaStreams = emptyList(),
+            mediaStreams =
+                listOf(
+                    MediaStream(
+                        title = "Deutsch",
+                        displayTitle = null,
+                        language = "deu",
+                        type = MediaStreamType.SUBTITLE,
+                        codec = "subrip",
+                        profile = null,
+                        isExternal = true,
+                        path =
+                            "http://server.invalid/Videos/${id.asString()}/Subtitles/3/Stream.srt",
+                        channelLayout = null,
+                        videoRangeType = null,
+                        height = null,
+                        width = null,
+                        videoDoViTitle = null,
+                    )
+                ),
         )
 
     /**
@@ -211,6 +237,41 @@ class ResumeOwnPartialTest {
         }
     }
 
+    @Test
+    fun `the subtitle retry of an entry restarts its own partial's failed subtitle`(): Unit =
+        runBlocking {
+            storeTwoPartials()
+            // A subtitle of each partial whose transfer the engine no longer knows: failed.
+            for ((source, downloadId) in
+                listOf(firstSource to FIRST_SUBTITLE_ID, secondSource to SECOND_SUBTITLE_ID)) {
+                database.insertMediaStream(
+                    MediaStreamEntity(
+                        id = MediaStreamId.random(),
+                        sourceId = source,
+                        title = "Deutsch",
+                        displayTitle = null,
+                        language = "deu",
+                        type = MediaStreamType.SUBTITLE,
+                        codec = "subrip",
+                        isExternal = true,
+                        path = File(dir, "${source.asString()}.deu.srt.download").absolutePath,
+                        channelLayout = null,
+                        videoRangeType = null,
+                        height = null,
+                        width = null,
+                        videoDoViTitle = null,
+                        downloadId = downloadId,
+                    )
+                )
+            }
+            val item = downloader.getActiveDownloads().first().item
+
+            downloader.retryFailedMediaStreams(item, SECOND_ID)
+
+            assertNotNull(engine.snapshot(SECOND_SUBTITLE_ID))
+            assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+        }
+
     private object Online : NetworkConnectivity {
         override fun isOnline() = true
 
@@ -222,5 +283,7 @@ class ResumeOwnPartialTest {
     private companion object {
         const val FIRST_ID = 101L
         const val SECOND_ID = 102L
+        const val FIRST_SUBTITLE_ID = 201L
+        const val SECOND_SUBTITLE_ID = 202L
     }
 }
