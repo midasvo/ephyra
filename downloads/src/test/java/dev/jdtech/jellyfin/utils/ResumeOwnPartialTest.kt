@@ -1,0 +1,226 @@
+package dev.jdtech.jellyfin.utils
+
+import android.app.Application
+import android.content.Context
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.database.RoomDownloadStore
+import dev.jdtech.jellyfin.database.ServerDatabase
+import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.ItemSourceEntity
+import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.models.toServerId
+import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.ItemCatalog
+import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.testing.FakeRoles
+import dev.jdtech.jellyfin.testing.kotlinName
+import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
+import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
+import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
+import java.io.File
+import javax.inject.Provider
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * #1109: a restore can bring back two partial rows of one item, each with its own download id. A
+ * start that names its download resumes that partial; one that names none resumes the item's first.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class ResumeOwnPartialTest {
+    private val movieId = "00000000-0000-0000-0000-000000000040".toItemId()
+    private val userId = "00000000-0000-0000-0000-0000000000a1".toUserId()
+    private val serverId = "server-a".toServerId()
+    private val firstSource = "source-1".toMediaSourceId()
+    private val secondSource = "source-2".toMediaSourceId()
+
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val room =
+        Room.inMemoryDatabaseBuilder(context, ServerDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
+            .build()
+    private val database: ServerDatabaseDao = room.getServerDatabaseDao()
+    private val dir = File(context.cacheDir, "resume-own-partial").apply { mkdirs() }
+
+    private val downloader: DownloaderImpl by lazy {
+        val repository =
+            FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
+                _,
+                method,
+                _ ->
+                when (method.kotlinName) {
+                    "getMediaSources" ->
+                        listOf(serverSource(firstSource), serverSource(secondSource))
+                    "getUserId" -> userId
+                    else -> throw IllegalStateException(method.kotlinName)
+                }
+            }
+        val store = RoomDownloadStore(database)
+        val engine =
+            MediaDownloadEngine(
+                OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                        Response.Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(503)
+                            .message("Unavailable")
+                            .body("".toResponseBody())
+                            .build()
+                    }
+                    .build(),
+                Online,
+            )
+        DownloaderImpl(
+            context,
+            store,
+            store,
+            store,
+            store,
+            store,
+            store,
+            store,
+            Provider { repository.role() },
+            Provider { repository.role() },
+            Provider { repository.role() },
+            TestDownloadSettings(),
+            TestCurrentServerId(serverId),
+            Provider { error("No WorkManager in this test") },
+            engine,
+        )
+    }
+
+    @After
+    fun close() {
+        room.close()
+        dir.deleteRecursively()
+    }
+
+    private fun serverSource(id: MediaSourceId) =
+        ItemSource(
+            id = id,
+            name = id.asString(),
+            type = ItemSourceType.REMOTE,
+            path = "http://server.invalid/Videos/${id.asString()}/stream",
+            size = 100L,
+            mediaStreams = emptyList(),
+        )
+
+    /**
+     * A movie of [serverId] with a partial download for each of its two sources, in a file of each
+     * own unless [sharedFile].
+     */
+    private suspend fun storeTwoPartials(sharedFile: Boolean = false) {
+        database.insertMovie(
+            MovieEntity(
+                id = movieId,
+                serverId = serverId,
+                name = "Movie",
+                originalTitle = null,
+                overview = "",
+                runtimeTicks = 0L,
+                premiereDate = null,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                chapters = null,
+            )
+        )
+        for ((source, downloadId) in listOf(firstSource to FIRST_ID, secondSource to SECOND_ID)) {
+            database.insertSource(
+                ItemSourceEntity(
+                    id = source,
+                    itemId = movieId,
+                    name = source.asString(),
+                    type = ItemSourceType.LOCAL,
+                    path =
+                        File(dir, "${if (sharedFile) "movie" else source.asString()}.mkv.download")
+                            .apply { writeText("part") }
+                            .absolutePath,
+                    downloadId = downloadId,
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `two restored partials of one item each resume their own download`(): Unit = runBlocking {
+        storeTwoPartials()
+        val restored = downloader.getActiveDownloads()
+        assertEquals(setOf(FIRST_ID, SECOND_ID), restored.map { it.downloadId }.toSet())
+
+        // What the queue does for each restored entry.
+        val started = restored.map { active ->
+            val start =
+                downloader.downloadItem(
+                    active.item,
+                    maxBitrate = active.maxBitrate,
+                    resumeDownloadId = active.downloadId,
+                )
+            assertIs<DownloadStart.Started>(start).downloadId
+        }
+
+        assertEquals(setOf(FIRST_ID, SECOND_ID), started.toSet())
+    }
+
+    @Test
+    fun `a start that names no partial, or one that is gone, resumes the item's first`(): Unit =
+        runBlocking {
+            storeTwoPartials()
+            val item = downloader.getActiveDownloads().first().item
+
+            for (named in listOf(null, 999L)) {
+                val start = downloader.downloadItem(item, resumeDownloadId = named)
+                assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(start).downloadId)
+            }
+        }
+
+    @Test
+    fun `two partial rows that share one file both resume the first`(): Unit = runBlocking {
+        // The download path has no source id: two rows the app wrote for one item share a file,
+        // and two transfers into it would overwrite each other.
+        storeTwoPartials(sharedFile = true)
+        val item = downloader.getActiveDownloads().first().item
+
+        for (named in listOf(FIRST_ID, SECOND_ID)) {
+            val start = downloader.downloadItem(item, resumeDownloadId = named)
+            assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(start).downloadId)
+        }
+    }
+
+    private object Online : NetworkConnectivity {
+        override fun isOnline() = true
+
+        override fun isMetered() = false
+
+        override fun isRoaming() = false
+    }
+
+    private companion object {
+        const val FIRST_ID = 101L
+        const val SECOND_ID = 102L
+    }
+}

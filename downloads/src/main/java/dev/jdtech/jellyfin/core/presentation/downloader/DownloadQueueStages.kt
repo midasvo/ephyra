@@ -92,6 +92,8 @@ internal fun DownloadStage.toEntry(
             base.copy(
                 state = DownloadQueue.EntryState.Pending,
                 downloadId = null,
+                // #1109: a retry resumes the partial the entry was writing.
+                resumeDownloadId = base.downloadId ?: base.resumeDownloadId,
                 startedAt = null,
                 progress = 0,
                 bytesPerSecond = 0L,

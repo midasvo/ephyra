@@ -168,6 +168,8 @@ class DownloadQueue(
          * never attaches to a newer entry for the same item.
          */
         val startAttemptId: Long? = null,
+        /** #1109: the partial download a start resumes, kept while the entry is Pending. */
+        val resumeDownloadId: Long? = null,
     )
 
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
@@ -328,6 +330,7 @@ class DownloadQueue(
                     .stage
                     ?.takeIf { it != stage }
                     ?.toEntry(item, previous = null)
+                    ?.copy(resumeDownloadId = restored.downloadId)
             }
             // Row 30: a pending row of an item restored above, or already queued, is skipped.
             val activeStages = addedActive.associate { it.id to it.toStage() }
@@ -881,6 +884,7 @@ class DownloadQueue(
                     storageIndex = storageIndex,
                     maxBitrate = activeEntry.maxBitrate,
                     smartQueued = activeEntry.smartQueued,
+                    resumeDownloadId = activeEntry.resumeDownloadId,
                 )
             } catch (e: Exception) {
                 Timber.e(e, "downloadItem threw for ${activeEntry.item.name}")

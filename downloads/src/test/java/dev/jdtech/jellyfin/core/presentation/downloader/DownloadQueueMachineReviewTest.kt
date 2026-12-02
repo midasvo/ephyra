@@ -171,6 +171,41 @@ class DownloadQueueMachineReviewTest {
     }
 
     @Test
+    fun `two restored entries of one item each resume their own partial`() = runTest {
+        // #1109: a downloader that resumes the item's first partial unless the start names one.
+        val resuming =
+            dev.jdtech.jellyfin.testing.FakeDownloader().apply {
+                resumesRestoredPartials = true
+                active =
+                    listOf(
+                        Downloader.ActiveDownload(
+                            first,
+                            1L,
+                            maxBitrate = null,
+                            smartQueued = false,
+                        ),
+                        Downloader.ActiveDownload(first, 2L, maxBitrate = null, smartQueued = false),
+                    )
+            }
+        val queue =
+            queueInVirtualTime(
+                downloader = resuming,
+                settings = TestDownloadSettings(maxConcurrentDownloads = 2),
+                downloadSources = RoomDownloadStore(database.dao),
+                connectivity = connectivity,
+            )
+        queue.restoreAll()
+
+        val started =
+            await(queue) { entries ->
+                entries.size == 2 &&
+                    entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            }
+        assertEquals(setOf(1L, 2L), resuming.starts.map { it.resumeDownloadId }.toSet())
+        assertEquals(setOf(1L, 2L), started.mapNotNull { it.downloadId }.toSet())
+    }
+
+    @Test
     fun `a poll updates each restored entry of one item from its own download`() = runTest {
         downloader.active =
             listOf(
@@ -326,6 +361,7 @@ class DownloadQueueMachineReviewTest {
             storageIndex: Int,
             maxBitrate: Int?,
             smartQueued: Boolean,
+            resumeDownloadId: Long?,
         ) = start(item)
 
         override suspend fun downloadItem(
@@ -333,6 +369,7 @@ class DownloadQueueMachineReviewTest {
             storageIndex: Int,
             maxBitrate: Int?,
             smartQueued: Boolean,
+            resumeDownloadId: Long?,
         ) = start(item)
 
         override suspend fun cancelDownload(item: Item, downloadId: Long) {
