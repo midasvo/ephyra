@@ -18,6 +18,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.mayStart
 import dev.jdtech.jellyfin.domain.downloads.rule.nextDownloads
 import dev.jdtech.jellyfin.domain.downloads.rule.on
 import dev.jdtech.jellyfin.domain.downloads.rule.retryBackoffMs
+import dev.jdtech.jellyfin.domain.downloads.rule.withFacts
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -25,7 +26,6 @@ import dev.jdtech.jellyfin.models.Playable
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.repository.DataChangeEvents
 import dev.jdtech.jellyfin.repository.DownloadEntry
-import dev.jdtech.jellyfin.repository.DownloadEntryState
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
 import dev.jdtech.jellyfin.repository.DownloadSettings
 import dev.jdtech.jellyfin.repository.DownloadSources
@@ -57,7 +57,7 @@ internal fun hasDownloadWork(entries: List<DownloadQueue.Entry>): Boolean = entr
     it.isDownloadWork()
 }
 
-internal fun DownloadQueue.Entry.isDownloadWork(): Boolean = toStage().isWork
+internal fun DownloadQueue.Entry.isDownloadWork(): Boolean = stage.isWork
 
 /** The events sent to every entry, which apply to some stages only: not worth a log line. */
 private val DownloadEvent.isBroadcast: Boolean
@@ -74,8 +74,8 @@ private val DownloadEvent.isBroadcast: Boolean
  *
  * #970, ADR 0003, step 3: what happens to one download is decided by the state machine of `domain`
  * (`DownloadStage?.on`), and the queue carries out its effects. The queue still chooses what starts
- * next, when it polls and which slots are free. [Entry] and [EntryState] are the published view of
- * each download's stage (`DownloadQueueStages.kt`).
+ * next, when it polls and which slots are free. Since step 7 each [Entry] holds the download's
+ * stage, and the screens read the view of it ([queueEntries], `DownloadQueueStages.kt`).
  *
  * Step 6: a service of `application`, pure Kotlin. What it needs from Android is behind ports that
  * `downloads` implements: the service that keeps the app alive ([pump]), the notice of a failure
@@ -103,26 +103,22 @@ class DownloadQueue(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + io),
 ) : DownloadQueuePort {
-    sealed interface EntryState {
-        data object Pending : EntryState
-
-        data object Downloading : EntryState
-
-        data object Paused : EntryState
-
-        data object Completed : EntryState
-
-        data class Failed(val error: DownloadText?) : EntryState
-    }
-
+    /**
+     * One download in the queue: its [stage] (#970, ADR 0003 step 7), with what the stage does not
+     * hold. The quality, the Smart Downloads mark, the retries, the network wait (#530), the
+     * attempt being started (#1003) and the return of the server (#912) are in the stage.
+     */
     data class Entry(
-        val id: ItemId,
         val item: Item,
-        val addedAt: Long,
-        val state: EntryState,
-        val downloadId: Long? = null,
-        val startedAt: Long? = null,
-        /** 0..100 */
+        val stage: DownloadStage,
+        /** The words of a Failed [stage]'s reason, made when it failed; null otherwise. */
+        val failure: DownloadText? = null,
+        /** #1109: the partial download a start resumes, kept while the entry is queued. */
+        val resumeDownloadId: Long? = null,
+        /**
+         * 0..100, as the screens show it. This and the numbers below are the engine's last report,
+         * kept between stages (`toEntry`).
+         */
         val progress: Int = 0,
         /** Bytes downloaded so far, -1 if unknown. */
         val bytesDownloaded: Long = -1L,
@@ -136,40 +132,16 @@ class DownloadQueue(
         val totalBytesEstimated: Boolean = false,
         /** True when the server is transcoding this download (e.g. Dolby Vision). */
         val isTranscode: Boolean = false,
-        /**
-         * User-selected download quality cap (bits/sec) for this entry, or null for original
-         * quality. Carried through retries.
-         */
-        val maxBitrate: Int? = null,
-        /**
-         * True when Smart Downloads queued this entry, which is what lets it remove the download
-         * once the episode has been watched.
-         */
-        val smartQueued: Boolean = false,
         /** Moving-average bytes/sec, or 0 if not computed yet. */
         val bytesPerSecond: Long = 0L,
-        /** How many times this entry has been auto-retried. */
-        val retryCount: Int = 0,
-        /** Epoch ms at which an auto-retry should fire, or null. */
-        val retryAt: Long? = null,
-        /**
-         * CE (#530): a Pending entry held back because the device has no network. It starts by
-         * itself once the network returns; the UI shows it as waiting for the network.
-         */
-        val waitingForNetwork: Boolean = false,
-        /**
-         * CE (#912): a Failed entry that failed for want of the server (it did not answer, as
-         * opposed to refusing the download), so it goes on by itself when the server is back.
-         */
-        val retryWhenServerReturns: Boolean = false,
-        /**
-         * CE (#1003): attempt id held while [startDownload] is in flight, so a stale start's result
-         * never attaches to a newer entry for the same item.
-         */
-        val startAttemptId: Long? = null,
-        /** #1109: the partial download a start resumes, kept while the entry is Pending. */
-        val resumeDownloadId: Long? = null,
-    )
+    ) {
+        val id: ItemId
+            get() = stage.facts.itemId
+
+        /** The engine's id of the transfer, or null while queued or when it failed to start. */
+        val downloadId: Long?
+            get() = stage.transferOrNull?.downloadId
+    }
 
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
@@ -228,7 +200,7 @@ class DownloadQueue(
             val existing =
                 _entries.value.firstOrNull { it.id == item.id && it.isDownloadWork() }
                     ?: _entries.value.firstOrNull { it.id == item.id }
-            val stage = existing?.toStage()
+            val stage = existing?.stage
             val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued)
             val transition = decide(item.id, stage, event, wallClock())
             effects = transition.effects
@@ -267,7 +239,7 @@ class DownloadQueue(
     override suspend fun restore(item: Item, downloadId: Long) {
         mutex.withLock {
             val existing = _entries.value.firstOrNull { it.id == item.id }
-            val stage = existing?.toStage()
+            val stage = existing?.stage
             // Row 33: a live download is left alone; a failed or finished one is replaced, so the
             // UI shows the download in flight instead of the old end.
             val event = DownloadEvent.Reattached(item.id, downloadId)
@@ -280,8 +252,8 @@ class DownloadQueue(
     }
 
     /**
-     * Recovers the queue on app startup. Partial downloads re-enter as [EntryState.Pending] so the
-     * pump resumes them via Range. They sort before restored pending rows, which keep their
+     * Recovers the queue on app startup. Partial downloads re-enter as [DownloadStage.Queued] so
+     * the pump resumes them via Range. They sort before restored pending rows, which keep their
      * original addedAt timestamps.
      */
     suspend fun restoreAll() {
@@ -307,7 +279,7 @@ class DownloadQueue(
             }
         if (active.isEmpty() && pending.isEmpty()) return
         mutex.withLock {
-            val known = _entries.value.associate { it.id to it.toStage() }
+            val known = _entries.value.associate { it.id to it.stage }
             val now = wallClock()
             val oldestPendingAt = minOf(now, pending.minOfOrNull { it.addedAt } ?: now)
             val partialAddedAt = oldestPendingAt.coerceAtLeast(Long.MIN_VALUE + 1) - 1
@@ -331,7 +303,7 @@ class DownloadQueue(
                     ?.copy(resumeDownloadId = restored.downloadId)
             }
             // Row 30: a pending row of an item restored above, or already queued, is skipped.
-            val activeStages = addedActive.associate { it.id to it.toStage() }
+            val activeStages = addedActive.associate { it.id to it.stage }
             val addedPending = pending.mapNotNull { restored ->
                 val item = restored.item
                 val stage = known[item.id] ?: activeStages[item.id]
@@ -372,22 +344,25 @@ class DownloadQueue(
                 val entries = byId[item.id].orEmpty()
                 val live = entries.filter { it.isDownloadWork() }
                 if (live.isEmpty()) {
-                    val stage = entries.lastOrNull()?.toStage()
+                    val stage = entries.lastOrNull()?.stage
                     val next = decide(item.id, stage, event, base + newEntries.size).stage
                     if (next != null && next != stage) newEntries.add(next.toEntry(item, null))
                     continue
                 }
                 for (entry in live) {
-                    val transition = decide(item.id, entry.toStage(), event, base)
+                    val transition = decide(item.id, entry.stage, event, base)
                     if (DownloadEffect.ClearSmartQueued !in transition.effects) continue
                     claimed[entry] = transition.stage!!.toEntry(entry.item, previous = entry)
                 }
                 // The claim is the item's: its ended entries lose the mark too, as its rows do.
-                if (entries.none { it.smartQueued }) continue
+                if (entries.none { it.stage.facts.smartQueued }) continue
                 claimedIds.add(item.id)
                 entries
-                    .filter { it.smartQueued && !it.isDownloadWork() }
-                    .forEach { claimed[it] = it.copy(smartQueued = false) }
+                    .filter { it.stage.facts.smartQueued && !it.isDownloadWork() }
+                    .forEach {
+                        val facts = it.stage.facts.copy(smartQueued = false)
+                        claimed[it] = it.copy(stage = it.stage.withFacts(facts))
+                    }
             }
             if (claimed.isNotEmpty()) {
                 setEntries(_entries.value.map { claimed[it] ?: it })
@@ -416,7 +391,7 @@ class DownloadQueue(
             mutex.withLock {
                 target = _entries.value.firstOrNull { it.id == id }
                 // Rows 26 to 28: the pending row goes in any case.
-                effects = decide(id, target?.toStage(), DownloadEvent.Remove, wallClock()).effects
+                effects = decide(id, target?.stage, DownloadEvent.Remove, wallClock()).effects
                 if (target != null) setEntries(_entries.value.filter { it.id != id })
             }
             if (DownloadEffect.DeletePendingRow in effects) syncPendingRow(id)
@@ -484,7 +459,7 @@ class DownloadQueue(
                 sort(
                     _entries.value.map { entry ->
                         if (!matches(entry)) return@map entry
-                        val stage = entry.toStage()
+                        val stage = entry.stage
                         val next = decide(entry.id, stage, event, now).stage
                         if (next == null || next == stage) {
                             entry
@@ -511,7 +486,7 @@ class DownloadQueue(
                 // Row 28: a finished download leaves the list; its files stay.
                 setEntries(
                     _entries.value.filter {
-                        decide(it.id, it.toStage(), DownloadEvent.ClearFinished, now).stage != null
+                        decide(it.id, it.stage, DownloadEvent.ClearFinished, now).stage != null
                     }
                 )
             }
@@ -528,16 +503,22 @@ class DownloadQueue(
         } == true
 
     private fun sort(entries: List<Entry>): List<Entry> {
-        fun priority(state: EntryState): Int =
-            when (state) {
-                is EntryState.Downloading -> 0
-                is EntryState.Paused -> 0
-                is EntryState.Pending -> 1
-                is EntryState.Failed -> 2
-                is EntryState.Completed -> 3
+        fun priority(stage: DownloadStage): Int =
+            when (stage) {
+                is DownloadStage.Running -> 0
+                is DownloadStage.Paused -> 0
+                // Never stored: the poll stores what the finalize came to.
+                is DownloadStage.Finalizing -> 0
+                is DownloadStage.Queued -> 1
+                is DownloadStage.Failed -> 2
+                is DownloadStage.Finished -> 3
             }
         return entries.sortedWith(
-            compareBy({ priority(it.state) }, { it.startedAt ?: it.addedAt }, { it.addedAt })
+            compareBy(
+                { priority(it.stage) },
+                { it.stage.transferOrNull?.startedAt ?: it.stage.facts.addedAt },
+                { it.stage.facts.addedAt },
+            )
         )
     }
 
@@ -580,7 +561,7 @@ class DownloadQueue(
             //    flip back to Downloading when the engine resumes (e.g. wifi reconnects).
             val active =
                 _entries.value.filter {
-                    it.state is EntryState.Downloading || it.state is EntryState.Paused
+                    it.stage is DownloadStage.Running || it.stage is DownloadStage.Paused
                 }
             // Prune speed samples for download ids no longer active (removed,
             // completed, or failed).
@@ -608,7 +589,7 @@ class DownloadQueue(
                     // A quality-capped transcode is far smaller than the original, so
                     // estimate it from the cap instead (never above the original size).
                     val cappedSize =
-                        entry.maxBitrate?.let {
+                        entry.stage.facts.maxBitrate?.let {
                             estimateCappedDownloadSize(entry.item.runtimeTicks, it)
                         } ?: 0L
                     val estimatedSize =
@@ -628,7 +609,7 @@ class DownloadQueue(
                     // with no recovery. Throttled and fire-and-forget so this network call
                     // never blocks the poll loop; only while genuinely downloading, not
                     // paused/offline.
-                    if (entry.state is EntryState.Downloading) {
+                    if (entry.stage is DownloadStage.Running) {
                         val lastCheck = lastMediaStreamRetryCheck[dlId] ?: 0L
                         if (now - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) {
                             lastMediaStreamRetryCheck[dlId] = now
@@ -662,7 +643,7 @@ class DownloadQueue(
                         lastSamples[dlId] = snapshot.bytesDownloaded to now
                     }
                     // Rows 12 to 16 and 19 to 21: what the engine reported.
-                    val stage = entry.toStage()
+                    val stage = entry.stage
                     val reported =
                         TransferProgress(
                             percent = newProgress,
@@ -733,7 +714,7 @@ class DownloadQueue(
                     for ((id, done) in polled.entries.toList()) {
                         if (done.stage !is DownloadStage.Queued) continue
                         val retry =
-                            decide(done.before.id, done.before.toStage(), done.event, afterFinalize)
+                            decide(done.before.id, done.before.stage, done.event, afterFinalize)
                         polled[id] =
                             Polled(done.before, done.event, retry.stage ?: continue, retry.effects)
                     }
@@ -754,7 +735,7 @@ class DownloadQueue(
                         if (stage is DownloadStage.Queued) {
                             autoRetried.add(done.before.id)
                             log.info(
-                                "Auto-retry #${stage.facts.retryCount} for ${done.before.item.name} in ${retryBackoffMs(done.before.retryCount) / 1000}s"
+                                "Auto-retry #${stage.facts.retryCount} for ${done.before.item.name} in ${retryBackoffMs(done.before.stage.facts.retryCount) / 1000}s"
                             )
                         }
                         if (DownloadEffect.NotifyFailure in done.effects) exhausted.add(done.before)
@@ -801,7 +782,7 @@ class DownloadQueue(
             val maxConcurrent = settings.maxConcurrentDownloads
             // The choice is the rule of `domain`: a running or paused download holds its slot.
             val pending =
-                nextDownloads(_entries.value, { it.toStage() }, wallClock(), maxConcurrent, online)
+                nextDownloads(_entries.value, { it.stage }, wallClock(), maxConcurrent, online)
             for (entry in pending) startDownload(entry)
 
             // 3. Decide whether to keep pumping (under mutex to avoid starvation race
@@ -817,7 +798,7 @@ class DownloadQueue(
                 }
             }
             if (shouldExit) return
-            delay(pollIntervalMs(_entries.value.count { it.state is EntryState.Downloading }))
+            delay(pollIntervalMs(_entries.value.count { it.stage is DownloadStage.Running }))
         }
     }
 
@@ -851,7 +832,7 @@ class DownloadQueue(
                 _entries.value.firstOrNull { it === entry }
                     ?: _entries.value.firstOrNull { it.id == entry.id && it.mayStart(now) }
                     ?: return
-            val stage = current.toStage()
+            val stage = current.stage
             val start = DownloadEvent.Start(attemptId)
             val next = decide(current.id, stage, start, now).stage
             if (next == null || next == stage) return
@@ -863,16 +844,17 @@ class DownloadQueue(
         // A Dolby Vision item (with the setting on) or a quality-capped download may
         // be transcoded server-side, which makes the download's length unknown up
         // front — flag it so the UI can say so.
+        val facts = activeEntry.stage.facts
         val isTranscode =
-            activeEntry.maxBitrate != null ||
+            facts.maxBitrate != null ||
                 (settings.downloadTranscodeDolbyVision && activeEntry.item.hasDolbyVision())
         val start =
             try {
                 downloader.downloadItem(
                     item = activeEntry.item,
                     storageIndex = storageIndex,
-                    maxBitrate = activeEntry.maxBitrate,
-                    smartQueued = activeEntry.smartQueued,
+                    maxBitrate = facts.maxBitrate,
+                    smartQueued = facts.smartQueued,
                     resumeDownloadId = activeEntry.resumeDownloadId,
                 )
             } catch (e: Exception) {
@@ -897,9 +879,10 @@ class DownloadQueue(
         mutex.withLock {
             val current =
                 _entries.value.firstOrNull {
-                    it.id == activeEntry.id && it.startAttemptId == attemptId
+                    it.id == activeEntry.id &&
+                        (it.stage as? DownloadStage.Queued)?.startAttemptId == attemptId
                 }
-            val stage = current?.toStage()
+            val stage = current?.stage
             val transition = decide(activeEntry.id, stage, event, wallClock())
             effects = transition.effects
             val next = transition.stage
@@ -929,16 +912,16 @@ class DownloadQueue(
     }
 
     /** Waiting, not being started, and past its retry time: the rule of `domain`. */
-    private fun Entry.mayStart(now: Long): Boolean = toStage().mayStart(now)
+    private fun Entry.mayStart(now: Long): Boolean = stage.mayStart(now)
 
     /**
      * Whether the `pending_downloads` row of a download with this entry is kept: while it is
      * queued, and while it failed waiting for the server (#1002, row 10).
      */
     private fun Entry.needsPendingRow(): Boolean =
-        when (val stage = toStage()) {
+        when (val current = stage) {
             is DownloadStage.Queued -> true
-            is DownloadStage.Failed -> stage.resumesWhenServerReturns
+            is DownloadStage.Failed -> current.resumesWhenServerReturns
             else -> false
         }
 
@@ -952,12 +935,13 @@ class DownloadQueue(
             if (entry != null && entry.needsPendingRow()) {
                 var saved = false
                 try {
+                    val facts = entry.stage.facts
                     downloader.savePendingDownload(
                         Downloader.PendingDownload(
                             entry.item,
-                            entry.addedAt,
-                            entry.maxBitrate,
-                            entry.smartQueued,
+                            facts.addedAt,
+                            facts.maxBitrate,
+                            facts.smartQueued,
                         )
                     )
                     saved = true
@@ -1013,7 +997,7 @@ class DownloadQueue(
     /** Marks the Pending entries as waiting for the network, or clears the mark (#530). */
     private suspend fun markWaitingForNetwork(waiting: Boolean) {
         fun stale(entry: Entry) =
-            entry.state is EntryState.Pending && entry.waitingForNetwork != waiting
+            (entry.stage as? DownloadStage.Queued)?.let { it.waitingForNetwork != waiting } == true
         if (_entries.value.none(::stale)) return
         mutex.withLock {
             val now = wallClock()
@@ -1021,7 +1005,7 @@ class DownloadQueue(
             val event = DownloadEvent.NetworkChanged(online = !waiting)
             setEntries(
                 _entries.value.map { entry ->
-                    val stage = entry.toStage()
+                    val stage = entry.stage
                     val next = decide(entry.id, stage, event, now).stage
                     if (next == null || next == stage) entry
                     else next.toEntry(entry.item, previous = entry)
@@ -1040,28 +1024,6 @@ class DownloadQueue(
     }
 
     companion object {
-        private fun DownloadQueue.Entry.toDownloadEntry(): DownloadEntry =
-            DownloadEntry(
-                id = id,
-                item = item,
-                state =
-                    when (val s = state) {
-                        is DownloadQueue.EntryState.Pending -> DownloadEntryState.Pending
-                        is DownloadQueue.EntryState.Downloading -> DownloadEntryState.Downloading
-                        is DownloadQueue.EntryState.Paused -> DownloadEntryState.Paused
-                        is DownloadQueue.EntryState.Completed -> DownloadEntryState.Completed
-                        is DownloadQueue.EntryState.Failed -> DownloadEntryState.Failed(s.error)
-                    },
-                downloadId = downloadId,
-                progress = progress,
-                bytesDownloaded = bytesDownloaded,
-                totalBytes = totalBytes,
-                totalBytesEstimated = totalBytesEstimated,
-                isTranscode = isTranscode,
-                bytesPerSecond = bytesPerSecond,
-                waitingForNetwork = waitingForNetwork,
-            )
-
         /** Minimum gap between checks for failed external subtitle/media-stream downloads. */
         private const val MEDIA_STREAM_RETRY_INTERVAL_MS = 30_000L
 
@@ -1076,22 +1038,26 @@ class DownloadQueue(
          * CE (#560, #912), rows 19 to 21: what a download the engine [failed] becomes, as the
          * machine decides it: with retries left it waits for the next, else it stays failed, and
          * goes on when the server is back if it had no reason. [permanent] (#383) stands for a 4xx,
-         * a failure with a text for another status. Kept for the tests; the pump asks the machine.
+         * a failure with a text for another status. [failed] is a Failed entry that failed in a
+         * transfer. Kept for the tests; the pump asks the machine.
          */
         internal fun afterFailure(failed: Entry, permanent: Boolean, now: Long): Entry {
+            val stage = failed.stage as DownloadStage.Failed
             val httpStatus =
                 when {
                     permanent -> PERMANENT_STATUS
-                    (failed.state as? EntryState.Failed)?.error != null -> TRANSIENT_STATUS
+                    failed.failure != null -> TRANSIENT_STATUS
                     else -> null
                 }
-            val running = failed.copy(state = EntryState.Downloading).toStage()
-            val transfer = (running as DownloadStage.Running).transfer
+            val transfer = stage.transfer!!
+            val running = DownloadStage.Running(stage.facts, transfer)
             val event =
                 DownloadEvent.EngineFailed(transfer.downloadId, httpStatus, transfer.progress)
             return when (val next = running.on(event, now).stage) {
                 is DownloadStage.Failed ->
-                    failed.copy(retryWhenServerReturns = next.resumesWhenServerReturns)
+                    failed.copy(
+                        stage = stage.copy(resumesWhenServerReturns = next.resumesWhenServerReturns)
+                    )
                 else -> next!!.toEntry(failed.item, previous = failed)
             }
         }

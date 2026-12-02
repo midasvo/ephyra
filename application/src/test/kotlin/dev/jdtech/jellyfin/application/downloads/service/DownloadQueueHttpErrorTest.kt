@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemSourceType
@@ -14,6 +15,7 @@ import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -46,13 +48,13 @@ class DownloadQueueHttpErrorTest {
             val entry = entry(queue)
             assertEquals(0, entry.retryCount)
             assertNull(entry.retryAt)
-            val error = (entry.state as DownloadQueue.EntryState.Failed).error
+            val error = entry.failure
             val resource = error as DownloadText.Resource
             assertEquals(TestQueueTexts.SERVER_REFUSED, resource.resId)
             assertEquals(listOf(404), resource.args.toList())
             // It stays failed: no auto-retry is waiting.
             letQueueRun(500)
-            assertEquals(DownloadQueue.EntryState.Failed::class, entry(queue).state::class)
+            assertIs<DownloadStage.Failed>(entry(queue).stage)
             assertEquals(1, downloader.starts.size)
         }
 
@@ -63,7 +65,7 @@ class DownloadQueueHttpErrorTest {
         val queue = queue()
         queue.enqueue(item)
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Pending && it.retryCount == 1 }
+        awaitEntry(queue) { it.stage is DownloadStage.Queued && it.retryCount == 1 }
     }
 
     @Test
@@ -73,7 +75,7 @@ class DownloadQueueHttpErrorTest {
 
         queue.retry(item.id)
 
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
+        awaitEntry(queue) { it.stage is DownloadStage.Running }
         assertEquals(2, downloader.starts.size)
     }
 
@@ -92,7 +94,7 @@ class DownloadQueueHttpErrorTest {
         downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, code)
         val queue = queue()
         queue.enqueue(item)
-        awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
         return queue
     }
 

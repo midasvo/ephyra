@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.utils.download
 
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.domain.downloads.rule.isPermanentHttpFailure
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.io.File
@@ -31,10 +32,10 @@ class MediaDownloadEngineHttpErrorTest {
         val seen = run(code = 404)
 
         assertFalse(
-            DownloadStatus.PAUSED in seen,
+            EngineStatus.PAUSED in seen,
             message = "PAUSED reads as Waiting for network: $seen",
         )
-        assertEquals(DownloadStatus.FAILED, seen.last())
+        assertEquals(EngineStatus.FAILED, seen.last())
         assertEquals(404, engine.snapshot(ID)?.httpStatus)
     }
 
@@ -42,7 +43,7 @@ class MediaDownloadEngineHttpErrorTest {
     fun `a 503 fails at once with its status too`() {
         val seen = run(code = 503)
 
-        assertFalse(DownloadStatus.PAUSED in seen)
+        assertFalse(EngineStatus.PAUSED in seen)
         assertEquals(503, engine.snapshot(ID)?.httpStatus)
     }
 
@@ -59,7 +60,7 @@ class MediaDownloadEngineHttpErrorTest {
     private lateinit var engine: MediaDownloadEngine
 
     /** Starts a download the server answers with [code]; returns every status seen until FAILED. */
-    private fun run(code: Int): List<Int> {
+    private fun run(code: Int): List<EngineStatus> {
         val client =
             OkHttpClient.Builder()
                 .addInterceptor { chain ->
@@ -82,13 +83,13 @@ class MediaDownloadEngineHttpErrorTest {
                 allowRoaming = true,
             )
         )
-        val seen = mutableListOf<Int>()
+        val seen = mutableListOf<EngineStatus>()
         // Under the old code a server error sat in PAUSED for 1.5 s before FAILED.
         val deadline = System.currentTimeMillis() + 1_000L
         while (System.currentTimeMillis() < deadline) {
             val status = engine.snapshot(ID)?.status ?: continue
             if (seen.lastOrNull() != status) seen.add(status)
-            if (status == DownloadStatus.FAILED) return seen
+            if (status == EngineStatus.FAILED) return seen
             Thread.sleep(5)
         }
         return seen

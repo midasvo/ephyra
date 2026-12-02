@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.models.CollectionSection
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -22,7 +22,7 @@ data class ActiveDownload(
     val isTranscode: Boolean = false,
     /** Transfer rate in bytes/sec, or 0 if not yet computed. */
     val bytesPerSecond: Long = 0L,
-    /** User-facing failure reason, only set when progress.status == FAILED. */
+    /** User-facing failure reason, only set when progress.stage == FAILED. */
     val errorText: UiText? = null,
 )
 
@@ -34,7 +34,7 @@ data class ActiveDownload(
 data class QueueCounts(val active: Int, val failed: Int)
 
 fun List<ActiveDownload>.queueCounts(): QueueCounts {
-    val failed = count { it.progress.status == DownloadStatus.FAILED }
+    val failed = count { it.progress.stage == DownloadStageView.FAILED }
     return QueueCounts(active = size - failed, failed = failed)
 }
 

@@ -44,7 +44,6 @@ import dev.jdtech.jellyfin.repository.QueuedDownloads
 import dev.jdtech.jellyfin.repository.StoredMediaStream
 import dev.jdtech.jellyfin.repository.StoredPendingDownload
 import dev.jdtech.jellyfin.repository.StoredSource
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
@@ -772,7 +771,7 @@ class DownloaderImpl(
                     val downloadId = row.downloadId ?: return@filter false
                     // Missing from the map means the engine has no record of this id
                     // (task died some other way) — treat the same as an explicit FAILED.
-                    snapshots[downloadId]?.status?.let { it == DownloadStatus.FAILED } ?: true
+                    snapshots[downloadId]?.status?.let { it == EngineStatus.FAILED } ?: true
                 }
             }
         if (failedRows.isEmpty()) return
@@ -1076,33 +1075,17 @@ class DownloaderImpl(
     }
 
     /**
-     * The port's view of an engine snapshot. A status the engine does not have counts as failed,
-     * without an HTTP status, as the queue read it before #970's step 5.
+     * The port's view of an engine snapshot; the engine speaks [EngineStatus] since #970's step 7.
      */
     private fun MediaDownloadEngine.Snapshot.toProgress(): Downloader.Progress {
-        val engineStatus =
-            when (status) {
-                DownloadStatus.PENDING -> EngineStatus.PENDING
-                DownloadStatus.RUNNING -> EngineStatus.RUNNING
-                DownloadStatus.PAUSED -> EngineStatus.PAUSED
-                DownloadStatus.SUCCESSFUL -> EngineStatus.SUCCEEDED
-                DownloadStatus.FAILED -> EngineStatus.FAILED
-                else -> null
-            }
         val progress =
             when {
-                engineStatus == EngineStatus.SUCCEEDED -> 100
-                engineStatus == EngineStatus.RUNNING && totalBytes > 0 ->
+                status == EngineStatus.SUCCEEDED -> 100
+                status == EngineStatus.RUNNING && totalBytes > 0 ->
                     bytesDownloaded.times(100).div(totalBytes).toInt()
                 else -> -1
             }
-        return Downloader.Progress(
-            engineStatus ?: EngineStatus.FAILED,
-            progress,
-            bytesDownloaded,
-            totalBytes,
-            httpStatus.takeIf { engineStatus != null },
-        )
+        return Downloader.Progress(status, progress, bytesDownloaded, totalBytes, httpStatus)
     }
 
     override suspend fun sweepOrphans() =
@@ -1336,7 +1319,7 @@ class DownloaderImpl(
         var left = false
         for (row in rows) {
             val status = row.downloadId?.let { snapshots[it]?.status }
-            if (status == DownloadStatus.SUCCESSFUL) {
+            if (status == EngineStatus.SUCCEEDED) {
                 // CE (#848): the video is final by now. A subtitle whose rename or row fails is
                 // left to the job below and the start-up repair, and does not fail the download.
                 val finalized =
@@ -1405,10 +1388,10 @@ class DownloaderImpl(
         var running = false
         for (row in rows) {
             when (row.downloadId?.let { snapshots[it]?.status }) {
-                DownloadStatus.SUCCESSFUL -> finalizeMediaStream(row)
-                DownloadStatus.PENDING,
-                DownloadStatus.RUNNING,
-                DownloadStatus.PAUSED -> running = true
+                EngineStatus.SUCCEEDED -> finalizeMediaStream(row)
+                EngineStatus.PENDING,
+                EngineStatus.RUNNING,
+                EngineStatus.PAUSED -> running = true
                 else -> Unit
             }
         }
@@ -1421,7 +1404,7 @@ class DownloaderImpl(
         val snapshots = engine.snapshots(rows.mapNotNull { it.downloadId })
         val failed = rows.filter { row ->
             val status = row.downloadId?.let { snapshots[it]?.status }
-            status == null || status == DownloadStatus.FAILED
+            status == null || status == EngineStatus.FAILED
         }
         if (failed.isEmpty()) return
         val serverSource =
@@ -1455,7 +1438,7 @@ class DownloaderImpl(
                     // Running, or failed: the file may be incomplete, so it keeps its name. A task
                     // the engine does not know is from an earlier start: an older build that
                     // never finalized subtitles, or a job that gave up.
-                    if (status != null && status != DownloadStatus.SUCCESSFUL) continue
+                    if (status != null && status != EngineStatus.SUCCEEDED) continue
                     if (finalizeMediaStream(row, taskGone = status == null)) {
                         Timber.i("Finalized the subtitle at ${DownloadFiles.finalPath(row.path)}")
                     }
@@ -1501,7 +1484,7 @@ class DownloaderImpl(
 
     private fun isDownloadSuccessful(downloadId: Long?): Boolean {
         if (downloadId == null) return false
-        return engine.snapshot(downloadId)?.status == DownloadStatus.SUCCESSFUL
+        return engine.snapshot(downloadId)?.status == EngineStatus.SUCCEEDED
     }
 
     /**
