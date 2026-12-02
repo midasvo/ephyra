@@ -24,9 +24,9 @@ import org.junit.jupiter.api.Test
 /**
  * #970 (step 17): the play queue. The episode list is fetched after the first item, not before it
  * (moved from `PlaylistManagerQueueTest` in `player/local`), and the rules that were pinned on
- * `PlaylistManager` before the move (`PlaylistManagerQueueRulesTest`): which items are handed out
- * and when again, a jump, an item that is not queued, a failed episode list, where an item starts,
- * and how a series without next up or a kind without a queue starts.
+ * `PlaylistManager` before the move (commit ee4801e31): which items are handed out and when again,
+ * a jump, an item that is not queued, a failed episode list, where an item starts, and how a series
+ * without next up or a kind without a queue starts.
  */
 class PlayQueueTest {
     private val seriesId = UUID.randomUUID().toString().toItemId()
@@ -73,7 +73,7 @@ class PlayQueueTest {
         assertEquals(second.id, queue.nextItem()?.id)
     }
 
-    // The rules pinned before the move (PlaylistManagerQueueRulesTest).
+    // The rules pinned on PlaylistManager before the move (ee4801e31).
 
     @Test
     fun `a movie has no previous or next item`() = runBlocking {
@@ -223,7 +223,7 @@ class PlayQueueTest {
         val start = queue.startWith(seriesId, ItemKind.SERIES)
 
         assertEquals(first.id, start?.item?.id)
-        assertNull(start?.sources, "its sources are asked for with the item")
+        assertNull(start?.sources, "its sources are asked for afterwards, not with the item")
         assertEquals(listOf(second.id, third.id), queue.upcomingItems().map { it.id })
     }
 

@@ -21,7 +21,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
 /**
- * How the [PlayQueue] continues into the next season (moved from `PlayQueueNextSeasonTest` in
+ * How the [PlayQueue] continues into the next season (moved from `PlaylistManagerNextSeasonTest` in
  * `player/local`, #970 step 17).
  */
 class PlayQueueNextSeasonTest {

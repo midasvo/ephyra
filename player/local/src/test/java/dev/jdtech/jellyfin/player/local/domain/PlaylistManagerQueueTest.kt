@@ -1,11 +1,13 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.models.Chapter
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.ItemTrickplayInfo
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Season
 import dev.jdtech.jellyfin.models.toItemId
@@ -27,7 +29,8 @@ import org.junit.jupiter.api.Test
  * #970 (step 17): what `PlaylistManager` makes of the queue's items. The queue's own rules are
  * `PlayQueueTest`'s in `application`; these were pinned with them before the move and stay for the
  * part that is the player's: the position each item starts at, a stream that fails to resolve, and
- * a switch of an item that is not queued.
+ * a switch of an item that is not queued. Since the review of PR 1139 also what a `PlayerItem`
+ * carries of its item: the trickplay of the played source, and the chapters.
  */
 class PlaylistManagerQueueTest {
     private val seriesId = UUID.randomUUID().toString().toItemId()
@@ -45,6 +48,27 @@ class PlaylistManagerQueueTest {
     private var nextUp = emptyList<Episode>()
     private var episodeListFailures = 0
     private val sourceFailures = mutableMapOf<ItemId, Int>()
+
+    @Test
+    fun `an item carries the trickplay of the source that plays and its chapters`() = runBlocking {
+        val withDetails =
+            first.copy(
+                trickplayInfo =
+                    mapOf(
+                        "other".toMediaSourceId() to trickplay(width = 640),
+                        "source".toMediaSourceId() to trickplay(width = 320),
+                    ),
+                chapters = listOf(Chapter(0L, "Opening"), Chapter(60_000L, "Part One")),
+            )
+        val manager = manager(episodeOverride = withDetails)
+
+        val item = manager.getInitialItem(first.id, ItemKind.EPISODE)!!
+
+        assertEquals("source".toMediaSourceId(), item.mediaSourceId)
+        assertEquals(320, item.trickplayInfo?.width)
+        assertEquals(listOf("Opening", "Part One"), item.chapters.map { it.name })
+        assertEquals(listOf(0L, 60_000L), item.chapters.map { it.startPosition })
+    }
 
     @Test
     fun `a neighbour is handed out once`() = runBlocking {
@@ -227,6 +251,9 @@ class PlaylistManagerQueueTest {
             chapters = emptyList(),
             trickplayInfo = null,
         )
+
+    private fun trickplay(width: Int) =
+        ItemTrickplayInfo(width, width * 9 / 16, 10, 10, 9, 10_000, 892)
 
     private fun source() =
         ItemSource(

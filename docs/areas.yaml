@@ -26,7 +26,6 @@ areas:
     summary: "Choosing, styling and timing audio and subtitle streams in the player, on both engines."
     keywords: [subtitle, subtitles, captions, cc, track, tracks, audio track, audio language, subtitle language, subtitle delay, subtitle sync, subtitle style, ass override, pgs, vobsub, image subtitles, ass, srt, forced, sdh, external subtitle, series choice, jump, out of sync, TrackPicks, TrackPreferences, TranscodeAudio, SeriesTrackPreference, SubtitleFiles, MpvSubtitleOptions]
     paths:
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TranscodeAudio.kt
@@ -34,6 +33,7 @@ areas:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleFiles.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptions.kt
+      - core/src/main/java/dev/jdtech/jellyfin/utils/SubtitleStyle.kt
     docs: [docs/track-test-series.md, docs/mpv-checklist.md, docs/tv-research/adr/0004-tv-player-ui.md]
     rules: [R6, R1, R2, R3, R4, R10, R12]
     tests:
@@ -48,10 +48,10 @@ areas:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueue.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/StreamSwitches.kt
+      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlayback.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt
+      - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinDeviceProfiles.kt
+      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/PlaybackService.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
     docs: [docs/mpv-checklist.md, docs/dev-environment.md, docs/tv-research/adr/0004-tv-player-ui.md]
     rules: [R6, R12, R10, R1, R2, R24, R28]

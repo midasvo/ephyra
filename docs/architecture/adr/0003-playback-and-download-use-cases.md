@@ -1386,13 +1386,19 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   its end). Then the queue's tests moved to `application` (`PlayQueueTest`,
   `PlayQueueNextSeasonTest`, `PlayQueueShuffleTest`, `PlayQueueNextUpTest`), and five of the
   pinned tests stayed on `PlaylistManager` for the player's part (`PlaylistManagerQueueTest`).
-  `application` went from 273 to 311 tests, `player/local` from 427 to 413 (17 pinned, 31 moved),
-  `player/cast` stayed at 144 (proprietary) and 45 (libre).
+  The moved tests check the `Item`; one more test there checks that the `PlayerItem` carries the
+  trickplay of the source that plays and the chapters, which the old next-up and shuffle tests
+  read. `application` went from 273 to 311 tests, `player/local` from 428 to 415 (17 pinned, 31
+  moved, 1 added; 428 is `main` with #1134's test), `player/cast` stayed at 144 (proprietary) and
+  45 (libre).
 - The review of PR 16 left four things for this PR, all done: `TranscodeAudio` logs a failure once;
   `TranscodeAudioTest` tests saved audio that was switched off on its own; the subtitles area lists
-  `TranscodeAudio.kt` and `TrackPicks.kt` again (the device profile and the subtitle style, which
-  its guide names in its first lines, left the list, which holds eight at most); and
-  `FakeCurrentAccount` has a file of its own.
+  `TranscodeAudio.kt` and `TrackPicks.kt` again; and `FakeCurrentAccount` has a file of its own.
+  An area holds eight paths at most. So that no file falls out of every area (the guide check asks
+  only about listed files), the subtitles area traded `PlayerViewModel.kt`, which the player and
+  playback-reporting areas list, for `SubtitleStyle.kt`, and the player area lists its `domain/`
+  folder in place of three of its files, which made room for `JellyfinDeviceProfiles.kt` and
+  `PlaybackService.kt`.
 
 ## Consequences
 
