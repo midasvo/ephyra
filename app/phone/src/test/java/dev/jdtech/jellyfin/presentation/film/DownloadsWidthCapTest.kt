@@ -10,9 +10,9 @@ import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.film.presentation.downloads.ActiveDownload
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsState
 import dev.jdtech.jellyfin.models.CollectionSection
@@ -105,7 +105,7 @@ class DownloadsWidthCapTest {
                                         item = dummyEpisode,
                                         progress =
                                             DownloadProgress(
-                                                status = DownloadStatus.DOWNLOADING,
+                                                stage = DownloadStageView.RUNNING,
                                                 progress = 0.33f,
                                             ),
                                         downloadId = 1L,

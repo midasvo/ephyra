@@ -46,9 +46,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
 import dev.jdtech.jellyfin.film.presentation.season.SeasonEvent
@@ -249,9 +250,7 @@ private fun SeasonScreenLayout(
     val snackbarHostState = remember { SnackbarHostState() }
     val undo = rememberUndoController(snackbarHostState)
     LaunchedEffect(state.episodeDownloadProgress) {
-        undo.retainHidden(
-            state.episodeDownloadProgress.filterValues { it.status != DownloadStatus.NONE }.keys
-        )
+        undo.retainHidden(state.episodeDownloadProgress.filterValues { it.stage != null }.keys)
     }
     val hiddenIds = undo.hiddenIds
     val episodeProgress =
@@ -354,11 +353,7 @@ private fun SeasonScreenLayout(
                         canDownload = anyCanDownload,
                         isDownloaded = hasDownloads,
                         hasMoreToDownload =
-                            episodes.any {
-                                it.canDownload &&
-                                    (episodeProgress[it.id]?.status ?: DownloadStatus.NONE) ==
-                                        DownloadStatus.NONE
-                            },
+                            episodes.any { it.canDownload && episodeProgress[it.id]?.stage == null },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.default))
                 }
@@ -366,15 +361,10 @@ private fun SeasonScreenLayout(
                 // doesn't jump when the only download is being removed.
                 val downloadedCount =
                     state.episodeDownloadProgress.values.count {
-                        it.status == DownloadStatus.COMPLETED
+                        it.stage == DownloadStageView.FINISHED
                     }
                 val downloadingCount =
-                    state.episodeDownloadProgress.values.count {
-                        it.status == DownloadStatus.DOWNLOADING ||
-                            it.status == DownloadStatus.PENDING ||
-                            it.status == DownloadStatus.QUEUED ||
-                            it.status == DownloadStatus.PAUSED
-                    }
+                    state.episodeDownloadProgress.values.count { it.stage?.isWork == true }
                 // Counts an episode behind the Undo snackbar, as the downloaded count does.
                 val totalCount = state.episodes.size
 

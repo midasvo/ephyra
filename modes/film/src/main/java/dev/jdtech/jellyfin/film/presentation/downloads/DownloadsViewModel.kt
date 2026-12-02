@@ -6,8 +6,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.device.StorageVolumes
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.film.presentation.movieSection
 import dev.jdtech.jellyfin.models.AccountKey
 import dev.jdtech.jellyfin.models.CollectionSection
@@ -25,7 +26,6 @@ import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 import dev.jdtech.jellyfin.repository.DownloadEntry
-import dev.jdtech.jellyfin.repository.DownloadEntryState
 import dev.jdtech.jellyfin.repository.DownloadList
 import dev.jdtech.jellyfin.repository.DownloadQueuePort
 import dev.jdtech.jellyfin.repository.DownloadSettings
@@ -157,7 +157,7 @@ internal constructor(
                 // to show the check mark.
                 handledCompletions.retainAll(entries.map { it.id }.toSet())
                 val newlyCompleted = entries.filter {
-                    it.state is DownloadEntryState.Completed && handledCompletions.add(it.id)
+                    it.stage == DownloadStageView.FINISHED && handledCompletions.add(it.id)
                 }
                 if (newlyCompleted.isNotEmpty()) {
                     storageDirty = true
@@ -171,11 +171,7 @@ internal constructor(
                 // completed items appear and removed shows disappear. The pump now
                 // finalizes downloads (rename + DB update) before flipping to
                 // Completed, so a single reload is enough — no race window.
-                val isBusy = entries.any {
-                    it.state is DownloadEntryState.Downloading ||
-                        it.state is DownloadEntryState.Pending ||
-                        it.state is DownloadEntryState.Paused
-                }
+                val isBusy = entries.any { it.stage.isWork }
                 if (isBusy) {
                     wasBusy = true
                 } else if (wasBusy) {
@@ -343,17 +339,6 @@ internal constructor(
     }
 
     private fun DownloadEntry.toActiveDownload(): ActiveDownload {
-        val downloadStatus =
-            when (state) {
-                // "Waiting for network", as a download the engine paused for it (#530).
-                is DownloadEntryState.Pending ->
-                    if (waitingForNetwork) DownloadStatus.PAUSED else DownloadStatus.QUEUED
-                is DownloadEntryState.Downloading -> DownloadStatus.DOWNLOADING
-                is DownloadEntryState.Paused -> DownloadStatus.PAUSED
-                is DownloadEntryState.Completed -> DownloadStatus.COMPLETED
-                is DownloadEntryState.Failed -> DownloadStatus.FAILED
-            }
-        val failureText = (state as? DownloadEntryState.Failed)?.error?.toUiText()
         // Smooth the measured rate so the time-left estimate settles instead of jumping
         // around with every poll.
         val smoothedBytesPerSecond =
@@ -368,17 +353,7 @@ internal constructor(
                 speedAverages.remove(id)
                 0L
             }
-        return ActiveDownload(
-            item = item,
-            progress = DownloadProgress(status = downloadStatus, progress = progress / 100f),
-            downloadId = downloadId,
-            bytesDownloaded = bytesDownloaded,
-            totalBytes = totalBytes,
-            totalBytesEstimated = totalBytesEstimated,
-            isTranscode = isTranscode,
-            bytesPerSecond = smoothedBytesPerSecond,
-            errorText = failureText,
-        )
+        return toActiveDownload(smoothedBytesPerSecond)
     }
 
     /** Everything one load read, enough to build the sections for any sort order. */
@@ -559,3 +534,21 @@ internal constructor(
         const val SPEED_SMOOTHING = 0.2
     }
 }
+
+/**
+ * A row of the Downloads screen's queue for [this] entry (#970, ADR 0003 step 7), with the speed
+ * the view model smoothed. The row decides what each stage looks like: a download waiting for the
+ * network says so, as one the engine paused for it (#530).
+ */
+internal fun DownloadEntry.toActiveDownload(bytesPerSecond: Long): ActiveDownload =
+    ActiveDownload(
+        item = item,
+        progress = DownloadProgress(stage = stage, progress = progress / 100f),
+        downloadId = downloadId,
+        bytesDownloaded = bytesDownloaded,
+        totalBytes = totalBytes,
+        totalBytesEstimated = totalBytesEstimated,
+        isTranscode = isTranscode,
+        bytesPerSecond = bytesPerSecond,
+        errorText = failure?.toUiText(),
+    )

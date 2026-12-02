@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteFullException
 import android.os.Environment
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
@@ -28,7 +29,6 @@ import dev.jdtech.jellyfin.testing.TestCurrentServerId
 import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
 import java.lang.reflect.InvocationTargetException
@@ -284,7 +284,7 @@ class DownloadFinalizeFailureTest {
             )
         )
         val deadline = System.currentTimeMillis() + 5_000
-        while (engine.snapshot(id)?.status != DownloadStatus.SUCCESSFUL) {
+        while (engine.snapshot(id)?.status != EngineStatus.SUCCEEDED) {
             check(System.currentTimeMillis() < deadline) { "timed out" }
             Thread.sleep(10)
         }

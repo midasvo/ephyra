@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.repository
 
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,31 +22,29 @@ sealed interface DownloadText {
     }
 }
 
-sealed interface DownloadEntryState {
-    data object Pending : DownloadEntryState
-
-    data object Downloading : DownloadEntryState
-
-    data object Paused : DownloadEntryState
-
-    data object Completed : DownloadEntryState
-
-    data class Failed(val error: DownloadText? = null) : DownloadEntryState
-}
-
+/**
+ * One download as the screens see it: the view of its stage (#970, ADR 0003 step 7) and the numbers
+ * they show. The numbers are the engine's last report; a queued download keeps its byte counts from
+ * before and shows no percentage or speed.
+ */
 data class DownloadEntry(
-    val id: ItemId,
     val item: Item,
-    val state: DownloadEntryState,
+    val stage: DownloadStageView,
+    /** The words for why a [DownloadStageView.FAILED] download failed, or null. */
+    val failure: DownloadText? = null,
+    /** The engine's id of the transfer, or null while queued or when it failed to start. */
     val downloadId: Long? = null,
+    /** 0 to 100. */
     val progress: Int = 0,
     val bytesDownloaded: Long = -1L,
     val totalBytes: Long = -1L,
     val totalBytesEstimated: Boolean = false,
     val isTranscode: Boolean = false,
     val bytesPerSecond: Long = 0L,
-    val waitingForNetwork: Boolean = false,
-)
+) {
+    val id: ItemId
+        get() = item.id
+}
 
 /**
  * Port over the in-process download queue for shared ViewModels in `core` and `modes/film`.

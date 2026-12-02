@@ -17,11 +17,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeName
 import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeOverview
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -105,8 +105,8 @@ fun EpisodeDownloadControl(
     onRetryClick: (() -> Unit)?,
     onRemoveClick: (() -> Unit)?,
 ) {
-    val status = downloadProgress?.status ?: DownloadStatus.NONE
-    if (status == DownloadStatus.NONE) {
+    val status = downloadProgress?.stage
+    if (status == null) {
         if (onDownloadClick != null) {
             IconButton(onClick = onDownloadClick, modifier = Modifier.size(48.dp)) {
                 Icon(
@@ -130,12 +130,13 @@ fun EpisodeDownloadControl(
         )
     val controlState =
         when (status) {
-            DownloadStatus.QUEUED -> DownloadControlState.WAITING
-            DownloadStatus.DOWNLOADING -> DownloadControlState.DOWNLOADING
-            DownloadStatus.PAUSED -> DownloadControlState.PAUSED
-            DownloadStatus.FAILED -> DownloadControlState.FAILED
-            DownloadStatus.COMPLETED -> DownloadControlState.COMPLETED
-            else -> DownloadControlState.PREPARING
+            // A season's list shows a download waiting for the network as queued.
+            DownloadStageView.QUEUED,
+            DownloadStageView.WAITING_FOR_NETWORK -> DownloadControlState.WAITING
+            DownloadStageView.RUNNING -> DownloadControlState.DOWNLOADING
+            DownloadStageView.PAUSED -> DownloadControlState.PAUSED
+            DownloadStageView.FAILED -> DownloadControlState.FAILED
+            DownloadStageView.FINISHED -> DownloadControlState.COMPLETED
         }
     DownloadProgressButton(
         state = controlState,
@@ -181,8 +182,7 @@ private fun EpisodeCardDownloadingPreview() {
             episode = dummyEpisode,
             shape = groupedItemShape(0, 1),
             onClick = {},
-            downloadProgress =
-                DownloadProgress(status = DownloadStatus.DOWNLOADING, progress = 0.4f),
+            downloadProgress = DownloadProgress(stage = DownloadStageView.RUNNING, progress = 0.4f),
         )
     }
 }
@@ -195,7 +195,7 @@ private fun EpisodeCardDownloadedPreview() {
             episode = dummyEpisode,
             shape = groupedItemShape(0, 1),
             onClick = {},
-            downloadProgress = DownloadProgress(status = DownloadStatus.COMPLETED, progress = 1f),
+            downloadProgress = DownloadProgress(stage = DownloadStageView.FINISHED, progress = 1f),
             onDownloadRemoveClick = {},
         )
     }

@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.junit.Rule
@@ -56,21 +56,21 @@ class EpisodeRowDownloadTest {
 
     @Test
     fun `a downloaded episode the server does not allow still offers Remove`() {
-        showRow(DownloadProgress(status = DownloadStatus.COMPLETED, progress = 1f))
+        showRow(DownloadProgress(stage = DownloadStageView.FINISHED, progress = 1f))
 
         rule.onNodeWithContentDescription(text(CoreR.string.remove_download)).assertExists()
     }
 
     @Test
     fun `a running download of an episode the server does not allow still offers Cancel`() {
-        showRow(DownloadProgress(status = DownloadStatus.DOWNLOADING, progress = 0.4f))
+        showRow(DownloadProgress(stage = DownloadStageView.RUNNING, progress = 0.4f))
 
         rule.onNodeWithContentDescription(text(CoreR.string.cancel_download)).assertExists()
     }
 
     @Test
     fun `a failed download of an episode the server does not allow still offers Retry`() {
-        showRow(DownloadProgress(status = DownloadStatus.FAILED))
+        showRow(DownloadProgress(stage = DownloadStageView.FAILED))
 
         rule.onNodeWithContentDescription(text(CoreR.string.retry_download)).assertExists()
     }

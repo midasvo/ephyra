@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.utils
 import android.app.Application
 import android.content.Context
 import android.os.Environment
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.ItemSourceEntity
@@ -22,7 +23,6 @@ import dev.jdtech.jellyfin.testing.asMediaSourceId
 import dev.jdtech.jellyfin.testing.asMediaStreamId
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
 import java.util.UUID
@@ -113,8 +113,8 @@ class SubtitleFinalizeTest {
         val subtitle = subtitleRow(source, downloadId = SUBTITLE_ID)
         start(VIDEO_ID, "/video", source.path)
         start(SUBTITLE_ID, "/subtitle", subtitle.path)
-        awaitStatus(VIDEO_ID, DownloadStatus.SUCCESSFUL)
-        awaitStatus(SUBTITLE_ID, DownloadStatus.SUCCESSFUL)
+        awaitStatus(VIDEO_ID, EngineStatus.SUCCEEDED)
+        awaitStatus(SUBTITLE_ID, EngineStatus.SUCCEEDED)
 
         assertTrue(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
 
@@ -128,7 +128,7 @@ class SubtitleFinalizeTest {
         val subtitle = subtitleRow(source, downloadId = SUBTITLE_ID)
         start(VIDEO_ID, "/video", source.path)
         start(SUBTITLE_ID, "/slow-subtitle", subtitle.path)
-        awaitStatus(VIDEO_ID, DownloadStatus.SUCCESSFUL)
+        awaitStatus(VIDEO_ID, EngineStatus.SUCCEEDED)
 
         runBlocking { downloader().finalizeDownload(VIDEO_ID) }
         assertTrue(streams.getValue(subtitle.id).path.endsWith(".download"))
@@ -144,7 +144,7 @@ class SubtitleFinalizeTest {
         val subtitle = subtitleRow(source, downloadId = SUBTITLE_ID)
         start(VIDEO_ID, "/video", source.path)
         start(SUBTITLE_ID, "/slow-subtitle", subtitle.path)
-        awaitStatus(VIDEO_ID, DownloadStatus.SUCCESSFUL)
+        awaitStatus(VIDEO_ID, EngineStatus.SUCCEEDED)
         val downloader = downloader(timeoutMs = 200)
 
         runBlocking { downloader.finalizeDownload(VIDEO_ID) }
@@ -157,7 +157,7 @@ class SubtitleFinalizeTest {
 
         // The next start: the engine no longer knows the transfer, the file holds what came.
         slowSubtitle.countDown()
-        awaitStatus(SUBTITLE_ID, DownloadStatus.SUCCESSFUL)
+        awaitStatus(SUBTITLE_ID, EngineStatus.SUCCEEDED)
         engine.cancel(SUBTITLE_ID)
         runBlocking { downloader.finalizeFinishedMediaStreams() }
         assertFinalized(subtitle)
@@ -169,7 +169,7 @@ class SubtitleFinalizeTest {
         val subtitle = subtitleRow(source, downloadId = SUBTITLE_ID)
         start(VIDEO_ID, "/video", source.path)
         start(SUBTITLE_ID, "/slow-subtitle", subtitle.path)
-        awaitStatus(VIDEO_ID, DownloadStatus.SUCCESSFUL)
+        awaitStatus(VIDEO_ID, EngineStatus.SUCCEEDED)
 
         runBlocking { downloader().finalizeDownload(VIDEO_ID) }
         // What deleteItem does: cancel the transfer, drop the file and the rows.
@@ -217,7 +217,7 @@ class SubtitleFinalizeTest {
         val subtitle = subtitleRow(source, downloadId = SUBTITLE_ID)
         writeSubtitle(subtitle.path)
         start(SUBTITLE_ID, "/missing-subtitle", File(root, "other.srt.download").absolutePath)
-        awaitStatus(SUBTITLE_ID, DownloadStatus.FAILED)
+        awaitStatus(SUBTITLE_ID, EngineStatus.FAILED)
 
         runBlocking { downloader().finalizeFinishedMediaStreams() }
 
@@ -264,7 +264,7 @@ class SubtitleFinalizeTest {
         writeSubtitle(subtitle.path)
         File(subtitle.path).setLastModified(System.currentTimeMillis() - ORPHAN_MIN_AGE_MS - 60_000)
         start(SUBTITLE_ID, "/missing-subtitle", File(root, "other.srt.download").absolutePath)
-        awaitStatus(SUBTITLE_ID, DownloadStatus.FAILED)
+        awaitStatus(SUBTITLE_ID, EngineStatus.FAILED)
 
         runBlocking { downloader().sweepOrphans() }
 
@@ -342,7 +342,7 @@ class SubtitleFinalizeTest {
             )
         )
 
-    private fun awaitStatus(id: Long, status: Int) = awaitCondition {
+    private fun awaitStatus(id: Long, status: EngineStatus) = awaitCondition {
         engine.snapshot(id)?.status == status
     }
 

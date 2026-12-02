@@ -16,6 +16,7 @@ import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueueTextsImpl
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.ports.MediaServer
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.EpisodeEntity
@@ -156,14 +157,13 @@ class DownloadTrickplayRestartTest {
 
         val deadline = System.currentTimeMillis() + 8_000L
         while (
-            queue.entries.value.firstOrNull()?.state != DownloadQueue.EntryState.Completed &&
+            queue.entries.value.firstOrNull()?.stage !is DownloadStage.Finished &&
                 System.currentTimeMillis() < deadline
         ) {
             Thread.sleep(20)
         }
-        assertEquals(
-            DownloadQueue.EntryState.Completed,
-            queue.entries.value.firstOrNull()?.state,
+        assertIs<DownloadStage.Finished>(
+            queue.entries.value.firstOrNull()?.stage,
             "Restored download never completed: ${queue.entries.value}",
         )
 
@@ -347,8 +347,7 @@ class DownloadTrickplayRestartTest {
         )
         val deadline = System.currentTimeMillis() + 5_000L
         while (
-            engine.snapshot(OLD_DOWNLOAD_ID)?.status !=
-                dev.jdtech.jellyfin.utils.download.DownloadStatus.SUCCESSFUL &&
+            engine.snapshot(OLD_DOWNLOAD_ID)?.status != EngineStatus.SUCCEEDED &&
                 System.currentTimeMillis() < deadline
         ) {
             Thread.sleep(20)
