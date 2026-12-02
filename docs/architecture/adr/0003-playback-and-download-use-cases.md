@@ -33,6 +33,11 @@ moved as renames with their tests: `SegmentTracker`, `UpNextCountdown`, `StillWa
 `SleepTimer`, `PlaybackStartGate` and `ReportedPause`. `matchSeriesTrack` and `seriesTrackChoice`
 go to step 10. The Q4 test was corrected on the way; both are under "What PR 9 found".
 
+PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSteps` in
+`dev.jdtech.jellyfin.domain.playback.rule`, with no caller. P7 has today's order as a table of 43
+rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
+under `player/` through (#1112). What looks wrong in today's order is under "What PR 11 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -265,6 +270,76 @@ Line numbers are those of `main` at `41de995ad`. "VM" is `PlayerViewModel.kt`.
   reached is not counted. The outro auto-skip (VM 1042 to 1076) uses the same steps; times come in
   as parameters, one per clock. The view model carries each result out. This is the largest
   untested rule in the view model, and PR 11's table tests exactly these steps.
+- *Done in PR 11:* `EndOfItemSteps` in `dev.jdtech.jellyfin.domain.playback.rule`, with no caller.
+  It takes the view model's `SleepTimer`, `UpNextCountdown` and `StillWatchingTracker` and the
+  prompt's timeout. The outro skip does not use the same steps as the end of an item, contrary to
+  the decision above: today it fires the sleep timer without remembering the item, runs the up
+  next update in between, checks no item after its waits and never asks the still watching
+  tracker. So it has steps of its own. `updateUpNext` awaits autoplay on every tick, not only on
+  the branch that needs it. The steps, and what the view model does with each result:
+  - The end of an item: `atEnd(item, hasNext)` returns `SleepTimerStops(item)` (fire the timer,
+    remember the item, report progress), `EndWithoutAdvancing`, `LastItem`
+    (`autoAdvanceToNextItem` with no next item) or `NeedsAutoPlay(item)`. After the wait,
+    `afterAutoPlay(ended, current, autoPlay)` returns `ItemLeft`, `EndWithoutAdvancing` or `GoOn`.
+    `GoOn` and the countdown's `Advance` call `advance(hasNext, wallNow, monotonicNow)`, which
+    returns `AskStillWatching(promptEndsAt)` or `Next`.
+  - The prompt confirmed: `confirmStillWatching(hasNext, wallNow)`, true to advance.
+  - The card: `upNext(facts, autoPlay, wallNow)`, with autoplay awaited first, returns
+    `UpNextDecision`.
+  - The outro skip: `atOutroSkip(target)` returns `Skip(target)`, `SleepTimerStops` or
+    `UpdateUpNextFirst`. After the card, `afterOutroUpNext(card, current)` returns
+    `CountdownTakesOver`, `Skip(EndItem)` or `NeedsAutoPlay`, and then `outroTarget(autoPlay)`.
+  - Play after the sleep timer stopped at the end: `resumeAfterSleepTimer(ended, current,
+    position, duration, hasNext)`, true to advance.
+
+  Today's order, one test per row in `EndOfItemStepsTest` (the row is the start of the test's name).
+  "Wait" is the autoplay `Deferred`; "wall" and "mono" are the two clocks.
+
+  | Row | Where | When | Today |
+  |---|---|---|---|
+  | E1 | end of item | sleep timer set to the end of the item, next item | the timer fires, the item is remembered; no wait |
+  | E2 | end of item | the timer fired earlier (holds autoplay), last item | the same: the timer comes first, last item too |
+  | E3 | end of item | timer and a cancelled card | the timer |
+  | E4 | end of item | card cancelled for this item, next item | end without advancing; no wait |
+  | E5 | end of item | card cancelled for another item | wait |
+  | E6 | end of item | card cancelled, last item | the last item's path |
+  | E7 | end of item | last item | the last item's path; nothing counted, no wait |
+  | E8 | end of item | next item | wait, for the item that ended |
+  | E9 | after the wait | same item, autoplay off | end without advancing |
+  | E10 | after the wait | same item, autoplay on | advance |
+  | E11 | after the wait | another item plays now (slow answer) | nothing, whatever autoplay says |
+  | E12 | after the wait | timer set to the end of the item during the wait | advance anyway (looks wrong) |
+  | E13 | advance | next item, below both thresholds | next; one advance counted |
+  | E14 | advance | next item, count threshold reached | pause, stop report, prompt until mono + timeout |
+  | E15 | advance | inactivity reached on wall (a slow answer) | prompt; the deadline on mono |
+  | E16 | advance | no next item any more | next (a seek that does nothing); nothing counted |
+  | C1 | prompt confirmed | next item | the tracker starts again at wall; advance |
+  | C2 | prompt confirmed | no next item | nothing |
+  | U1 | card | episode, next item, in the window, autoplay | count down |
+  | U2 | card | autoplay off | shown, no countdown |
+  | U3 | card | not an episode | hidden |
+  | U4 | card | no next item in the queue or in the player | hidden |
+  | U5 | card | player idle or ended | hidden |
+  | U6 | card | the sleep timer takes the end | hidden |
+  | U7 | card | the prompt on screen | hidden |
+  | U8 | card | autoplay, prompt due at the next advance (wall) | hidden; nothing counted |
+  | U9 | card | autoplay off, prompt due | shown, no countdown |
+  | U10 | card | duration unknown | hidden |
+  | U11 | card | countdown runs out in an outro | advance once, through the prompt; hidden after |
+  | O1 | outro skip | a skip to a position | at once, whatever the timer |
+  | O2 | outro skip | to the next item, the timer takes the end | the timer fires; nothing remembered |
+  | O3 | outro skip | to the next item | the card first (with its wait) |
+  | O4 | outro skip | the card counts down | the countdown takes over |
+  | O5 | outro skip | card without countdown, not cancelled | wait; autoplay off: end the item |
+  | O6 | outro skip | card cancelled | end the item |
+  | O7 | outro skip | card hidden because the prompt is due, autoplay on | wait; skip to the next item, unasked (looks wrong) |
+  | O8 | outro skip | the countdown ran out at this tick | wait; skip again (looks wrong) |
+  | O9 | outro skip | after the wait | autoplay on: the next item; off: end the item |
+  | S1 | play after the timer | same item, within 2 s of the end, next item | advance; autoplay not read |
+  | S2 | play after the timer | seeked back more than 2 s | play on |
+  | S3 | play after the timer | another item | play on |
+  | S4 | play after the timer | last item | play on |
+  | S5 | play after the timer | duration unknown | play on |
 
 **P8. Resume position rules.**
 - *Where:* `PlayState`, `PlayStop` and `ResumeThresholds` in `domain` (#637), applied in
@@ -752,13 +827,15 @@ The test for Q4. In the PR's branch, against `origin/main`:
 
 ```bash
 git fetch origin
-# 1. Every change that touches player/ is a rename (status R) or a modified Kotlin file (M), which
-#    command 2 holds to package and import lines. The renames are detected on the whole diff
-#    first, so a move from player/ to domain/ shows as R, not as a deletion. A changed build file,
-#    or an added or deleted file under player/, prints.
-#    The path is matched after the tab, so docs/player/… does not count.
-git diff -M --name-status origin/main...HEAD | grep -v '^R' | grep -P '\tplayer/' \
-  | grep -vE '^M[[:space:]].*\.kt$'
+# 1. Every change that touches player/ is an exact rename (R100), a rename of a Kotlin file, or a
+#    modified Kotlin file (M); command 2 holds the Kotlin files to package and import lines. The
+#    renames are detected on the whole diff first, so a move from player/ to domain/ shows as R,
+#    not as a deletion. A changed rename of any other file, a changed build file, or an added or
+#    deleted file under player/, prints (#1112).
+#    The path is matched after a tab, so docs/player/… does not count.
+git diff -M --name-status origin/main...HEAD \
+  | grep -vE '^R100[[:space:]]|^R[0-9]+[[:space:]][^[:space:]]*\.kt[[:space:]]' \
+  | grep -E '[[:space:]]player/' | grep -vE '^M[[:space:]].*\.kt$'
 # 2. No changed Kotlin line other than package and import lines.
 git diff -M -U0 origin/main...HEAD -- '*.kt' | grep '^[+-]' | grep -v '^\(+++\|---\)' \
   | grep -v '^[+-]\(package\|import\) ' | grep -v '^[+-]$'
@@ -785,6 +862,38 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   `dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel`, which `domain` cannot see. It
   compiles, but the link no longer resolves. Changing it is not an `import` line, so step 10 or 13
   fixes it.
+
+**What PR 11 found.**
+- The Q4 test's first command dropped every rename, so a rename under `player/` of a file that is
+  not Kotlin, with its content changed (`R090` of a `strings.xml`), passed both commands (#1112).
+  It now drops only exact renames (`R100`) and renames of Kotlin files, which command 2 reads. Fed
+  a made-up list, it prints an `R090` xml under `player/`, a modified build file, an added and a
+  deleted file, and not an `R100` xml, an `R095` Kotlin move, a modified Kotlin file or anything
+  under `docs/player/`. On PR 9's range it prints nothing. Its middle stage is `grep -E` with
+  `[[:space:]]`, not `grep -P '\t'`, for the same reason as the last one.
+- P7's decision said the outro skip uses the same steps as the end of an item. It does not (see
+  "Done in PR 11" under P7), so the rule has outro steps of its own. P7 also said autoplay is
+  awaited only where it is needed; `updateUpNext` awaits it on every tick, before it looks at
+  anything else.
+
+  Hypotheses from reading the code, kept as they are and pinned by the rows named. Each is to be
+  reproduced on an emulator before anything is changed; none is filed:
+  - O7: an automatic outro skip to the next item never asks "Are you still watching?". When the
+    prompt is due at the next advance, the card hides itself (U8), so the skip seeks straight to
+    the next item. That seek is not marked as automatic (`pendingAutoAdvanceSeek`), so
+    `onPositionDiscontinuity` takes it as the user's and resets the tracker: a series with
+    automatic outro skips may never ask.
+  - E12: the sleep timer is not read again after the autoplay wait. A timer set to the end of the
+    item, or a duration timer that fires, while a slow server answers, lets the advance go on.
+    Only a slow first answer can show it.
+  - O8: if the countdown runs out on the same tick as the outro skip, `updateUpNext` advances (or
+    asks), and the skip then skips again. Probably not reachable: the countdown starts with the
+    outro.
+  - The outro skip checks no item after either wait: a next pressed while a slow server answers
+    makes the skip act on the new item. And `updateUpNext` reads the item and the duration before
+    its wait and the position after it, so the countdown may get one item's id with another's
+    position. No row: the steps take what the view model reads, and step 12 must read in the
+    same order.
 
 ## Consequences
 
