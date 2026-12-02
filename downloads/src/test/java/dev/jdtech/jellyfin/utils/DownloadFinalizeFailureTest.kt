@@ -30,7 +30,6 @@ import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.util.UUID
@@ -377,7 +376,6 @@ class DownloadFinalizeFailureTest {
             TestCurrentServerId(),
             Provider { error("No WorkManager in this test") },
             engine,
-            TestDownloadTexts,
         )
     }
 

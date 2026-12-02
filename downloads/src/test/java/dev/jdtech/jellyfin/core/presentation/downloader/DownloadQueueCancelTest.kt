@@ -1,29 +1,24 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import java.util.Collections
 import java.util.UUID
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,8 +71,8 @@ class DownloadQueueCancelTest {
 
     @Test
     fun `cancelling a download that waits for its retry removes its partial download`() = runTest {
-        downloader.startResult = ROW_DOWNLOAD_ID to null
-        downloader.progressStatus = DownloadStatus.FAILED
+        downloader.startResult = DownloadStart.Started(ROW_DOWNLOAD_ID)
+        downloader.progress = Downloader.Progress(EngineStatus.FAILED, 0, 0L, -1L)
         val queue = queue(maxConcurrent = 1)
         queue.enqueue(item)
         awaitState(queue) { it is DownloadQueue.EntryState.Pending && retried(queue) }
@@ -89,7 +84,7 @@ class DownloadQueueCancelTest {
 
     @Test
     fun `cancelling a failed download removes its partial download`() = runTest {
-        downloader.startResult = -1L to null
+        downloader.startResult = START_FAILED
         val queue = queue(maxConcurrent = 1)
         queue.enqueue(item)
         awaitState(queue) { it is DownloadQueue.EntryState.Failed }
@@ -109,17 +104,17 @@ class DownloadQueueCancelTest {
             val releaseSecondStart = CompletableDeferred<Unit>()
             val calls = AtomicInteger(0)
 
-            downloader.onDownloadItem = { _ ->
+            downloader.onStart = { _ ->
                 when (calls.incrementAndGet()) {
                     1 -> {
                         firstStartEntered.complete(Unit)
                         releaseFirstStart.await()
-                        OLD_START_DOWNLOAD_ID to null
+                        DownloadStart.Started(OLD_START_DOWNLOAD_ID)
                     }
                     else -> {
                         secondStartEntered.complete(Unit)
                         releaseSecondStart.await()
-                        NEW_START_DOWNLOAD_ID to null
+                        DownloadStart.Started(NEW_START_DOWNLOAD_ID)
                     }
                 }
             }
@@ -161,17 +156,17 @@ class DownloadQueueCancelTest {
             val releaseSecondStart = CompletableDeferred<Unit>()
             val calls = AtomicInteger(0)
 
-            downloader.onDownloadItem = { _ ->
+            downloader.onStart = { _ ->
                 when (calls.incrementAndGet()) {
                     1 -> {
                         firstStartEntered.complete(Unit)
                         releaseFirstStart.await()
-                        -1L to UiText.DynamicString("stale start error")
+                        START_FAILED
                     }
                     else -> {
                         secondStartEntered.complete(Unit)
                         releaseSecondStart.await()
-                        NEW_START_DOWNLOAD_ID to null
+                        DownloadStart.Started(NEW_START_DOWNLOAD_ID)
                     }
                 }
             }
@@ -206,10 +201,10 @@ class DownloadQueueCancelTest {
             val startEntered = CompletableDeferred<Unit>()
             val releaseStart = CompletableDeferred<Unit>()
 
-            downloader.onDownloadItem = { _ ->
+            downloader.onStart = { _ ->
                 startEntered.complete(Unit)
                 releaseStart.await()
-                -1L to UiText.DynamicString("network lost")
+                START_FAILED
             }
 
             val queue = queue(maxConcurrent = 1)
@@ -238,12 +233,12 @@ class DownloadQueueCancelTest {
             val releaseSave = CompletableDeferred<Unit>()
             val saveCalls = AtomicInteger(0)
 
-            downloader.onDownloadItem = { _ ->
+            downloader.onStart = { _ ->
                 startEntered.complete(Unit)
                 releaseStart.await()
-                -1L to UiText.DynamicString("network lost")
+                START_FAILED
             }
-            downloader.onSavePendingDownload = {
+            downloader.onSavePending = {
                 if (saveCalls.incrementAndGet() == 2) {
                     saveEntered.complete(Unit)
                     releaseSave.await()
@@ -324,71 +319,6 @@ class DownloadQueueCancelTest {
             }
         }
             as ServerDatabaseDao
-
-    private class FakeDownloader : Downloader {
-        var active = emptyList<Downloader.ActiveDownload>()
-        var startResult: Pair<Long, UiText?> = -1L to null
-        var onDownloadItem: (suspend (maxBitrate: Int?) -> Pair<Long, UiText?>)? = null
-        var onSavePendingDownload: (suspend () -> Unit)? = null
-        var progressStatus = DownloadStatus.RUNNING
-        val cancelled = CopyOnWriteArrayList<Pair<ItemId, Long>>()
-        val savedPending = CopyOnWriteArrayList<Pair<ItemId, Int?>>()
-        val persistedPending: MutableMap<ItemId, Int?> = Collections.synchronizedMap(mutableMapOf())
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = onDownloadItem?.invoke(maxBitrate) ?: startResult
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = onDownloadItem?.invoke(maxBitrate) ?: startResult
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) {
-            cancelled.add(item.id to downloadId)
-        }
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        override suspend fun getProgress(downloadId: Long?) =
-            Downloader.Progress(progressStatus, 0, 0L, -1L)
-
-        override suspend fun getProgress(downloadIds: List<Long>) = downloadIds.associateWith {
-            Downloader.Progress(progressStatus, 0, 0L, -1L)
-        }
-
-        override suspend fun getActiveDownloads() = active
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) {
-            onSavePendingDownload?.invoke()
-            savedPending.add(item.id to maxBitrate)
-            persistedPending[item.id] = maxBitrate
-        }
-
-        override suspend fun removePendingDownload(itemId: ItemId) {
-            persistedPending.remove(itemId)
-        }
-
-        override suspend fun getPendingDownloads() = emptyList<Downloader.PendingDownload>()
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long) = false
-    }
 
     private fun episode() =
         Episode(

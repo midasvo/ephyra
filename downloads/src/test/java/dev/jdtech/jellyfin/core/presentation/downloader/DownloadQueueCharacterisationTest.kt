@@ -3,28 +3,27 @@ package dev.jdtech.jellyfin.core.presentation.downloader
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.ServerAvailability
+import dev.jdtech.jellyfin.testing.FakeDownloader
+import dev.jdtech.jellyfin.testing.FakeDownloader.SavedPending
 import dev.jdtech.jellyfin.testing.asItemId
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -67,7 +66,15 @@ import org.robolectric.annotation.Config
 class DownloadQueueCharacterisationTest {
     private val first = episode(1)
     private val second = episode(2)
-    private val downloader = FakeDownloader()
+    /**
+     * Every start succeeds with [START_ID] unless the test says otherwise; the engine has a task
+     * only for the ids a start returned.
+     */
+    private val downloader =
+        FakeDownloader().apply {
+            startResult = DownloadStart.Started(START_ID)
+            engineKnowsStartedIdsOnly = true
+        }
     private val connectivity = FakeConnectivity()
     private val availability = FakeAvailability()
     private val database = FakeDatabase()
@@ -91,8 +98,11 @@ class DownloadQueueCharacterisationTest {
         assertEquals(DownloadQueue.EntryState.Pending, entry.state)
         assertEquals(2_000_000, entry.maxBitrate)
         assertTrue(entry.smartQueued)
-        assertEquals(listOf(Saved(first.id, 2_000_000, true)), downloader.saved.toList())
-        assertEquals(emptyList(), downloader.removed.toList())
+        assertEquals(
+            listOf(SavedPending(first.id, 2_000_000, true)),
+            downloader.savedPending.toList(),
+        )
+        assertEquals(emptyList(), downloader.removedPending.toList())
     }
 
     @Test
@@ -108,8 +118,11 @@ class DownloadQueueCharacterisationTest {
             assertTrue(entries[0].addedAt < entries[1].addedAt)
             assertTrue(entries.all { it.maxBitrate == 1_000_000 && !it.smartQueued })
             assertEquals(
-                listOf(Saved(second.id, 1_000_000, false), Saved(first.id, 1_000_000, false)),
-                downloader.saved.toList(),
+                listOf(
+                    SavedPending(second.id, 1_000_000, false),
+                    SavedPending(first.id, 1_000_000, false),
+                ),
+                downloader.savedPending.toList(),
             )
         }
 
@@ -117,7 +130,7 @@ class DownloadQueueCharacterisationTest {
 
     @Test
     fun `row 2, an enqueue of a failed download queues it afresh with the new quality`() = runTest {
-        downloader.startResult = { -1L to UiText.StringResource(TestDownloadTexts.START_ERROR) }
+        downloader.onStart = { START_FAILED }
         val queue = queue()
         queue.enqueue(first, maxBitrate = 1_000_000)
         val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
@@ -134,7 +147,7 @@ class DownloadQueueCharacterisationTest {
         assertNull(fresh.downloadId)
         assertTrue(fresh.addedAt >= failed.addedAt)
         assertEquals(1, queue.entries.value.size)
-        assertEquals(Saved(first.id, 3_000_000, false), downloader.saved.last())
+        assertEquals(SavedPending(first.id, 3_000_000, false), downloader.savedPending.last())
     }
 
     @Test
@@ -154,7 +167,7 @@ class DownloadQueueCharacterisationTest {
         assertNull(fresh.downloadId)
         assertNull(fresh.startedAt)
         assertEquals(1, queue.entries.value.size)
-        assertEquals(Saved(first.id, 4_000_000, false), downloader.saved.last())
+        assertEquals(SavedPending(first.id, 4_000_000, false), downloader.savedPending.last())
     }
 
     // Row 3: the user asking for a download Smart Downloads queued makes it theirs.
@@ -173,7 +186,7 @@ class DownloadQueueCharacterisationTest {
             assertFalse(entry.smartQueued)
             // Only the mark changes: the quality stays and no row is saved again.
             assertEquals(1_000_000, entry.maxBitrate)
-            assertEquals(1, downloader.saved.size)
+            assertEquals(1, downloader.savedPending.size)
             assertEquals(
                 listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
                 database.cleared(first.id),
@@ -195,7 +208,7 @@ class DownloadQueueCharacterisationTest {
             listOf("clearPendingDownloadSmartQueued", "clearSourceSmartQueued"),
             database.cleared(first.id),
         )
-        assertEquals(1, downloader.starts.get())
+        assertEquals(1, downloader.starts.size)
     }
 
     // Row 4: any other enqueue of a live download changes nothing.
@@ -212,7 +225,7 @@ class DownloadQueueCharacterisationTest {
         queue.enqueueAll(listOf(first), maxBitrate = 4_000_000)
 
         assertEquals(listOf(before), queue.entries.value)
-        assertEquals(1, downloader.saved.size)
+        assertEquals(1, downloader.savedPending.size)
         assertEquals(emptyList(), database.cleared(first.id))
     }
 
@@ -223,10 +236,10 @@ class DownloadQueueCharacterisationTest {
         runTest {
             val entered = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
-            downloader.startResult = {
+            downloader.onStart = {
                 entered.complete(Unit)
                 release.await()
-                START_ID to null
+                DownloadStart.Started(START_ID)
             }
             val queue = queue()
             queue.enqueue(first)
@@ -254,21 +267,19 @@ class DownloadQueueCharacterisationTest {
                 awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Downloading }
             val id = running.downloadId!!
 
-            downloader.progressOf[id] = Downloader.Progress(DownloadStatus.PAUSED, 10, 100L, 1_000L)
+            downloader.progressOf[id] = Downloader.Progress(EngineStatus.PAUSED, 10, 100L, 1_000L)
             awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Paused }
             letQueueRun(SETTLE_MS)
             assertEquals(DownloadQueue.EntryState.Pending, entry(queue, second).state)
-            assertEquals(1, downloader.starts.get())
+            assertEquals(1, downloader.starts.size)
 
             // The engine's pending counts as running too.
-            downloader.progressOf[id] =
-                Downloader.Progress(DownloadStatus.PENDING, 10, 100L, 1_000L)
+            downloader.progressOf[id] = Downloader.Progress(EngineStatus.PENDING, 10, 100L, 1_000L)
             awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Downloading }
 
-            downloader.progressOf[id] = Downloader.Progress(DownloadStatus.PAUSED, 10, 100L, 1_000L)
+            downloader.progressOf[id] = Downloader.Progress(EngineStatus.PAUSED, 10, 100L, 1_000L)
             awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Paused }
-            downloader.progressOf[id] =
-                Downloader.Progress(DownloadStatus.RUNNING, 20, 200L, 1_000L)
+            downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 20, 200L, 1_000L)
             awaitEntry(queue, first) { it.state == DownloadQueue.EntryState.Downloading }
             assertEquals(DownloadQueue.EntryState.Pending, entry(queue, second).state)
         }
@@ -281,7 +292,7 @@ class DownloadQueueCharacterisationTest {
         queue.enqueue(first)
         val id = awaitEntry(queue, first) { it.downloadId != null }.downloadId!!
 
-        downloader.progressOf[id] = Downloader.Progress(DownloadStatus.RUNNING, 40, 400L, 1_000L)
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 40, 400L, 1_000L)
 
         val entry = awaitEntry(queue, first) { it.progress == 40 }
         assertEquals(400L, entry.bytesDownloaded)
@@ -299,7 +310,7 @@ class DownloadQueueCharacterisationTest {
         assertTrue(running.isTranscode)
 
         downloader.progressOf[running.downloadId!!] =
-            Downloader.Progress(DownloadStatus.RUNNING, -1, 150_000_000L, -1L)
+            Downloader.Progress(EngineStatus.RUNNING, -1, 150_000_000L, -1L)
 
         val entry = awaitEntry(queue, capped) { it.totalBytesEstimated }
         val estimate = estimateCappedDownloadSize(capped.runtimeTicks, 8_000_000)
@@ -313,7 +324,7 @@ class DownloadQueueCharacterisationTest {
     @Test
     fun `rows 15 and 33, a restored download without an engine task waits for its first retry`() =
         runTest {
-            downloader.knownIds.clear()
+            downloader.startedIds.clear()
             val queue = queue()
             val before = wallClock()
             queue.restore(first, RESTORED_ID)
@@ -324,19 +335,19 @@ class DownloadQueueCharacterisationTest {
                 }
             assertNull(waiting.downloadId)
             assertTrue(waiting.retryAt!! >= before + 30_000L && waiting.retryAt <= before + 40_000L)
-            assertEquals(Saved(first.id, null, false), downloader.saved.single())
-            assertEquals(0, downloader.starts.get())
+            assertEquals(SavedPending(first.id, null, false), downloader.savedPending.single())
+            assertEquals(0, downloader.starts.size)
             assertEquals(0, notifications().size)
         }
 
     @Test
     fun `row 33, restore replaces a failed entry and leaves a live one alone`() = runTest {
-        downloader.startResult = { -1L to UiText.StringResource(TestDownloadTexts.START_ERROR) }
+        downloader.onStart = { START_FAILED }
         val queue = queue()
         queue.enqueue(first)
         awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
 
-        downloader.knownIds.add(RESTORED_ID)
+        downloader.startedIds.add(RESTORED_ID)
         queue.restore(first, RESTORED_ID)
         val restored = entry(queue, first)
         assertEquals(DownloadQueue.EntryState.Downloading, restored.state)
@@ -367,8 +378,8 @@ class DownloadQueueCharacterisationTest {
     fun `row 21, an engine failure without a status after the last retry fails flagged, with the notice`() =
         runTest {
             val queue = queue()
-            lastAttempt(queue, Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L))
-            val saved = downloader.saved.toList()
+            lastAttempt(queue, Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L))
+            val saved = downloader.savedPending.toList()
 
             val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
             assertNull((failed.state as DownloadQueue.EntryState.Failed).error)
@@ -376,7 +387,7 @@ class DownloadQueueCharacterisationTest {
             assertEquals(3, failed.retryCount)
             assertEquals(listOf("Show · S01E01"), awaitNotifications(1))
             // A failure that stays failed keeps no pending row of its own making.
-            assertEquals(saved, downloader.saved.toList())
+            assertEquals(saved, downloader.savedPending.toList())
         }
 
     @Test
@@ -385,7 +396,7 @@ class DownloadQueueCharacterisationTest {
             val queue = queue()
             lastAttempt(
                 queue,
-                Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, httpStatus = 503),
+                Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, httpStatus = 503),
             )
 
             val failed = awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
@@ -416,9 +427,9 @@ class DownloadQueueCharacterisationTest {
     fun `row 22, a confirmation during the failing poll queues the flagged failure again`() =
         runTest {
             val queue = queue()
-            lastAttempt(queue, Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L))
-            val starts = downloader.starts.get()
-            downloader.startResult = { START_ID to null }
+            lastAttempt(queue, Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L))
+            val starts = downloader.starts.size
+            downloader.onStart = { DownloadStart.Started(START_ID) }
             val confirmedOnce = AtomicInteger()
             downloader.onPoll = {
                 // After the poll took its time and before it publishes the failure.
@@ -435,7 +446,7 @@ class DownloadQueueCharacterisationTest {
                 }
             assertEquals(0, again.retryCount)
             assertFalse(again.retryWhenServerReturns)
-            assertEquals(starts + 1, downloader.starts.get())
+            assertEquals(starts + 1, downloader.starts.size)
             // It was failed for good first, so the notice went out.
             assertEquals(listOf("Show · S01E01"), awaitNotifications(1))
         }
@@ -445,11 +456,11 @@ class DownloadQueueCharacterisationTest {
     @Test
     fun `row 19, each auto-retry waits for its backoff of 30 s, 2 min and 10 min`() = runTest {
         val startedAt = CopyOnWriteArrayList<Long>()
-        downloader.startResult = {
+        downloader.onStart = {
             startedAt.add(wallClock())
-            SEEDED_ID to null
+            DownloadStart.Started(SEEDED_ID)
         }
-        downloader.progressOf[SEEDED_ID] = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L)
+        downloader.progressOf[SEEDED_ID] = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L)
         val queue = queue()
         queue.enqueue(first)
 
@@ -469,8 +480,8 @@ class DownloadQueueCharacterisationTest {
     fun `row 22, a confirmation from before the failing poll leaves the failure failed`() =
         runTest {
             val queue = queue()
-            lastAttempt(queue, Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L))
-            val starts = downloader.starts.get()
+            lastAttempt(queue, Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L))
+            val starts = downloader.starts.size
             // The server answers while the last attempt runs, before the poll that fails it.
             availability.confirm()
             letQueueRun(1)
@@ -479,17 +490,17 @@ class DownloadQueueCharacterisationTest {
             assertTrue(failed.retryWhenServerReturns)
             letQueueRun(SETTLE_MS)
             assertTrue(entry(queue, first).state is DownloadQueue.EntryState.Failed)
-            assertEquals(starts, downloader.starts.get())
+            assertEquals(starts, downloader.starts.size)
         }
 
     @Test
     fun `row 24, a download whose retries ran out unanswered goes on when the server returns`() =
         runTest {
             val queue = queue()
-            lastAttempt(queue, Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L))
+            lastAttempt(queue, Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L))
             awaitEntry(queue, first) { it.state is DownloadQueue.EntryState.Failed }
-            val starts = downloader.starts.get()
-            downloader.startResult = { START_ID to null }
+            val starts = downloader.starts.size
+            downloader.onStart = { DownloadStart.Started(START_ID) }
 
             availability.confirm()
 
@@ -498,7 +509,7 @@ class DownloadQueueCharacterisationTest {
                     it.state == DownloadQueue.EntryState.Downloading && it.downloadId == START_ID
                 }
             assertEquals(0, again.retryCount)
-            assertEquals(starts + 1, downloader.starts.get())
+            assertEquals(starts + 1, downloader.starts.size)
         }
 
     // Row 27: a remove while the download finalizes.
@@ -594,8 +605,8 @@ class DownloadQueueCharacterisationTest {
         // whose addedAt is the restart's time less 1 ms: the order is by addedAt alone.
         assertEquals(listOf(second.id, first.id), queue.entries.value.map { it.id })
         // Nothing is saved or removed: the rows are already there.
-        assertEquals(emptyList(), downloader.saved.toList())
-        assertEquals(emptyList(), downloader.removed.toList())
+        assertEquals(emptyList(), downloader.savedPending.toList())
+        assertEquals(emptyList(), downloader.removedPending.toList())
     }
 
     private fun usedUp(item: Item) =
@@ -615,7 +626,7 @@ class DownloadQueueCharacterisationTest {
      * time). Returns while that attempt runs; the next poll reports [failure] for it.
      */
     private suspend fun TestScope.lastAttempt(queue: DownloadQueue, failure: Downloader.Progress) {
-        downloader.startResult = { SEEDED_ID to null }
+        downloader.onStart = { DownloadStart.Started(SEEDED_ID) }
         downloader.progressOf[SEEDED_ID] = failure
         queue.enqueue(first)
         runQueueUntil(
@@ -694,8 +705,6 @@ class DownloadQueueCharacterisationTest {
             serverAvailability = availability,
         )
 
-    private data class Saved(val itemId: ItemId, val maxBitrate: Int?, val smartQueued: Boolean)
-
     /** The DAO behind the download store: no source rows, and a record of the cleared marks. */
     private class FakeDatabase {
         private val calls = CopyOnWriteArrayList<Pair<String, ItemId>>()
@@ -738,85 +747,6 @@ class DownloadQueueCharacterisationTest {
         }
     }
 
-    /**
-     * Every start succeeds with [START_ID] unless [startResult] says otherwise; the engine reports
-     * [progressOf] for the ids it knows ([knownIds], every started one) and has no task for others.
-     */
-    private class FakeDownloader : Downloader {
-        @Volatile var startResult: suspend () -> Pair<Long, UiText?> = { START_ID to null }
-        @Volatile var finalize: suspend () -> Boolean = { true }
-        @Volatile var onPoll: suspend () -> Unit = {}
-        @Volatile var active = emptyList<Downloader.ActiveDownload>()
-        @Volatile var pending = emptyList<Downloader.PendingDownload>()
-        val starts = AtomicInteger()
-        val knownIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
-        val progressOf = ConcurrentHashMap<Long, Downloader.Progress>()
-        val saved = CopyOnWriteArrayList<Saved>()
-        val removed = CopyOnWriteArrayList<ItemId>()
-        val cancelled = CopyOnWriteArrayList<Pair<ItemId, Long>>()
-
-        private suspend fun start(): Pair<Long, UiText?> {
-            starts.incrementAndGet()
-            val result = startResult()
-            if (result.first != -1L) knownIds.add(result.first)
-            return result
-        }
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) {
-            cancelled.add(item.id to downloadId)
-        }
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        override suspend fun getProgress(downloadId: Long?) = error("Not used by the queue")
-
-        override suspend fun getProgress(downloadIds: List<Long>): Map<Long, Downloader.Progress> {
-            onPoll()
-            return downloadIds
-                .filter { it in knownIds }
-                .associateWith { progressOf[it] ?: Downloader.Progress(RUNNING, 0, 0L, -1L) }
-        }
-
-        override suspend fun getActiveDownloads() = active
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) {
-            saved.add(Saved(item.id, maxBitrate, smartQueued))
-        }
-
-        override suspend fun removePendingDownload(itemId: ItemId) {
-            removed.add(itemId)
-        }
-
-        override suspend fun getPendingDownloads() = pending
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long): Boolean = finalize()
-    }
-
     private companion object {
         const val TIMEOUT_MS = QUEUE_TIMEOUT_MS
 
@@ -826,8 +756,7 @@ class DownloadQueueCharacterisationTest {
         const val RESTORED_ID = 21L
         const val SEEDED_ID = 31L
         const val OLD_ID = 41L
-        const val RUNNING = DownloadStatus.RUNNING
-        val SUCCEEDED = Downloader.Progress(DownloadStatus.SUCCESSFUL, 100, 10L, 10L)
+        val SUCCEEDED = FakeDownloader.SUCCEEDED
 
         fun episode(number: Int, runtimeTicks: Long = 0L) =
             Episode(

@@ -6,7 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import dev.jdtech.jellyfin.utils.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import timber.log.Timber
 
 @HiltWorker

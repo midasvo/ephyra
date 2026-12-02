@@ -1,23 +1,19 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.ServerAvailability
+import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,25 +41,24 @@ class DownloadQueueServerReturnTest {
 
     @Test
     fun `a download that could not start without the server goes on when it returns`() = runTest {
-        downloader.startResult = -1L to UiText.StringResource(TestDownloadTexts.START_ERROR)
+        downloader.startResult = START_FAILED
         val queue = queue()
         queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
-        assertEquals(1, downloader.starts)
+        assertEquals(1, downloader.starts.size)
 
-        downloader.startResult = DOWNLOAD_ID to null
+        downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
         availability.confirm()
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
-        assertEquals(2, downloader.starts)
+        assertEquals(2, downloader.starts.size)
         assertFalse(entry(queue).retryWhenServerReturns)
     }
 
     @Test
     fun `a download the server refused stays failed when it returns`() = runTest {
-        downloader.startResult = DOWNLOAD_ID to null
-        downloader.progress =
-            Downloader.Progress(DownloadStatus.FAILED, 0, 0L, -1L, httpStatus = 403)
+        downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
+        downloader.progress = Downloader.Progress(EngineStatus.FAILED, 0, 0L, -1L, httpStatus = 403)
         val queue = queue()
         queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
@@ -73,12 +68,12 @@ class DownloadQueueServerReturnTest {
 
         letQueueRun(500)
         assertTrue(entry(queue).state is DownloadQueue.EntryState.Failed)
-        assertEquals(1, downloader.starts)
+        assertEquals(1, downloader.starts.size)
     }
 
     @Test
     fun `a download the user removed does not come back when the server returns`() = runTest {
-        downloader.startResult = -1L to UiText.StringResource(TestDownloadTexts.START_ERROR)
+        downloader.startResult = START_FAILED
         val queue = queue()
         queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
@@ -89,7 +84,7 @@ class DownloadQueueServerReturnTest {
 
         letQueueRun(500)
         assertTrue(queue.entries.value.isEmpty())
-        assertEquals(1, downloader.starts)
+        assertEquals(1, downloader.starts.size)
     }
 
     private fun TestScope.awaitGone(queue: DownloadQueue) {
@@ -143,65 +138,6 @@ class DownloadQueueServerReturnTest {
             confirmed.subscriptionCount.first { it > 0 }
             confirmed.emit(Unit)
         }
-    }
-
-    private class FakeDownloader : Downloader {
-        @Volatile var startResult: Pair<Long, UiText?> = -1L to null
-        @Volatile var onStart: () -> Unit = {}
-        @Volatile var starts = 0
-
-        private fun start(): Pair<Long, UiText?> {
-            starts++
-            onStart()
-            return startResult
-        }
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = start()
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) = Unit
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        @Volatile var progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
-
-        override suspend fun getProgress(downloadId: Long?) = progress
-
-        override suspend fun getProgress(downloadIds: List<Long>) = downloadIds.associateWith {
-            progress
-        }
-
-        override suspend fun getActiveDownloads() = emptyList<Downloader.ActiveDownload>()
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
-
-        override suspend fun removePendingDownload(itemId: ItemId) = Unit
-
-        override suspend fun getPendingDownloads() = emptyList<Downloader.PendingDownload>()
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long) = false
     }
 
     private fun episode() =

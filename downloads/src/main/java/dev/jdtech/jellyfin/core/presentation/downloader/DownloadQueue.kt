@@ -4,9 +4,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
@@ -31,11 +35,10 @@ import dev.jdtech.jellyfin.repository.DownloadSettings
 import dev.jdtech.jellyfin.repository.DownloadSources
 import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.repository.ServerAvailability
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.DownloadTexts
 import dev.jdtech.jellyfin.utils.download.estimateCappedDownloadSize
+import dev.jdtech.jellyfin.utils.download.failureText
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -760,7 +763,8 @@ class DownloadQueue(
                             stage.toEntry(
                                 done.before.item,
                                 previous = done.before,
-                                failure = (stage as? DownloadStage.Failed)?.let(::failureText),
+                                failure =
+                                    (stage as? DownloadStage.Failed)?.reason?.let(::failureText),
                                 fromEngine = true,
                             )
                     }
@@ -843,14 +847,12 @@ class DownloadQueue(
         when (snapshot?.status) {
             // Row 15: the engine has no task for it.
             null -> DownloadEvent.EngineLost(downloadId)
-            DownloadStatus.PENDING,
-            DownloadStatus.RUNNING -> DownloadEvent.EngineRunning(downloadId, reported)
-            DownloadStatus.PAUSED -> DownloadEvent.EnginePaused(downloadId, reported)
-            DownloadStatus.SUCCESSFUL -> DownloadEvent.EngineSucceeded(downloadId, reported)
-            DownloadStatus.FAILED ->
+            EngineStatus.PENDING,
+            EngineStatus.RUNNING -> DownloadEvent.EngineRunning(downloadId, reported)
+            EngineStatus.PAUSED -> DownloadEvent.EnginePaused(downloadId, reported)
+            EngineStatus.SUCCEEDED -> DownloadEvent.EngineSucceeded(downloadId, reported)
+            EngineStatus.FAILED ->
                 DownloadEvent.EngineFailed(downloadId, snapshot.httpStatus, reported)
-            // Unknown status: failed, rather than silently claiming success.
-            else -> DownloadEvent.EngineFailed(downloadId, null, reported)
         }
 
     private suspend fun startDownload(entry: Entry) {
@@ -876,8 +878,7 @@ class DownloadQueue(
         val isTranscode =
             activeEntry.maxBitrate != null ||
                 (settings.downloadTranscodeDolbyVision && activeEntry.item.hasDolbyVision())
-        var threw = false
-        val (downloadId, errorText) =
+        val start =
             try {
                 downloader.downloadItem(
                     item = activeEntry.item,
@@ -887,27 +888,22 @@ class DownloadQueue(
                 )
             } catch (e: Exception) {
                 Timber.e(e, "downloadItem threw for ${activeEntry.item.name}")
-                threw = true
-                // Surface something to the Queue UI instead of a blank error — the
-                // raw exception message could leak URLs/stack info, so pick a
-                // generic localized string.
-                Pair(-1L, texts.downloadingError())
+                // A generic text: the exception's own message could show URLs or a stack.
+                DownloadStart.Failed(DownloadFailure.DownloadingError)
             }
 
         // Rows 6 to 10. A start that failed because the network went away is not a failure of the
         // download: it waits for the network as the queue does and is not counted as a retry
         // (#530). A failure while online stays Failed, with Retry, and goes on when the server is
-        // back (#912). Until step 5 the downloader gives a text, not a reason: the text is shown.
+        // back (#912).
         val event =
-            if (downloadId != -1L) {
-                DownloadEvent.Started(attemptId, downloadId, isTranscode)
-            } else {
-                DownloadEvent.StartFailed(
-                    attemptId,
-                    reason = if (threw) DownloadFailure.DownloadingError else null,
-                    online = connectivity.isOnline(),
-                )
+            when (start) {
+                is DownloadStart.Started ->
+                    DownloadEvent.Started(attemptId, start.downloadId, isTranscode)
+                is DownloadStart.Failed ->
+                    DownloadEvent.StartFailed(attemptId, start.reason, connectivity.isOnline())
             }
+        val errorText = (start as? DownloadStart.Failed)?.let { failureText(it.reason) }
         var effects = emptyList<DownloadEffect>()
         mutex.withLock {
             val current =
@@ -1014,15 +1010,9 @@ class DownloadQueue(
         return transition
     }
 
-    /** The text of a failure the poll decided (rows 18, 20 and 21). */
-    private fun failureText(failed: DownloadStage.Failed): UiText? =
-        when (val reason = failed.reason) {
-            null -> null
-            is DownloadFailure.ServerRefused -> serverRefused(reason.httpStatus)
-            // The finalize (row 18). The reasons of a start come with the downloader's own text
-            // until step 5 (row 10), so they never come here.
-            else -> texts.downloadingError()
-        }
+    /** The text of a failure: of a start (row 10) or one the poll decided (rows 18, 20, 21). */
+    private fun failureText(reason: DownloadFailure): UiText =
+        texts.failureText(reason) { bytes -> Formatter.formatFileSize(context, bytes) }
 
     /** Marks the Pending entries as waiting for the network, or clears the mark (#530). */
     private suspend fun markWaitingForNetwork(waiting: Boolean) {
@@ -1043,10 +1033,6 @@ class DownloadQueue(
             )
         }
     }
-
-    /** The reason a download the server answered with an HTTP error shows (#383). */
-    private fun serverRefused(httpStatus: Int): UiText =
-        UiText.StringResource(DownloadsR.string.ce_download_error_server, httpStatus)
 
     private fun notifyFailure(item: Item) {
         val nm = context.getSystemService<NotificationManager>() ?: return
@@ -1125,7 +1111,7 @@ class DownloadQueue(
         private const val MEDIA_STREAM_RETRY_INTERVAL_MS = 30_000L
 
         /** What the engine reports for a download it has no task for (row 15). */
-        private val NO_TASK = Downloader.Progress(DownloadStatus.FAILED, 0, -1L, -1L)
+        private val NO_TASK = Downloader.Progress(EngineStatus.FAILED, 0, -1L, -1L)
 
         /** A 4xx the machine takes as permanent, and a 5xx it does not (#383). */
         private const val PERMANENT_STATUS = 404

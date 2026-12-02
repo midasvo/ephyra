@@ -38,6 +38,11 @@ model {
   }
 
   extend ephyra.application {
+    downloader = port 'Downloader' {
+      description 'Download, cancel, delete an item, in our own types (#970: a start result, an engine status); the download queue calls it. application/downloads/port/Downloader.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/Downloader.kt 'Source'
+      link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
+    }
     mediaRepositoryImpl = component 'MediaRepositoryImpl' {
       description 'The server in use with the stores (#966: in application): stored fallback, local sources, write then report. repository/MediaRepositoryImpl.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt 'Source'
@@ -156,11 +161,6 @@ model {
   extend ephyra.downloads {
     link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
 
-    downloader = port 'Downloader' {
-      description 'Download, cancel, delete an item; the queue and view models call it. utils/Downloader.kt'
-      link https://github.com/midasvo/ephyra/blob/main/downloads/src/main/java/dev/jdtech/jellyfin/utils/Downloader.kt 'Source'
-      link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
-    }
     downloaderImpl = component 'DownloaderImpl' {
       description 'Stores the item in Room, starts the engine, finalizes and deletes. utils/DownloaderImpl.kt'
       link https://github.com/midasvo/ephyra/blob/main/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt 'Source'
@@ -186,13 +186,14 @@ model {
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
 
-    downloaderImpl -> downloader 'implements'
-    downloadQueue -> downloader 'starts, polls, cancels downloads'
     downloadQueue -> downloadPump 'starts it while there is work'
     downloaderImpl -> mediaDownloadEngine 'starts and cancels transfers'
     smartDownloads -> downloadQueue 'queues the next episodes'
-    smartDownloads -> downloader 'deletes watched episodes'
   }
+
+  ephyra.downloads.downloaderImpl -> ephyra.application.downloader 'implements'
+  ephyra.downloads.downloadQueue -> ephyra.application.downloader 'starts, polls, cancels downloads'
+  ephyra.downloads.smartDownloads -> ephyra.application.downloader 'deletes watched episodes'
 
   ephyra.downloads.downloaderImpl -> ephyra.application.downloadedItemRows 'writes the item rows'
   ephyra.downloads.downloaderImpl -> ephyra.application.playbackMedia 'sources, segments, trickplay'

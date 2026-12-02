@@ -1,12 +1,17 @@
-package dev.jdtech.jellyfin.utils
+package dev.jdtech.jellyfin.application.downloads.port
 
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.repository.DownloadDeleter
 
+/**
+ * Stores the rows of a download, starts the engine, finalizes and deletes. `DownloadQueue` is its
+ * main caller and `DownloaderImpl` implements it, both in `downloads` (#970, ADR 0003 step 5). It
+ * answers in our own types: a start is a [DownloadStart], the engine's state an [EngineStatus]. The
+ * caller makes the words for a failure.
+ */
 interface Downloader : DownloadDeleter {
     /**
      * [maxBitrate] (bits/sec) is the user-selected download quality cap — files above it get a
@@ -22,18 +27,15 @@ interface Downloader : DownloadDeleter {
         storageIndex: Int = 0,
         maxBitrate: Int? = null,
         smartQueued: Boolean = false,
-    ): Pair<Long, UiText?>
+    ): DownloadStart
 
-    /**
-     * Resolves the first available media source for the item and starts the download. Returns
-     * (downloadId, null) on success or (-1L, errorText) on failure.
-     */
+    /** Resolves the first available media source for the item and starts the download. */
     suspend fun downloadItem(
         item: Item,
         storageIndex: Int = 0,
         maxBitrate: Int? = null,
         smartQueued: Boolean = false,
-    ): Pair<Long, UiText?>
+    ): DownloadStart
 
     suspend fun cancelDownload(item: Item, downloadId: Long)
 
@@ -50,11 +52,8 @@ interface Downloader : DownloadDeleter {
 
     /** Snapshot from the OkHttp download engine for a single download id. */
     data class Progress(
-        /**
-         * DownloadStatus.* integer constant (PENDING=1, RUNNING=2, PAUSED=4, SUCCESSFUL=8,
-         * FAILED=16).
-         */
-        val status: Int,
+        /** What the engine does with the download. */
+        val status: EngineStatus,
         /** Progress percentage 0..100, or -1 if unknown. */
         val progress: Int,
         /** Bytes downloaded so far, or -1 if unknown. */
