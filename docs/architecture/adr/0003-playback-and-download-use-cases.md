@@ -611,8 +611,12 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
   through the service (`CastPlayerControllerImpl` 505, 520 and 535 call them until then).
 - **R26: no hidden time in the pure modules.** `domain` names no clock and no `Dispatchers`;
   `application` names them only as a constructor parameter's default. `delay` is fine: virtual
-  time covers it. Kept because it is what lets every service run under `runTest`, and it passes
-  today (only `ProfileLock`'s default dispatcher). Lands with PR 4.
+  time covers it. Kept because it is what lets every service run under `runTest`. It was meant to
+  land with PR 4, but it did not pass then: `MediaRepositoryImpl` named `Dispatchers.IO` and the
+  system clock itself. #1104 gave the repository both as constructor parameters (no defaults;
+  `MediaRepositoryModule` in `core` passes them) and landed the rule (`HiddenTimeTest`), with no
+  baseline. The defaults it allows are `ProfileLock`'s dispatcher and the clocks of
+  `ExternalRatingsService` and `ReloadPolicy`.
 - **R27, deferred until after PR 18: the player's rules import no media3.** Mappers import media3
   by their nature (`isNewEndOfItem`'s player constants, `toPlayerItem` with `C` and `toUri`), so
   the rule waits until what is left of the player's `domain` package is either moved to `domain`
