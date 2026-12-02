@@ -48,6 +48,7 @@ Paths are under `player/local/src/main/java/dev/jdtech/jellyfin/player/local/` u
 - **R6**: `engine/exo` and `engine/mpv` use neither each other, and shared code uses neither; only `engine.di` binds both. A feature of one engine goes behind `EnginePlayer`.
 - **R1, R2, R3**: no Jellyfin SDK in the player. The adapter maps SDK types.
 - **R10**: ids are `ItemId` and `MediaSourceId`; no `UUID`, no `String` id in a signature.
+- **R24**: `PlayerViewModel`, `CastPlayerControllerImpl` and `CastViewModel` may not grow past their line ceilings in `architecture/size-ceilings.txt` (ADR 0003). Move a rule out instead of adding to them.
 - **R12**: ticks only through `Ticks`. **R5**, **R19**: `domain` and `application` stay pure Kotlin, with no library but kotlinx; an OkHttp type goes through `http`, not a port.
 - Player PRs: [docs/mpv-checklist.md](../mpv-checklist.md) on both backends. Do not fix mpv by touching the ExoPlayer path.
 - `PlayerInvariantsTest` fails the build when ExoPlayer loses its default frame rate strategy, when mpv stops hinting the surface with the frame rate (#338), and for other mpv invariants (no calls on the main thread, a network timeout, replaced playlists reported).
