@@ -102,11 +102,18 @@ class PlayerInvariantsTest {
     fun `mpv asks whether the stream broke before it ends or advances`() {
         // #445: a lost connection reaches eof-reached like a real end, so the item was reported
         // finished at its full length and the next episode started. MpvStreamBreakTest covers the
-        // decision; this checks the eof-reached handler still asks before ENDED or advancing.
+        // decision; this checks the end of file still asks before ENDED or advancing. Since #1116
+        // the eof-reached handler and the stall watch both end the file through onEndOfFile().
         val mpvPlayer = source("engine/mpv/MPVPlayer.kt")
         val handler = Regex(""""eof-reached" -> \{[\s\S]*?\n {16}\}""").find(mpvPlayer)
         assertTrue(handler != null, message = "MPVPlayer's eof-reached handler not found")
-        val body = handler!!.value
+        assertTrue(
+            handler!!.value.contains("onEndOfFile()"),
+            message = "eof-reached must end the file through onEndOfFile()",
+        )
+        val endOfFile = Regex("""private fun onEndOfFile\(\) \{[\s\S]*?\n {4}\}""").find(mpvPlayer)
+        assertTrue(endOfFile != null, message = "MPVPlayer's onEndOfFile not found")
+        val body = endOfFile!!.value
         val check = body.indexOf("streamBreak.atEndOfFile(")
         assertTrue(check >= 0, message = "eof-reached must call streamBreak.atEndOfFile (#445)")
         listOf("STATE_ENDED", "prepareMediaItem(", "END_OF_MEDIA_ITEM").forEach {
