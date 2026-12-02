@@ -594,7 +594,8 @@ class DownloadQueue(
                 val dlIds = active.mapNotNull { it.downloadId }
                 val polledAt = monotonicClock()
                 val snapshots = downloader.getProgress(dlIds)
-                val polled = linkedMapOf<ItemId, Polled>()
+                // By download, not by item: a restore can leave two entries of one item (#1106).
+                val polled = linkedMapOf<Long, Polled>()
                 for (entry in active) {
                     val dlId = entry.downloadId ?: continue
                     val snapshot = snapshots[dlId] ?: NO_TASK
@@ -690,7 +691,7 @@ class DownloadQueue(
                                 totalBytes = effectiveTotal,
                                 totalBytesEstimated = estimating,
                             )
-                        polled[entry.id] = Polled(before, event, next, transition.effects)
+                        polled[dlId] = Polled(before, event, next, transition.effects)
                     }
                 }
                 if (polled.isNotEmpty()) {
@@ -721,21 +722,21 @@ class DownloadQueue(
                         val event =
                             if (finalized) DownloadEvent.Finalized(finalize.downloadId)
                             else DownloadEvent.FinalizeFailed(finalize.downloadId)
-                        val outcome = decide(id, done.stage, event, now)
+                        val outcome = decide(done.before.id, done.stage, event, now)
                         val stage = outcome.stage ?: continue
                         polled[id] = Polled(done.before, done.event, stage, outcome.effects)
                     }
                     // Row 19: the retry waits from now, after the finalize above, so a slow
-                    // finalize
-                    // does not eat into the backoff.
+                    // finalize does not eat into the backoff.
                     val afterFinalize = wallClock()
                     for ((id, done) in polled.entries.toList()) {
                         if (done.stage !is DownloadStage.Queued) continue
-                        val retry = decide(id, done.before.toStage(), done.event, afterFinalize)
+                        val retry =
+                            decide(done.before.id, done.before.toStage(), done.event, afterFinalize)
                         polled[id] =
                             Polled(done.before, done.event, retry.stage ?: continue, retry.effects)
                     }
-                    val updates = mutableMapOf<ItemId, Entry>()
+                    val updates = mutableMapOf<Long?, Entry>()
                     val autoRetried = mutableListOf<ItemId>()
                     val exhausted = mutableListOf<Entry>()
                     for ((id, done) in polled) {
@@ -750,7 +751,7 @@ class DownloadQueue(
                         // update as everything else. Published as Failed first, a queue with
                         // nothing else in flight looked finished in between.
                         if (stage is DownloadStage.Queued) {
-                            autoRetried.add(id)
+                            autoRetried.add(done.before.id)
                             Timber.i(
                                 "Auto-retry #${stage.facts.retryCount} for ${done.before.item.name} in ${retryBackoffMs(done.before.retryCount) / 1000}s"
                             )
@@ -764,10 +765,11 @@ class DownloadQueue(
                                 fromEngine = true,
                             )
                     }
-                    mutex.withLock { setEntries(sort(_entries.value.map { updates[it.id] ?: it })) }
-                    for (id in autoRetried) {
-                        syncPendingRow(id)
+                    val updated = { e: Entry ->
+                        updates[e.downloadId]?.takeIf { it.id == e.id } ?: e
                     }
+                    mutex.withLock { setEntries(sort(_entries.value.map(updated))) }
+                    autoRetried.forEach { syncPendingRow(it) }
                     // CE (#912), row 22: the server was confirmed while these failures were being
                     // decided: that confirmation found them still running, so it is applied now.
                     if (exhausted.isNotEmpty()) {
@@ -802,17 +804,8 @@ class DownloadQueue(
             val freeSlots = (maxConcurrent - currentlyActive).coerceAtLeast(0)
             if (online && freeSlots > 0) {
                 val now = wallClock()
-                val pending =
-                    _entries.value
-                        .filter {
-                            it.state is EntryState.Pending &&
-                                it.startAttemptId == null &&
-                                (it.retryAt == null || it.retryAt <= now)
-                        }
-                        .take(freeSlots)
-                for (entry in pending) {
-                    startDownload(entry)
-                }
+                val pending = _entries.value.filter { it.mayStart(now) }.take(freeSlots)
+                for (entry in pending) startDownload(entry)
             }
 
             // 3. Decide whether to keep pumping (under mutex to avoid starvation race
@@ -856,14 +849,17 @@ class DownloadQueue(
     private suspend fun startDownload(entry: Entry) {
         val attemptId = nextStartAttemptId.incrementAndGet()
         val activeEntry = mutex.withLock {
-            // Row 5: the slot and the network were checked by the pump.
+            // Row 5: the slot and the network were checked by the pump. The entry it chose, or one
+            // of
+            // its item that may start now: not a sibling still in its backoff (#1106).
+            val now = wallClock()
             val current =
-                _entries.value.firstOrNull {
-                    it.id == entry.id && it.state is EntryState.Pending && it.startAttemptId == null
-                } ?: return
+                _entries.value.firstOrNull { it === entry }
+                    ?: _entries.value.firstOrNull { it.id == entry.id && it.mayStart(now) }
+                    ?: return
             val stage = current.toStage()
             val start = DownloadEvent.Start(attemptId)
-            val next = decide(current.id, stage, start, wallClock()).stage
+            val next = decide(current.id, stage, start, now).stage
             if (next == null || next == stage) return
             val marked = next.toEntry(current.item, previous = current)
             setEntries(_entries.value.map { if (it === current) marked else it })
@@ -942,6 +938,10 @@ class DownloadQueue(
             }
         }
     }
+
+    /** Waiting, not being started, and past its retry time. */
+    private fun Entry.mayStart(now: Long): Boolean =
+        state is EntryState.Pending && startAttemptId == null && (retryAt == null || retryAt <= now)
 
     /**
      * Whether the `pending_downloads` row of a download with this entry is kept: while it is
