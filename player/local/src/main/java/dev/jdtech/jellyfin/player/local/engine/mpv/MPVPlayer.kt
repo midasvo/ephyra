@@ -665,6 +665,8 @@ class MPVPlayer(
                     // eof-reached and stands there; that is the end of the item.
                     Timber.i("mpv stands still at its end ($currentPositionMs ms), ending the item")
                     clearStall()
+                    // At a real eof-reached keep-open has paused mpv; here it still plays.
+                    mpv.setPropertyBoolean("pause", true)
                     onEndOfFile()
                 } else if (!stalledBuffering && !mpvBuffering) {
                     // mpv's own buffering shows already; only the give-up applies to it.
