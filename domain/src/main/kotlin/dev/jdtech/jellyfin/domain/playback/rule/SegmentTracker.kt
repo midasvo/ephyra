@@ -7,9 +7,9 @@ import dev.jdtech.jellyfin.models.SegmentType
 /**
  * CE (#271): which media segment playback is in, and what the player should do about it.
  *
- * Pure: no Android, no player.
- * [PlayerViewModel][dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel] calls [update]
- * from its once-a-second poll with the player's position and acts on the [SegmentDecision].
+ * Pure: no Android, no player. The player's view model (`PlayerViewModel` in `player/local`) calls
+ * [update] from its once-a-second poll with the player's position and acts on the
+ * [SegmentDecision].
  *
  * - A segment is active from its start until [END_MARGIN_MS] before its end, so the button doesn't
  *   flash up again in the last poll before the segment ends.

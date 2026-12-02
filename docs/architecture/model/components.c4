@@ -112,9 +112,9 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt 'Source'
     }
     trackPicks = component 'Track choice' {
-      description 'Audio and subtitle choice, remembered per series. domain/TrackPicks.kt, domain/SeriesTrackPreference.kt'
+      description 'Audio and subtitle choice, remembered per series. domain/TrackPicks.kt, domain/ServerAudioTracks.kt; the matching is a rule in the domain module, playback/rule/SeriesTrackPreference.kt'
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrackPicks.kt 'Source: TrackPicks.kt'
-      link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SeriesTrackPreference.kt 'Source: SeriesTrackPreference.kt'
+      link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt 'Source: SeriesTrackPreference.kt'
       link https://midasvo.nl/ephyra/dev/areas/subtitles-and-tracks/ 'Guide: subtitles and tracks'
     }
     playerEngine = port 'PlayerEngine' {

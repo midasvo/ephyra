@@ -6,9 +6,8 @@ import kotlin.math.ceil
  * CE (#272): when the "Up next" card shows at the end of an episode, and when its countdown runs
  * out.
  *
- * Pure: no Android, no player.
- * [PlayerViewModel][dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel] calls [update] a
- * few times a second with the player's position and acts on the [UpNextDecision].
+ * Pure: no Android, no player. The player's view model (`PlayerViewModel` in `player/local`) calls
+ * [update] a few times a second with the player's position and acts on the [UpNextDecision].
  *
  * - The card's window opens [countdownMs] before the end of the item, or at the start of an outro
  *   that runs to the end ([update]'s `outroStartMs`) when that comes earlier.

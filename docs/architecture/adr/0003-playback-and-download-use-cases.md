@@ -33,6 +33,15 @@ moved as renames with their tests: `SegmentTracker`, `UpNextCountdown`, `StillWa
 `SleepTimer`, `PlaybackStartGate` and `ReportedPause`. `matchSeriesTrack` and `seriesTrackChoice`
 go to step 10. The Q4 test was corrected on the way; both are under "What PR 9 found".
 
+PR 10 is done (2026-12-02), in three commits that share nothing. `playbackStopReport` is in
+`dev.jdtech.jellyfin.domain.playback.rule` and `PlayingSnapshot` in `.model`, with an unknown
+duration as `null`. `resolveAutoPlayNext` and `autoPlayNextFollowsServer` take an
+`AutoPlayNextSetting` that `PlayerSettings` returns, so they no longer read
+`settings.domain.Constants`. `matchSeriesTrack`, `seriesTrackChoice` and `normalizeLanguage` moved
+to `domain`; `serverAudioTracks` and `audioStreamIndex` stay in `player/local`, in
+`ServerAudioTracks.kt`. The two KDoc links to `PlayerViewModel` are plain text now. The rest is
+under "What PR 10 found".
+
 PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSteps` in
 `dev.jdtech.jellyfin.domain.playback.rule`, with no caller. P7 has today's order as a table of 43
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
@@ -698,7 +707,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
-| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player |
+| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player. Done; `serverAudioTracks` and `audioStreamIndex` stayed in `player/local` |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
 | 12 | The view model uses the end of an item | VM 1042 to 1076 and 1225 to 1535 carry out the rule's steps | the order of the end of an item | the view model's part through 11 | Player (the checklist's playlist and autoplay lines) |
 | 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player |
@@ -866,6 +875,26 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   `dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel`, which `domain` cannot see. It
   compiles, but the link no longer resolves. Changing it is not an `import` line, so step 10 or 13
   fixes it.
+
+**What PR 10 found.**
+- The setting reaches the rule as an enum of `domain`, `AutoPlayNextSetting` (`SERVER`, `ON`,
+  `OFF`), not as the stored string. `PlayerSettings.autoPlayNext` returns it, and `core` maps the
+  string in `AppPreferencesPorts.kt`: an unset or unknown value is `SERVER`, which is what the rule
+  did with it before. The rule's two tests for those values are now tests of that mapping
+  (`AutoPlayNextSettingTest` in `core`).
+- Only part of `SeriesTrackPreference.kt` could move. `audioStreamIndex` goes through
+  `serverAudioTracks`, which returns `ServerAudioTrack`, a `Parcelable` of `player/core`, so both
+  stay in `player/local` (`ServerAudioTracks.kt`, tested in `ServerAudioTracksTest`). They can
+  move with the track preferences in step 16, once the audio dialog has a type of its own.
+- `PlayingSnapshot` holds the start report's `Job`. That is kotlinx, so `domain` may name it, but
+  it is the service's state, not a rule's: step 13 may make it a value of the reports service.
+- `refreshPlayingSnapshotMovingOn` in the view model passed the snapshot's duration to
+  `closingOutroStartMs`, which found no closing outro for `C.TIME_UNSET` because the value is
+  negative. It now skips a snapshot without a duration. The result is the same, and the view
+  model stays at its R24 ceiling of 2534 lines.
+- `PlaybackReporter.updatePosition` still takes a known duration. `refreshPlayingSnapshot` turns
+  media3's `C.TIME_UNSET` away before it calls it, which is where the player's values come in, so
+  `C.TIME_UNSET` stays in the view model.
 
 **What PR 11 found.**
 - The Q4 test's first command dropped every rename, so a rename under `player/` of a file that is
