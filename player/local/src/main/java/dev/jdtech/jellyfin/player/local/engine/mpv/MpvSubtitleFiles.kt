@@ -81,11 +81,17 @@ internal class MpvSubtitleFiles {
     /**
      * Starts over with the files of a new item (or of the same one, loaded again). With [textOff]
      * (subtitles turned off in the track selection parameters) nothing is fetched or shown until a
-     * file is picked, as mpv's `sid=no` did before.
+     * file is picked, as mpv's `sid=no` did before. [audioLanguage] is the language of the audio
+     * that will play, for a forced file (see [defaultSubtitleFile]).
      */
-    fun reset(files: List<SubtitleFile>, preferredLanguage: String?, textOff: Boolean = false) {
+    fun reset(
+        files: List<SubtitleFile>,
+        preferredLanguage: String?,
+        textOff: Boolean = false,
+        audioLanguage: String? = null,
+    ) {
         this.files = files
-        defaultFile = defaultSubtitleFile(files, preferredLanguage)
+        defaultFile = defaultSubtitleFile(files, preferredLanguage, audioLanguage)
         added.clear()
         trackIds.clear()
         selection = if (textOff) Selection.Off else Selection.Auto
@@ -257,20 +263,32 @@ internal class MpvSubtitleFiles {
 
         /**
          * The file mpv would pick at the start, by mpv's default rules as far as the files go: one
-         * in [preferredLanguage] (mpv's `slang`), else a forced one, else one marked default. Null
-         * when none is, or without files.
+         * in [preferredLanguage] (mpv's `slang`), else a forced one in [audioLanguage] (mpv's
+         * `subs-fallback-forced`; ExoPlayer does the same), else one marked default. Null when none
+         * is, or without files. A forced file in another language than the audio is not picked:
+         * during a transcode the server delivers the stream's own forced track as a file, and mpv
+         * did not show it while it was in the stream (#1134).
          */
         @OptIn(UnstableApi::class)
-        fun defaultSubtitleFile(files: List<SubtitleFile>, preferredLanguage: String?): Int? {
-            val preferred = preferredLanguage?.let(Util::normalizeLanguageCode)
-            if (!preferred.isNullOrBlank()) {
-                val index = files.indexOfFirst {
-                    Util.normalizeLanguageCode(it.language) == preferred
-                }
-                if (index != -1) return index
+        fun defaultSubtitleFile(
+            files: List<SubtitleFile>,
+            preferredLanguage: String?,
+            audioLanguage: String? = null,
+        ): Int? {
+            fun Int.orNull(): Int? = takeIf { it != -1 }
+            fun String?.normalized(): String? {
+                val code: String? = this?.let { Util.normalizeLanguageCode(it) }
+                return code?.takeIf { it.isNotBlank() }
             }
-            return files.indexOfFirst { it.forced }.takeIf { it != -1 }
-                ?: files.indexOfFirst { it.default }.takeIf { it != -1 }
+            val preferred = preferredLanguage.normalized()
+            val audio = audioLanguage.normalized()
+            return preferred?.let {
+                files.indexOfFirst { it.language.normalized() == preferred }.orNull()
+            }
+                ?: audio?.let {
+                    files.indexOfFirst { it.forced && it.language.normalized() == audio }.orNull()
+                }
+                ?: files.indexOfFirst { it.default }.orNull()
         }
     }
 }
