@@ -54,6 +54,9 @@ internal constructor(val snapshot: PlayingSnapshot, internal val startJob: Job?)
  * A service of `application` since step 13 of #970 (ADR 0003, P3): it takes the player's streams as
  * [ReportedStream] and logs through [log]. `player/local` provides one per player
  * (`PlaybackReporterModule`).
+ *
+ * The one sender of playback reports (R25, step 14): Cast sends what its own decider returns
+ * through [sendDecidedStart], [sendDecidedProgress] and [sendDecidedStop].
  */
 class PlaybackReporter(
     private val reports: PlaybackReports,
@@ -273,9 +276,10 @@ class PlaybackReporter(
     }
 
     /**
-     * Tell the server (and the local database) that [stopped]'s item stopped playing. The only
-     * caller of [PlaybackReports.postPlaybackStop]. Before the duration is known the stop is only
-     * sent if the start was, and it leaves the local database alone ([playbackStopReport]).
+     * Tell the server (and the local database) that [stopped]'s item stopped playing. With
+     * [sendDecidedStop], the only caller of [PlaybackReports.postPlaybackStop] (R25). Before the
+     * duration is known the stop is only sent if the start was, and it leaves the local database
+     * alone ([playbackStopReport]).
      *
      * Runs in [reportScope] because it must outlive the ViewModel's scope: the player is released
      * from its `onCleared`, and the player can be closed right after an item change. It waits up to
@@ -408,6 +412,43 @@ class PlaybackReporter(
                 }
             }
         }
+    }
+
+    /*
+     * Step 14 of #970: the reports of a player that decides them itself. Cast's decider
+     * (`CastPlaybackReporter`) has a gate of its own, the receiver plays the current item and no
+     * load is pending, and takes the stop's position and percentage from the shared rule
+     * ([playbackStopReport], with the percentage clamped). These send what it decided, at once and
+     * in the caller's coroutine, and let a failure through to the caller. They read and change none
+     * of the state above, and send no [PlaybackEvents]: Cast sends none (ADR 0003, Q6).
+     */
+
+    /** Tell the server that [itemId] started playing, with no position (Cast's start, Q6). */
+    suspend fun sendDecidedStart(itemId: ItemId, transcoded: Boolean) {
+        reports.postPlaybackStart(itemId, positionTicks = null, transcoded = transcoded)
+    }
+
+    /** Tell the server where [itemId] is, and whether it is paused. */
+    suspend fun sendDecidedProgress(
+        itemId: ItemId,
+        positionMs: Long,
+        isPaused: Boolean,
+        transcoded: Boolean,
+    ) {
+        reports.postPlaybackProgress(
+            itemId,
+            Ticks.fromMilliseconds(positionMs),
+            isPaused,
+            transcoded,
+        )
+    }
+
+    /**
+     * Tell the server (and the local database) that [itemId] stopped at [positionMs], with the
+     * [playedPercentage] the caller took from [playbackStopReport].
+     */
+    suspend fun sendDecidedStop(itemId: ItemId, positionMs: Long, playedPercentage: Int?) {
+        reports.postPlaybackStop(itemId, Ticks.fromMilliseconds(positionMs), playedPercentage)
     }
 }
 

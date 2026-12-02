@@ -20,18 +20,24 @@ data class PlaybackStopReport(val positionTicks: Long, val playedPercentage: Int
  *
  * [finished] is an item left from its closing outro (#616): the stop goes out at the end of the
  * item, so the server and the local database mark it played wherever the outro started.
+ *
+ * [clampPercentage] keeps the percentage within 0 to 100. Cast clamps it: a receiver can give a
+ * position past the duration it gave. The local player does not (step 14 of #970 kept both as they
+ * were).
  */
 fun playbackStopReport(
     positionMs: Long,
     durationMs: Long?,
     startSent: Boolean,
     finished: Boolean = false,
+    clampPercentage: Boolean = false,
 ): PlaybackStopReport? {
     if (durationMs != null && durationMs > 0) {
         val reportedMs = if (finished) durationMs else positionMs
+        val percentage = reportedMs.div(durationMs.toFloat()).times(100).toInt()
         return PlaybackStopReport(
             positionTicks = Ticks.fromMilliseconds(reportedMs),
-            playedPercentage = reportedMs.div(durationMs.toFloat()).times(100).toInt(),
+            playedPercentage = if (clampPercentage) percentage.coerceIn(0, 100) else percentage,
         )
     }
     if (!startSent) return null

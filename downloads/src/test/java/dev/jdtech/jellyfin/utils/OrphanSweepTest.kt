@@ -5,9 +5,11 @@ import android.content.Context
 import android.os.Environment
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.domain.downloads.rule.ORPHAN_MIN_AGE_MS
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.repository.CurrentAccount
@@ -136,6 +138,51 @@ class OrphanSweepTest {
         assertTrue(orphan.exists())
         assertTrue(partial.exists())
         assertTrue(orphanArtwork.exists())
+    }
+
+    @Test
+    fun `a source whose file is gone is removed, unless the sweep cannot see its volume`() {
+        fun row(name: String, path: String, downloadId: Long? = null) =
+            ItemSourceEntity(
+                id = name.toMediaSourceId(),
+                itemId = UUID.randomUUID().toString().toItemId(),
+                name = name,
+                type = ItemSourceType.LOCAL,
+                path = path,
+                downloadId = downloadId,
+            )
+        val goneFinished = row("gone", File(root, "Gone (2020)/Gone (2020).mkv").absolutePath)
+        val ejected = row("ejected", "/mnt/ejected/downloads/Ejected/Ejected.mkv")
+        val deadPartial = row("dead", File(root, "Dead/Dead.mkv.download").absolutePath, 7L)
+        val livePartial =
+            row("live", file("Live/Live.mkv.download", System.currentTimeMillis()).absolutePath, 8L)
+        val ejectedPartial = row("ejected-partial", "/mnt/ejected/downloads/E.mkv.download", 9L)
+        val all = listOf(goneFinished, ejected, deadPartial, livePartial, ejectedPartial)
+        val deleted = mutableListOf<String>()
+        val database =
+            fakeProxy(
+                ServerDatabaseDao::class.java.classLoader,
+                arrayOf(ServerDatabaseDao::class.java),
+            ) { _, method, args ->
+                when (method.kotlinName) {
+                    "getCompletedDownloadSources" -> listOf(goneFinished, ejected)
+                    "getActiveDownloadSources" -> listOf(deadPartial, livePartial, ejectedPartial)
+                    "getMediaStreamsBySourceId" -> emptyList<Any>()
+                    "getAllItemIds" -> listOf(trackedId)
+                    "getMovieOrNull",
+                    "getEpisodeOrNull" -> null
+                    "getSources" -> all.filter { it.itemId.asString() == args!![0].toString() }
+                    "deleteMediaStreamsBySourceId" -> Unit
+                    "deleteSource" -> deleted.add(args!![0].toString()).let {}
+                    else -> throw NotImplementedError("ServerDatabaseDao.${method.kotlinName}")
+                }
+            }
+                as ServerDatabaseDao
+
+        runBlocking { downloader(database).sweepOrphans() }
+
+        assertEquals(listOf("gone", "dead"), deleted)
+        assertTrue(File(livePartial.path).exists())
     }
 
     private fun database(sources: List<ItemSourceEntity> = emptyList(), failOn: String? = null) =

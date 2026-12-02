@@ -73,6 +73,15 @@ repository's `RepositoryLog` renamed, with `FallbackLog` folded into it, and `Ti
 tests of `PlaybackReporterTest` moved to `application` unchanged but for the stream value, and
 `PlayerInvariantsTest` reads the service's file there. The rest is under "What PR 13 found".
 
+PR 14 is in review (2026-12-02) and waits for the owner's check on a real receiver: Cast's stop
+takes its percentage from `playbackStopReport`, which has Cast's clamp to 0..100 as an input
+(`clampPercentage`), and `CastPlayerControllerImpl` sends Cast's three reports through
+`PlaybackReporter` (`sendDecidedStart`, `sendDecidedProgress`, `sendDecidedStop`). Cast keeps its
+own gate. R25 landed with it (`ReportSenderTest`), with no baseline. `CastReportSendingTest` pinned
+what the server gets for each Cast report before the move and passes unchanged after it. The R24
+ceiling of `CastPlayerControllerImpl` went down from 1192 to 1190. The rest is under "What PR 14
+found".
+
 PR 6 is done (2026-12-02): `DownloadQueue` is a service of `application`
 (`dev.jdtech.jellyfin.application.downloads.service`), moved as a rename with its published view,
 its speed sample and the service's notice. What it needs from Android goes through four ports in
@@ -90,6 +99,14 @@ stage is decided in its composable, as before, and the view models' mapping is t
 (`DownloaderStateTest`, `ActiveDownloadMappingTest`, `EpisodeDownloadProgressTest`,
 `DownloadQueueStagesTest`). The R24 ceilings went down: `DownloaderImpl` from 1647 to 1629,
 `DownloadQueue` from 1100 to 1065. The list is under "What PR 7 found".
+
+PR 8 is done (2026-12-02): the rules `DownloaderImpl` held are in `domain`
+(`dev.jdtech.jellyfin.domain.downloads.rule`): the orphan sweep, the paths and file names, which
+streams are kept as files of their own, the percentage of a transfer, the metered and roaming rule
+the engine calls, and the finalize of a video and of an external track as steps
+(`FinalizeSteps.kt`). `DownloaderImpl` keeps the files, the rows and the engine. Their tests are
+plain JVM tests in `domain`, with a table for the sweep and one for the finalize. The R24 ceiling of
+`DownloaderImpl` went down from 1629 to 1493. The list is under "What PR 8 found".
 
 PR 15 is in review (2026-12-02) and waits for the owner's device check: `ResolvePlayback` is a use
 case of `application` (`dev.jdtech.jellyfin.application.playback.service`) and gives a
@@ -165,7 +182,8 @@ R19.
 4. **The life of one download is a state machine in `domain`**, with the engine as an adapter that
    only does I/O. Its table describes today's behaviour completely and is pinned by tests against
    the current code before it replaces anything. `DownloadState` stays what the rows say (no
-   schema change in this series); the stage does not decide it.
+   schema change in this series; #1124, a fix outside it, added schema 23); the stage does not
+   decide it.
 5. **One rule set for both players.** The local player and Cast call the same services and rules.
    Where Cast behaves differently today, the move keeps the difference as an explicit input, and a
    change of behaviour is a separate `fix` PR with its own issue.
@@ -718,6 +736,55 @@ written; none of these is a change of behaviour:
 - `DownloadQueueMachineReviewTest` still writes the list by reflection, now of entries that hold
   stages.
 
+**What PR 8 found.** The rules left `DownloaderImpl`; what it keeps and deletes is the same:
+- The finalize did not become effects of the machine's finalizing stage, as D4 says. The machine
+  already names the whole finalize with one effect, `Finalize(downloadId)`, and gets one answer
+  back, `Finalized` or `FinalizeFailed`. What happens inside depends on how each file operation
+  went: the rename, then the row's write, then perhaps the rename back. So the order is a rule in
+  steps of its own, `FinalizeSteps.kt` (`sourceFinalize`, `afterSourceRename`,
+  `afterSourceRowWrite`, and the same for an external track), as P7 has `EndOfItemSteps`.
+  `DownloaderImpl` reads the disk and the engine into `FinalizeFacts`, asks each step, and does the
+  work. The machine did not change.
+- The two finalizes differ in ways the table keeps (`FinalizeStepsTest`, rows F1 to F8 and T1 to
+  T9). A video renamed before a stop is recorded without a catch, so a failed write fails the
+  finalize with its exception and nothing is renamed back (F2); after its own rename, a failed
+  write is caught and renamed back (F7). A track the engine no longer knows (the repair at a
+  start) is taken when its file has bytes, whatever the engine said (T5), and keeps its row when
+  the rename fails (T8); one the engine knows loses its row (T7).
+- The facts are read before the first step. The finalize now checks both file names and asks the
+  engine also for a row that already has its final name, and for a subtitle whose task is gone
+  (the answer is then not used). The sweep checks the file of a row on a volume it cannot see,
+  and whether it was renamed before a stop. These are reads; nothing else changed.
+- The progress was no longer written twice: PRs 5 and 7 had made one function of the two. Its
+  status is the engine's `EngineStatus`, a type of `application`, which `domain` cannot name, so
+  `transferPercent` takes two booleans, succeeded and running.
+- The metered and roaming rule was already one function, `shouldPauseTransfer` in the engine's
+  file. It moved as it was, with its nine tests. The queue still checks only that the device is
+  online; who applies which rule did not change.
+- The sweep's choice for a source row whose file is gone was in the loop of `sweepOrphans`, not in
+  the helpers. It moved too (`isGoneFinishedSource`, `sweepActiveSource`). The #848 repair's
+  check, `renamedBeforeStop`, stays in `DownloaderImpl`, because it asks the engine and the disk;
+  the rule takes its answer. It counts the final name only when it is a file (`isFile`), where the
+  finalize's own check takes anything that exists with bytes (`exists`). The two were left as they
+  are.
+- `trickplaySheetCount` is not named in step 8, but it is a rule of the same file, with a test of
+  its own, so it moved with the rest.
+- The subtitle job of #573 stays in `DownloaderImpl`: which engine status counts as running or as
+  failed, the job of up to 5 minutes, and the repair at a start read `EngineStatus` and the engine,
+  as "Outside the machine" below says. Only the rename of one track is a rule (T rows).
+- Rules of `DownloaderImpl` that step 8 does not name stayed: the 30-day limit and the kinds of a
+  pending row (`getPendingDownloads`), the choice of the partial row a resume takes (#1109), the
+  other server's copy (#718) and the choice of storage. They have Robolectric tests
+  (`PendingDownloadRestoreTest`, `ResumeOwnPartialTest`, `OtherServersCopyTest`). `DownloaderImpl`
+  is at 1493 lines, so the 1100 of "Done for #970" needs at least some of them moved.
+- Five pieces had no test of their own before the move: the extension of a stream URL, the name of
+  a track's file, which streams are downloaded as files of their own, the match a restart uses,
+  and the percentage. A first commit pulled them out of the class into functions of the same file,
+  unchanged, with tests; a second moved both. Four branches had no test either: a transfer the
+  engine has not finished, a row that is already final, a track whose rename fails while the
+  engine knows it, and a source row whose file is gone. `DownloadFinalizeFailureTest` and
+  `OrphanSweepTest` pin them on Robolectric.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -725,11 +792,13 @@ while a download is Running but not Paused, the finalize-later job of up to 5 mi
 knows the video. Also outside: the #848 repair of row 32 (the downloader's, at restore) and the
 orphan sweep.
 
-**Room.** No schema change in this series: what Room stores carries every stage that survives a
-restart today, and Failed, Paused and the retry counters are lost at process death today as well.
-Keeping Failed across a restart would change what the user sees after one, so it is its own
+**Room.** No PR of this series changes the schema: what Room stores carries every stage that
+survives a restart today, and Failed, Paused and the retry counters are lost at process death today
+as well. Keeping Failed across a restart would change what the user sees after one, so it is its own
 decision (Q3) for a future schema version. The lost pending row of a start that failed (#1002) needed
-no schema change and was fixed on its own, in #1044.
+no schema change and was fixed on its own, in #1044. A fix outside the series did change it: #1124
+(PR 1125, after PR 7) added schema 23, the pending row's `savedAt`, for the 30-day cleanup of rows
+whose item does not resolve (row 31). PR 8 and the upgrade checks after it start from schema 23.
 
 ## How a use case is shaped
 
@@ -861,7 +930,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade. Done |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads. Done |
-| 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
+| 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade. Done; the finalize is steps of its own, not effects of the machine |
 | 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
 | 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player. Done; `serverAudioTracks` and `audioStreamIndex` stayed in `player/local` |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
@@ -948,14 +1017,16 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
 - **The download table is long, and an implementer follows it row by row.** That is why PR 1 pins
   every row against the current code first: a row that is wrong here shows up as a failing
   characterisation test, not as a change of behaviour on a phone.
-- **Upgrades.** No schema change, but the restore mapping moves (PRs 3, 6, 8). The upgrade check
-  covers it; a mistake there loses downloads, not only state.
+- **Upgrades.** No schema change in this series (#1124 added schema 23 outside it, see "Room"), but
+  the restore mapping moves (PRs 3, 6, 8). The upgrade check covers it; a mistake there loses
+  downloads, not only state.
 - **Two vocabularies during the series.** Between PR 2 and PR 7 the queue publishes `EntryState`
   mapped from the stage; between PR 9 and PR 18 some rules are in `domain` and the services that use
   them are still in `player/local`. Each PR leaves the app working.
 - **Not done:** no rewrite of the player or of the download engine; no change of behaviour in a
-  move; no use case per repository call; no new domain events; no schema change; no change to
-  Cast's behaviour, in PR 14 either.
+  move; no use case per repository call; no new domain events; no schema change in a PR of this
+  series (schema 23 came from #1124, a fix outside it); no change to Cast's behaviour, in PR 14
+  either.
 
 Found while reading, filed to reproduce first rather than fixed in a move (both fixed since):
 - #1002: a download whose start fails while online, with the server away, loses its pending row
@@ -1141,6 +1212,58 @@ Both commands must print nothing. A PR for which either prints a line is marked 
 - `PlayerInvariantsTest` reads a file of another module now (`../../application/…` from
   `player/local`). Two of its checks name the service's private state, `playingItem?.startJob`,
   where they named `playing?.startJob`; they check the same lines.
+
+**What PR 14 found.**
+- The service had no way in for a report that another class has already decided: every operation
+  of the local player reads the player, keeps state and sends `PlaybackEvents`. It got three that
+  send what they are given at once, in the caller's coroutine, and let a failure through:
+  `sendDecidedStart` (no position, Q6), `sendDecidedProgress` and `sendDecidedStop`, with positions
+  in milliseconds that the service turns into ticks. They read and change none of the local
+  player's state and send no `PlaybackEvents` (Q6). Cast still launches each call in its own scope
+  on the main thread and catches and logs a failure with the same Timber line as before, so what
+  reaches the repository, on which thread, and the log are unchanged.
+- The two stops did the same arithmetic: a float division, times 100, truncated to an `Int`. Clamping
+  was the only difference. Cast's stop without a known duration (no percentage) is the rule's stop
+  with `startSent = true`, since Cast stops only an item whose start it reported. Cast never stores
+  a duration of 0 or less, and the rule treats one as unknown as well. So the rule took one input,
+  `clampPercentage`, and its other callers pass nothing.
+- `CastReport.Stop` keeps the position in milliseconds and takes only the percentage from the rule.
+  The rule's `positionTicks` is the same value (a test says so), and keeping the type kept the 41
+  tests of `CastPlaybackReporterTest` unchanged.
+- Cast takes a `PlaybackReporter` from `PlaybackReporterModule`, as "How a use case is shaped" says
+  it would. It is unscoped, and the controller is a singleton, so Cast has one. Its scope, dispatcher
+  and the local player's state go unused there.
+- `setPlaySession` is still called by Cast directly. R25 names the three report operations, and this
+  step moves only them; the play session goes through the service with the queue (step 17), or
+  stays where it is.
+- R25 is a text check, as R16 and R28 are: a call or a function reference of the three names counts,
+  a declaration (`fun postPlaybackStop(` in `MediaRepositoryImpl` and the role, or an extension of
+  that name) and a comment do not. "The report role after #967" is `PlaybackReports`, whose
+  operations kept their names.
+- The independent review of the PR found that a class could still go around the role to the server's
+  playback port (`MediaServer.playback.reportStart`, `reportProgress`, `reportStopped`): the Cast
+  controller holds a `MediaServer`. R25 covers that too now: only `MediaRepositoryImpl`, which
+  implements the role over the port, and the adapter (`server/jellyfin`) call them. `testing` calls
+  them in its contract suites and is left out as a test dependency (R8). The port's names are only
+  taken as the port's when they are called on `playback` or in a file that names `PlaybackPort`,
+  because `PlaybackReporter.reportStopped`, `reportProgress` and `UserDataSyncPort.reportStopped`
+  share them. A call through a variable of another name in a file that never names the port would
+  pass; no such call exists. No other caller turned up.
+- `SyncWorker` tells the server that a downloaded item stopped, through `UserDataSyncPort.reportStopped`
+  (#584), when it syncs what was played without the server. That is a port and a flow of its own,
+  not a playback report of a running player, and R25 does not cover it.
+- The review also named two edge cases of the text check. A `//` inside a string was already handled:
+  `withoutComments` keeps string literals as they are, and a test of R25 says so now. An extension
+  declaration (`fun PlaybackReports.postPlaybackStop(`) was taken for a call; the declaration pattern
+  now allows type parameters and a receiver.
+- "New architecture rules" puts Cast's calls at `CastPlayerControllerImpl` 505, 520 and 535; on
+  `main` before this step they were at 546, 561 and 576. The order of the PRs says R25 does not land
+  without a receiver. It lands here, because this PR waits for the owner's receiver check before it
+  merges.
+- The debug stand-in (`FakeCastPlayerController`) replaces the whole controller, so on an emulator
+  no Cast report reaches the server, before or after this step. The emulator shows that the
+  stand-in and the local player's reports still work; what a receiver's session sends is the
+  owner's check.
 
 **What PR 15 found.**
 - The use case has more than one operation. Next to `resolve` (one request, then the pick) it keeps

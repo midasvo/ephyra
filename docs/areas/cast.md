@@ -14,7 +14,7 @@ Status: Google Cast in the `proprietary` flavour of the phone app (#626); `libre
 
 In `proprietary` builds, `CastSessionManagerImpl` wraps the Play Services `CastContext` and `MediaRouter` to discover Cast receivers, track connection state (`CastConnectionState`), and connect or disconnect. When `CastAvailability` is checked, `CastSessionManager.availability` returns `CastAvailability.DISABLED` when the Cast setting (`castEnabled`) is off, `CastAvailability.NO_PLAY_SERVICES` when `CastContext` is unavailable, and `CastAvailability.AVAILABLE` otherwise (it does not depend on the current server; if the Cast button is hidden, check the setting first).
 
-`CastPlayerControllerImpl` (`src/proprietary/`) loads items onto the receiver's `RemoteMediaClient` with `CastCustomData` (serialized `mediaSourceId`, `playSessionId`, `transcoded`, `defaultAudioStreamIndex`, and track lists; no stream URL or token, since the receiver already has the stream URL), handles play/pause/seek/queue navigation and track switches (`CastTracks`, `CastUrls`), and decides playback reports through `CastPlaybackReporter`. `CastPositions.ranOut` (`src/main/`) detects the brief position-0 report when an item runs out at the end, shared by `CastPlaybackReporter` and `CastSegmentSkipper` (#851, #994).
+`CastPlayerControllerImpl` (`src/proprietary/`) loads items onto the receiver's `RemoteMediaClient` with `CastCustomData` (serialized `mediaSourceId`, `playSessionId`, `transcoded`, `defaultAudioStreamIndex`, and track lists; no stream URL or token, since the receiver already has the stream URL), handles play/pause/seek/queue navigation and track switches (`CastTracks`, `CastUrls`), and decides playback reports through `CastPlaybackReporter`, which sends none itself: the controller sends them through the shared `PlaybackReporter` of `application` (R25, step 14 of #970), and the stop's percentage is `playbackStopReport` of `domain` with Cast's clamp to 0..100. `CastPositions.ranOut` (`src/main/`) detects the brief position-0 report when an item runs out at the end, shared by `CastPlaybackReporter` and `CastSegmentSkipper` (#851, #994).
 
 `CastSegmentSkipper` (`src/main/`) applies `SegmentTracker` (`domain/.../playback/rule/`) to receiver position updates: auto-skipping segments configured to skip (seeking to `endTicks`, capped at `durationMs - END_MARGIN_MS` when `durationMs > 0L`; no seek occurs when the capped target is not ahead of the playback position) and showing the skip button for "ask" segments, while guarding against stale positions after a load or seek, foreign item reports, and the end-of-item position-0 report (#994).
 
@@ -41,6 +41,7 @@ In `libre` builds, `CastSessionManagerImpl` and `CastPlayerControllerImpl` are n
 
 - **R1, R2**: no Jellyfin SDK types or `JellyfinApi` outside `server/jellyfin`.
 - **R10**: ids (`ItemId`, `MediaSourceId`) are value classes, serialized as strings in `CastCustomData`.
+- **R25**: only `PlaybackReporter` calls `postPlaybackStart`, `postPlaybackProgress` and `postPlaybackStop`, and only `MediaRepositoryImpl` the playback port's `reportStart`, `reportProgress` and `reportStopped`: the controller holds a `MediaServer`, but may not report through `mediaServer.playback`. Cast's reports go through its `sendDecided*` functions; `setPlaySession` stays a direct call of `PlaybackReports`.
 - **Flavour separation**: `libre` must stay free of Google Play Services and Cast SDK imports (`CastOptionsProvider` and `ReconnectionService` live only in `player/cast/src/proprietary/AndroidManifest.xml`). Every change in `player/cast/src/main/` or `app/phone/.../presentation/cast/` must compile in both `libre` and `proprietary` flavours (`compileLibreDebugKotlin` and `compileProprietaryDebugKotlin`).
 
 ## How to test it
@@ -52,7 +53,7 @@ In `libre` builds, `CastSessionManagerImpl` and `CastPlayerControllerImpl` are n
 
 Unit tests in `player/cast`:
 - `src/test/`: `CastSegmentSkipperTest`, `CastViewModelSegmentTest` (runs in both `libre` and `proprietary` flavours using Robolectric and fakes).
-- `src/testProprietary/`: `CastCustomDataTest`, `CastItemIdTest`, `CastPlaybackReporterTest`, `CastPlayerControllerSeekTest`, `CastPlaylistOrderTest`, `CastReceiverItemsTest`, `CastTracksTest`, `CastUrlsTest`, `LegacyPlaybackInfoTest`.
+- `src/testProprietary/`: `CastCustomDataTest`, `CastItemIdTest`, `CastPlaybackReporterTest`, `CastPlayerControllerSeekTest`, `CastReportSendingTest`, `CastPlaylistOrderTest`, `CastReceiverItemsTest`, `CastTracksTest`, `CastUrlsTest`, `LegacyPlaybackInfoTest`.
 
 On an emulator (`proprietary` debug build only): emulators find no real Cast receivers. Set the system property to enable the debug stand-in (`FakeCast.kt`):
 

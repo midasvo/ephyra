@@ -1,15 +1,17 @@
-package dev.jdtech.jellyfin.utils
+package dev.jdtech.jellyfin.domain.downloads.rule
 
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toItemId
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * Unit tests for the pure helper functions extracted from [DownloaderImpl.sweepOrphans]:
- * [shouldDeleteOrphanFile], [shouldDeleteOrphanArtwork], [shouldPruneEmptyDir] and
- * [isUnderMountedRoot].
+ * The rules of the orphan sweep `DownloaderImpl.sweepOrphans` asks: [shouldDeleteOrphanFile],
+ * [shouldDeleteOrphanArtwork], [shouldPruneEmptyDir], [isUnderMountedRoot], and what becomes of a
+ * source row whose file is gone ([isGoneFinishedSource], [sweepActiveSource]). In `domain` since
+ * ADR 0003 step 8.
  */
 class OrphanSweepHelpersTest {
 
@@ -205,5 +207,44 @@ class OrphanSweepHelpersTest {
     @Test
     fun `path equal to root but without trailing slash does not match`() {
         assertFalse(isUnderMountedRoot(root, listOf(root)))
+    }
+
+    // ── source rows whose file is gone (ADR 0003 step 8) ──────────────────────
+
+    private val ejected = "/storage/sdcard1/Android/data/nl.midasvo.findroid.ce/files/downloads"
+
+    @Test
+    fun `a finished download whose file is gone goes, one whose file is there stays`() {
+        assertTrue(isGoneFinishedSource("$root/Movie/Movie.mkv", false, listOf(root)))
+        assertFalse(isGoneFinishedSource("$root/Movie/Movie.mkv", true, listOf(root)))
+    }
+
+    @Test
+    fun `a finished download on a volume the sweep cannot see stays`() {
+        assertFalse(isGoneFinishedSource("$ejected/Movie/Movie.mkv", false, listOf(root)))
+    }
+
+    /** One row per case of `sweepOrphans`'s loop over the downloads in progress. */
+    @Test
+    fun `a download in progress is skipped, finalized, removed or kept, in that order`() {
+        val path = "$root/Movie/Movie.mkv.download"
+        fun sweep(
+            path: String = "$root/Movie/Movie.mkv.download",
+            renamed: Boolean = false,
+            alive: Boolean = false,
+            exists: Boolean = false,
+        ) = sweepActiveSource(path, listOf(root), renamed, alive, exists)
+
+        // A volume it cannot see comes first, whatever else holds.
+        assertEquals(
+            ActiveSourceSweep.SKIP,
+            sweep(path = "$ejected/M.mkv.download", renamed = true),
+        )
+        // Renamed before the stop: the finalize is finished (#848), even with no file left.
+        assertEquals(ActiveSourceSweep.FINISH_FINALIZE, sweep(path, renamed = true))
+        assertEquals(ActiveSourceSweep.REMOVE, sweep(path))
+        assertEquals(ActiveSourceSweep.KEEP, sweep(path, alive = true))
+        assertEquals(ActiveSourceSweep.KEEP, sweep(path, exists = true))
+        assertEquals(ActiveSourceSweep.KEEP, sweep(path, alive = true, exists = true))
     }
 }
