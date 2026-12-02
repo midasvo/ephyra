@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.settings.domain
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.toServerId

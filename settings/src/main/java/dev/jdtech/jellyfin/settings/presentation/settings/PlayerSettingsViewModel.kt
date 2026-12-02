@@ -4,10 +4,10 @@ import android.content.Context
 import androidx.annotation.StringRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.R
 import dev.jdtech.jellyfin.settings.domain.KeepPlayerLandscape
-import dev.jdtech.jellyfin.settings.domain.QualityNetwork
 import dev.jdtech.jellyfin.settings.domain.VideoQualities
 import dev.jdtech.jellyfin.settings.domain.models.Preference as PreferenceBackend
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant

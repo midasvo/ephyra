@@ -14,8 +14,8 @@ import kotlin.test.assertTrue
  * (`RuntimePermissions`).
  *
  * The rule covers the view model's own file only: a class it takes may still read the preferences
- * (`HomeRowsStore`, `ResolvePlayback`, the engines), so the constructor does not list every setting
- * a screen depends on.
+ * (`HomeRowsStore`, the engines), so the constructor does not list every setting a screen depends
+ * on.
  *
  * `settings` is the one place that knows every preference: its screens edit them. Before #969, 14
  * view models outside it took `AppPreferences` and 4 of them a `Context`.

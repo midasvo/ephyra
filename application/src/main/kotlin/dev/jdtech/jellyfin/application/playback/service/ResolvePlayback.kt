@@ -1,5 +1,6 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.models.DownloadState
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemSource
@@ -9,24 +10,25 @@ import dev.jdtech.jellyfin.models.PlaybackTarget
 import dev.jdtech.jellyfin.models.PlayerEngineId
 import dev.jdtech.jellyfin.models.downloadState
 import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.settings.domain.QualityNetwork
-import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
-import javax.inject.Inject
 
 /**
  * CE (#766): decides how an item is asked for and which of the answers plays. The player knows
  * which engine it runs and which cap the user chose, so it tells the repository instead of the
  * repository reading the player preferences.
+ *
+ * #970 (step 15): a use case of `application`, which reads the settings through [PlayerSettings].
+ * It has no Hilt: `player/local` provides it (`ResolvePlaybackModule`), unscoped as before.
+ *
+ * @param qualityPerNetwork CE (#837): whether the cap follows the network in use. The phone app
+ *   keeps one for mobile data; a TV has no mobile data and keeps the one value it always had.
  */
-class ResolvePlayback
-@Inject
-constructor(
+class ResolvePlayback(
     private val media: PlaybackMedia,
-    private val appPreferences: AppPreferences,
+    private val settings: PlayerSettings,
     private val connectivity: NetworkConnectivity,
-    private val appVariant: AppVariant,
+    private val qualityPerNetwork: Boolean,
 ) {
     /**
      * The target of the local player as the settings have it now. Any backend value other than
@@ -34,11 +36,8 @@ constructor(
      */
     fun localTarget(): PlaybackTarget.LocalPlayer =
         PlaybackTarget.LocalPlayer(
-            engine =
-                PlayerEngineId.fromPreference(appPreferences.getValue(appPreferences.playerBackend))
-                    ?: PlayerEngineId.EXOPLAYER,
-            directPlayDolbyVision =
-                appPreferences.getValue(appPreferences.playerDirectPlayDolbyVision),
+            engine = PlayerEngineId.fromPreference(settings.backend) ?: PlayerEngineId.EXOPLAYER,
+            directPlayDolbyVision = settings.directPlayDolbyVision,
         )
 
     /**
@@ -46,8 +45,7 @@ constructor(
      * phone app; a TV has no mobile data, so it keeps the one value it always had.
      */
     fun qualityNetwork(): QualityNetwork =
-        if (appVariant == AppVariant.PHONE) QualityNetwork.of(connectivity.isMetered())
-        else QualityNetwork.WIFI
+        if (qualityPerNetwork) QualityNetwork.of(connectivity.isMetered()) else QualityNetwork.WIFI
 
     /**
      * The user-selected cap (player quality selector, or the settings) for the network in use now,
@@ -56,14 +54,13 @@ constructor(
     fun maxBitrateSetting(): Int = storedMaxBitrate(qualityNetwork())
 
     /** CE (#837): the cap stored for [network]. */
-    fun storedMaxBitrate(network: QualityNetwork): Int =
-        appPreferences.getValue(appPreferences.maxBitrate(network))
+    fun storedMaxBitrate(network: QualityNetwork): Int = settings.maxBitrate(network)
 
     /**
      * CE (#837): stores [bitrate] as the cap for [network], as the player's quality picker does.
      */
     fun storeMaxBitrate(network: QualityNetwork, bitrate: Int) =
-        appPreferences.setValue(appPreferences.maxBitrate(network), bitrate)
+        settings.setMaxBitrate(network, bitrate)
 
     /** [maxBitrateSetting] as the request has it: null for no cap. */
     fun maxBitrate(): Int? = maxBitrateSetting().takeIf { it > 0 }
@@ -72,8 +69,7 @@ constructor(
      * CE (#834): the audio language the user prefers, as the settings store it ("nld"), or null. A
      * transcode carries one audio track, so it has to be asked for with the request.
      */
-    fun preferredAudioLanguage(): String? =
-        appPreferences.getValue(appPreferences.preferredAudioLanguage)
+    fun preferredAudioLanguage(): String? = settings.preferredAudioLanguage
 
     /**
      * The sources to play [itemId] on the local player, with the target the settings have and the
@@ -93,6 +89,33 @@ constructor(
             audioStreamIndex = audioStreamIndex,
             maxBitrate = maxBitrate.takeIf { it > 0 },
         )
+
+    /**
+     * #970: what plays of [itemId]: one request for its [sources] with [mediaSourceId] and the cap
+     * [maxBitrate] (0 = original), and the [pick] of the answer. Null when nothing can play.
+     */
+    suspend fun resolve(
+        itemId: ItemId,
+        mediaSourceId: MediaSourceId? = null,
+        maxBitrate: Int = maxBitrateSetting(),
+    ): ResolvedStream? =
+        resolved(sources(itemId, mediaSourceId, maxBitrate = maxBitrate), mediaSourceId, maxBitrate)
+
+    /**
+     * #970: the [pick] of [sources], already asked for with the cap [maxBitrate], as the stream
+     * that plays. For sources asked for ahead, next to the item itself.
+     */
+    fun resolved(
+        sources: List<ItemSource>,
+        mediaSourceId: MediaSourceId?,
+        maxBitrate: Int,
+    ): ResolvedStream? =
+        pick(sources, mediaSourceId)?.let { source ->
+            ResolvedStream(
+                source = source,
+                cap = if (source.type == ItemSourceType.LOCAL) null else maxBitrate,
+            )
+        }
 
     /**
      * The source that plays: a finished download first, else the first remote one. Null when there

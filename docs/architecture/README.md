@@ -81,8 +81,9 @@ app/phone, app/tv   (composition root, screens)
   on, and its free space, for the Downloads screen).
 - `downloads`: the download engine and queue, out of `core` and only linked by `app/phone` (`core` and `modes/film` use `DownloadQueuePort`, `DownloadDeleter`, and `SmartDownloadChecker` in `application`; `app/tv` binds no-ops, #1048).
 - `player/local`: ExoPlayer and mpv behind `PlayerEngine`; playback logic in
-  `player/local/.../domain/` (`ResolvePlayback`, `PlaylistManager`, …). The playback reports are
-  a service of `application` since step 13 of #970 (`PlaybackReporter`).
+  `player/local/.../domain/` (`PlaylistManager`, …). The playback reports are a service of
+  `application` since step 13 of #970 (`PlaybackReporter`), and `ResolvePlayback` a use case
+  there since step 15.
 - `testing`: `FakeMediaServer`, `FakeServerConnector` and the contract suites the Jellyfin adapter
   passes and an Emby adapter must pass.
 

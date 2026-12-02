@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.settings.domain
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test

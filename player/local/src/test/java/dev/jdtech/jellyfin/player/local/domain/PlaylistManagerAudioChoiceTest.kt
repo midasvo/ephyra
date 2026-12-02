@@ -16,6 +16,7 @@ import dev.jdtech.jellyfin.models.toUserId
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
+import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.kotlinName
@@ -305,7 +306,7 @@ class PlaylistManagerAudioChoiceTest {
 
     /** A [PlaylistManager] over [repository] with [language] as the preferred audio language. */
     private fun preferring(language: String, repository: FakeRoles) =
-        playlistManager(repository, testPreferences(mapOf("pref_audio_language" to language)))
+        playlistManager(repository, FakePlayerSettings(preferredAudioLanguage = language))
 
     private fun repository(
         transcodes: Boolean,

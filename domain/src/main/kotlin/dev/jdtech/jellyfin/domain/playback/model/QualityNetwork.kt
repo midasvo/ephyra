@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.settings.domain
+package dev.jdtech.jellyfin.domain.playback.model
 
 /**
  * CE (#837): the kind of network a default streaming quality is for. Told apart by whether Android

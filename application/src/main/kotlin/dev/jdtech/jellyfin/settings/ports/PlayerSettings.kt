@@ -1,11 +1,12 @@
 package dev.jdtech.jellyfin.settings.ports
 
 import dev.jdtech.jellyfin.domain.playback.model.AutoPlayNextSetting
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 
 /**
- * #969: what the player reads of the user's player settings. Every member is read again on each
- * call; a caller that wants a value for a whole player session reads it once and keeps it. `core`
- * implements it over the saved preferences.
+ * #969: what the player reads of the user's player settings, and the streaming cap its quality
+ * picker stores. Every member is read again on each call; a caller that wants a value for a whole
+ * player session reads it once and keeps it. `core` implements it over the saved preferences.
  */
 interface PlayerSettings {
     /** The engine to play with: `exoplayer` or `mpv`. */
@@ -25,4 +26,15 @@ interface PlayerSettings {
 
     /** Whether ExoPlayer direct-plays the Dolby Vision profiles the device says it supports. */
     val directPlayDolbyVision: Boolean
+
+    /**
+     * CE (#834): the audio language the user prefers, as the settings store it ("nld"), or null.
+     */
+    val preferredAudioLanguage: String?
+
+    /** CE (#837): the streaming cap stored for [network], in bits per second. 0 is the original. */
+    fun maxBitrate(network: QualityNetwork): Int
+
+    /** CE (#837): stores [bitrate] as the streaming cap for [network]. */
+    fun setMaxBitrate(network: QualityNetwork, bitrate: Int)
 }

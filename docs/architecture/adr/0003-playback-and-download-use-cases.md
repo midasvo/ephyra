@@ -108,6 +108,15 @@ the engine calls, and the finalize of a video and of an external track as steps
 plain JVM tests in `domain`, with a table for the sweep and one for the finalize. The R24 ceiling of
 `DownloaderImpl` went down from 1629 to 1493. The list is under "What PR 8 found".
 
+PR 15 is in review (2026-12-02) and waits for the owner's device check: `ResolvePlayback` is a use
+case of `application` (`dev.jdtech.jellyfin.application.playback.service`) and gives a
+`ResolvedStream` (the source that plays and the cap it was asked with). It reads the settings
+through `PlayerSettings`, which gained the preferred audio language and the cap per network, and
+`QualityNetwork` moved to `dev.jdtech.jellyfin.domain.playback.model`. `player/local` provides it
+(`ResolvePlaybackModule`) and keeps building the `PlayerItem` from it. Its tests run on the JVM in
+`application`; what the queue asks for and carries was pinned first, in
+`PlaylistManagerResolvedStreamTest`. The rest is under "What PR 15 found".
+
 ## Context
 
 `application` is almost only interfaces. The rules of playback and downloads sit in four large
@@ -1255,6 +1264,40 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   no Cast report reaches the server, before or after this step. The emulator shows that the
   stand-in and the local player's reports still work; what a receiver's session sends is the
   owner's check.
+
+**What PR 15 found.**
+- The use case has more than one operation. Next to `resolve` (one request, then the pick) it keeps
+  the operations it had: the view model's quality picker reads and stores the cap per network
+  through it (`qualityNetwork`, `maxBitrateSetting`, `storedMaxBitrate`, `storeMaxBitrate`), and
+  `PlaylistManager.withChosenAudio` still calls `sources` for the audio of a transcode, and picks
+  from the answer in its own way: only a server source with the same id, else the source it had.
+  `pick` would fall back to another version, so that request could not go through `resolve`
+  without a change of behaviour. The audio request goes with step 16, the cap with step 18.
+- `ResolvedStream` holds the `ItemSource` that plays and the cap it was asked with (null for a
+  download), not a copy of the fields P1 lists. `toPlayerItem` reads more of the source than that
+  list: the bitrates, the frame rate, the subtitles, the trickplay of that version and the default
+  audio stream. The URL, the transcode and the play session are read from the source. There is no
+  list of audio streams: `serverAudioTracks` reads the source's streams, as before.
+- The sources of the first item are asked for next to the item itself (`getInitialItem`), so
+  `resolved` picks from sources asked for ahead, without a request, and `resolve` asks and picks.
+  An empty answer asked for ahead is still the end: it does not ask again.
+- `PlayerSettings` had to name the network, so `QualityNetwork` moved from `settings` to `domain`.
+  `AppVariant` stays in `settings`: the use case takes `qualityPerNetwork`, and
+  `ResolvePlaybackModule` passes true for the phone. The port gained `preferredAudioLanguage`,
+  `maxBitrate(network)` and `setMaxBitrate`, the first write on it; it has 9 members (R21 allows 15).
+  Which preference is behind each is `AppPreferencesPlayerSettingsTest`'s in `core`, and the
+  phone and TV choice is `ResolvePlaybackModuleTest`'s in `player/local`.
+- Tests: `ResolvePlaybackTest` had 15 tests in `player/local`. Five were added against the old class
+  (the cap per network read and stored, the cap of the network in use, the preferred language, the
+  sources as the server gives them), with `PlaylistManagerResolvedStreamTest` (6: what the queue
+  asks for and carries at the start and on a quality switch). The 20 moved to `application` over
+  `FakePlayerSettings` and `FakeNetworkConnectivity` of `testing`, with five more for `resolve` and
+  `resolved`. `player/local` went from 441 to 434 tests (20 out, 13 in), `application` from 200 to
+  225, `core` from 184 to 187.
+- No ceiling changed: `PlayerViewModel` stays at 2530 lines (its imports of `ResolvePlayback` and
+  `QualityNetwork` moved). `PlaylistManager` grew from 697 to 701 lines; it has no ceiling.
+- Cast is untouched: it resolves through the local `PlaylistManager`, as before, and asks for the
+  receiver's source on its own.
 
 ## Consequences
 
