@@ -1,21 +1,19 @@
 package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
+import dev.jdtech.jellyfin.application.playback.service.PlayQueue
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
 import dev.jdtech.jellyfin.application.playback.service.TranscodeAudio
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.models.Chapter
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.EpisodeField
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Playable
-import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.player.core.domain.models.ExternalSubtitle
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
@@ -26,13 +24,13 @@ import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Inject
 import kotlin.random.Random
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
+/**
+ * The play queue of the local player and Cast as the player's items: [PlayQueue] (in `application`
+ * since step 17 of #970) decides what is queued and handed out, and this class resolves each item's
+ * stream and makes the [PlayerItem] of it.
+ */
 class PlaylistManager
 @Inject
 internal constructor(
@@ -47,65 +45,19 @@ internal constructor(
     private val transcodeAudio =
         TranscodeAudio(resolvePlayback, trackPreferences, TimberAppLog("PlaylistManager"))
 
-    private var startItem: Item? = null
-    private var items: List<Item> = emptyList()
+    /** #970 (step 17): the queue itself; this class turns its items into the player's. */
+    private val queue = PlayQueue(catalog, resolvePlayback, TimberAppLog("PlaylistManager"))
 
     /** CE (#638): the order of a shuffle; tests set a seeded one. */
-    internal var random: Random = Random.Default
-
-    /** CE (#638): a queue in random order does not go on with the next season at its end. */
-    private var shuffled = false
-
-    /**
-     * CE (#638): the queue was fetched without trickplay and chapters (a whole series is too slow
-     * with them), so each item is fetched in full when it is about to play.
-     */
-    private var lightQueue = false
-
-    /** CE (#638): the items of a light queue that have been fetched in full. */
-    private val fetchedInFull = mutableSetOf<ItemId>()
-    private val playerItems: MutableList<PlayerItem> = mutableListOf()
-    var currentItemIndex: Int = 0
-
-    private var currentItemId: ItemId? = null
-
-    /**
-     * Fetches the full episode list for the queue. Set when the first item could start playing
-     * without it (an episode already knows its season); run by [loadQueue].
-     */
-    private var queueLoader: (suspend () -> List<Item>)? = null
-    private val queueMutex = Mutex()
-
-    /** CE (#657): one [appendNextSeason] at a time; see [getNextPlayerItem]. */
-    private val nextSeasonMutex = Mutex()
-
-    private suspend fun fetchEpisodes(seriesId: ItemId, seasonId: ItemId): List<Episode> =
-        catalog
-            .getEpisodes(
-                seriesId = seriesId,
-                seasonId = seasonId,
-                fields = setOf(EpisodeField.CHAPTERS, EpisodeField.TRICKPLAY),
-            )
-            .filter { !it.missing }
-
-    /**
-     * CE (#594): [partial] as the server has it in full, with its trickplay and chapters. If that
-     * fails, [partial] itself: playback without thumbnails is better than none.
-     */
-    private suspend fun fullEpisode(partial: Episode): Episode =
-        try {
-            catalog.getEpisode(partial.id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.e("Failed to retrieve episode ${partial.id}: $e")
-            partial
+    internal var random: Random
+        get() = queue.random
+        set(value) {
+            queue.random = value
         }
 
     /**
-     * Resolves the item to start playing. For a movie or episode, the item and its playback sources
-     * are fetched concurrently, and the episode list for the queue is not fetched at all: call
-     * [loadQueue] after the player is prepared (the neighbour lookups also wait for it).
+     * Resolves the item to start playing ([PlayQueue.start]). For a movie or episode, the episode
+     * list for the queue is not fetched: call [loadQueue] after the player is prepared.
      */
     suspend fun getInitialItem(
         itemId: ItemId,
@@ -113,350 +65,49 @@ internal constructor(
         mediaSourceId: MediaSourceId? = null,
         startFromBeginning: Boolean = false,
         shuffle: Boolean = false,
-    ): PlayerItem? {
-        Timber.d("Retrieving initial player item")
-
-        queueLoader = null
-        shuffled = shuffle
-        lightQueue = false
-        fetchedInFull.clear()
-        // Playback sources fetched while the item itself was still loading.
-        var prefetchedSources: List<ItemSource>? = null
-        // CE (#837): the cap of the network in use now, read once for the sources and the item.
-        val maxBitrate = resolvePlayback.maxBitrateSetting()
-
-        val initialItem =
-            when (itemKind) {
-                ItemKind.MOVIE -> {
-                    val (movie, sources) =
-                        coroutineScope {
-                            val movie = async { catalog.getMovie(itemId) }
-                            val sources = async {
-                                resolvePlayback.sources(
-                                    itemId,
-                                    mediaSourceId,
-                                    maxBitrate = maxBitrate,
-                                )
-                            }
-                            movie.await() to sources.await()
-                        }
-                    prefetchedSources = sources
-
-                    items = listOf(movie)
-                    movie
-                }
-                ItemKind.SERIES -> {
-                    if (shuffle) {
-                        // CE (#638): the whole series in one request, without trickplay and
-                        // chapters: 578 episodes take 0.4 s that way, and over 10 s one season at
-                        // a time with them. Specials are left out, unless the series has nothing
-                        // else.
-                        val all =
-                            catalog.getEpisodes(seriesId = itemId, seasonId = null).filter {
-                                !it.missing
-                            }
-                        val episodes =
-                            all.filter { it.parentIndexNumber != 0 }
-                                .ifEmpty { all }
-                                .shuffled(random)
-
-                        if (episodes.isEmpty()) {
-                            return null
-                        }
-
-                        lightQueue = true
-                        val episode = fullEpisode(episodes.first())
-                        fetchedInFull += episode.id
-                        items = listOf(episode) + episodes.drop(1)
-                        episode
-                    } else {
-                        val nextUpEpisode = catalog.getNextUp(itemId).firstOrNull()
-
-                        if (nextUpEpisode != null) {
-                            // CE (#594): next-up answers without trickplay and chapters (Home's
-                            // rows do not need them), so the episode itself is fetched, next to its
-                            // sources. The season's list only fills the queue.
-                            val (episode, sources) =
-                                coroutineScope {
-                                    val episode = async { fullEpisode(nextUpEpisode) }
-                                    val sources = async {
-                                        resolvePlayback.sources(
-                                            nextUpEpisode.id,
-                                            mediaSourceId,
-                                            maxBitrate = maxBitrate,
-                                        )
-                                    }
-                                    episode.await() to sources.await()
-                                }
-                            prefetchedSources = sources
-                            val seasonId = episode.seasonId
-                            items = listOf(episode)
-                            queueLoader = { fetchEpisodes(itemId, seasonId) }
-                            episode
-                        } else {
-                            val seasons = catalog.getSeasons(itemId)
-                            if (seasons.isEmpty()) {
-                                return null
-                            }
-
-                            val episodes = fetchEpisodes(itemId, seasons.first().id)
-                            if (episodes.isEmpty()) {
-                                return null
-                            }
-
-                            items = episodes
-                            episodes.first()
-                        }
-                    }
-                }
-                ItemKind.SEASON -> {
-                    val season = catalog.getSeason(itemId)
-                    // CE (#638): shuffle a single season too, not only a whole series.
-                    val inOrder = fetchEpisodes(season.seriesId, season.id)
-                    val episodes = if (shuffle) inOrder.shuffled(random) else inOrder
-
-                    if (episodes.isEmpty()) {
-                        return null
-                    }
-
-                    val episode = episodes.first()
-
-                    items = episodes
-                    episode
-                }
-                ItemKind.EPISODE -> {
-                    val (episode, sources) =
-                        coroutineScope {
-                            val episode = async { catalog.getEpisode(itemId) }
-                            val sources = async {
-                                resolvePlayback.sources(
-                                    itemId,
-                                    mediaSourceId,
-                                    maxBitrate = maxBitrate,
-                                )
-                            }
-                            episode.await() to sources.await()
-                        }
-                    prefetchedSources = sources
-
-                    items = listOf(episode)
-                    queueLoader = { fetchEpisodes(episode.seriesId, episode.seasonId) }
-                    episode
-                }
-                else -> null
-            }
-
-        if (initialItem == null) {
-            return null
-        }
-
-        startItem = initialItem
-        currentItemId = initialItem.id
-
-        currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
-
-        val playbackPosition =
-            if (shuffle || startFromBeginning) 0L
-            else Ticks.toMilliseconds(initialItem.playbackPositionTicks)
-        val playerItem =
-            initialItem.toPlayerItem(
+    ): PlayerItem? =
+        queue.start(itemId, itemKind, mediaSourceId, startFromBeginning, shuffle) {
+            it.item.toPlayerItem(
                 mediaSourceId,
-                playbackPosition,
-                prefetchedSources,
-                maxBitrate = maxBitrate,
+                it.positionMs,
+                it.sources,
+                maxBitrate = it.maxBitrate,
             )
-        playerItems.add(playerItem)
-
-        return playerItem
-    }
-
-    /**
-     * Fetches the episode list that [getInitialItem] left out, so the queue (previous and next
-     * episodes) works. Safe to call any number of times, also concurrently: it loads once. A
-     * failure leaves the queue as just the playing item, and the next call tries again.
-     */
-    suspend fun loadQueue() {
-        queueMutex.withLock {
-            val loader = queueLoader ?: return
-            try {
-                val episodes = loader()
-                items = episodes
-                currentItemIndex = items.indexOfFirst { it.id == currentItemId }
-                queueLoader = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.e("Failed to retrieve the episode queue: $e")
-            }
         }
-    }
+
+    /** See [PlayQueue.loadQueue]. */
+    suspend fun loadQueue() = queue.loadQueue()
 
     /**
      * The item before [itemId] in the queue, the current item by default, or `null` when it has
-     * none or the player already has it. CE (#657): the caller names the item, as the current one
-     * can change while this is fetched.
+     * none or the player already has it ([PlayQueue.previous]).
      */
-    suspend fun getPreviousPlayerItem(itemId: ItemId? = null): PlayerItem? {
-        Timber.d("Retrieving previous player item")
-
-        loadQueue()
-        val index = queueIndex(itemId)
-        val itemIndex = index - 1
-        val playerItem =
-            when (startItem) {
-                is Movie -> null
-                is Episode -> {
-                    if (index <= 0) {
-                        null
-                    } else {
-                        val item = items[itemIndex]
-                        if (playerItems.firstOrNull { it.itemId == item.id } == null) {
-                            try {
-                                queued(item).toPlayerItem(null, 0L)
-                            } catch (e: Exception) {
-                                Timber.e("Failed to retrieve previous player item: $e")
-                                null
-                            }
-                        } else {
-                            null
-                        }
-                    }
-                }
-                else -> null
-            }
-
-        if (playerItem != null) {
-            playerItems.add(playerItem)
-        }
-
-        return playerItem
-    }
+    suspend fun getPreviousPlayerItem(itemId: ItemId? = null): PlayerItem? =
+        queue.previous(itemId) { it.toPlayerItem(null, 0L) }
 
     /** The item after [itemId], as [getPreviousPlayerItem] is the item before it. */
-    suspend fun getNextPlayerItem(itemId: ItemId? = null): PlayerItem? {
-        Timber.d("Retrieving next player item")
+    suspend fun getNextPlayerItem(itemId: ItemId? = null): PlayerItem? =
+        queue.next(itemId) { it.toPlayerItem(null, 0L) }
 
-        loadQueue()
-        val index = queueIndex(itemId)
-        val itemIndex = index + 1
-        val playerItem =
-            when (startItem) {
-                is Movie -> null
-                is Episode -> {
-                    if (index >= 0 && index == items.lastIndex && !shuffled) {
-                        // CE (#657): two lookups for the last episode can overlap (the user left
-                        // it and came back while the first waited on the server). The second
-                        // checks again once the first is done, so the season goes in once.
-                        nextSeasonMutex.withLock {
-                            if (queueIndex(itemId) == items.lastIndex) appendNextSeason()
-                        }
-                    }
+    /** See [PlayQueue.forget]. */
+    fun forget(itemId: ItemId) = queue.forget(itemId)
 
-                    if (index < 0 || index == items.lastIndex) {
-                        null
-                    } else {
-                        val item = items[itemIndex]
-                        if (playerItems.firstOrNull { it.itemId == item.id } == null) {
-                            try {
-                                queued(item).toPlayerItem(null, 0L)
-                            } catch (e: Exception) {
-                                Timber.e("Failed to retrieve next player item: $e")
-                                null
-                            }
-                        } else {
-                            null
-                        }
-                    }
-                }
-                else -> null
-            }
-
-        if (playerItem != null) {
-            playerItems.add(playerItem)
-        }
-
-        return playerItem
-    }
-
-    /**
-     * Queue the episodes of the next season, so playback continues into it. Seasons are fetched
-     * only when the current one runs out. Specials (season 0) do not roll over into season 1.
-     */
-    private suspend fun appendNextSeason() {
-        val queuedEpisodes = items.filterIsInstance<Episode>()
-        val seriesId = queuedEpisodes.lastOrNull()?.seriesId ?: return
-
-        try {
-            val seasons = catalog.getSeasons(seriesId).sortedBy { it.indexNumber }
-            // The highest queued season, not the last episode's: the server can end a season's
-            // list with a special that airs after it, and that episode belongs to season 0.
-            val queuedSeasonIds = queuedEpisodes.map { it.seasonId }
-            val seasonNumber =
-                seasons.lastOrNull { it.id in queuedSeasonIds }?.indexNumber ?: return
-            if (seasonNumber == 0) {
-                return
-            }
-
-            val nextEpisodes =
-                seasons
-                    .filter { it.indexNumber > seasonNumber }
-                    .firstNotNullOfOrNull { season ->
-                        catalog
-                            .getEpisodes(
-                                seriesId = seriesId,
-                                seasonId = season.id,
-                                fields = setOf(EpisodeField.CHAPTERS, EpisodeField.TRICKPLAY),
-                            )
-                            .filter { !it.missing }
-                            .ifEmpty { null }
-                    } ?: return
-
-            items = items + nextEpisodes
-        } catch (e: Exception) {
-            Timber.e("Failed to retrieve next season: $e")
-        }
-    }
-
-    /** The index of [itemId] in the queue, or of the current item; -1 when it is not queued. */
-    private fun queueIndex(itemId: ItemId?): Int =
-        if (itemId == null) currentItemIndex else items.indexOfFirst { it.id == itemId }
-
-    /**
-     * CE (#657): [itemId] was fetched as a neighbour but did not go into the player (the item it
-     * was fetched for had left the playlist), so the next lookup fetches it again.
-     */
-    fun forget(itemId: ItemId) {
-        playerItems.removeAll { it.itemId == itemId }
-    }
-
-    fun setCurrentMediaItemIndex(itemId: ItemId) {
-        currentItemId = itemId
-        currentItemIndex = items.indexOfFirst { it.id == itemId }
-    }
+    fun setCurrentMediaItemIndex(itemId: ItemId) = queue.setCurrent(itemId)
 
     /** CE (#131): the queued items after the current one, for the TV player's queue row. */
-    fun upcomingItems(): List<Item> =
-        if (currentItemIndex < 0) emptyList() else items.drop(currentItemIndex + 1)
+    fun upcomingItems(): List<Item> = queue.upcomingItems()
 
     /**
-     * CE (#131): start over at [itemId], a queued item, from its beginning. Forgets which items the
-     * player already has, as the caller replaces the player's playlist with the returned item.
+     * CE (#131): start over at [itemId], a queued item, from its beginning ([PlayQueue.jumpTo]).
      */
-    suspend fun jumpTo(itemId: ItemId): PlayerItem? {
-        val index = items.indexOfFirst { it.id == itemId }
-        if (index < 0) return null
-        val playerItem = queued(items[index]).toPlayerItem(null, 0L)
-        playerItems.clear()
-        playerItems.add(playerItem)
-        currentItemIndex = index
-        return playerItem
-    }
+    suspend fun jumpTo(itemId: ItemId): PlayerItem? =
+        queue.jumpTo(itemId) { it.toPlayerItem(null, 0L) }
 
     /**
      * Re-resolve an already-queued item's media sources — used when the user changes the max
-     * streaming bitrate mid-playback, which invalidates every queued stream URL. The cached entry
-     * is replaced (not just added) so the duplicate check in
-     * [getPreviousPlayerItem]/[getNextPlayerItem] keeps treating the item as already queued.
+     * streaming bitrate mid-playback, which invalidates every queued stream URL. The item stays
+     * handed out ([PlayQueue.again]), so [getPreviousPlayerItem]/[getNextPlayerItem] keep treating
+     * it as already queued.
      *
      * CE (#580): [selectedAudio] is the audio track playing now, when the stream names it (a
      * transcode's single track does not). It goes to the server with the request, so a transcode
@@ -470,34 +121,16 @@ internal constructor(
         selectedAudio: StoredChoice? = null,
         audioStreamIndex: Int? = null,
         maxBitrate: Int = resolvePlayback.maxBitrateSetting(),
-    ): PlayerItem {
-        val item = items.firstOrNull { it.id == playerItem.itemId } ?: return playerItem
-        val recreated =
-            queued(item)
-                .toPlayerItem(
-                    playerItem.mediaSourceId,
-                    playerItem.playbackPosition,
-                    selectedAudio = selectedAudio,
-                    audioStreamIndex = audioStreamIndex,
-                    maxBitrate = maxBitrate,
-                )
-        playerItems.removeAll { it.itemId == playerItem.itemId }
-        playerItems.add(recreated)
-        return recreated
-    }
-
-    /**
-     * CE (#638): [item] as it plays: in full when the queue was fetched without its details. The
-     * full episode replaces the light one in [items], so it is fetched once, however often the item
-     * is converted (Previous, Next, a jump in the queue, a quality or audio switch).
-     */
-    private suspend fun queued(item: Item): Item {
-        if (!lightQueue || item !is Episode || item.id in fetchedInFull) return item
-        val full = fullEpisode(item)
-        fetchedInFull += full.id
-        items = items.map { if (it.id == full.id) full else it }
-        return full
-    }
+    ): PlayerItem =
+        queue.again(playerItem.itemId) {
+            it.toPlayerItem(
+                playerItem.mediaSourceId,
+                playerItem.playbackPosition,
+                selectedAudio = selectedAudio,
+                audioStreamIndex = audioStreamIndex,
+                maxBitrate = maxBitrate,
+            )
+        } ?: playerItem
 
     private suspend fun Item.toPlayerItem(
         mediaSourceId: MediaSourceId?,

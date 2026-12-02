@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
@@ -11,7 +11,6 @@ import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.kotlinName
@@ -21,8 +20,11 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
-/** Unit tests for how [PlaylistManager] continues into the next season. */
-class PlaylistManagerNextSeasonTest {
+/**
+ * How the [PlayQueue] continues into the next season (moved from `PlayQueueNextSeasonTest` in
+ * `player/local`, #970 step 17).
+ */
+class PlayQueueNextSeasonTest {
     private val seriesId = UUID.randomUUID().toString().toItemId()
 
     @Test
@@ -32,10 +34,10 @@ class PlaylistManagerNextSeasonTest {
         val first = episode(season1, 1)
         val last = episode(season1, 2)
         val next = episode(season2, 1)
-        val manager = playing(first, mapOf(season1 to listOf(first, last), season2 to listOf(next)))
+        val queue = playing(first, mapOf(season1 to listOf(first, last), season2 to listOf(next)))
 
-        assertEquals(last.id, manager.nextAfter(first))
-        assertEquals(next.id, manager.nextAfter(last))
+        assertEquals(last.id, queue.nextAfter(first))
+        assertEquals(next.id, queue.nextAfter(last))
     }
 
     @Test
@@ -46,7 +48,7 @@ class PlaylistManagerNextSeasonTest {
         val episode1 = episode(season1, 1)
         val episode2 = episode(season2, 1)
         val episode3 = episode(season3, 1)
-        val manager =
+        val queue =
             playing(
                 episode1,
                 mapOf(
@@ -56,8 +58,8 @@ class PlaylistManagerNextSeasonTest {
                 ),
             )
 
-        assertEquals(episode2.id, manager.nextAfter(episode1))
-        assertEquals(episode3.id, manager.nextAfter(episode2))
+        assertEquals(episode2.id, queue.nextAfter(episode1))
+        assertEquals(episode3.id, queue.nextAfter(episode2))
     }
 
     @Test
@@ -67,7 +69,7 @@ class PlaylistManagerNextSeasonTest {
         val season4 = season(4)
         val last = episode(season1, 1)
         val next = episode(season4, 1)
-        val manager =
+        val queue =
             playing(
                 last,
                 mapOf(
@@ -77,7 +79,7 @@ class PlaylistManagerNextSeasonTest {
                 ),
             )
 
-        assertEquals(next.id, manager.nextAfter(last))
+        assertEquals(next.id, queue.nextAfter(last))
     }
 
     @Test
@@ -89,7 +91,7 @@ class PlaylistManagerNextSeasonTest {
         val special = episode(specials, 1)
         val next = episode(season2, 1)
         // The server lists a special that airs after a season inside that season's episodes.
-        val manager =
+        val queue =
             playing(
                 first,
                 mapOf(
@@ -99,8 +101,8 @@ class PlaylistManagerNextSeasonTest {
                 ),
             )
 
-        assertEquals(special.id, manager.nextAfter(first))
-        assertEquals(next.id, manager.nextAfter(special))
+        assertEquals(special.id, queue.nextAfter(first))
+        assertEquals(next.id, queue.nextAfter(special))
     }
 
     @Test
@@ -108,41 +110,38 @@ class PlaylistManagerNextSeasonTest {
         val specials = season(0)
         val season1 = season(1)
         val special = episode(specials, 1)
-        val manager =
+        val queue =
             playing(
                 special,
                 mapOf(specials to listOf(special), season1 to listOf(episode(season1, 1))),
             )
 
-        assertNull(manager.nextAfter(special))
+        assertNull(queue.nextAfter(special))
     }
 
     @Test
     fun `the last episode of the last season ends playback`() {
         val season1 = season(1)
         val last = episode(season1, 1)
-        val manager = playing(last, mapOf(season1 to listOf(last)))
+        val queue = playing(last, mapOf(season1 to listOf(last)))
 
-        assertNull(manager.nextAfter(last))
+        assertNull(queue.nextAfter(last))
     }
 
-    /** A manager playing [start], from a server that lists [show] for each season. */
-    private fun playing(start: Episode, show: Map<Season, List<Episode>>): PlaylistManager {
-        val manager = playlistManager(fakeRepository(show))
-        runBlocking { manager.getInitialItem(start.id, ItemKind.EPISODE) }
-        return manager
+    /** A queue playing [start], from a server that lists [show] for each season. */
+    private fun playing(start: Episode, show: Map<Season, List<Episode>>): PlayQueue {
+        val queue = playQueue(fakeRepository(show))
+        runBlocking { queue.startWith(start.id, ItemKind.EPISODE) }
+        return queue
     }
 
-    private fun PlaylistManager.nextAfter(episode: Episode): ItemId? {
-        setCurrentMediaItemIndex(episode.id)
-        return runBlocking { getNextPlayerItem() }?.itemId
+    private fun PlayQueue.nextAfter(episode: Episode): ItemId? {
+        setCurrent(episode.id)
+        return runBlocking { nextItem() }?.id
     }
 
     private fun fakeRepository(show: Map<Season, List<Episode>>) =
-        FakeRoles(ItemCatalog::class, SeriesTrackPreferences::class, PlaybackMedia::class) {
-            _,
-            method,
-            args ->
+        FakeRoles(ItemCatalog::class, PlaybackMedia::class) { _, method, args ->
             when (method.kotlinName) {
                 "getEpisode" -> show.values.flatten().first { it.id == args[0].asItemIdOrNull() }
                 "getSeasons" -> show.keys.toList()

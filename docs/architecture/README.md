@@ -83,7 +83,8 @@ app/phone, app/tv   (composition root, screens)
 - `player/local`: ExoPlayer and mpv behind `PlayerEngine`; playback logic in
   `player/local/.../domain/` (`PlaylistManager`, …). The playback reports are a service of
   `application` since step 13 of #970 (`PlaybackReporter`), and `ResolvePlayback` a use case
-  there since step 15.
+  there since step 15, the track choice since step 16 and the play queue (`PlayQueue`) since
+  step 17.
 - `testing`: `FakeMediaServer`, `FakeServerConnector` and the contract suites the Jellyfin adapter
   passes and an Emby adapter must pass.
 

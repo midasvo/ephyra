@@ -117,7 +117,7 @@ through `PlayerSettings`, which gained the preferred audio language and the cap 
 `application`; what the queue asks for and carries was pinned first, in
 `PlaylistManagerResolvedStreamTest`. The rest is under "What PR 15 found".
 
-PR 16 is in review (2026-12-02): which tracks play is decided in `application`
+PR 16 is done (2026-12-02, PR 1136): which tracks play is decided in `application`
 (`dev.jdtech.jellyfin.application.playback.service`), by two classes. `TrackPreferences` holds the
 view model's part: the choice of this session and of the series, read ahead, applied when the
 tracks change (the reset alone, or with the picks now or once the series' row is read) and
@@ -127,6 +127,16 @@ own instead of media3's numbers; the rows keep the numbers they had. `ResolvedSt
 is internal. The order of apply, reset and read was pinned first, on a copy of the view model's
 code in `player/local`, and the same tests now run in `application` over fakes of `testing`. The
 R24 ceiling of `PlayerViewModel` went down from 2530 to 2443. The rest is under "What PR 16 found".
+
+PR 17 is in review (2026-12-02) and waits for the owner's check on a phone and on a real receiver:
+the play queue is `PlayQueue`, a service of `application`
+(`dev.jdtech.jellyfin.application.playback.service`). It holds what `PlaylistManager` held: the
+queue of a movie, an episode, a season, a series from next up and a shuffle, the item that plays,
+previous and next with the next season, which items it handed out, and where the first item starts.
+`PlaylistManager` stays in `player/local` and only makes a `PlayerItem` of each item; the local
+player and Cast both use the queue through it. The rules no test held were pinned on
+`PlaylistManager` first, then moved with the queue's tests. No R24 ceiling changed. The rest is
+under "What PR 17 found".
 
 ## Context
 
@@ -1338,6 +1348,51 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   the server for the same audio index, in every step of the sequence on both players: a movie with
   and without a preferred audio language, a series' choice over three episodes and back, after a
   restart, subtitles off, a pick by hand and a quality switch, a version and a download.
+
+**What PR 17 found.**
+- The queue's rules were all in `PlaylistManager`. The view model and the Cast controller only
+  call it (start, load the episode list, previous and next, the current item, a jump, the upcoming
+  items, forget, a switch), so neither got smaller. `PlayerViewModel` stays at 2443 lines: the
+  start position became one call (one line less), and its import is one line more.
+  `CastPlayerControllerImpl` stays at 1190 and `CastViewModel` at 609. No ceiling changed.
+  `PlaylistManager` went from 620 to 253 lines, and `PlayQueue` has 488; neither has a ceiling.
+- P2 says the service "hands out items, not `PlayerItem`s". It does, but an item counts as handed
+  out only once the player made its `PlayerItem`: a stream that fails to resolve leaves the item
+  for the next lookup. A jump and a switch also change the queue only after the conversion. So each
+  operation takes the caller's conversion as a function and runs it where `PlaylistManager` ran
+  `toPlayerItem`. Returning the item and marking it afterwards would have changed what two lookups
+  that overlap see while the server answers (#657).
+- The queue asks for the first item's sources next to the item, since step 15, so it takes
+  `ResolvePlayback` for the sources and the cap of the network in use, and hands both on in a
+  `QueueStart`. The pick, the stream and `TranscodeAudio` stay in `PlaylistManager`'s mapping.
+- Cast uses the queue through `PlaylistManager`, not directly. It needs the `PlayerItem` for its
+  first request (the local target and cap, kept by Q6) and for what it shows, and that mapping is
+  the player's. `CastPlaylistOrder` stays in `player/cast`: it is the order of the receiver's queue
+  as far as Cast was told, not a rule of the queue. Cast's code did not change.
+- `NeighbourLoader` stays in `player/local`. Its rule is where a neighbour goes in the player's
+  playlist, and P2 keeps that playlist with the player. `QueueRebuild` belongs to step 18.
+- The start position (VM 755 to 760 at `41de995ad`) is `PlayQueue.startPositionMs`: the position
+  saved for the player, else where the queue said the item starts. `C.TIME_UNSET` for "neither"
+  stays in the view model.
+- `setPlaySession` stays where it is: in Cast, and in `PlaybackReporter.onStreamQueued` for the
+  local player. PR 14 left it to this step or to stay; the play session belongs to a stream, and
+  the queue holds items.
+- Logs: the lines keep their tag (`PlaylistManager`) through `TimberAppLog`. Four failures (the
+  episode in full, the episode list, the previous or next item, the next season) now log their
+  exception as the throwable, with the stack trace, instead of in the message.
+- Tests: 17 tests pinned what no test held, on `PlaylistManager` as it was (handing out once and
+  again after a forget, a failed stream or a jump; an item that is not queued; a failed episode
+  list; the start positions; a series without next up; a kind with no queue; a shuffled season at
+  its end). Then the queue's tests moved to `application` (`PlayQueueTest`,
+  `PlayQueueNextSeasonTest`, `PlayQueueShuffleTest`, `PlayQueueNextUpTest`), and five of the
+  pinned tests stayed on `PlaylistManager` for the player's part (`PlaylistManagerQueueTest`).
+  `application` went from 273 to 311 tests, `player/local` from 427 to 413 (17 pinned, 31 moved),
+  `player/cast` stayed at 144 (proprietary) and 45 (libre).
+- The review of PR 16 left four things for this PR, all done: `TranscodeAudio` logs a failure once;
+  `TranscodeAudioTest` tests saved audio that was switched off on its own; the subtitles area lists
+  `TranscodeAudio.kt` and `TrackPicks.kt` again (the device profile and the subtitle style, which
+  its guide names in its first lines, left the list, which holds eight at most); and
+  `FakeCurrentAccount` has a file of its own.
 
 ## Consequences
 

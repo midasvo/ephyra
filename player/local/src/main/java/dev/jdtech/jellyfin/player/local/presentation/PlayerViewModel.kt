@@ -20,6 +20,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.application.playback.service.PlayQueue
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
 import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
@@ -747,11 +748,10 @@ constructor(
             }
 
             val startPosition =
-                if (playbackPosition == 0L) {
-                    items.getOrNull(currentMediaItemIndex)?.playbackPosition ?: C.TIME_UNSET
-                } else {
-                    playbackPosition
-                }
+                PlayQueue.startPositionMs(
+                    savedMs = playbackPosition,
+                    itemMs = items.getOrNull(currentMediaItemIndex)?.playbackPosition,
+                ) ?: C.TIME_UNSET
 
             // Read the series' track choice alongside buffering, so it is there when the tracks
             // are.

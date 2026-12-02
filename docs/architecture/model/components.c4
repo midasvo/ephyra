@@ -52,6 +52,11 @@ model {
       description 'What to play: a download first, else the server\'s sources, with the target and the cap the player settings have (#970: a use case of application since step 15; it gives a ResolvedStream). application/playback/service/ResolvePlayback.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlayback.kt 'Source'
     }
+    playQueue = component 'PlayQueue' {
+      description 'The play queue of the local player and Cast: what is queued, which item plays, previous and next, the next season, shuffle, and where the first item starts (#970: a service of application since step 17). It hands out items; PlaylistManager makes the player\'s items of them. application/playback/service/PlayQueue.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueue.kt 'Source'
+      link https://midasvo.nl/ephyra/dev/areas/player/ 'Guide: player'
+    }
     trackPreferences = component 'Track choice' {
       description 'Which audio and subtitle tracks play, and a track picked by hand remembered per series or for the open player (#970: a service of application since step 16, TrackPreferences; the audio a transcode is asked for is TranscodeAudio). application/playback/service/TrackPreferences.kt, TranscodeAudio.kt; the matching is a rule in the domain module, playback/rule/SeriesTrackPreference.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt 'Source: TrackPreferences.kt'
@@ -130,7 +135,7 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt 'Source'
     }
     playlistManager = component 'PlaylistManager' {
-      description 'The play queue: next and previous episodes. domain/PlaylistManager.kt'
+      description 'The play queue as the player\'s items: resolves the stream of each item PlayQueue hands out and builds its PlayerItem; Cast takes it too. domain/PlaylistManager.kt'
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt 'Source'
     }
     playerEngine = port 'PlayerEngine' {
@@ -167,7 +172,9 @@ model {
   ephyra.playerLocal.playerViewModel -> ephyra.application.resolvePlayback 'the cap of the network in use'
   ephyra.playerLocal.playlistManager -> ephyra.application.resolvePlayback 'opens an item'
   ephyra.application.resolvePlayback -> ephyra.application.playbackMedia 'getPlaybackSources'
-  ephyra.playerLocal.playlistManager -> ephyra.application.itemCatalog 'episodes'
+  ephyra.playerLocal.playlistManager -> ephyra.application.playQueue 'the queue, previous, next'
+  ephyra.application.playQueue -> ephyra.application.itemCatalog 'episodes'
+  ephyra.application.playQueue -> ephyra.application.resolvePlayback 'the first item\'s sources and cap'
   ephyra.playerLocal.playerViewModel -> ephyra.application.playbackReporter 'position, pause, stop'
   ephyra.application.playbackReporter -> ephyra.application.playbackReports 'reports, user data'
   ephyra.application.resolvePlayback -> ephyra.domain.downloadState 'a finished download first'

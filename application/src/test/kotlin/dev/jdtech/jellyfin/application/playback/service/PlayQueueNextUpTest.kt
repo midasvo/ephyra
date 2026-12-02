@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.models.Chapter
 import dev.jdtech.jellyfin.models.Episode
@@ -16,13 +16,14 @@ import org.junit.jupiter.api.Test
 
 /**
  * CE (#594): the episode a show's Play starts is the next-up one, which the server sends without
- * trickplay and chapters. The player gets the episode as its own page has it.
+ * trickplay and chapters. The player gets the episode as its own page has it. Moved from
+ * `PlaylistManagerNextUpTest` in `player/local` (#970, step 17).
  *
  * #771: over the real repository and a [FakeMediaServer], which sends next up the way Jellyfin
  * does, instead of a reflection fake of the repository. The contract library's next-up episode is
  * given chapters here; its trickplay is the library's.
  */
-class PlaylistManagerNextUpTest {
+class PlayQueueNextUpTest {
     private val seriesId = ContractLibrary.series.id
     private val episodeId = ContractLibrary.nextUp.id
 
@@ -41,28 +42,32 @@ class PlaylistManagerNextUpTest {
 
     @Test
     fun `the show's next-up episode starts with its trickplay and chapters`() {
-        val manager = repository().let { playlistManager(it, it, it) }
+        val queue = repository().let { playQueue(it, it) }
 
-        val item = runBlocking { manager.getInitialItem(seriesId, ItemKind.SERIES) }
+        val start = runBlocking { queue.startWith(seriesId, ItemKind.SERIES) }
 
-        assertNotNull(item)
-        assertEquals(episodeId, item!!.itemId)
-        assertEquals(320, item.trickplayInfo?.width)
+        assertNotNull(start)
+        val item = start.item as Episode
+        assertEquals(episodeId, item.id)
+        val source = assertNotNull(start.sources).single()
+        assertEquals(320, item.trickplayInfo?.get(source.id)?.width)
         assertEquals(listOf("Opening", "Part One"), item.chapters.map { it.name })
-        // The sources fetched next to the episode are the ones used.
+        // The sources are asked for once, next to the episode, and handed on with it.
         assertEquals(1, server.calls.count { it == "sources" })
     }
 
     @Test
     fun `the next-up episode still plays when the full episode cannot be fetched`() {
         server.failWith(ServerException.HttpStatus(500), only = setOf("episode"))
-        val manager = repository().let { playlistManager(it, it, it) }
+        val queue = repository().let { playQueue(it, it) }
 
-        val item = runBlocking { manager.getInitialItem(seriesId, ItemKind.SERIES) }
+        val start = runBlocking { queue.startWith(seriesId, ItemKind.SERIES) }
 
-        assertNotNull(item)
-        assertEquals(episodeId, item!!.itemId)
-        assertNull(item.trickplayInfo)
+        assertNotNull(start)
+        val item = start.item as Episode
+        assertEquals(episodeId, item.id)
+        val source = assertNotNull(start.sources).single()
+        assertNull(item.trickplayInfo?.get(source.id))
     }
 
     // #966: the repository over stores that hold nothing; every setting at its default (no current
