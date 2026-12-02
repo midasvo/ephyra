@@ -118,8 +118,8 @@ interface Downloader : DownloadDeleter {
      *
      * If an item cannot be resolved (server unreachable, item deleted), the row is **kept** for
      * retry on the next app start. Rows are only deleted when their [itemKind] is unrecognized, or
-     * when the row is older than 30 days and still cannot be resolved (indicating the item was
-     * likely permanently deleted server-side).
+     * when the row was last saved over 30 days ago and still cannot be resolved (indicating the
+     * item was likely permanently deleted server-side).
      */
     suspend fun getPendingDownloads(): List<PendingDownload>
 

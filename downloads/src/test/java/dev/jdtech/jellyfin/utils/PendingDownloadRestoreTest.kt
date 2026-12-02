@@ -35,8 +35,8 @@ import org.robolectric.annotation.Config
 /**
  * #970, ADR 0003, PR 1: row 31 of the download state machine's table, as `DownloaderImpl` does it
  * today. At a restart a pending row comes back only when its item resolves; one that does not stays
- * for the next start, until it is 30 days old. A row of any kind but a movie or an episode is
- * dropped at once, without asking the server.
+ * for the next start, until its last write is 30 days old. A row of any kind but a movie or an
+ * episode is dropped at once, without asking the server.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -73,7 +73,20 @@ class PendingDownloadRestoreTest {
     }
 
     @Test
-    fun `a pending row that has not resolved for more than 30 days is dropped`() {
+    fun `a recently saved pending download keeps an old queue time when the server is away`() =
+        runBlocking {
+            val downloader = downloader()
+            val item = episode()
+            val saved = Downloader.PendingDownload(item, now - 31 * DAY, null, false)
+            downloader.savePendingDownload(saved)
+
+            assertEquals(emptyList(), downloader.getPendingDownloads())
+            assertEquals(listOf(item.id), rows.ids())
+            assertEquals(saved.addedAt, rows.pendingDownloads().single().addedAt)
+        }
+
+    @Test
+    fun `an unresolvable pending row last saved more than 30 days ago is dropped`() {
         val stale = newId()
         val recent = newId()
         rows.add(row(stale, "MOVIE", now - 31 * DAY))
@@ -104,7 +117,7 @@ class PendingDownloadRestoreTest {
         addedAt: Long,
         maxBitrate: Int? = null,
         smart: Boolean = false,
-    ) = StoredPendingDownload(id, kind, addedAt, maxBitrate, smart)
+    ) = StoredPendingDownload(id, kind, addedAt, savedAt = addedAt, maxBitrate, smart)
 
     private fun newId() = UUID.randomUUID().toString().toItemId()
 
