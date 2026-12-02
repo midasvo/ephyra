@@ -29,6 +29,8 @@ import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdown
 import dev.jdtech.jellyfin.domain.playback.rule.UpNextDecision
+import dev.jdtech.jellyfin.domain.playback.rule.autoPlayNextFollowsServer
+import dev.jdtech.jellyfin.domain.playback.rule.resolveAutoPlayNext
 import dev.jdtech.jellyfin.http.MediaHttpClient
 import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.ItemId
@@ -70,12 +72,10 @@ import dev.jdtech.jellyfin.player.local.domain.TrackPick
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
-import dev.jdtech.jellyfin.player.local.domain.autoPlayNextFollowsServer
 import dev.jdtech.jellyfin.player.local.domain.getTrackNames
 import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
 import dev.jdtech.jellyfin.player.local.domain.matchSeriesTrack
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
-import dev.jdtech.jellyfin.player.local.domain.resolveAutoPlayNext
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.seriesTrackChoice
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
