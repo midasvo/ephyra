@@ -35,7 +35,8 @@ class PlaylistManagerQueueTest {
     private val season2 = season(2)
     private val first = episode(season1, 1)
     private val second = episode(season1, 2)
-    private val third = episode(season1, 3)
+    // With a resume position, so a jump that resumed instead of starting over would show.
+    private val third = episode(season1, 3).copy(playbackPositionTicks = 30_000_000L)
     private val nextSeason = episode(season2, 1)
     private val movie = movie()
     private val calls = mutableListOf<String>()
