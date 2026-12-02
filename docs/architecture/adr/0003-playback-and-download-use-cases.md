@@ -55,6 +55,13 @@ PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSte
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
 under `player/` through (#1112). What looks wrong in today's order is under "What PR 11 found".
 
+PR 12 is in review (2026-12-02) and waits for the owner's device check: `PlayerViewModel` calls
+`EndOfItemSteps` at the end of an item, in the "Up next" update, the outro skip, the prompt's
+confirmation and play after the sleep timer, and carries out what each step returns. The rule
+needed no change. A new `PlayerInvariantsTest` case fails when the view model reads the trackers'
+decisions itself. Its R24 ceiling went down from 2534 to 2530; why so little is under "What PR 12
+found".
+
 PR 13 is done (2026-12-02): `PlaybackReporter` is a service of `application`
 (`dev.jdtech.jellyfin.application.playback.service`). It takes each stream as a `ReportedStream`
 (the item, the version, the play session, transcoded or not, the start position), which the view
@@ -1068,6 +1075,36 @@ Both commands must print nothing. A PR for which either prints a line is marked 
     its wait and the position after it, so the countdown may get one item's id with another's
     position. No row: the steps take what the view model reads, and step 12 must read in the
     same order.
+
+**What PR 12 found.**
+- The rule fitted the view model as it is: no step, row or test of `EndOfItemSteps` changed, only
+  its KDoc, which said it had no caller. The line numbers under P7 and in row 12 were out of date
+  by then (the end of an item started at VM 1204, the outro skip at 1021); search by name.
+- Where the view model now does a little differently, with the same effect:
+  - `LastItem` calls `autoAdvanceToNextItem` directly, as P7 says, instead of going through
+    `advanceOrAskStillWatching` with no next item. `advance(hasNextItem = false)` counts nothing
+    and returns `Next`, so nothing changes.
+  - `updateUpNext` returns its decision, and the outro skip reads that instead of
+    `_upNext.value?.secondsLeft`. Both give the same answer: a countdown shows only when the card
+    is eligible, which needs a next item in the queue, so `Show` with seconds always sets
+    `_upNext`. Nothing suspends between the two.
+  - The outro skip is a function of its own, `autoSkip`, called from `updateCurrentSegment`.
+  - The prompt's deadline is read before the pause and the stop report, not after them:
+    microseconds apart, on the same clock.
+  - Each step reads the player once (`hasNextMediaItem`, the item) where the old conditions read
+    it two or three times in a row, on the main thread with nothing in between. The reads around
+    the autoplay wait keep their order: in `updateUpNext` the item and the duration before it,
+    the position after it; at the end of an item, the item again after it.
+- The view model hardly shrinks (2534 to 2530 lines). The steps replace the conditions, but the
+  glue that carries the results out (a `when` per step, `UpNextFacts`) is nearly as long. The
+  lines go in PRs 13 to 18.
+- Tests: the order is `EndOfItemStepsTest`'s. `PlayerInvariantsTest` now checks that the view
+  model calls every step, reads none of `sleepTimer.stopsAtEndOfItem`,
+  `upNextCountdown.isCancelled`/`update`, `stillWatchingTracker.onAutoAdvance`/
+  `wouldPromptOnAutoAdvance` or `SegmentTracker.autoSkipTarget` itself, and reads the item again
+  after the autoplay wait. What each result does (the pause, the reports, the seeks, the card's
+  state, `NavigateBack`) has no unit test: the view model cannot be built without Android. The
+  emulator walk in the PR covers it.
 
 **What PR 13 found.**
 - `application` already had a log port of the shape Q5 asks for: `RepositoryLog` of #966 (debug,
