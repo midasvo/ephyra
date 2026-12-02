@@ -36,7 +36,10 @@ class FakeDownloaderTest {
         downloader.downloadItem(item)
         downloader.progressOf[3L] = FakeDownloader.SUCCEEDED
 
-        assertEquals(mapOf(3L to FakeDownloader.SUCCEEDED), downloader.getProgress(listOf(3L, 4L)))
+        assertEquals(
+            mapOf(3L to FakeDownloader.SUCCEEDED, 4L to FakeDownloader.NO_TASK),
+            downloader.getProgress(listOf(3L, 4L)),
+        )
         assertEquals(FakeDownloader.NO_TASK, downloader.getProgress(4L))
     }
 

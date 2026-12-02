@@ -101,7 +101,7 @@ open class FakeDownloader : Downloader {
 
     override suspend fun getProgress(downloadIds: List<Long>): Map<Long, Downloader.Progress> {
         onPoll()
-        return downloadIds.mapNotNull { id -> progressFor(id)?.let { id to it } }.toMap()
+        return downloadIds.associateWith { progressFor(it) ?: NO_TASK }
     }
 
     /** What the engine reports for [downloadId], or null when it has no task for it. */
@@ -148,7 +148,7 @@ open class FakeDownloader : Downloader {
         fun failed(httpStatus: Int? = null) =
             Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, httpStatus)
 
-        /** What [getProgress] of one id reports when the engine has no task for it. */
+        /** What [getProgress] reports for an id the engine has no task for. */
         val NO_TASK = Downloader.Progress(EngineStatus.FAILED, 0, -1L, -1L)
     }
 }
