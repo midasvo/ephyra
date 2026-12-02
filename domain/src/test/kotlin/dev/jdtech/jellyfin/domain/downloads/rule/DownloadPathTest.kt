@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.utils
+package dev.jdtech.jellyfin.domain.downloads.rule
 
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
@@ -9,7 +9,7 @@ import dev.jdtech.jellyfin.models.toMediaSourceId
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** CE (#1068, #1079): where a downloaded movie, home video, music video or episode is written. */
 class DownloadPathTest {

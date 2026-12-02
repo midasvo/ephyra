@@ -82,7 +82,7 @@ areas:
   - id: downloads
     title: Downloads
     summary: "Keeping items on the device: the queue, the engine, smart downloads and playing them without the server."
-    keywords: [download, downloads, downloading, downloaded, queue, smart download, storage, offline, without server, resume download, download quality, failed download, retry, unreachable, cut off, download button, canDownload, cannot download, music video download, home video download, DownloadQueue, DownloaderImpl, MediaDownloadEngine, DownloadState, DownloadStore, StoredFallback, DownloadStage, DownloadStageView, download stage, download status]
+    keywords: [download, downloads, downloading, downloaded, queue, smart download, storage, offline, without server, resume download, download quality, failed download, retry, unreachable, cut off, download button, canDownload, cannot download, music video download, home video download, DownloadQueue, DownloaderImpl, MediaDownloadEngine, DownloadState, DownloadStore, StoredFallback, DownloadStage, DownloadStageView, download stage, download status, orphan sweep, finalize, download path, FinalizeSteps]
     paths:
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
@@ -96,6 +96,7 @@ areas:
     rules: [R13, R15, R9, R4, R10, R1, R2, R24]
     tests:
       - ./gradlew :application:test --tests '*DownloadQueue*'
+      - ./gradlew :domain:test --tests 'dev.jdtech.jellyfin.domain.downloads.*'
       - ./gradlew :downloads:testDebugUnitTest
       - ./gradlew :application:test --tests '*StoredFallbackTest' --tests '*MediaRepositoryImplTest'
       - ./gradlew :data:testDebugUnitTest --tests '*StoredItemFallbackTest'

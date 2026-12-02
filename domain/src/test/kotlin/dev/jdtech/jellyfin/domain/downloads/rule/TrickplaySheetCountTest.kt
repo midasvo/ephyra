@@ -1,8 +1,8 @@
-package dev.jdtech.jellyfin.utils
+package dev.jdtech.jellyfin.domain.downloads.rule
 
 import dev.jdtech.jellyfin.models.ItemTrickplayInfo
 import kotlin.test.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** CE (#849): how many sheets a download of an item's trickplay asks the server for. */
 class TrickplaySheetCountTest {

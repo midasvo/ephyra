@@ -11,7 +11,31 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
+import dev.jdtech.jellyfin.domain.downloads.rule.ActiveSourceSweep
+import dev.jdtech.jellyfin.domain.downloads.rule.AfterSourceRename
+import dev.jdtech.jellyfin.domain.downloads.rule.AfterSourceRowWrite
+import dev.jdtech.jellyfin.domain.downloads.rule.AfterTrackRename
+import dev.jdtech.jellyfin.domain.downloads.rule.FinalizeFacts
+import dev.jdtech.jellyfin.domain.downloads.rule.SourceFinalize
+import dev.jdtech.jellyfin.domain.downloads.rule.TrackFinalize
+import dev.jdtech.jellyfin.domain.downloads.rule.afterSourceRename
+import dev.jdtech.jellyfin.domain.downloads.rule.afterSourceRowWrite
+import dev.jdtech.jellyfin.domain.downloads.rule.afterTrackRename
+import dev.jdtech.jellyfin.domain.downloads.rule.buildDownloadPath
 import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
+import dev.jdtech.jellyfin.domain.downloads.rule.guessExtension
+import dev.jdtech.jellyfin.domain.downloads.rule.isGoneFinishedSource
+import dev.jdtech.jellyfin.domain.downloads.rule.shouldDeleteOrphanArtwork
+import dev.jdtech.jellyfin.domain.downloads.rule.shouldDeleteOrphanFile
+import dev.jdtech.jellyfin.domain.downloads.rule.shouldPruneEmptyDir
+import dev.jdtech.jellyfin.domain.downloads.rule.sidecarFileName
+import dev.jdtech.jellyfin.domain.downloads.rule.sidecarFor
+import dev.jdtech.jellyfin.domain.downloads.rule.sidecarStreams
+import dev.jdtech.jellyfin.domain.downloads.rule.sourceFinalize
+import dev.jdtech.jellyfin.domain.downloads.rule.sweepActiveSource
+import dev.jdtech.jellyfin.domain.downloads.rule.trackFinalize
+import dev.jdtech.jellyfin.domain.downloads.rule.transferPercent
+import dev.jdtech.jellyfin.domain.downloads.rule.trickplaySheetCount
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.Item
@@ -20,14 +44,11 @@ import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemTrickplayInfo
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.MediaStreamId
-import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.Playable
 import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.looksLikeJellyfinId
-import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.CurrentServerId
 import dev.jdtech.jellyfin.repository.DataChangeEvents
@@ -62,107 +83,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-
-/**
- * CE (#379): how old an untracked finished file, or an artwork folder's newest file, must be before
- * the sweep removes it. The sweep runs daily, so the space comes back within two days.
- */
-internal const val ORPHAN_MIN_AGE_MS = 24L * 60 * 60 * 1000
-
-/**
- * Returns true if the file at [path] under one of the [downloadRoots] should be deleted by the
- * orphan sweep.
- * - A `.download` partial goes when no source row ([knownPaths]) and no running engine task
- *   ([livePaths]) writes to it.
- * - A finished file (CE, #379) goes only when nothing can still claim it: no row has its path, in
- *   any case or with a trailing separator, with or without `.download` ([knownFinalPaths] covers a
- *   download being renamed while its row still has the `.download` path), no running task ends in
- *   it, and it was last written at least [minAgeMs] before [now]. An unknown or future modification
- *   time keeps it.
- */
-internal fun shouldDeleteOrphanFile(
-    path: String,
-    lastModified: Long,
-    now: Long,
-    downloadRoots: List<String>,
-    knownPaths: Set<String>,
-    knownFinalPaths: Set<String>,
-    livePaths: Set<String>,
-    minAgeMs: Long = ORPHAN_MIN_AGE_MS,
-): Boolean {
-    if (!isUnderMountedRoot(path, downloadRoots)) return false
-    if (DownloadFiles.isPartial(path)) {
-        if (path in knownPaths) return false
-        if (path in livePaths) return false
-        return true
-    }
-    if (knownPaths.any { sameSweepPath(it, path) }) return false
-    if (knownFinalPaths.any { sameSweepPath(it, path) }) return false
-    if (livePaths.any { sameSweepPath(DownloadFiles.finalPath(it), path) }) return false
-    return isOldEnough(lastModified, now, minAgeMs)
-}
-
-/**
- * Returns true if the folder `files/images/<dirName>` or `files/trickplay/<dirName>` belongs to no
- * movie, show, season or episode row ([knownItemIds], every server and user) and its newest file is
- * at least [minAgeMs] old. Only the download code writes there, always for an item it has a row
- * for. A name that is not an item id is never deleted.
- */
-internal fun shouldDeleteOrphanArtwork(
-    dirName: String,
-    newestModified: Long,
-    now: Long,
-    knownItemIds: Set<ItemId>,
-    minAgeMs: Long = ORPHAN_MIN_AGE_MS,
-): Boolean {
-    val name = dirName.lowercase()
-    if (!name.looksLikeJellyfinId()) return false
-    val id = name.toItemId()
-    if (id in knownItemIds) return false
-    return isOldEnough(newestModified, now, minAgeMs)
-}
-
-/**
- * Returns true if the empty folder at [path] under a download root may be removed: never the root
- * itself, and only once it is [minAgeMs] old, so a folder a new download has just made stays.
- */
-internal fun shouldPruneEmptyDir(
-    path: String,
-    isEmpty: Boolean,
-    lastModified: Long,
-    now: Long,
-    downloadRoots: List<String>,
-    minAgeMs: Long = ORPHAN_MIN_AGE_MS,
-): Boolean =
-    isEmpty && isUnderMountedRoot(path, downloadRoots) && isOldEnough(lastModified, now, minAgeMs)
-
-private fun isOldEnough(lastModified: Long, now: Long, minAgeMs: Long): Boolean =
-    lastModified in 1..now && now - lastModified >= minAgeMs
-
-private fun sameSweepPath(a: String, b: String): Boolean =
-    a.trimEnd('/').equals(b.trimEnd('/'), ignoreCase = true)
-
-/**
- * Returns true if [path] starts with one of the [mountedRoots] paths, meaning it is on an
- * accessible volume. Paths on unmounted/ejected volumes cannot be judged for existence — we must
- * not make sweep decisions about them. ([File.separator] is `/` on Android; it lets the unit tests
- * run on Windows too.)
- */
-internal fun isUnderMountedRoot(path: String, mountedRoots: List<String>): Boolean =
-    mountedRoots.any {
-        path.startsWith("$it/") || path.startsWith("$it${File.separator}")
-    }
-
-/**
- * CE (#849): how many trickplay sheets [info] has: [ItemTrickplayInfo.thumbnailCount] thumbnails,
- * [ItemTrickplayInfo.tileWidth] x [ItemTrickplayInfo.tileHeight] to a sheet, the last one partly
- * filled. The same count as the player's `TrickplayTiles.sheetCount`.
- */
-internal fun trickplaySheetCount(info: ItemTrickplayInfo): Int {
-    if (info.thumbnailCount <= 0) return 0
-    val tilesPerSheet = (info.tileWidth * info.tileHeight).coerceAtLeast(1)
-    return (info.thumbnailCount - 1) / tilesPerSheet + 1
-}
 
 class DownloaderImpl(
     private val context: Context,
@@ -658,21 +578,15 @@ class DownloaderImpl(
         // at a working deliveryUrl). That negotiation always happens when the video is
         // transcoded — the produced progressive stream carries no muxed subtitle tracks —
         // so embedded subtitles must be fetched as sidecars whenever source.transcoded.
-        for (mediaStream in
-            source.mediaStreams.filter {
-                it.isExternal || (source.transcoded && it.type == MediaStreamType.SUBTITLE)
-            }) {
+        for (mediaStream in source.sidecarStreams()) {
             val id = MediaStreamId.random()
             try {
                 val mediaStreamPath = mediaStream.path ?: continue
-                val streamExt =
-                    mediaStreamPath.substringAfterLast('.', "").takeIf { it.length in 1..5 }
-                        ?: "sub"
                 val streamPath =
                     File(
                             downloadsDir,
                             DownloadFiles.partialPath(
-                                "${sanitize(item.name).takeUtf8Bytes(MAX_SIDECAR_TITLE_BYTES)}.${source.id.asString()}.${id.asString()}.$streamExt"
+                                sidecarFileName(item.name, source.id, id, mediaStreamPath)
                             ),
                         )
                         .absolutePath
@@ -805,21 +719,10 @@ class DownloaderImpl(
         allowMetered: Boolean,
         allowRoaming: Boolean,
     ) {
-        val serverExternal =
-            serverSource.mediaStreams.filter {
-                it.isExternal || (serverSource.transcoded && it.type == MediaStreamType.SUBTITLE)
-            }
+        val serverExternal = serverSource.sidecarStreams()
         for (row in rows) {
             val downloadId = row.downloadId ?: continue
-            val url =
-                serverExternal
-                    .firstOrNull { s ->
-                        s.type == row.type &&
-                            s.language == row.language &&
-                            s.codec == row.codec &&
-                            s.title == row.title
-                    }
-                    ?.path
+            val url = serverExternal.sidecarFor(row.type, row.language, row.codec, row.title)?.path
             if (url == null) {
                 Timber.w(
                     "No server match for in-progress subtitle '${row.title}'; dropping stale row"
@@ -1079,12 +982,12 @@ class DownloaderImpl(
      */
     private fun MediaDownloadEngine.Snapshot.toProgress(): Downloader.Progress {
         val progress =
-            when {
-                status == EngineStatus.SUCCEEDED -> 100
-                status == EngineStatus.RUNNING && totalBytes > 0 ->
-                    bytesDownloaded.times(100).div(totalBytes).toInt()
-                else -> -1
-            }
+            transferPercent(
+                succeeded = status == EngineStatus.SUCCEEDED,
+                running = status == EngineStatus.RUNNING,
+                bytesDownloaded = bytesDownloaded,
+                totalBytes = totalBytes,
+            )
         return Downloader.Progress(status, progress, bytesDownloaded, totalBytes, httpStatus)
     }
 
@@ -1127,30 +1030,37 @@ class DownloaderImpl(
 
             for (source in downloadSources.completedDownloadSources()) {
                 remember(source)
-                if (!isUnderMountedRoot(source.path, mountedRoots)) continue
-                if (File(source.path).exists()) continue
+                if (!isGoneFinishedSource(source.path, File(source.path).exists(), mountedRoots)) {
+                    continue
+                }
                 Timber.i("Sweeping completed source with missing file: ${source.path}")
                 cleanupOrphanSource(source.itemId, userId)
             }
 
             for (source in downloadSources.activeDownloadSources()) {
                 remember(source)
-                if (!isUnderMountedRoot(source.path, mountedRoots)) continue
-                val engineAlive = source.downloadId != null && source.downloadId in liveTaskIds
-                // CE (#848): renamed when the app stopped, before its row was updated. The file is
-                // complete, so the sweep finishes the finalize, as the start does, if it comes
-                // first. Should that fail, the row stays for the next start.
-                if (source.downloadId?.let { renamedBeforeStop(source, it) } == true) {
-                    try {
-                        finalizeSource(source)
-                    } catch (e: Exception) {
-                        Timber.w(e, "Failed to finalize the download at ${source.path}")
+                val sweep =
+                    sweepActiveSource(
+                        path = source.path,
+                        mountedRoots = mountedRoots,
+                        renamedBeforeStop =
+                            source.downloadId?.let { renamedBeforeStop(source, it) } == true,
+                        engineAlive = source.downloadId != null && source.downloadId in liveTaskIds,
+                        fileExists = File(source.path).exists(),
+                    )
+                when (sweep) {
+                    ActiveSourceSweep.FINISH_FINALIZE ->
+                        try {
+                            finalizeSource(source)
+                        } catch (e: Exception) {
+                            Timber.w(e, "Failed to finalize the download at ${source.path}")
+                        }
+                    ActiveSourceSweep.REMOVE -> {
+                        Timber.i("Sweeping dead active source: ${source.path}")
+                        cleanupOrphanSource(source.itemId, userId)
                     }
-                    continue
-                }
-                if (!engineAlive && !File(source.path).exists()) {
-                    Timber.i("Sweeping dead active source: ${source.path}")
-                    cleanupOrphanSource(source.itemId, userId)
+                    ActiveSourceSweep.SKIP,
+                    ActiveSourceSweep.KEEP -> Unit
                 }
             }
 
@@ -1256,49 +1166,69 @@ class DownloaderImpl(
             false
         }
 
+    /** The steps of the video's finalize are `sourceFinalize` and the two after it, in `domain`. */
     private suspend fun finalizeSource(source: StoredSource): Boolean {
-        if (!DownloadFiles.isPartial(source.path)) return true
         val finalPath = DownloadFiles.finalPath(source.path)
-        val downloadFile = File(source.path)
-        val finalFile = File(finalPath)
-
-        // If the rename already happened on disk (earlier finalize, manual recovery),
-        // ensure trickplay before marking the source downloaded so an interruption leaves it
-        // active.
-        if (finalFile.exists() && finalFile.length() > 0 && !downloadFile.exists()) {
-            ensureTrickplayData(source.itemId, source.id)
-            downloadSources.setSourceDownloaded(source.id, finalPath, System.currentTimeMillis())
-            finalizeMediaStreamsOf(source)
-            return true
-        }
-
-        if (!isDownloadSuccessful(source.downloadId)) return false
-
-        // CE (#848): a failed finalize keeps the finished `.download` file and its row, as a failed
-        // transfer keeps its partial file. The queue shows the download as failed; Retry resumes
-        // it, the server answers that the file is complete, and it is finalized again. Removing
-        // the download deletes both.
-        if (!renameDownloadFile(source.path, finalPath)) {
-            Timber.e("Failed to rename download. path=${source.path}")
-            return false
-        }
-        ensureTrickplayData(source.itemId, source.id)
-        try {
-            downloadSources.setSourceDownloaded(source.id, finalPath, System.currentTimeMillis())
-        } catch (e: Exception) {
-            // The row still says `.download`: the file goes back under that name, so the row and
-            // the disk agree for the retry, the removal and the storage sweep.
-            Timber.e(e, "Failed to store the finished download. path=$finalPath")
-            if (!renameDownloadFile(finalPath, source.path)) {
-                Timber.e("Failed to rename the download back. path=$finalPath")
+        when (sourceFinalize(finalizeFacts(source.path, source.downloadId))) {
+            SourceFinalize.AlreadyFinal -> return true
+            SourceFinalize.NotFinished -> return false
+            SourceFinalize.RecordRename -> {
+                // The trickplay before the row, so an interruption leaves the source active.
+                ensureTrickplayData(source.itemId, source.id)
+                downloadSources.setSourceDownloaded(
+                    source.id,
+                    finalPath,
+                    System.currentTimeMillis(),
+                )
+                finalizeMediaStreamsOf(source)
+                return true
             }
-            return false
+            SourceFinalize.Rename -> Unit
         }
-        // Drop the terminal task from the engine registry after successful finalize.
-        source.downloadId?.let { engine.cancel(it) }
-        Timber.d("Finalized download at: $finalPath")
-        finalizeMediaStreamsOf(source)
-        return true
+        when (afterSourceRename(renameDownloadFile(source.path, finalPath))) {
+            AfterSourceRename.KeepForRetry -> {
+                Timber.e("Failed to rename download. path=${source.path}")
+                return false
+            }
+            AfterSourceRename.WriteRow -> ensureTrickplayData(source.itemId, source.id)
+        }
+        val written =
+            try {
+                downloadSources.setSourceDownloaded(
+                    source.id,
+                    finalPath,
+                    System.currentTimeMillis(),
+                )
+                true
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to store the finished download. path=$finalPath")
+                false
+            }
+        when (afterSourceRowWrite(written)) {
+            AfterSourceRowWrite.RenameBack -> {
+                if (!renameDownloadFile(finalPath, source.path)) {
+                    Timber.e("Failed to rename the download back. path=$finalPath")
+                }
+                return false
+            }
+            AfterSourceRowWrite.Finished -> {
+                source.downloadId?.let { engine.cancel(it) }
+                Timber.d("Finalized download at: $finalPath")
+                finalizeMediaStreamsOf(source)
+                return true
+            }
+        }
+    }
+
+    /** What the disk and the engine say about the file of a row at [path] with [downloadId]. */
+    private fun finalizeFacts(path: String, downloadId: Long?): FinalizeFacts {
+        val downloadFile = File(path)
+        val finalFile = File(DownloadFiles.finalPath(path))
+        return FinalizeFacts(
+            partial = DownloadFiles.isPartial(path),
+            renamedAlready = finalFile.exists() && finalFile.length() > 0 && !downloadFile.exists(),
+            transferSucceeded = isDownloadSuccessful(downloadId),
+        )
     }
 
     /**
@@ -1455,31 +1385,37 @@ class DownloaderImpl(
         mediaStream: StoredMediaStream,
         taskGone: Boolean = false,
     ): Boolean {
-        if (!DownloadFiles.isPartial(mediaStream.path)) return true
         val finalPath = DownloadFiles.finalPath(mediaStream.path)
         val downloadFile = File(mediaStream.path)
-        val finalFile = File(finalPath)
-
-        if (finalFile.exists() && finalFile.length() > 0 && !downloadFile.exists()) {
-            downloadStreams.setMediaStreamPath(mediaStream.id, finalPath)
-            return true
+        val step =
+            trackFinalize(
+                finalizeFacts(mediaStream.path, mediaStream.downloadId),
+                taskGone = taskGone,
+                partialHasBytes = downloadFile.exists() && downloadFile.length() > 0L,
+            )
+        when (step) {
+            TrackFinalize.AlreadyFinal -> return true
+            TrackFinalize.NotFinished -> return false
+            TrackFinalize.RecordRename -> {
+                downloadStreams.setMediaStreamPath(mediaStream.id, finalPath)
+                return true
+            }
+            TrackFinalize.Rename -> Unit
         }
-
-        if (taskGone) {
-            if (!downloadFile.exists() || downloadFile.length() == 0L) return false
-        } else if (!isDownloadSuccessful(mediaStream.downloadId)) {
-            return false
+        when (
+            val after = afterTrackRename(renameDownloadFile(mediaStream.path, finalPath), taskGone)
+        ) {
+            is AfterTrackRename.Failed -> {
+                Timber.e("Failed to rename media stream download. path=${mediaStream.path}")
+                if (after.dropRow) downloadStreams.deleteMediaStream(mediaStream.id)
+                return false
+            }
+            AfterTrackRename.Finished -> {
+                downloadStreams.setMediaStreamPath(mediaStream.id, finalPath)
+                mediaStream.downloadId?.let { engine.cancel(it) }
+                return true
+            }
         }
-
-        if (!renameDownloadFile(mediaStream.path, finalPath)) {
-            Timber.e("Failed to rename media stream download. path=${mediaStream.path}")
-            if (!taskGone) downloadStreams.deleteMediaStream(mediaStream.id)
-            return false
-        }
-        downloadStreams.setMediaStreamPath(mediaStream.id, finalPath)
-        // Drop the terminal task from the engine registry after successful finalize.
-        mediaStream.downloadId?.let { engine.cancel(it) }
-        return true
     }
 
     private fun isDownloadSuccessful(downloadId: Long?): Boolean {
@@ -1537,14 +1473,6 @@ class DownloaderImpl(
         }
     }
 
-    /** Extracts the file extension from a stream URL, falling back to "mkv". */
-    private fun guessExtension(url: String): String {
-        // Jellyfin URLs look like .../stream.mkv?static=true&...
-        val path = url.substringBefore('?')
-        val ext = path.substringAfterLast('.', "").lowercase()
-        return if (ext.length in 1..5 && ext.all { it.isLetterOrDigit() }) ext else "mkv"
-    }
-
     private fun startImagesDownloader(item: Item) {
         val downloadImagesRequest =
             OneTimeWorkRequestBuilder<ImagesDownloaderWorker>()
@@ -1563,67 +1491,3 @@ class DownloaderImpl(
             )
     }
 }
-
-/**
- * Builds a Plex-style relative path for a download.
- *
- * Movies: `Movie Name (2024) [<item id>]/Movie Name (2024).mkv`. Episodes: `Series Name [<series
- * id>]/S01/S01E05 - Episode Name [<item id>].mkv`. CE (#1068, #1079): the ids keep two items with
- * the same name apart (two home videos called "Clip" without a year, a remake from the same year,
- * two shows with one name in different libraries, episodes without a number, which are all S00E00,
- * or whose long names are the same up to the cut): with one path, a new download deleted the
- * other's partial file and its finish replaced the other's finished one.
- */
-internal fun buildDownloadPath(item: Item, sourceId: MediaSourceId, extension: String): String {
-    return when (item) {
-        is Episode -> {
-            val series =
-                sanitize(item.seriesName.ifBlank { "Unknown Series" })
-                    .takeUtf8Bytes(MAX_TITLE_BYTES)
-            val sNum = "S%02d".format(item.parentIndexNumber)
-            val eNum = "E%02d".format(item.indexNumber)
-            val epName = sanitize(item.name).takeUtf8Bytes(MAX_TITLE_BYTES)
-            "$series [${item.seriesId.asString()}]/$sNum/$sNum$eNum - $epName [${item.id.asString()}].$extension"
-        }
-        is Movie -> {
-            val year = item.productionYear
-            val title = sanitize(item.name).takeUtf8Bytes(MAX_TITLE_BYTES)
-            val name = if (year != null) "$title ($year)" else title
-            "$name [${item.id.asString()}]/$name.$extension"
-        }
-        else -> "${item.id.asString()}.${sourceId.asString()}.$extension"
-    }
-}
-
-/**
- * A movie, series or episode title in a path is cut to this many UTF-8 bytes: with the year, the id
- * and the `.download` suffix, a folder or file name stays under the 255 bytes of ext4 and most
- * others.
- */
-private const val MAX_TITLE_BYTES = 180
-
-/**
- * The title in an external track's file name (`<title>.<source id>.<stream id>.<ext>.download`,
- * about 80 bytes besides the title) is cut to this many bytes, for the same 255.
- */
-private const val MAX_SIDECAR_TITLE_BYTES = 150
-
-/**
- * The longest start of this string that is at most [max] bytes in UTF-8, never half a character.
- */
-internal fun String.takeUtf8Bytes(max: Int): String {
-    var bytes = 0
-    var end = 0
-    while (end < length) {
-        val codePoint = codePointAt(end)
-        val size = String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8).size
-        if (bytes + size > max) break
-        bytes += size
-        end += Character.charCount(codePoint)
-    }
-    return substring(0, end).trim()
-}
-
-/** Strips characters that are illegal in FAT32/exFAT/NTFS filenames. */
-private fun sanitize(name: String): String =
-    name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Unknown" }
