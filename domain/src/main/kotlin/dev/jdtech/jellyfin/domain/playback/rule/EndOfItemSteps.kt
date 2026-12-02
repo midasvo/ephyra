@@ -11,8 +11,8 @@ package dev.jdtech.jellyfin.domain.playback.rule
  * timer, and an advance that is not reached is not counted.
  *
  * The steps keep the player's order of today, row by row, as the table under P7 in ADR 0003 lists
- * it. That includes what looks wrong there ("What PR 11 found"); the tests name those rows. No
- * caller yet: step 12 of the ADR makes the player carry the steps out.
+ * it. That includes what looks wrong there ("What PR 11 found"); the tests name those rows. The
+ * local player's view model calls the steps and carries their results out (step 12 of the ADR).
  *
  * Two clocks come in as parameters: wall time for the still-watching tracker, and a monotonic clock
  * for the prompt's deadline.

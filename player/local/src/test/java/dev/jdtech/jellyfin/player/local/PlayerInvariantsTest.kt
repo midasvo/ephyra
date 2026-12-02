@@ -452,4 +452,52 @@ class PlayerInvariantsTest {
             assertTrue(at < stopWait, message = "$setup must come before stopJob?.join() (#657)")
         }
     }
+
+    @Test
+    fun `the end of an item is decided by EndOfItemSteps`() {
+        // ADR 0003, P7: the order of the end of an item is EndOfItemSteps' (EndOfItemStepsTest has
+        // a row per case). The view model carries the steps out and must not decide again by
+        // reading the trackers itself, or the order the tests pin is no longer the one that runs.
+        val viewModel = source("presentation/PlayerViewModel.kt")
+        for (step in
+            listOf(
+                "endOfItem.atEnd(",
+                "endOfItem.afterAutoPlay(",
+                "endOfItem.advance(",
+                "endOfItem.confirmStillWatching(",
+                "endOfItem.upNext(",
+                "endOfItem.atOutroSkip(",
+                "endOfItem.afterOutroUpNext(",
+                "endOfItem.outroTarget(",
+                "endOfItem.resumeAfterSleepTimer(",
+            )) {
+            assertTrue(viewModel.contains(step), message = "PlayerViewModel must call $step")
+        }
+        for (decision in
+            listOf(
+                "sleepTimer.stopsAtEndOfItem",
+                "upNextCountdown.isCancelled(",
+                "upNextCountdown.update(",
+                "stillWatchingTracker.onAutoAdvance(",
+                "stillWatchingTracker.wouldPromptOnAutoAdvance(",
+                "SegmentTracker.autoSkipTarget(",
+            )) {
+            assertFalse(
+                viewModel.contains(decision),
+                message = "PlayerViewModel decides the end of an item itself: $decision",
+            )
+        }
+        // The autoplay value may wait for a slow server; the item is read again after the wait.
+        val callback =
+            Regex("""override fun onPlayWhenReadyChanged\([\s\S]*?\n    }""").find(viewModel)
+        assertTrue(callback != null, message = "PlayerViewModel.onPlayWhenReadyChanged not found")
+        val body = callback!!.value
+        val wait = body.indexOf("autoPlayNext.await()")
+        val after = body.indexOf("endOfItem.afterAutoPlay(")
+        assertTrue(wait in 0 until after, message = "afterAutoPlay must follow the autoplay wait")
+        assertTrue(
+            body.substring(wait, after).contains("player.currentMediaItem?.mediaId"),
+            message = "the item must be read again after the autoplay wait",
+        )
+    }
 }
