@@ -34,10 +34,12 @@ import dev.jdtech.jellyfin.models.SortOrder
 import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.player.DeviceDecoders
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,6 +71,12 @@ class MediaRepositoryImpl(
     private val nextUpMaxDays: NextUpMaxDays,
     /** CE (#637): the resume settings read from each server, kept for the stops made offline. */
     private val resumeThresholds: ResumeThresholdsStore,
+    /**
+     * #1104: where the repository's I/O runs (`Dispatchers.IO` in the app, a test dispatcher in the
+     * tests), and the wall clock in milliseconds that dates the play states it writes.
+     */
+    private val io: CoroutineDispatcher,
+    private val clock: () -> Long,
     private val syncRequester: UserDataSyncRequester = UserDataSyncRequester.NONE,
     private val knownServerState: KnownServerState = KnownServerState.NONE,
     private val storedLibraryNames: StoredLibraryNames = StoredLibraryNames.ENGLISH,
@@ -191,7 +199,7 @@ class MediaRepositoryImpl(
     override suspend fun getUserViews(): List<Library> = server.itemLists.userViews()
 
     override suspend fun getHomeLibraries(): ItemsResult<Library> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#1054): without the server, the stored libraries, as the Media tab has them
             // (getLibraries). Without their artwork: a Latest row shows the items, not the card.
             val stored = storedHomeRow { id ->
@@ -205,7 +213,7 @@ class MediaRepositoryImpl(
     // only
     // a copy stored for the current server: another server can have the same item ids.
     override suspend fun getEpisode(itemId: ItemId): Episode =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val stored = currentServerId()?.let { storedItems.episodeOfServer(itemId, it) }
             serverOrStored(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
@@ -216,7 +224,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getMovie(itemId: ItemId): Movie =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val serverId = currentServerId()
             val stored = serverId?.let { storedItems.movieOfServer(itemId, it) }
             serverOrStored(
@@ -241,7 +249,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getShow(itemId: ItemId): Show =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val stored = currentServerId()?.let { storedItems.showOfServer(itemId, it) }
             serverOrStored(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
@@ -252,7 +260,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getSeason(itemId: ItemId): Season =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val stored = currentServerId()?.let { storedItems.seasonOfServer(itemId, it) }
             serverOrStored(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
@@ -263,7 +271,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getLibraries(): ItemsResult<Library> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#775): without the server, a Movies and a Shows library of what is downloaded.
             // CE (#781): built only when Room answers, as they look for their artwork.
             val serverId = currentServerId()?.takeIf { storedLists.hasDownloads(it) }
@@ -274,7 +282,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getItem(itemId: ItemId): Item? =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             serverOrStored(storedItem(itemId), log = fallbackLog) { server.items.item(itemId) }
         }
 
@@ -333,7 +341,7 @@ class MediaRepositoryImpl(
         limit: Int?,
         includeTotal: Boolean,
     ): ItemsPage =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#775): both pagers and the plain list come through here.
             if (StoredLibraries.isStored(parentId)) {
                 return@withContext storedLibraryPage(
@@ -391,7 +399,7 @@ class MediaRepositoryImpl(
         includeTypes: List<ItemKind>,
         limit: Int,
     ): List<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             server.itemLists.randomItemsWithBackdrop(includeTypes, limit).withLocalSources()
         }
 
@@ -402,7 +410,7 @@ class MediaRepositoryImpl(
         filters: Set<ItemFilter>,
         nameLessThan: String?,
     ): Int =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#775): the A–Z bar of a stored library counts what its grid holds.
             if (StoredLibraries.isStored(parentId)) {
                 val serverId = currentServerId() ?: return@withContext 0
@@ -433,12 +441,12 @@ class MediaRepositoryImpl(
         recursive: Boolean,
         limit: Int?,
     ): List<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             server.items.personItems(personIds, includeTypes, recursive, limit).withLocalSources()
         }
 
     override suspend fun getFavoriteItems(): ItemsResult<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#775): without the server, the downloaded favourites, also when there are none
             // but something else is downloaded: the screen says that none are downloaded. With
             // nothing downloaded at all (TV, a phone without downloads) the server's error comes
@@ -456,7 +464,7 @@ class MediaRepositoryImpl(
         query: String,
         itemKinds: List<ItemKind>?,
     ): ItemsResult<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#775): without the server, the downloads by name.
             val serverId = currentServerId()
             val stored = serverId?.let {
@@ -477,7 +485,7 @@ class MediaRepositoryImpl(
     // serverOrStoredItems: at once while the server is known to be away, else only when the
     // request gets no answer. A slow server is waited for.
     override suspend fun getSuggestions(): ItemsResult<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val stored = storedHomeRow { id ->
                 storedLists.homeSuggestions(id, STORED_SUGGESTIONS_LIMIT).forCurrentUser()
             }
@@ -485,7 +493,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getResumeItems(): ItemsResult<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val stored = storedHomeRow { id ->
                 // The user read once: the rows are picked by this user's play states and must be
                 // mapped with the same user's data, also when the client switches user in between.
@@ -496,7 +504,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getNextUpItems(): ItemsResult<Episode> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val stored = storedHomeRow { id ->
                 // The user read once, as for getResumeItems.
                 val userId = currentUserId
@@ -509,7 +517,7 @@ class MediaRepositoryImpl(
         parentId: ItemId,
         includeItemTypes: List<ItemKind>?,
     ): List<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#1054): the server does not know a stored library, so Room answers, as for its
             // grid (getItemsPage). All of it: the row is what is on the device.
             if (StoredLibraries.isStored(parentId)) {
@@ -530,7 +538,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getSeasons(seriesId: ItemId, offline: Boolean): List<Season> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             if (!offline) {
                 server.items.seasons(seriesId)
             } else {
@@ -541,14 +549,18 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getNextUp(seriesId: ItemId?): List<Episode> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             server.items.nextUp(
                 seriesId,
                 dateCutoff =
                     nextUpDateCutoff(
                         seriesId = seriesId,
                         maxDays = nextUpMaxDays.get(),
-                        now = LocalDateTime.now(),
+                        now =
+                            LocalDateTime.ofInstant(
+                                Instant.ofEpochMilli(clock()),
+                                ZoneId.systemDefault(),
+                            ),
                     ),
             )
         }
@@ -561,7 +573,7 @@ class MediaRepositoryImpl(
         limit: Int?,
         offline: Boolean,
     ): List<Episode> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             if (!offline) {
                 val episodes = server.items.episodes(seriesId, seasonId, fields, startItemId, limit)
                 val local = localSourcesFor(episodes.map { it.id })
@@ -582,7 +594,7 @@ class MediaRepositoryImpl(
         transcodeDolbyVision: Boolean,
         maxBitrate: Int?,
     ): List<ItemSource> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // The downloader's path: the original file, or a transcode for Dolby Vision or a
             // download quality cap (JellyfinPlayback).
             val sources = mutableListOf<ItemSource>()
@@ -610,7 +622,7 @@ class MediaRepositoryImpl(
         audioStreamIndex: Int?,
         maxBitrate: Int?,
     ): List<ItemSource> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // A downloaded copy wins over any server source (see ResolvePlayback.pick), so do not
             // wait
             // for the server when it is the one that will play. Only a finished one: an unfinished
@@ -655,15 +667,15 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getSeriesTrackPreferences(seriesId: ItemId): List<SeriesTrackPreference> =
-        withContext(Dispatchers.IO) { trackPreferences.trackPreferences(currentUserId, seriesId) }
+        withContext(io) { trackPreferences.trackPreferences(currentUserId, seriesId) }
 
     override suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference) =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             trackPreferences.saveTrackPreference(preference.copy(userId = currentUserId))
         }
 
     override suspend fun getSegments(itemId: ItemId): List<Segment> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val databaseSegments = storedSegments.segments(itemId)
 
             if (databaseSegments.isNotEmpty()) {
@@ -674,7 +686,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getServerSegments(itemId: ItemId): List<Segment> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // #769: the player and the downloads ask here; without segments they get none.
             if (!capabilities.mediaSegments) return@withContext emptyList()
             try {
@@ -693,7 +705,7 @@ class MediaRepositoryImpl(
         index: Int,
         mediaSourceId: MediaSourceId?,
     ): ByteArray? =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             try {
                 try {
                     // CE (#860): the sheets of the version asked for, not those of whichever
@@ -721,7 +733,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getThemeSongUrl(itemId: ItemId): String? =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             try {
                 server.itemExtras.themeSongUrl(itemId)
             } catch (e: CancellationException) {
@@ -733,7 +745,7 @@ class MediaRepositoryImpl(
         }
 
     override suspend fun getSimilarItems(itemId: ItemId, limit: Int): List<Item> =
-        withContext(Dispatchers.IO) { server.itemExtras.similar(itemId, limit).withLocalSources() }
+        withContext(io) { server.itemExtras.similar(itemId, limit).withLocalSources() }
 
     override suspend fun getExtras(
         itemId: ItemId,
@@ -742,7 +754,7 @@ class MediaRepositoryImpl(
     ): List<Movie> = server.itemExtras.extras(itemId, localTrailers, specialFeatures)
 
     override suspend fun getItemCollections(itemId: ItemId): List<Item> =
-        withContext(Dispatchers.IO) { server.itemExtras.collectionsOf(itemId).withLocalSources() }
+        withContext(io) { server.itemExtras.collectionsOf(itemId).withLocalSources() }
 
     override fun setPlaySession(
         itemId: ItemId,
@@ -761,7 +773,7 @@ class MediaRepositoryImpl(
         log.debug(
             "Sending start ${itemId.asString()} at $positionTicks, transcoded: ${report.transcoded}"
         )
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#637): read alongside the start report, not before it, so a slow or failing read
             // does not hold up the start. The player waits for this call before it reports the
             // stop (up to 5 s), so the stop of this item still has them.
@@ -787,7 +799,7 @@ class MediaRepositoryImpl(
         playedPercentage: Int?,
     ) {
         log.debug("Sending stop ${itemId.asString()}")
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#637): the server applies its resume settings to this stop; the local copy
             // follows them.
             val playStop =
@@ -821,9 +833,7 @@ class MediaRepositoryImpl(
                 } catch (_: Exception) {}
                 return@withContext
             }
-            reportUserData(itemId, report = stop) {
-                it.stopped(playStop, at = System.currentTimeMillis())
-            }
+            reportUserData(itemId, report = stop) { it.stopped(playStop, at = clock()) }
         }
     }
 
@@ -835,7 +845,7 @@ class MediaRepositoryImpl(
     ) {
         log.debug("Posting progress of ${itemId.asString()}, position: $positionTicks")
         val report = playSessions.playReport(itemId, transcoded)
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             reportUserData(
                 itemId,
                 report = {
@@ -851,13 +861,13 @@ class MediaRepositoryImpl(
                     )
                 },
             ) {
-                it.progressed(positionTicks, at = System.currentTimeMillis())
+                it.progressed(positionTicks, at = clock())
             }
         }
     }
 
     override suspend fun markAsFavorite(itemId: ItemId) {
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             reportUserData(itemId, report = { server.userData.setFavorite(itemId, true) }) {
                 it.withFavorite(true)
             }
@@ -865,7 +875,7 @@ class MediaRepositoryImpl(
     }
 
     override suspend fun unmarkAsFavorite(itemId: ItemId) {
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             reportUserData(itemId, report = { server.userData.setFavorite(itemId, false) }) {
                 it.withFavorite(false)
             }
@@ -873,17 +883,17 @@ class MediaRepositoryImpl(
     }
 
     override suspend fun markAsPlayed(itemId: ItemId) {
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             reportUserData(itemId, report = { server.userData.setPlayed(itemId, true) }) {
-                it.markedPlayed(at = System.currentTimeMillis())
+                it.markedPlayed(at = clock())
             }
         }
     }
 
     override suspend fun markAsUnplayed(itemId: ItemId) {
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // CE (#635): the time of the mark, taken before the request (see markedUnplayed).
-            val markedAt = System.currentTimeMillis()
+            val markedAt = clock()
             // CE (#907): the user who marked it, read once: a profile switch while the request
             // waits must not clear the other user's date.
             val userId = currentUserId
@@ -922,7 +932,7 @@ class MediaRepositoryImpl(
         // The row of the user the server answered for, which is the one whose token went out: a
         // switch of user around the request cannot give the tag to another user's row.
         val image = server.session.currentUserImage()
-        withContext(Dispatchers.IO) { storedUsers.setUserImageTag(image.userId, image.tag) }
+        withContext(io) { storedUsers.setUserImageTag(image.userId, image.tag) }
     }
 
     // #769: the player asks here; a server without the setting has none, as the interface says.
@@ -930,7 +940,7 @@ class MediaRepositoryImpl(
         if (capabilities.autoPlayNextSetting) server.session.autoPlayNextEpisode() else null
 
     override suspend fun getDownloads(): List<Item> =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val serverId = currentServer.get() ?: return@withContext emptyList()
             val items = mutableListOf<Item>()
             items.addAll(storedItems.moviesOfServer(serverId).forCurrentUser())
@@ -952,7 +962,7 @@ class MediaRepositoryImpl(
             .observeHasSources()
             .map<Boolean, Boolean?> { it }
             .catch { log.warn(it, "Couldn't observe the sources table") }
-            .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.Eagerly, null)
+            .stateIn(CoroutineScope(SupervisorJob() + io), SharingStarted.Eagerly, null)
 
     /**
      * The downloaded sources of [itemIds], or nothing without a query when the app has no sources

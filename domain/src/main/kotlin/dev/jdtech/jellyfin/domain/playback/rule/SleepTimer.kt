@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.domain.playback.rule
 
 /** CE (#298): what the sleep timer is set to. */
 sealed interface SleepTimerOption {

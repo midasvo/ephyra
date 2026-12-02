@@ -29,6 +29,7 @@ import java.net.Socket
 import java.net.URLDecoder
 import java.util.Collections
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -242,6 +243,8 @@ internal fun StandInServer.repository(
         currentServer = { preferences.currentServerId() },
         nextUpMaxDays = { preferences.getValue(preferences.homeNextUpMaxDays) },
         resumeThresholds = FakeResumeThresholdsStore(),
+        io = Dispatchers.IO,
+        clock = System::currentTimeMillis,
         deviceCodecs = DeviceCodecProbe(context),
     )
 }

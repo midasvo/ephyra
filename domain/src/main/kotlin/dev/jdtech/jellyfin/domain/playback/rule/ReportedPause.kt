@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.domain.playback.rule
 
 /**
  * CE (#674): the pause state the server was last told in a progress report.

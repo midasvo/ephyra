@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.ports.MediaServer
+import kotlinx.coroutines.Dispatchers
 
 /**
  * #966: [MediaRepositoryImpl] (in `application`) over the Room stores of [database] and the files
@@ -38,6 +39,8 @@ fun roomMediaRepository(
         currentServer = currentServer,
         nextUpMaxDays = nextUpMaxDays,
         resumeThresholds = resumeThresholds,
+        io = Dispatchers.IO,
+        clock = System::currentTimeMillis,
         syncRequester = syncRequester,
         knownServerState = knownServerState,
         storedLibraryNames = storedLibraryNames,

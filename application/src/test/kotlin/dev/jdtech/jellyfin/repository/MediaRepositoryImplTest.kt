@@ -35,7 +35,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Test
 
@@ -43,7 +45,8 @@ import org.junit.jupiter.api.Test
  * #966: the repository over [FakeMediaServer] and the fake stores, without Android: what it asks
  * the server, what it takes from the stores when the server does not answer (#281, #775), the user
  * data it writes and reports (#281, #635), and that a cancelled request stays cancelled. The same
- * paths over Room are in `data`'s tests.
+ * paths over Room are in `data`'s tests. #1104: the repository runs on the test's dispatcher, in
+ * its virtual time, and reads a clock that stands still at [NOW].
  */
 class MediaRepositoryImplTest {
     private val serverId = "server-1".toServerId()
@@ -59,9 +62,16 @@ class MediaRepositoryImplTest {
     private var syncRequests = 0
     private var knownAway = false
 
+    /** Where the repository runs: each test runs on it too, in [runOnIo]. */
+    private val io = StandardTestDispatcher()
+
+    private fun runOnIo(body: suspend TestScope.() -> Unit) = runTest(io, testBody = body)
+
     private val repository =
         stores.repository(
             server,
+            io = io,
+            clock = { NOW },
             currentServer = { current },
             syncRequester = { syncRequests++ },
             knownServerState =
@@ -75,7 +85,7 @@ class MediaRepositoryImplTest {
     private fun away() = server.failWith(ServerException.Unreachable())
 
     @Test
-    fun `an item comes from the server while it answers`() = runBlocking {
+    fun `an item comes from the server while it answers`() = runOnIo {
         stores.items.put(serverId, movie.copy(name = "Stored"))
 
         assertEquals(movie.name, repository.getMovie(movie.id).name)
@@ -86,7 +96,7 @@ class MediaRepositoryImplTest {
      * server's answer gives it its kind, and a stored movie the server calls a movie stays one.
      */
     @Test
-    fun `a stored movie takes the kind the server reports`() = runBlocking {
+    fun `a stored movie takes the kind the server reports`() = runOnIo {
         val clipServer =
             FakeMediaServer(
                 object : FakeLibrary by ContractLibrary {
@@ -97,7 +107,8 @@ class MediaRepositoryImplTest {
                         }
                 }
             )
-        val clips = stores.repository(clipServer, currentServer = { serverId })
+        val clips =
+            stores.repository(clipServer, currentServer = { serverId }, io = io, clock = { NOW })
         stores.items.put(serverId, movie, ContractLibrary.favoriteMovie)
 
         assertEquals(ItemKind.MUSIC_VIDEO, clips.getMovie(movie.id).kind)
@@ -116,19 +127,18 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `an item comes from the store of the current server when the server is away`() =
-        runBlocking<Unit> {
-            stores.items.put(serverId, movie.copy(name = "Stored"))
-            away()
+    fun `an item comes from the store of the current server when the server is away`() = runOnIo {
+        stores.items.put(serverId, movie.copy(name = "Stored"))
+        away()
 
-            assertEquals("Stored", repository.getMovie(movie.id).name)
-            assertEquals("Stored", repository.getItem(movie.id)?.name)
-            current = otherServer
-            assertFailsWith<ServerException> { repository.getMovie(movie.id) }
-        }
+        assertEquals("Stored", repository.getMovie(movie.id).name)
+        assertEquals("Stored", repository.getItem(movie.id)?.name)
+        current = otherServer
+        assertFailsWith<ServerException> { repository.getMovie(movie.id) }
+    }
 
     @Test
-    fun `a list known to be away comes from the store without asking the server`() = runBlocking {
+    fun `a list known to be away comes from the store without asking the server`() = runOnIo {
         stores.lists.favorites[serverId to userId] = listOf(movie)
         knownAway = true
 
@@ -140,7 +150,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `stored items and lists are the current user's`() = runBlocking {
+    fun `stored items and lists are the current user's`() = runOnIo {
         val other = "00000000-0000-0000-0000-000000000002".toUserId()
         stores.items.put(serverId, movie)
         stores.items.putForUser(userId, movie.copy(favorite = true))
@@ -158,7 +168,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `a list the server answers is the server's`() = runBlocking {
+    fun `a list the server answers is the server's`() = runOnIo {
         stores.lists.favorites[serverId to userId] = listOf(movie)
 
         val result = repository.getFavoriteItems()
@@ -168,7 +178,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `the stored libraries are paged from the store`() = runBlocking {
+    fun `the stored libraries are paged from the store`() = runOnIo {
         val stored = ContractLibrary.season1Episodes.take(3)
         stores.lists.libraryContents[serverId to StoredLibraries.SHOWS] = stored
 
@@ -186,7 +196,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `without the server the libraries are the stored ones`() = runBlocking {
+    fun `without the server the libraries are the stored ones`() = runOnIo {
         val library =
             Library(
                 id = StoredLibraries.MOVIES,
@@ -218,7 +228,7 @@ class MediaRepositoryImplTest {
 
     @Test
     fun `the rows of Home come from the store without asking a server known to be away`() =
-        runBlocking {
+        runOnIo {
             storeHomeRows()
             knownAway = true
 
@@ -238,7 +248,7 @@ class MediaRepositoryImplTest {
         }
 
     @Test
-    fun `the rows of Home are the server's while it answers`() = runBlocking {
+    fun `the rows of Home are the server's while it answers`() = runOnIo {
         storeHomeRows()
 
         assertFalse(repository.getSuggestions().fromStore)
@@ -250,14 +260,15 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `a row of Home left unanswered comes from the store, a refused one fails`() = runBlocking {
+    fun `a row of Home left unanswered comes from the store, a refused one fails`() = runOnIo {
         storeHomeRows()
         away()
         assertTrue(repository.getSuggestions().fromStore)
         assertTrue(repository.getResumeItems().fromStore)
         assertTrue(repository.getNextUpItems().fromStore)
         assertTrue(repository.getHomeLibraries().fromStore)
-        // The editor of Home's rows stores the server's libraries: it never gets the stored ones.
+        // The editor of Home's rows stores the server's libraries: it never gets the stored
+        // ones.
         assertFailsWith<ServerException> { repository.getUserViews() }
 
         // The server is there and says no: an error to show, not a reason to show less.
@@ -269,26 +280,25 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `a stored row of Home is read and mapped for one user, also across a switch`() =
-        runBlocking {
-            // The client switches user between the read of the rows and their mapping. The rows
-            // picked by one user's play states are mapped with that user's data, not the other's
-            // (the fake's rows fail when they are loaded for another user than they were read for).
-            val other = "00000000-0000-0000-0000-000000000002".toUserId()
-            storeHomeRows()
-            knownAway = true
-            stores.lists.afterRowsRead = { server.session.userId = other }
+    fun `a stored row of Home is read and mapped for one user, also across a switch`() = runOnIo {
+        // The client switches user between the read of the rows and their mapping. The rows
+        // picked by one user's play states are mapped with that user's data, not the other's
+        // (the fake's rows fail when they are loaded for another user than they were read for).
+        val other = "00000000-0000-0000-0000-000000000002".toUserId()
+        storeHomeRows()
+        knownAway = true
+        stores.lists.afterRowsRead = { server.session.userId = other }
 
-            val resume = repository.getResumeItems()
-            server.session.userId = userId
-            val nextUp = repository.getNextUpItems()
+        val resume = repository.getResumeItems()
+        server.session.userId = userId
+        val nextUp = repository.getNextUpItems()
 
-            assertEquals(listOf(movie.id), resume.items.map { it.id })
-            assertEquals(listOf(episode.id), nextUp.items.map { it.id })
-        }
+        assertEquals(listOf(movie.id), resume.items.map { it.id })
+        assertEquals(listOf(episode.id), nextUp.items.map { it.id })
+    }
 
     @Test
-    fun `with downloads an empty row of Home is an answer`() = runBlocking {
+    fun `with downloads an empty row of Home is an answer`() = runOnIo {
         // Something is downloaded, nothing of it was started: Continue Watching is empty, and Home
         // is the other rows, not an error.
         stores.lists.libraries[serverId] = listOf(storedMovies)
@@ -301,7 +311,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `with nothing downloaded the rows of Home are the server's alone`() = runBlocking {
+    fun `with nothing downloaded the rows of Home are the server's alone`() = runOnIo {
         // TV, or a phone without downloads: known to be away or not, the server is asked and its
         // error comes through, so Home shows its error page as before.
         knownAway = true
@@ -316,7 +326,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `the rows of Home are those stored for the current server`() = runBlocking {
+    fun `the rows of Home are those stored for the current server`() = runOnIo {
         storeHomeRows()
         knownAway = true
         current = otherServer
@@ -326,7 +336,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `the Latest row of a stored library is its downloads, the newest first`() = runBlocking {
+    fun `the Latest row of a stored library is its downloads, the newest first`() = runOnIo {
         val downloads = ContractLibrary.season1Episodes.take(3)
         stores.lists.libraryContents[serverId to StoredLibraries.SHOWS] = downloads
         stores.lists.downloadedAt[downloads[0].id] = 2_000L
@@ -343,7 +353,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `a finished download plays without asking the server`() = runBlocking {
+    fun `a finished download plays without asking the server`() = runOnIo {
         val local = movie.sources.first().copy(type = ItemSourceType.LOCAL, path = "/movie.mkv")
         stores.sources.put(serverId, movie.id, local)
 
@@ -352,7 +362,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `an unfinished download is not played, the server is asked`() = runBlocking {
+    fun `an unfinished download is not played, the server is asked`() = runOnIo {
         val partial =
             movie.sources.first().copy(type = ItemSourceType.LOCAL, path = "/movie.mkv.download")
         stores.sources.put(serverId, movie.id, partial)
@@ -364,7 +374,7 @@ class MediaRepositoryImplTest {
 
     @Test
     fun `ExoPlayer playback hands the probed decoders to the server and checks the display on every call`() =
-        runBlocking {
+        runOnIo {
             val probed = ProbedCodecs(mapOf("hevc" to setOf("Main 10")), setOf("aac"))
             var displayDolbyVision = true
             var probeCalls = 0
@@ -395,6 +405,8 @@ class MediaRepositoryImplTest {
                     recordingServer,
                     currentServer = { current },
                     deviceCodecs = codecs,
+                    io = io,
+                    clock = { NOW },
                 )
 
             repo.getPlaybackSources(
@@ -424,7 +436,7 @@ class MediaRepositoryImplTest {
         }
 
     @Test
-    fun `mpv and finished downloads do not probe device codecs`() = runBlocking {
+    fun `mpv and finished downloads do not probe device codecs`() = runOnIo {
         var calls = 0
         val codecs =
             object : DeviceCodecs {
@@ -438,7 +450,14 @@ class MediaRepositoryImplTest {
                     return false
                 }
             }
-        val repo = stores.repository(server, currentServer = { current }, deviceCodecs = codecs)
+        val repo =
+            stores.repository(
+                server,
+                currentServer = { current },
+                deviceCodecs = codecs,
+                io = io,
+                clock = { NOW },
+            )
 
         repo.getPlaybackSources(
             movie.id,
@@ -455,32 +474,27 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `offline seasons, episodes and downloads are the current server's stored ones`() =
-        runBlocking {
-            stores.items.put(serverId, ContractLibrary.series, ContractLibrary.season1, episode)
-            stores.items.put(otherServer, movie)
-            away()
+    fun `offline seasons, episodes and downloads are the current server's stored ones`() = runOnIo {
+        stores.items.put(serverId, ContractLibrary.series, ContractLibrary.season1, episode)
+        stores.items.put(otherServer, movie)
+        away()
 
-            assertEquals(
-                listOf(ContractLibrary.season1.id),
-                repository.getSeasons(ContractLibrary.series.id, offline = true).map { it.id },
-            )
-            assertEquals(
-                listOf(episode.id),
-                repository
-                    .getEpisodes(
-                        ContractLibrary.series.id,
-                        ContractLibrary.season1.id,
-                        offline = true,
-                    )
-                    .map { it.id },
-            )
-            assertEquals(listOf(ContractLibrary.series.id), repository.getDownloads().map { it.id })
-        }
+        assertEquals(
+            listOf(ContractLibrary.season1.id),
+            repository.getSeasons(ContractLibrary.series.id, offline = true).map { it.id },
+        )
+        assertEquals(
+            listOf(episode.id),
+            repository
+                .getEpisodes(ContractLibrary.series.id, ContractLibrary.season1.id, offline = true)
+                .map { it.id },
+        )
+        assertEquals(listOf(ContractLibrary.series.id), repository.getDownloads().map { it.id })
+    }
 
     @Test
     fun `a favourite of a download is written, marked and unmarked once the server has it`() =
-        runBlocking {
+        runOnIo {
             stores.userData.put(userId, movie.id)
 
             repository.markAsFavorite(movie.id)
@@ -492,21 +506,20 @@ class MediaRepositoryImplTest {
         }
 
     @Test
-    fun `a favourite made while the server is away stays marked and asks for a sync`() =
-        runBlocking {
-            stores.userData.put(userId, movie.id)
-            away()
+    fun `a favourite made while the server is away stays marked and asks for a sync`() = runOnIo {
+        stores.userData.put(userId, movie.id)
+        away()
 
-            repository.markAsFavorite(movie.id)
+        repository.markAsFavorite(movie.id)
 
-            val row = stores.userData.row(userId, movie.id)!!
-            assertTrue(row.state.favorite)
-            assertTrue(row.toBeSynced)
-            assertEquals(1, syncRequests)
-        }
+        val row = stores.userData.row(userId, movie.id)!!
+        assertTrue(row.state.favorite)
+        assertTrue(row.toBeSynced)
+        assertEquals(1, syncRequests)
+    }
 
     @Test
-    fun `a mark of an item without a stored row is the server call alone`() = runBlocking {
+    fun `a mark of an item without a stored row is the server call alone`() = runOnIo {
         repository.markAsPlayed(movie.id)
 
         assertTrue("setPlayed" in server.calls)
@@ -514,7 +527,7 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `an unplayed mark that reached the server clears the last played date`() = runBlocking {
+    fun `an unplayed mark that reached the server clears the last played date`() = runOnIo {
         stores.userData.put(userId, movie.id, PlayState(true, false, 0L, lastPlayedMillis = 1L))
 
         repository.markAsUnplayed(movie.id)
@@ -525,32 +538,33 @@ class MediaRepositoryImplTest {
         assertFalse(row.toBeSynced)
     }
 
+    /** #1104: the play state is dated by the repository's clock, not the system's. */
     @Test
-    fun `a track choice is saved for the current user whatever the preference says`() =
-        runBlocking {
-            val other = "00000000-0000-0000-0000-000000000002".toUserId()
-            val audio =
-                SeriesTrackPreference(
-                    other,
-                    ContractLibrary.series.id,
-                    1,
-                    false,
-                    "jpn",
-                    "Japanese",
-                    0,
-                )
+    fun `a progress report dates the stored play state by the repository's clock`() = runOnIo {
+        stores.userData.put(userId, movie.id)
 
-            repository.saveSeriesTrackPreference(audio)
+        repository.postPlaybackProgress(movie.id, 1_000L, isPaused = false, transcoded = false)
 
-            assertEquals(
-                listOf(audio.copy(userId = userId)),
-                repository.getSeriesTrackPreferences(ContractLibrary.series.id),
-            )
-            assertTrue(stores.trackPreferences.trackPreferences(other, audio.seriesId).isEmpty())
-        }
+        assertEquals(NOW, stores.userData.row(userId, movie.id)!!.state.lastPlayedMillis)
+    }
 
     @Test
-    fun `stored segments and trickplay sheets are used before the server`() = runBlocking {
+    fun `a track choice is saved for the current user whatever the preference says`() = runOnIo {
+        val other = "00000000-0000-0000-0000-000000000002".toUserId()
+        val audio =
+            SeriesTrackPreference(other, ContractLibrary.series.id, 1, false, "jpn", "Japanese", 0)
+
+        repository.saveSeriesTrackPreference(audio)
+
+        assertEquals(
+            listOf(audio.copy(userId = userId)),
+            repository.getSeriesTrackPreferences(ContractLibrary.series.id),
+        )
+        assertTrue(stores.trackPreferences.trackPreferences(other, audio.seriesId).isEmpty())
+    }
+
+    @Test
+    fun `stored segments and trickplay sheets are used before the server`() = runOnIo {
         val segments = listOf(Segment(SegmentType.INTRO, 0L, 30_000L))
         stores.segments.segments[episode.id] = segments
         stores.files.sheets[Triple(episode.id, null, 0)] = byteArrayOf(1, 2)
@@ -561,14 +575,14 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `the current user's image tag goes to the stored user`() = runBlocking {
+    fun `the current user's image tag goes to the stored user`() = runOnIo {
         repository.refreshCurrentUserImage()
 
         assertTrue(userId in stores.userImageTags)
     }
 
     @Test
-    fun `a failed theme song, segments or trickplay request gives nothing`() = runBlocking {
+    fun `a failed theme song, segments or trickplay request gives nothing`() = runOnIo {
         away()
 
         assertNull(repository.getThemeSongUrl(episode.id))
@@ -577,20 +591,19 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `a cancelled theme song, segments or trickplay request stays cancelled`() =
-        runBlocking<Unit> {
-            server.stall()
+    fun `a cancelled theme song, segments or trickplay request stays cancelled`() = runOnIo {
+        server.stall()
 
-            assertFailsWith<CancellationException> {
-                withTimeout(100) { repository.getThemeSongUrl(episode.id) }
-            }
-            assertFailsWith<CancellationException> {
-                withTimeout(100) { repository.getServerSegments(episode.id) }
-            }
-            assertFailsWith<CancellationException> {
-                withTimeout(100) { repository.getTrickplayData(episode.id, 320, 0) }
-            }
+        assertFailsWith<CancellationException> {
+            withTimeout(100) { repository.getThemeSongUrl(episode.id) }
         }
+        assertFailsWith<CancellationException> {
+            withTimeout(100) { repository.getServerSegments(episode.id) }
+        }
+        assertFailsWith<CancellationException> {
+            withTimeout(100) { repository.getTrickplayData(episode.id, 320, 0) }
+        }
+    }
 
     /**
      * CE (#821): a cancellation the server's call raises while the caller is still active comes
@@ -598,31 +611,31 @@ class MediaRepositoryImplTest {
      * returns once it has timed out.
      */
     @Test
-    fun `a cancellation the server raises is not swallowed`() =
-        runBlocking<Unit> {
-            val throwing: (Method) -> Nothing = { throw CancellationException(it.kotlinName) }
-            val cancelling =
-                object : MediaServer by server {
-                    override val itemExtras: ItemExtrasPort = fakeRole { _, method, _ ->
-                        throwing(method)
-                    }
-                    override val playback: PlaybackPort = fakeRole { _, method, _ ->
-                        throwing(method)
-                    }
+    fun `a cancellation the server raises is not swallowed`() = runOnIo {
+        val throwing: (Method) -> Nothing = { throw CancellationException(it.kotlinName) }
+        val cancelling =
+            object : MediaServer by server {
+                override val itemExtras: ItemExtrasPort = fakeRole { _, method, _ ->
+                    throwing(method)
                 }
-            val repository = FakeRepositoryStores().repository(cancelling)
-
-            // The coroutines' stack trace recovery may hand a copy: the message says which call.
-            fun cancelledBy(call: String, block: suspend () -> Any?) = runBlocking {
-                val error = assertFailsWith<CancellationException> { block() }
-                assertEquals(call, error.message)
+                override val playback: PlaybackPort = fakeRole { _, method, _ -> throwing(method) }
             }
-            cancelledBy("themeSongUrl") { repository.getThemeSongUrl(episode.id) }
-            cancelledBy("segments") { repository.getServerSegments(episode.id) }
-            cancelledBy("trickplayTile") { repository.getTrickplayData(episode.id, 320, 0) }
+        val repository = FakeRepositoryStores().repository(cancelling, io = io, clock = { NOW })
+
+        // The coroutines' stack trace recovery may hand a copy: the message says which call.
+        suspend fun cancelledBy(call: String, block: suspend () -> Any?) {
+            val error = assertFailsWith<CancellationException> { block() }
+            assertEquals(call, error.message)
         }
+        cancelledBy("themeSongUrl") { repository.getThemeSongUrl(episode.id) }
+        cancelledBy("segments") { repository.getServerSegments(episode.id) }
+        cancelledBy("trickplayTile") { repository.getTrickplayData(episode.id, 320, 0) }
+    }
 
     private companion object {
         val TARGET = PlaybackTarget.Download(false)
+
+        /** The fixed time of the repository's clock, far from the system's. */
+        const val NOW = 1_234_567_000L
     }
 }

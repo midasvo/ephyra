@@ -32,6 +32,7 @@ import dev.jdtech.jellyfin.repository.UserDataUpdates
 import dev.jdtech.jellyfin.utils.TimberFallbackLog
 import dev.jdtech.jellyfin.utils.TimberRepositoryLog
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The repository over the server in use and the stores (#899; #966: here, since the repository is
@@ -40,7 +41,8 @@ import javax.inject.Singleton
  * `data` binds, and what `core` binds: [UserDataSyncRequester] (the user data sync),
  * [KnownServerState] (the server reachability), [StoredLibraryNames] (the app's strings) and, #918,
  * what it reads of the settings ([CurrentServerId], [NextUpMaxDays], [ResumeThresholdsStore]). It
- * logs to Timber.
+ * logs to Timber, runs its I/O on `Dispatchers.IO` and reads the system clock (#1104: given here,
+ * since `application` names neither, R26).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -79,6 +81,8 @@ object MediaRepositoryModule {
             currentServer = currentServerId,
             nextUpMaxDays = nextUpMaxDays,
             resumeThresholds = resumeThresholds,
+            io = Dispatchers.IO,
+            clock = System::currentTimeMillis,
             syncRequester = syncRequester,
             knownServerState = knownServerState,
             storedLibraryNames = storedLibraryNames,

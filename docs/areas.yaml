@@ -65,7 +65,7 @@ areas:
     keywords: [playback report, playback reports, reporting, report, start report, stop report, progress report, play session, playSessionId, now playing, dashboard, activity, server shows, media source id, reported version, chosen version, default version, play method, second start, Sessions/Playing, PlaybackReporter, PlaybackStartGate, PlaybackStopReport, postPlaybackStart, postPlaybackStop, reportStart, reportStopped]
     paths:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStartGate.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStopReport.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/PlaybackPort.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinPlayback.kt
@@ -75,7 +75,8 @@ areas:
     docs: [docs/mpv-checklist.md]
     rules: [R14, R12, R1, R2]
     tests:
-      - ./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'
+      - ./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'
+      - ./gradlew :domain:test --tests '*PlaybackStartGate*'
       - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'
 
   - id: downloads
@@ -282,7 +283,7 @@ areas:
   - id: architecture
     title: Architecture
     summary: "Ports and adapters: the modules, the ports and stores, the Konsist rules, and how to add a port, a store, a module or a rule."
-    keywords: [architecture, ports and adapters, hexagonal, ddd, port, new port, store, new store, adapter, module, new module, rule, konsist, baseline, dependency, boundary, contract test, MediaServer, MediaRepository, ItemCatalog, ItemLists, PlaybackMedia, role, wide port, PortSizeTest, ServerStore, FakeMediaServer, device adapter, DeviceCodecs, DeviceCodecProbe, NetworkConnectivity, NetworkSignals, RuntimePermissions, StorageVolumes, ConnectivityManager, checkSelfPermission, view model Context]
+    keywords: [architecture, ports and adapters, hexagonal, ddd, port, new port, store, new store, adapter, module, new module, rule, konsist, baseline, dependency, boundary, contract test, MediaServer, MediaRepository, ItemCatalog, ItemLists, PlaybackMedia, role, wide port, PortSizeTest, ServerStore, FakeMediaServer, device adapter, DeviceCodecs, DeviceCodecProbe, NetworkConnectivity, NetworkSignals, RuntimePermissions, StorageVolumes, ConnectivityManager, checkSelfPermission, view model Context, Dispatchers, dispatcher, clock, currentTimeMillis, runTest, virtual time, HiddenTimeTest]
     paths:
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/
       - application/src/main/kotlin/dev/jdtech/jellyfin/repository/
@@ -293,7 +294,7 @@ areas:
       - architecture/baseline/
       - testing/src/main/kotlin/dev/jdtech/jellyfin/testing/
     docs: [docs/architecture/README.md, docs/architecture/rules.md, docs/architecture/modules.md, docs/architecture/5-hexagonal-ddd.md, docs/architecture/adr/]
-    rules: [R1, R2, R3, R4, R5, R7, R8, R9, R10, R11, R15, R17, R18, R19, R20, R23, R24, R28]
+    rules: [R1, R2, R3, R4, R5, R7, R8, R9, R10, R11, R15, R17, R18, R19, R20, R23, R24, R26, R28]
     tests:
       - ./gradlew :domain:test :application:test :architecture:test
       - ./gradlew :testing:test

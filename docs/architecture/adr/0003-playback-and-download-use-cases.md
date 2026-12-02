@@ -26,7 +26,12 @@ with no `Thread.sleep`; three tests were added for the backoff, the #912 guard a
 return. Only `DownloadQueueMachineReviewTest` still writes the queue's list by reflection, for a
 failed and a queued entry of one item that no short run of events reaches. The queue grew by one
 line, and its R24 ceiling went down from 1163 to 1158.
-R26 did not land with it; why is under "What PR 4 found".
+R26 did not land with it; why is under "What PR 4 found". It landed with #1104.
+
+PR 9 is done (2026-12-02): six player rules are in `domain` (`dev.jdtech.jellyfin.domain.playback.rule`),
+moved as renames with their tests: `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`,
+`SleepTimer`, `PlaybackStartGate` and `ReportedPause`. `matchSeriesTrack` and `seriesTrackChoice`
+go to step 10. The Q4 test was corrected on the way; both are under "What PR 9 found".
 
 PR 5 is done (2026-12-02): `Downloader` is a port of `application`
 (`dev.jdtech.jellyfin.application.downloads.port`). A start returns a `DownloadStart` (`Started` with
@@ -481,7 +486,7 @@ written; none of these is a change of behaviour:
   operations and reads `System.currentTimeMillis()` and `LocalDateTime.now()` itself, and
   `ExternalRatingsService` and `ReloadPolicy` default to `System::currentTimeMillis` (allowed, as a
   constructor default). The rule waits for a change that injects the repository's dispatcher and
-  clock, or for an allowlist entry with its own issue.
+  clock, or for an allowlist entry with its own issue. #1104 did the first, and R26 landed with it.
 
 **What PR 5 found.** The port speaks our types; what the queue shows and does is the same:
 - The failure reason needed no new type. `DownloadFailure` from PR 2 already names every reason the
@@ -643,13 +648,13 @@ One flow per PR, smallest and best tested first. The marks:
 | 1 | Characterisation tests of the queue | a test against the current `DownloadQueue` and `DownloaderImpl` for every row marked "none" in the table | any production file | one per such row | None. Done: `DownloadQueueCharacterisationTest`, `PendingDownloadRestoreTest` |
 | 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None. Done: `DownloadTransitionTest` |
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
-| 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 not yet |
+| 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 landed later, with #1104 |
 | 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |
-| 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause`, `matchSeriesTrack`, `seriesTrackChoice` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move |
-| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core` | behaviour | the moved rules' tests, adapted | Player |
+| 9 | True moves of player rules | `SegmentTracker`, `UpNextCountdown`, `StillWatchingTracker`, `SleepTimer`, `PlaybackStartGate`, `ReportedPause` to `domain`, as renames | anything but `package` and `import` lines | none: their tests move with them | Move. Done; `matchSeriesTrack` and `seriesTrackChoice` went to row 10 |
+| 10 | Player rules with changed call sites | `playbackStopReport` and `PlayingSnapshot` with a missing duration as null instead of `C.TIME_UNSET` (`PlaybackReporter` 167 and 266); `AutoPlayNext` without `settings.domain.Constants`, through #969's port; `serverAudioTracks` split from `ServerAudioTrack` of `player/core`, and with it `matchSeriesTrack` and `seriesTrackChoice` to `domain` (they share `SeriesTrackPreference.kt` with it); the KDoc links of `SegmentTracker` and `UpNextCountdown` to `PlayerViewModel`, which no longer resolve from `domain` (or in 13) | behaviour | the moved rules' tests, adapted | Player |
 | 11 | The end of an item as a rule | a `domain` rule in steps, no caller (see P7) | anything | a table of today's order in `onPlayWhenReadyChanged`, `updateUpNext` and the outro skip, with a slow autoplay answer and both clocks | None |
 | 12 | The view model uses the end of an item | VM 1042 to 1076 and 1225 to 1535 carry out the rule's steps | the order of the end of an item | the view model's part through 11 | Player (the checklist's playlist and autoplay lines) |
 | 13 | The reports to `application` | `PlaybackReporter` with a stream value of our own and a log port | every report and its order; `PlayerInvariantsTest` | the existing tests, under `runTest` | Player |
@@ -708,8 +713,11 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
 - **R26: no hidden time in the pure modules.** `domain` names no clock and no `Dispatchers`;
   `application` names them only as a constructor parameter's default. `delay` is fine: virtual
   time covers it. Kept because it is what lets every service run under `runTest`. Planned for PR 4,
-  but it does not pass today: `MediaRepositoryImpl` names `Dispatchers.IO` and the clock itself
-  (see "What PR 4 found"). It lands once that is settled.
+  but it did not pass then: `MediaRepositoryImpl` named `Dispatchers.IO` and the clock itself (see
+  "What PR 4 found"). #1104 gave the repository both as constructor parameters (no defaults;
+  `MediaRepositoryModule` in `core` passes them) and landed the rule (`HiddenTimeTest`), with no
+  baseline. The defaults it allows are `ProfileLock`'s dispatcher and the clocks of
+  `ExternalRatingsService` and `ReloadPolicy`.
 - **R27, deferred until after PR 18: the player's rules import no media3.** Mappers import media3
   by their nature (`isNewEndOfItem`'s player constants, `toPlayerItem` with `C` and `toUri`), so
   the rule waits until what is left of the player's `domain` package is either moved to `domain`
@@ -770,23 +778,47 @@ the series goes with it.
 | Q7 | The order: #967, #966 and #969 first, then the downloads, then the player | **Yes (overseer, 2026-11-25)** |
 
 The test for Q4. In the PR's branch, against `origin/main`:
-- every changed file that touches `player/` must be a rename;
-- no build file under `player/` may change;
-- the only changed Kotlin lines anywhere must be `package` and `import` lines.
+- every changed file under `player/` is a rename or a Kotlin file whose only changed lines are
+  `package` and `import` lines (a caller's import follows the move);
+- no build file under `player/` changes;
+- no file under `player/` is added or deleted;
+- the only changed Kotlin lines anywhere are `package` and `import` lines.
 
 ```bash
 git fetch origin
-# 1. Every change that touches player/ is a rename (status R). The renames are detected on the
-#    whole diff first, so a move from player/ to domain/ shows as R, not as a deletion. A changed
-#    build file under player/ is not a rename, so it prints too.
+# 1. Every change that touches player/ is a rename (status R) or a modified Kotlin file (M), which
+#    command 2 holds to package and import lines. The renames are detected on the whole diff
+#    first, so a move from player/ to domain/ shows as R, not as a deletion. A changed build file,
+#    or an added or deleted file under player/, prints.
 #    The path is matched after the tab, so docs/player/… does not count.
-git diff -M --name-status origin/main...HEAD | grep -v '^R' | grep -P '\tplayer/'
+git diff -M --name-status origin/main...HEAD | grep -v '^R' | grep -P '\tplayer/' \
+  | grep -vE '^M[[:space:]].*\.kt$'
 # 2. No changed Kotlin line other than package and import lines.
 git diff -M -U0 origin/main...HEAD -- '*.kt' | grep '^[+-]' | grep -v '^\(+++\|---\)' \
   | grep -v '^[+-]\(package\|import\) ' | grep -v '^[+-]$'
 ```
 
 Both commands must print nothing. A PR for which either prints a line is marked Player, not Move.
+
+**What PR 9 found.**
+- The first command of the Q4 test contradicted row 9. It wanted every changed file under
+  `player/` to be a rename, but a rule that moves to another package changes the import lines of
+  its callers, and six callers are in `player/` (`PlayerViewModel`, `PlaybackReporter`,
+  `SegmentTrackerSettings`, `SleepTimerLabels`, `CastSegmentSkipper` and its test). No move with a
+  caller in `player/` could pass it. The overseer corrected the test on 2026-12-02 (above): a
+  modified Kotlin file under `player/` passes the first command, and the second holds it to
+  `package` and `import` lines. The intent is unchanged: nothing in `player/` changes but those
+  lines, no build file, no added or deleted file. The last stage of the first command is
+  `grep -vE '^M[[:space:]].*\.kt$'`, not `grep -vP '^M\t.*\.kt$'`: on a pipe, the GNU grep 3.0
+  of Git for Windows did not match the latter, so it printed every modified file.
+- `matchSeriesTrack` and `seriesTrackChoice` did not move. They share `SeriesTrackPreference.kt`
+  with `serverAudioTracks`, which imports `ServerAudioTrack` of `player/core`, and R19 keeps that
+  out of `domain`; moving two functions out of the file is not a rename. They go to step 10 with
+  the `serverAudioTracks` split.
+- The KDoc of `SegmentTracker` and `UpNextCountdown` links to
+  `dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel`, which `domain` cannot see. It
+  compiles, but the link no longer resolves. Changing it is not an `import` line, so step 10 or 13
+  fixes it.
 
 ## Consequences
 
