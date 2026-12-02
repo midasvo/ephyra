@@ -233,6 +233,7 @@ class DownloaderImpl(
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
+        resumeDownloadId: Long?,
     ): DownloadStart = coroutineScope {
         val transcodeDolbyVision = settings.downloadTranscodeDolbyVision
         val allowMetered = settings.downloadOverMobileData
@@ -251,7 +252,7 @@ class DownloaderImpl(
         // server's copy of the item gives way in the fresh branch.
         val existingSource =
             try {
-                partialSourceOfServer(item, serverId)
+                partialSourceOfServer(item, serverId, resumeDownloadId)
             } catch (e: Exception) {
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
@@ -458,6 +459,7 @@ class DownloaderImpl(
         storageIndex: Int,
         maxBitrate: Int?,
         smartQueued: Boolean,
+        resumeDownloadId: Long?,
     ): DownloadStart {
         val sources =
             try {
@@ -479,6 +481,7 @@ class DownloaderImpl(
             storageIndex = storageIndex,
             maxBitrate = maxBitrate,
             smartQueued = smartQueued,
+            resumeDownloadId = resumeDownloadId,
         )
     }
 
@@ -494,15 +497,15 @@ class DownloaderImpl(
 
     /**
      * The item's download in progress, when it is [serverId]'s (#718): another server's partial
-     * file is not resumed or completed with this server's URLs.
+     * file is not resumed or completed with this server's URLs. The one of download [id] if any, as
+     * a restore can bring back two partials of one item (#1109), else the first.
      */
-    private suspend fun partialSourceOfServer(item: Item, serverId: ServerId?) =
+    private suspend fun partialSourceOfServer(item: Item, serverId: ServerId?, id: Long? = null) =
         serverId
             ?.let { downloadSources.sourcesOfServer(item.id, it) }
             .orEmpty()
-            .firstOrNull { source ->
-                DownloadFiles.isPartial(source.path) && source.downloadId != null
-            }
+            .filter { source -> DownloadFiles.isPartial(source.path) && source.downloadId != null }
+            .let { all -> all.firstOrNull { it.downloadId == id } ?: all.firstOrNull() }
 
     override suspend fun deleteItem(item: Item, source: ItemSource) {
         deleteItemRows(item, source)

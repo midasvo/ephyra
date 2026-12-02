@@ -19,7 +19,9 @@ interface Downloader : DownloadDeleter {
      * Null = original quality. When resuming an existing partial, the cap the partial was started
      * with (persisted on the source row) wins over this parameter. [smartQueued] marks the download
      * as queued by Smart Downloads, which lets it remove the download later; it is stored on the
-     * new source row.
+     * new source row. [resumeDownloadId] names the partial download to resume when the item has
+     * more than one (#1109); without it, or when no partial has that id, the item's first partial
+     * on the current server is resumed.
      */
     suspend fun downloadItem(
         item: Item,
@@ -27,6 +29,7 @@ interface Downloader : DownloadDeleter {
         storageIndex: Int = 0,
         maxBitrate: Int? = null,
         smartQueued: Boolean = false,
+        resumeDownloadId: Long? = null,
     ): DownloadStart
 
     /** Resolves the first available media source for the item and starts the download. */
@@ -35,6 +38,7 @@ interface Downloader : DownloadDeleter {
         storageIndex: Int = 0,
         maxBitrate: Int? = null,
         smartQueued: Boolean = false,
+        resumeDownloadId: Long? = null,
     ): DownloadStart
 
     suspend fun cancelDownload(item: Item, downloadId: Long)
