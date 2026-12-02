@@ -181,13 +181,14 @@ class DownloadQueueMachineReviewTest {
         val queue = queue()
         runBlocking { queue.restoreAll() }
 
-        await(queue) { entries ->
-            entries.size == 2 && entries.all { it.state is DownloadQueue.EntryState.Downloading }
-        }
-        assertEquals(
-            downloader.starts.toSet(),
-            queue.entries.value.mapNotNull { it.downloadId }.toSet(),
-        )
+        // The entries as they were when both had started: a later poll still applies its
+        // updates by item ID (#1106), which this test is not about.
+        val started =
+            await(queue) { entries ->
+                entries.size == 2 &&
+                    entries.all { it.state is DownloadQueue.EntryState.Downloading }
+            }
+        assertEquals(downloader.starts.toSet(), started.mapNotNull { it.downloadId }.toSet())
         assertEquals(2, downloader.starts.size)
         assertEquals(emptyList(), downloader.cancelled.toList())
     }
@@ -209,10 +210,15 @@ class DownloadQueueMachineReviewTest {
         (field.get(queue) as MutableStateFlow<List<DownloadQueue.Entry>>).value = entries.toList()
     }
 
-    private fun await(queue: DownloadQueue, matches: (List<DownloadQueue.Entry>) -> Boolean) {
+    /** Waits until the entries match, and returns them as they were then. */
+    private fun await(
+        queue: DownloadQueue,
+        matches: (List<DownloadQueue.Entry>) -> Boolean,
+    ): List<DownloadQueue.Entry> {
         val deadline = System.currentTimeMillis() + TIMEOUT_MS
         while (System.currentTimeMillis() < deadline) {
-            if (matches(queue.entries.value)) return
+            val entries = queue.entries.value
+            if (matches(entries)) return entries
             Thread.sleep(10)
         }
         fail("The queue never reached the state: ${queue.entries.value}")
