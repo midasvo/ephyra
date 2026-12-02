@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.domain.playback.rule
 
 /**
  * Decides when an "Are you still watching?" prompt should fire.

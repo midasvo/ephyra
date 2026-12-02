@@ -65,7 +65,7 @@ areas:
     keywords: [playback report, playback reports, reporting, report, start report, stop report, progress report, play session, playSessionId, now playing, dashboard, activity, server shows, media source id, reported version, chosen version, default version, play method, second start, Sessions/Playing, PlaybackReporter, PlaybackStartGate, PlaybackStopReport, postPlaybackStart, postPlaybackStop, reportStart, reportStopped]
     paths:
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt
-      - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStartGate.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStopReport.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/PlaybackPort.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinPlayback.kt
@@ -75,7 +75,8 @@ areas:
     docs: [docs/mpv-checklist.md]
     rules: [R14, R12, R1, R2]
     tests:
-      - ./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'
+      - ./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'
+      - ./gradlew :domain:test --tests '*PlaybackStartGate*'
       - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'
 
   - id: downloads

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
+import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
 import dev.jdtech.jellyfin.models.MediaSegmentAction
 import dev.jdtech.jellyfin.models.MediaSegmentAction.ASK
 import dev.jdtech.jellyfin.models.MediaSegmentAction.IGNORE
@@ -11,7 +12,6 @@ import dev.jdtech.jellyfin.models.SegmentType.OUTRO
 import dev.jdtech.jellyfin.models.SegmentType.RECAP
 import dev.jdtech.jellyfin.models.SegmentType.UNKNOWN
 import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.player.local.domain.SegmentTracker
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 

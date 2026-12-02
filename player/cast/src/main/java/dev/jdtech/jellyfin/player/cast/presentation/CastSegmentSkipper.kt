@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
+import dev.jdtech.jellyfin.domain.playback.rule.SegmentDecision
+import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
+import dev.jdtech.jellyfin.domain.playback.rule.SkipTarget
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.Segment
 import dev.jdtech.jellyfin.player.cast.CastPositions
-import dev.jdtech.jellyfin.player.local.domain.SegmentDecision
-import dev.jdtech.jellyfin.player.local.domain.SegmentTracker
-import dev.jdtech.jellyfin.player.local.domain.SkipTarget
 
 /**
  * CE (#851): the local player's segment rule ([SegmentTracker]) applied to the positions a Cast

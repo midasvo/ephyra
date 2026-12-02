@@ -4,12 +4,12 @@ Status: works on phone, TV and Cast; no open bugs known. As of 2026-11-23 (`main
 
 ## Start here
 
-- The local player's reports come from `PlaybackReporter` (`player/local/.../domain/`), which `PlayerViewModel` builds and tells what happened. `PlaybackStartGate` holds a start until the item has loaded; `playbackStopReport` decides which stop is owed.
+- The local player's reports come from `PlaybackReporter` (`player/local/.../domain/`), which `PlayerViewModel` builds and tells what happened. `PlaybackStartGate` (a rule in `domain/.../domain/playback/rule/`, ADR 0003) holds a start until the item has loaded; `playbackStopReport` decides which stop is owed.
 - The chain: `PlaybackReporter` to `PlaybackReports.postPlaybackStart/Progress/Stop` (`MediaRepositoryImpl`) to `PlaybackPort.reportStart/Progress/Stopped` with a `PlaybackReport` to `JellyfinPlayback`, which builds the SDK's `PlaybackStartInfo`, `PlaybackProgressInfo` and `PlaybackStopInfo`.
 - What plays per item is `PlaySessions` (`domain/.../repository/PlaySessions.kt`): the play session and the version as one `PlayingStream` (#909), and the play method (Transcode with the transcode's session, else DirectPlay without one). The way through the layers: the `PlayerItem` → `PlaybackReporter.onStreamQueued` → `PlaybackReports.setPlaySession` → `PlaySessions` → `MediaRepositoryImpl.postPlayback*` builds the `PlaybackReport` → `JellyfinPlayback`.
 - Other senders: TV's `TvProgressReports` (loop only), Cast's `CastPlaybackReporter` (proprietary flavour).
 - Rules: R1, R2 (no SDK outside the adapter), R12 (`Ticks`), R14 (`PlayStop` and `PlayState`), R6 (no engine package).
-- Test fast: `./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'`; request bodies: `./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'`.
+- Test fast: `./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'` and `./gradlew :domain:test --tests '*PlaybackStartGate*'`; request bodies: `./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'`.
 
 ## What it does
 
@@ -30,7 +30,7 @@ With the server away, `PlaybackReporter` catches and logs each failure; playback
 | Path | What |
 |---|---|
 | [`player/local/.../domain/PlaybackReporter.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackReporter.kt) | `onItemTransition`, `onTransitionHandled`, `onStreamReplaced`, `sendPlaybackStart`, `reportStopped`, `reportProgress` |
-| [`player/local/.../domain/PlaybackStartGate.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStartGate.kt), [`PlaybackStopReport.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStopReport.kt) | The start gate; which stop is owed |
+| [`domain/.../playback/rule/PlaybackStartGate.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt), [`player/local/.../domain/PlaybackStopReport.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaybackStopReport.kt) | The start gate; which stop is owed |
 | [`player/local/.../presentation/PlayerViewModel.kt`](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt) | `onMediaItemTransition`, `swapInQueue`, `updatePlaybackProgress`, `reportedPlayer` |
 | [`application/.../repository/PlaybackReports.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/PlaybackReports.kt) | `postPlaybackStart`, `postPlaybackProgress`, `postPlaybackStop`, `setPlaySession` |
 | [`application/.../repository/MediaRepositoryImpl.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt) | Builds each `PlaybackReport`; progress and stop through `reportUserData` |
@@ -54,7 +54,8 @@ On the phone the progress loop is in `PlayerActivity.kt` and a report on pause i
 ## How to test it
 
 ```bash
-./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'
+./gradlew :player:local:testDebugUnitTest --tests '*PlaybackReporter*' --tests '*PlaybackStopReport*'
+./gradlew :domain:test --tests '*PlaybackStartGate*' --tests '*ReportedPause*'
 ./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'
 ./gradlew :domain:test :application:test :architecture:test        # PlaySessionsTest, R1, R2, R12, R14
 ./gradlew :app:tv:testLibreDebugUnitTest --tests '*TvProgressReports*'
