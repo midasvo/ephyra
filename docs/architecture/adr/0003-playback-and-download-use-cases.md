@@ -33,6 +33,14 @@ moved as renames with their tests: `SegmentTracker`, `UpNextCountdown`, `StillWa
 `SleepTimer`, `PlaybackStartGate` and `ReportedPause`. `matchSeriesTrack` and `seriesTrackChoice`
 go to step 10. The Q4 test was corrected on the way; both are under "What PR 9 found".
 
+PR 5 is done (2026-12-02): `Downloader` is a port of `application`
+(`dev.jdtech.jellyfin.application.downloads.port`). A start returns a `DownloadStart` (`Started` with
+the download id, or `Failed` with a `DownloadFailure` of `domain`), and `Progress.status` is an
+`EngineStatus`. The queue makes the words for a failure (`DownloadTexts.failureText` in
+`downloads`), so `DownloaderImpl` no longer takes `DownloadTexts`. `FakeDownloader` in `testing`
+replaces the private fakes of eight queue tests. The R24 ceilings went down: `DownloaderImpl` from
+1665 to 1639, `DownloadQueue` from 1158 to 1144. The list is under "What PR 5 found".
+
 PR 10 is done (2026-12-02), in three commits that share nothing. `playbackStopReport` is in
 `dev.jdtech.jellyfin.domain.playback.rule` and `PlayingSnapshot` in `.model`, with an unknown
 duration as `null`. `resolveAutoPlayNext` and `autoPlayNextFollowsServer` take an
@@ -390,7 +398,7 @@ engine work, without a rule another flow needs. The media session and `PlaybackS
   2 min, 10 min, `afterFailure`), the server's return (#912), the restore after process death,
   deduplication by item id (#718), the pump's poll interval (`DownloadSpeed`).
 - **Decision: a service in `application`, the download queue**, over the store role of #967, the
-  `Downloader` port (reshaped first, PR 5: today it lives in `downloads` and returns `UiText` from
+  `Downloader` port (reshaped first, in PR 5: it lived in `downloads` and returned `UiText` from
   `settings` and the engine's int status), `DownloadSettings`, `NetworkConnectivity` and
   `ServerAvailability`, with its scope, its dispatcher and its two clocks injected (wall time for
   `addedAt` and `retryAt`, which are compared with stored rows; a monotonic clock for the #912
@@ -564,6 +572,38 @@ written; none of these is a change of behaviour:
   constructor default). The rule waits for a change that injects the repository's dispatcher and
   clock, or for an allowlist entry with its own issue. #1104 did the first, and R26 landed with it.
 
+**What PR 5 found.** The port speaks our types; what the queue shows and does is the same:
+- The failure reason needed no new type. `DownloadFailure` from PR 2 already names every reason the
+  downloader gives (not enough storage with both sizes, storage unavailable, no sources, a start
+  error with its exception), so `DownloadStart.Failed` carries one. A start that fails now hands
+  the machine the downloader's reason, where PR 3 handed it none. Row 10 sets the flag whatever the
+  reason, so the machine decides as before.
+- The words moved from `DownloaderImpl` to the queue, into one function for every reason
+  (`DownloadTexts.failureText`, with the server's refusal of #383 that the queue already made). The
+  queue formats the two sizes of "not enough storage" with the same `Formatter.formatFileSize`, over
+  the application's context as `DownloaderImpl` did.
+- The engine keeps its int `DownloadStatus`: `DownloaderImpl` maps it to `EngineStatus` at the port.
+  The queue used to read a number the engine does not have as failed with no HTTP status, and the
+  mapping now does the same. The int type stays for the screens until PR 7.
+- Row 15 still does not happen in the app: `DownloaderImpl`'s batched `getProgress` reports an id
+  the engine does not know as failed, so it arrives as row 19 to 21 with no status, which the table
+  treats the same. `FakeDownloader` does the same for an id no start returned
+  (`engineKnowsStartedIdsOnly`). `DownloadQueueCharacterisationTest` leaves such an id out in a
+  subclass, so the queue's row 15 is still tested there.
+- One `FakeDownloader` in `testing` replaces the queue tests' private fakes, with each test's
+  behaviour set in its fields or in a small subclass. `DownloadQueueMachineReviewTest` keeps its own,
+  with only the types changed, because #1106 changes that test at the same time.
+- `UiText.StringResource` has no equality of its own. A test that compared the downloader's text
+  instance with the one shown now compares the resource id.
+- No build file changed and no rule was added: `testing` already depended on `application`.
+- A hard kill of the whole device (here, the emulator's process) a few seconds after a finish can
+  lose the last Room writes: once the row update of the finalize (row 32's state, which the restore
+  then finished, on main and on this branch), once every row of the item, leaving a final file
+  without a row, and once the file's data too (a final file of 0 bytes). Killing only the app
+  right after a finish lost nothing. A power loss right after a finish could do the same. No row of
+  the table covers a file left with no row at all at a start; the orphan sweep is left to delete
+  it, as in row 27.
+
 **Outside the machine**, on purpose: the external subtitles. They have their own life today
 (`finalizeFinishedMediaStreams` at the start of `restoreAll`, `retryFailedMediaStreams` every 30 s
 while a download is Running but not Paused, the finalize-later job of up to 5 min, #573), tested by
@@ -702,7 +742,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 2 | Download machine in `domain` | the stages, events, effects and the transition function; no caller | anything | one per row of the table, and that every other pair is unchanged | None. Done: `DownloadTransitionTest` |
 | 3 | The queue drives the machine | the queue's decisions go through the machine; `Entry` and `EntryState` stay as the published view, mapped from the stage | the tests of PR 1 and the existing `DownloadQueue*Test`, unchanged | none new: PR 1 and 2 hold it | Downloads, Upgrade. Done, with R24 |
 | 4 | The queue's clocks, dispatcher and scope injected | wall time and a monotonic clock as two sources, the dispatcher and the scope as constructor parameters, bound in `downloads/.../di/`; the tests move from `Thread.sleep` to `runTest` | behaviour | backoff, the #912 guard and the server's return in virtual time | Downloads. Done; R26 landed later, with #1104 |
-| 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads |
+| 5 | The `Downloader` port reshaped | `Downloader` to `application`, with a start result and a failure reason of our own instead of `Pair<Long, UiText?>`, and an engine status of our own instead of the int `DownloadStatus` in `Progress`; `DownloaderImpl`, the fakes and the callers follow | what is shown and done | the port's fakes in `testing` | Downloads. Done |
 | 6 | The queue to `application` | the service, with ports for the pump service, the failure notice and the texts; the choice of what starts next as a `domain` rule | behaviour; R15's names | the queue without Robolectric | Downloads, Upgrade |
 | 7 | The screens read the stage | the readers of `EntryState` (`NavigationRoot`, `DownloaderViewModel`, `DownloadPumpNotice`, `SmartDownloads`, `EpisodeDownloadSelection`, `DownloadsViewModel`, `SeasonViewModel`) and both `DownloadStatus` types (the engine's and the screens') replaced by the stage's view; the old types deleted | what the screens show | the view models' mapping | Downloads |
 | 8 | `DownloaderImpl`'s rules to `domain` | the sweep, the paths, the subtitle choice, the progress, the metered and roaming rule as one function the engine calls; the finalize as effects | the files kept and deleted | the sweep and finalize tables | Downloads, Upgrade |

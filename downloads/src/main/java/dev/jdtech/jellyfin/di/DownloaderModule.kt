@@ -8,6 +8,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
 import dev.jdtech.jellyfin.repository.CurrentAccount
@@ -27,7 +28,6 @@ import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.repository.QueuedDownloads
 import dev.jdtech.jellyfin.repository.ServerAvailability
 import dev.jdtech.jellyfin.repository.SmartDownloadChecker
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.DownloaderImpl
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.download.DownloadTexts
@@ -59,7 +59,6 @@ object DownloaderModule {
         currentServerId: CurrentServerId,
         workManagerProvider: Provider<WorkManager>,
         engine: MediaDownloadEngine,
-        texts: DownloadTexts,
         dataChanges: DataChangeEvents,
     ): Downloader {
         return DownloaderImpl(
@@ -78,7 +77,6 @@ object DownloaderModule {
             currentServerId,
             workManagerProvider,
             engine,
-            texts,
             dataChanges,
         )
     }

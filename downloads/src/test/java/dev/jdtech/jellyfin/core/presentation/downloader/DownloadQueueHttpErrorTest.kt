@@ -1,28 +1,25 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
+import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.downloads.R as DownloadsR
 import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
-import dev.jdtech.jellyfin.utils.Downloader
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
 import java.util.UUID
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.TestScope
@@ -68,13 +65,13 @@ class DownloadQueueHttpErrorTest {
             // It stays failed: no auto-retry is waiting.
             letQueueRun(500)
             assertEquals(DownloadQueue.EntryState.Failed::class, entry(queue).state::class)
-            assertEquals(1, downloader.starts)
+            assertEquals(1, downloader.starts.size)
         }
 
     @Test
     fun `a server error that may pass is still auto-retried`() = runTest {
-        downloader.startResult = DOWNLOAD_ID to null
-        downloader.progress = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, 503)
+        downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
+        downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, 503)
         val queue = queue()
         queue.enqueue(item)
 
@@ -84,12 +81,12 @@ class DownloadQueueHttpErrorTest {
     @Test
     fun `retry starts a refused download again`() = runTest {
         val queue = refusedDownload(404)
-        downloader.progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
+        downloader.progress = Downloader.Progress(EngineStatus.RUNNING, 0, 0L, -1L)
 
         queue.retry(item.id)
 
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Downloading }
-        assertEquals(2, downloader.starts)
+        assertEquals(2, downloader.starts.size)
     }
 
     @Test
@@ -103,8 +100,8 @@ class DownloadQueueHttpErrorTest {
     }
 
     private suspend fun TestScope.refusedDownload(code: Int): DownloadQueue {
-        downloader.startResult = DOWNLOAD_ID to null
-        downloader.progress = Downloader.Progress(DownloadStatus.FAILED, -1, 0L, -1L, code)
+        downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
+        downloader.progress = Downloader.Progress(EngineStatus.FAILED, -1, 0L, -1L, code)
         val queue = queue()
         queue.enqueue(item)
         awaitEntry(queue) { it.state is DownloadQueue.EntryState.Failed }
@@ -141,60 +138,6 @@ class DownloadQueueHttpErrorTest {
             }
         }
             as ServerDatabaseDao
-
-    private class FakeDownloader : Downloader {
-        var startResult: Pair<Long, UiText?> = -1L to null
-        @Volatile var progress = Downloader.Progress(DownloadStatus.RUNNING, 0, 0L, -1L)
-        @Volatile var starts = 0
-        val cancelled = CopyOnWriteArrayList<Pair<ItemId, Long>>()
-
-        override suspend fun downloadItem(
-            item: Item,
-            sourceId: MediaSourceId,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = startResult.also { starts++ }
-
-        override suspend fun downloadItem(
-            item: Item,
-            storageIndex: Int,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = startResult.also { starts++ }
-
-        override suspend fun cancelDownload(item: Item, downloadId: Long) {
-            cancelled.add(item.id to downloadId)
-        }
-
-        override suspend fun retryFailedMediaStreams(item: Item) = Unit
-
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
-
-        override suspend fun getProgress(downloadId: Long?) = progress
-
-        override suspend fun getProgress(downloadIds: List<Long>) = downloadIds.associateWith {
-            progress
-        }
-
-        override suspend fun getActiveDownloads() = emptyList<Downloader.ActiveDownload>()
-
-        override suspend fun savePendingDownload(
-            item: Item,
-            maxBitrate: Int?,
-            smartQueued: Boolean,
-        ) = Unit
-
-        override suspend fun removePendingDownload(itemId: ItemId) = Unit
-
-        override suspend fun getPendingDownloads() = emptyList<Downloader.PendingDownload>()
-
-        override suspend fun sweepOrphans() = Unit
-
-        override suspend fun finalizeFinishedMediaStreams() = Unit
-
-        override suspend fun finalizeDownload(downloadId: Long) = false
-    }
 
     private fun episode() =
         Episode(

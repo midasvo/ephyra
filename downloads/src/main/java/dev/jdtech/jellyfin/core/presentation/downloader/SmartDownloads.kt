@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.models.DownloadFiles
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.EpisodeField
@@ -16,7 +17,6 @@ import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.SmartDownloadChecker
 import dev.jdtech.jellyfin.repository.StoredSource
-import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import javax.inject.Inject
 import javax.inject.Provider

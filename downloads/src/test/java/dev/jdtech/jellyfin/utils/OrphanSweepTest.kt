@@ -19,7 +19,6 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.TestCurrentServerId
 import dev.jdtech.jellyfin.utils.download.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.io.File
 import java.util.UUID
 import javax.inject.Provider
@@ -187,7 +186,6 @@ class OrphanSweepTest {
             TestCurrentServerId(),
             Provider { error("No WorkManager in this test") },
             MediaDownloadEngine(OkHttpClient(), Offline),
-            TestDownloadTexts,
         )
     }
 
