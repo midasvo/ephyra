@@ -412,9 +412,7 @@ private fun SeasonScreenLayout(
                         onPlayClick =
                             if (episode.canPlay) {
                                 {
-                                    // CE (#1145): on the Cast receiver when one is connected, as
-                                    // the
-                                    // episode page's Play does (#626).
+                                    // CE (#1145): cast when a receiver is connected.
                                     if (
                                         !castPlayback.play(
                                             episode.id,
