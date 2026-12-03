@@ -23,13 +23,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.playback.service.PlayQueue
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.StreamSwitches
 import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
 import dev.jdtech.jellyfin.application.playback.service.TrackSelection
 import dev.jdtech.jellyfin.application.playback.service.TrackedItem
 import dev.jdtech.jellyfin.application.playback.service.TracksChoice
 import dev.jdtech.jellyfin.application.playback.service.trackSelections
 import dev.jdtech.jellyfin.device.NetworkSignals
-import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
@@ -77,7 +77,6 @@ import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
-import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
 import dev.jdtech.jellyfin.player.local.domain.TrackChoices
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
@@ -1945,8 +1944,8 @@ constructor(
     /**
      * Swaps the whole queue for [rebuilt], the same items with new streams, keeping the item, the
      * position and the pause state, unless every stream is the one that plays already. [rebuilt]
-     * comes from [rebuildQueue] with no suspension since, so it is in the order the player's
-     * current index counts (#721).
+     * comes from StreamSwitches' `rebuildQueue` with no suspension since, so it is in the order the
+     * player's current index counts (#721).
      */
     private fun swapInQueue(rebuilt: List<PlayerItem>) {
         // Same URLs for the whole queue (local file, or every source already below the cap):
@@ -1993,9 +1992,8 @@ constructor(
      */
     fun selectMaxBitrate(bitrate: Int) {
         markUserInteraction()
-        // CE (#837): the pick is the quality of the network in use when it is made.
-        pickedBitrateNetwork = resolvePlayback.qualityNetwork()
-        // CE (#726): one switch at a time, see StreamSwitches.
+        // CE (#726): one switch at a time, see StreamSwitches. CE (#837): stored for the network
+        // in use.
         streamSwitches.selectBitrate(bitrate)
     }
 
@@ -2009,35 +2007,17 @@ constructor(
         return NowPlaying.of(item, size.width, size.height)
     }
 
-    /** CE (#837): the network the last quality pick is stored for, and a failed one undone for. */
-    private var pickedBitrateNetwork: QualityNetwork? = null
-
-    private fun pickedNetwork(): QualityNetwork =
-        pickedBitrateNetwork ?: resolvePlayback.qualityNetwork()
-
-    /** CE (#837): the item [followNetworkQuality] looked at last. */
-    private var networkQualityItemId: ItemId? = null
-
     /**
-     * CE (#837): the item the player moved on to plays at the quality of the network in use now.
-     * Its stream was asked for earlier (the next item is queued when the one before it starts), so
-     * when the network changed since, it is asked for again, like a quality switch. A network
-     * change during an item leaves that item as it plays, also when its stream is reloaded
-     * (ExoPlayer reports a reload as a transition to the same item, mpv reports none). A download
-     * has no cap to follow.
+     * CE (#837): the item the player moved on to plays at the quality of the network in use now
+     * (StreamSwitches.itemPlays asks for the queue again when the network changed since).
      */
     private fun followNetworkQuality(item: PlayerItem) {
-        if (item.itemId == networkQualityItemId) return
-        networkQualityItemId = item.itemId
-        val cap = item.streamCap ?: return
-        val now = resolvePlayback.maxBitrateSetting()
-        if (cap == now) {
-            // Asked for under this network already: the quality shown is the one it plays at.
-            streamSwitches.playingAt(cap)
-            return
-        }
-        Timber.i("Network quality changed from %d to %d: asking for the queue again", cap, now)
-        streamSwitches.followBitrate(now)
+        val now = streamSwitches.itemPlays(item.itemId, item.streamCap) ?: return
+        Timber.i(
+            "Network quality changed from %d to %d: asking for the queue again",
+            item.streamCap,
+            now,
+        )
     }
 
     /**
@@ -2047,9 +2027,12 @@ constructor(
     private val streamSwitches by lazy {
         StreamSwitches(
             scope = viewModelScope,
+            resolvePlayback = resolvePlayback,
             playingBitrate = maxBitrate,
             host =
-                object : StreamSwitches.Host {
+                object : StreamSwitches.Host<PlayerItem> {
+                    override fun idOf(item: PlayerItem) = item.itemId
+
                     override fun queue(): List<PlayerItem> = items
 
                     // CE (#580): the playing item keeps its audio track when the switch leads to
@@ -2077,13 +2060,6 @@ constructor(
 
                     override fun showBitrate(bitrate: Int) {
                         maxBitrate = bitrate
-                    }
-
-                    override fun storeBitrate(bitrate: Int): () -> Unit {
-                        val network = pickedNetwork()
-                        val before = resolvePlayback.storedMaxBitrate(network)
-                        resolvePlayback.storeMaxBitrate(network, bitrate)
-                        return { resolvePlayback.storeMaxBitrate(network, before) }
                     }
 
                     override fun swapIn(rebuilt: List<PlayerItem>) = swapInQueue(rebuilt)
