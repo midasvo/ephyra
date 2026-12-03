@@ -15,14 +15,22 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
+import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.JellyfinImageCacheStrategy
 import dev.jdtech.jellyfin.utils.JellyfinImageSizeInterceptor
 import javax.inject.Inject
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
 
@@ -32,9 +40,14 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var serverSessionKeeper: ServerSessionKeeper
+    @Inject lateinit var serverSessionKeeper: Lazy<ServerSessionKeeper>
 
     @Inject lateinit var watchNextSync: WatchNextSync
+
+    @Inject lateinit var databaseStartup: ServerDatabaseStartup
+
+    internal lateinit var databaseReady: Deferred<Boolean>
+        private set
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -54,11 +67,17 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         appPreferences.removeOfflineMode()
         appPreferences.useTvImageCacheSize()
 
-        // CE (#138): Continue Watching and Next Up on the launcher's Watch Next row.
-        watchNextSync.start()
-
-        // CE (#334): keep the session list on the server in step with the app.
-        serverSessionKeeper.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        databaseReady = scope.async {
+            databaseStartup.canOpen().also { ready ->
+                if (ready) {
+                    watchNextSync.start()
+                    serverSessionKeeper.get().start()
+                } else {
+                    scope.launch(Dispatchers.IO) { watchNextSync.requestRecoveryCleanup() }
+                }
+            }
+        }
     }
 
     @OptIn(ExperimentalCoilApi::class, ExperimentalTime::class)

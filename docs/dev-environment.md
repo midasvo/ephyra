@@ -247,8 +247,9 @@ scripts/avds.sh install ce_phone          # picks phone or tv and the ABI
 
 The debug build is its own app (`nl.midasvo.findroid.ce.debug`). Then, in the app: add the server
 `http://10.0.2.2:8096` and log in as a test user. `install` keeps the app's data, so you log in
-once per AVD. Installing an older build over a newer one can drop the database, and the login
-with it.
+once per AVD. Builds with the #1127 startup check keep the database when its schema is newer than
+the app understands and show a recovery message. Reinstall a compatible build to use the saved
+data. An APK released before this change can still clear the database on downgrade.
 
 ### Things that cost us time
 

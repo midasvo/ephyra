@@ -155,4 +155,5 @@
     <string name="ce_music_videos_label">Музичні кліпи</string>
     <string name="ce_home_videos_label">Домашні відео</string>
     <string name="ce_videos_label">Відео</string>
+    <string name="ce_database_open_error">Ephyra не вдалося відкрити збережені дані. Якщо ви встановили старішу версію, оновіть Ephyra.</string>
 </resources>
