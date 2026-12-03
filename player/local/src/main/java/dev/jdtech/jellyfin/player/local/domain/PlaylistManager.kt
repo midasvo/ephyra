@@ -19,6 +19,7 @@ import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
+import dev.jdtech.jellyfin.player.local.mapping.subtitleFiles
 import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import dev.jdtech.jellyfin.utils.TimberAppLog

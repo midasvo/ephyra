@@ -1,10 +1,8 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
-import dev.jdtech.jellyfin.utils.LoadErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -22,26 +20,36 @@ import kotlinx.coroutines.launch
  * switch that cancels it; each request is made with the latest cap ([wantedBitrate]). A switch that
  * fails shows the cap of the streams that play again ([playingBitrate]) and undoes what the picks
  * of that switch stored ([undoStores]), each in the setting it was stored in, not by storing the
- * cap that plays: the setting is the one of the network in use (CE #837), and the streams that play
- * may have been asked for on the other network. A cancelled switch (a newer one, or the player
- * closing) changes nothing.
+ * cap that plays: the setting is the one of the network in use when the pick was made (CE #837),
+ * and the streams that play may have been asked for on the other network. A cancelled switch (a
+ * newer one, or the player closing) changes nothing.
  *
- * CE (#837): when the player moves on to an item whose stream was asked for on the other network,
- * [followBitrate] asks for the queue again under the cap of the network in use now, without storing
- * it: it is the setting already. A pick it cancels stays stored. [playingAt] tells the switches the
- * cap an item plays at.
+ * CE (#837): when the player moves on to an item whose stream was asked for on the other network
+ * ([itemPlays]), [followBitrate] asks for the queue again under the cap of the network in use now,
+ * without storing it: it is the setting already. A pick it cancels stays stored. [playingAt] tells
+ * the switches the cap an item plays at.
+ *
+ * #970 (step 18): a service of `application`. The player's items are [T] (the local player's
+ * `PlayerItem`); making one with new streams, and the reload that swaps them in, stay the player's
+ * ([Host]). Cast's audio switch does not use it: it reloads one item on the receiver, not the
+ * queue, and stores no cap (ADR 0003, "What PR 18 found").
  *
  * Main thread only, like the player: [scope] must run its coroutines there.
  */
-class StreamSwitches(
+class StreamSwitches<T>(
     private val scope: CoroutineScope,
+    /** The cap per network: where a pick is stored, and the setting an item is compared with. */
+    private val resolvePlayback: ResolvePlayback,
     /** The cap the streams that play were requested with: the setting when the player opened. */
     playingBitrate: Int,
-    private val host: Host,
+    private val host: Host<T>,
 ) {
-    interface Host {
+    interface Host<T> {
+        /** The id of [item]. */
+        fun idOf(item: T): ItemId
+
         /** The player's queue, in its order. */
-        fun queue(): List<PlayerItem>
+        fun queue(): List<T>
 
         /** The item that plays and its audio track, as [recreate] takes them. */
         fun playing(): Playing
@@ -55,23 +63,17 @@ class StreamSwitches(
          * it is for.
          */
         suspend fun recreate(
-            item: PlayerItem,
+            item: T,
             bitrate: Int,
             playingAudio: StoredChoice?,
             pickedAudio: Int?,
-        ): PlayerItem
+        ): T
 
         /** Shows [bitrate] as the quality that plays. */
         fun showBitrate(bitrate: Int)
 
-        /**
-         * Stores [bitrate] as the quality setting (CE #837: the one of the network in use), and
-         * returns how to put back what it replaced, in that same setting.
-         */
-        fun storeBitrate(bitrate: Int): () -> Unit
-
         /** Swaps [rebuilt] in, the queue with new streams. Called without suspending after it. */
-        fun swapIn(rebuilt: List<PlayerItem>)
+        fun swapIn(rebuilt: List<T>)
 
         /** The switch failed: the streams that play keep playing. */
         fun failed(error: Exception)
@@ -94,21 +96,60 @@ class StreamSwitches(
     private val undoStores = mutableListOf<() -> Unit>()
     private var pendingAudio: AudioPick? = null
     private var job: Job? = null
+    /** CE (#837): the item [itemPlays] looked at last. */
+    private var itemLookedAt: ItemId? = null
 
-    /** Switches to [bitrate], 0 for the original quality. */
+    /**
+     * Switches to [bitrate], 0 for the original quality. CE (#837): the pick is the quality of the
+     * network in use when it is made, and stored as that network's setting.
+     */
     fun selectBitrate(bitrate: Int) {
+        val network = resolvePlayback.qualityNetwork()
         if (bitrate == wantedBitrate) {
             // CE (#837): no new streams, but the pick is stored: the network in use may have
             // another setting than the one the streams were asked for on. It belongs to the
             // switch on its way, if there is one.
-            val undo = host.storeBitrate(bitrate)
+            val undo = storeBitrate(network, bitrate)
             if (job?.isActive == true) undoStores += undo
             return
         }
         wantedBitrate = bitrate
         host.showBitrate(bitrate)
-        undoStores += host.storeBitrate(bitrate)
+        undoStores += storeBitrate(network, bitrate)
         restart()
+    }
+
+    /**
+     * Stores [bitrate] as the setting of [network], and returns how to put back what it replaced.
+     */
+    private fun storeBitrate(network: QualityNetwork, bitrate: Int): () -> Unit {
+        val before = resolvePlayback.storedMaxBitrate(network)
+        resolvePlayback.storeMaxBitrate(network, bitrate)
+        return { resolvePlayback.storeMaxBitrate(network, before) }
+    }
+
+    /**
+     * CE (#837): the player moved on to [itemId], whose stream was asked for under [streamCap]
+     * (null: a download, which has no cap to follow). Its stream was asked for earlier (the next
+     * item is queued when the one before it starts), so when the network changed since, the queue
+     * is asked for again under the setting of the network in use now, like a quality switch. A
+     * network change during an item leaves that item as it plays, also when its stream is reloaded
+     * (ExoPlayer reports a reload as a transition to the same item, mpv reports none).
+     *
+     * Returns the cap the queue is asked for again under, or null when it is not.
+     */
+    fun itemPlays(itemId: ItemId, streamCap: Int?): Int? {
+        if (itemId == itemLookedAt) return null
+        itemLookedAt = itemId
+        val cap = streamCap ?: return null
+        val now = resolvePlayback.maxBitrateSetting()
+        if (cap == now) {
+            // Asked for under this network already: the quality shown is the one it plays at.
+            playingAt(cap)
+            return null
+        }
+        followBitrate(now)
+        return now
     }
 
     /**
@@ -116,7 +157,7 @@ class StreamSwitches(
      * because the item that plays was asked for under another cap. Nothing is stored, not even when
      * it fails.
      */
-    fun followBitrate(bitrate: Int) {
+    internal fun followBitrate(bitrate: Int) {
         // That switch is on its way already.
         if (bitrate == wantedBitrate && job?.isActive == true) return
         // A pick this cancels stays stored: it was the user's choice for its network.
@@ -131,7 +172,7 @@ class StreamSwitches(
      * queued after a network change): a failed switch goes back to it, and the quality shown
      * follows it unless a switch is on its way, which decides that.
      */
-    fun playingAt(bitrate: Int) {
+    internal fun playingAt(bitrate: Int) {
         playingBitrate = bitrate
         if (job?.isActive == true || wantedBitrate == bitrate) return
         wantedBitrate = bitrate
@@ -164,12 +205,13 @@ class StreamSwitches(
             val rebuilt =
                 try {
                     audio?.before?.invoke()
-                    rebuildQueue(host::queue, host::forget) { item ->
+                    rebuildQueue(host::queue, host::idOf, host::forget) { item ->
+                        val itemId = host.idOf(item)
                         host.recreate(
                             item,
                             bitrate = bitrate,
-                            playingAudio = playing.audio.takeIf { item.itemId == playing.itemId },
-                            pickedAudio = audio?.streamIndex?.takeIf { item.itemId == audio.itemId },
+                            playingAudio = playing.audio.takeIf { itemId == playing.itemId },
+                            pickedAudio = audio?.streamIndex?.takeIf { itemId == audio.itemId },
                         )
                     }
                 } catch (e: CancellationException) {
@@ -197,9 +239,3 @@ class StreamSwitches(
         }
     }
 }
-
-/**
- * CE (#825): what the toast of a failed switch says. The reason in plain words, never the
- * exception's own text (#377), which holds status lines, hosts and class names.
- */
-fun switchFailureText(error: Throwable): UiText = LoadErrorText.reason(error)

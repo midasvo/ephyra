@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.application.playback.service.rebuildQueue
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemImages
@@ -67,7 +68,9 @@ class QueueRebuildTest {
             // The user switches quality: e3's new stream waits on the server too.
             slow += "getPlaybackSources" to e3
             val rebuild = async {
-                rebuildQueue(playlist::items, manager::forget) { manager.recreatePlayerItem(it) }
+                rebuildQueue(playlist::items, { it.itemId }, manager::forget) {
+                    manager.recreatePlayerItem(it)
+                }
             }
             awaitHeld(e3)
 
@@ -101,7 +104,9 @@ class QueueRebuildTest {
 
         slow += "getPlaybackSources" to e2
         val rebuild = async {
-            rebuildQueue(playlist::items, manager::forget) { manager.recreatePlayerItem(it) }
+            rebuildQueue(playlist::items, { it.itemId }, manager::forget) {
+                manager.recreatePlayerItem(it)
+            }
         }
         awaitHeld(e2)
         // A jump in the queue (the TV's queue row) replaces the playlist.

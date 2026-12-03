@@ -1,10 +1,11 @@
-package dev.jdtech.jellyfin.player.local
+package dev.jdtech.jellyfin.player.local.presentation
 
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
+import dev.jdtech.jellyfin.player.local.PlaybackService
 import javax.inject.Inject
 import kotlin.uuid.Uuid
 import timber.log.Timber

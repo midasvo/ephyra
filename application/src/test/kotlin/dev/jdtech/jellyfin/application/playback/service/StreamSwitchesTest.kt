@@ -1,12 +1,17 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
+import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
+import dev.jdtech.jellyfin.testing.FakePlayerSettings
+import dev.jdtech.jellyfin.testing.FakeRoles
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +23,10 @@ import org.junit.jupiter.api.Test
  * CE (#726): quality and audio switches that overlap. Every stream request waits until the test
  * answers it ([answer], [fail]), in any order; the switches run on [Dispatchers.Unconfined], so an
  * answer runs the switch on to its next request or its end before it returns.
+ *
+ * #970 (step 18): moved from `player/local` with the service. The player's items are [Stream]s
+ * here, and the caps per network are [FakePlayerSettings]'s, stored through [ResolvePlayback] on
+ * the network [FakeNetworkConnectivity] is on (CE #837), as the view model's host stored them.
  */
 class StreamSwitchesTest {
     private val e1 = UUID.randomUUID().toString().toItemId()
@@ -25,34 +34,44 @@ class StreamSwitchesTest {
     private val e3 = UUID.randomUUID().toString().toItemId()
     private val playingAudio = StoredChoice(language = "eng", title = null, positionInLanguage = 0)
 
+    /** A player's item: what it was asked for with is in its [url]. */
+    private data class Stream(val itemId: ItemId, val url: String, val audio: Int?)
+
     /** The queue: e2 plays, at 0 (original quality), with its default audio track. */
     private var queue = listOf(e1, e2, e3).map { item(it, bitrate = 0, audio = null) }
 
-    /** The network in use, and the quality setting of each (CE #837), as the host stores them. */
-    private var network = "wifi"
-    private val settings = mutableMapOf("wifi" to 0, "mobile" to 0)
+    /** The network in use, and the quality setting of each (CE #837). */
+    private val connectivity = FakeNetworkConnectivity(QualityNetwork.WIFI)
+    private val stored = FakePlayerSettings()
+    private val settingChanges = mutableListOf<Int>()
+    private val settings =
+        object : PlayerSettings by stored {
+            override fun setMaxBitrate(network: QualityNetwork, bitrate: Int) {
+                settingChanges += bitrate
+                stored.setMaxBitrate(network, bitrate)
+            }
+        }
 
     /** The quality setting of the network in use. */
     private var setting: Int
-        get() = settings.getValue(network)
+        get() = stored.maxBitrate(connectivity.network)
         set(value) {
-            settings[network] = value
+            stored.maxBitrates[connectivity.network] = value
         }
 
     /** The quality the player shows as playing. */
     private var shown = 0
-    private val settingChanges = mutableListOf<Int>()
-    private val swaps = mutableListOf<List<PlayerItem>>()
+    private val swaps = mutableListOf<List<Stream>>()
     private val errors = mutableListOf<Exception>()
     private val forgotten = mutableListOf<ItemId>()
 
     /** A stream request on its way: for [item], under [bitrate], with [pickedAudio]. */
     private class Request(
-        val item: PlayerItem,
+        val item: Stream,
         val bitrate: Int,
         val playingAudio: StoredChoice?,
         val pickedAudio: Int?,
-        val response: CompletableDeferred<PlayerItem> = CompletableDeferred(),
+        val response: CompletableDeferred<Stream> = CompletableDeferred(),
     )
 
     private val requests = mutableListOf<Request>()
@@ -62,8 +81,17 @@ class StreamSwitchesTest {
     private val switches =
         StreamSwitches(
             scope,
+            ResolvePlayback(
+                FakeRoles(PlaybackMedia::class) { _, method, _ -> error("Unexpected $method") }
+                    .role<PlaybackMedia>(),
+                settings,
+                connectivity,
+                qualityPerNetwork = true,
+            ),
             playingBitrate = 0,
-            object : StreamSwitches.Host {
+            object : StreamSwitches.Host<Stream> {
+                override fun idOf(item: Stream) = item.itemId
+
                 override fun queue() = queue
 
                 override fun playing() = StreamSwitches.Playing(e2, playingAudio)
@@ -73,11 +101,11 @@ class StreamSwitchesTest {
                 }
 
                 override suspend fun recreate(
-                    item: PlayerItem,
+                    item: Stream,
                     bitrate: Int,
                     playingAudio: StoredChoice?,
                     pickedAudio: Int?,
-                ): PlayerItem {
+                ): Stream {
                     val request = Request(item, bitrate, playingAudio, pickedAudio)
                     requests += request
                     return request.response.await()
@@ -87,15 +115,7 @@ class StreamSwitchesTest {
                     shown = bitrate
                 }
 
-                override fun storeBitrate(bitrate: Int): () -> Unit {
-                    val storedIn = network
-                    val before = settings.getValue(storedIn)
-                    settings[storedIn] = bitrate
-                    settingChanges += bitrate
-                    return { settings[storedIn] = before }
-                }
-
-                override fun swapIn(rebuilt: List<PlayerItem>) {
+                override fun swapIn(rebuilt: List<Stream>) {
                     swaps += rebuilt
                     queue = rebuilt
                 }
@@ -107,24 +127,15 @@ class StreamSwitchesTest {
         )
 
     private fun item(id: ItemId, bitrate: Int, audio: Int?) =
-        PlayerItem(
-            name = "$id",
-            itemId = id,
-            mediaSourceId = "$id".toMediaSourceId(),
-            playbackPosition = 0,
-            mediaSourceUri = "http://server/$id?bitrate=$bitrate&audio=$audio",
-            audioStreamIndex = audio,
-        )
+        Stream(itemId = id, url = "http://server/$id?bitrate=$bitrate&audio=$audio", audio = audio)
 
     /** The server answers the oldest open request of the switch that asked under [bitrate]. */
     private fun answer(bitrate: Int) {
         val request = requests.first { !it.response.isCompleted && it.bitrate == bitrate }
         request.response.complete(
-            item(request.item.itemId, request.bitrate, request.pickedAudio ?: request.item.audio())
+            item(request.item.itemId, request.bitrate, request.pickedAudio ?: request.item.audio)
         )
     }
-
-    private fun PlayerItem.audio() = audioStreamIndex
 
     /** Answers every open request asked under [bitrate], also the ones the answers lead to. */
     private fun answerAll(bitrate: Int) {
@@ -140,7 +151,7 @@ class StreamSwitchesTest {
     }
 
     /** The cap and audio track each item of the last swapped-in queue was requested with. */
-    private fun lastSwap() = swaps.last().map { it.mediaSourceUri.substringAfter('?') }
+    private fun lastSwap() = swaps.last().map { it.url.substringAfter('?') }
 
     @Test
     fun `a second quality switch wins when the first one's streams come in last`() {
@@ -326,14 +337,18 @@ class StreamSwitchesTest {
 
     @Test
     fun `a failed pick puts back each network's own setting`() {
-        settings["mobile"] = 720
+        stored.maxBitrates[QualityNetwork.MOBILE] = 720
         switches.selectBitrate(360)
         // The network changes and the user picks again before the first switch is in.
-        network = "mobile"
+        connectivity.network = QualityNetwork.MOBILE
         switches.selectBitrate(1500)
         fail(1500)
 
-        assertEquals(mapOf("wifi" to 0, "mobile" to 720), settings, "the settings")
+        assertEquals(
+            mapOf(QualityNetwork.WIFI to 0, QualityNetwork.MOBILE to 720),
+            stored.maxBitrates,
+            "the settings",
+        )
     }
 
     @Test
@@ -363,5 +378,57 @@ class StreamSwitchesTest {
 
         assertEquals(360, shown, "the quality shown")
         assertEquals(List(3) { "bitrate=360&audio=null" }, lastSwap(), "the streams that play")
+    }
+
+    // #970 (step 18): what the view model's followNetworkQuality decided, now itemPlays.
+
+    @Test
+    fun `an item asked for under the setting of the network in use shows its cap`() {
+        setting = 720
+
+        assertNull(switches.itemPlays(e1, streamCap = 720), "the queue asked for again")
+        assertEquals(720, shown, "the quality shown")
+        assertEquals(emptyList(), requests, "stream requests")
+    }
+
+    @Test
+    fun `an item asked for on the other network has the queue asked for again`() {
+        // The item was asked for under 0 on Wi-Fi; on mobile data the setting is 720.
+        stored.maxBitrates[QualityNetwork.MOBILE] = 720
+        connectivity.network = QualityNetwork.MOBILE
+
+        assertEquals(720, switches.itemPlays(e2, streamCap = 0), "the queue asked for again")
+        answerAll(720)
+
+        assertEquals(List(3) { "bitrate=720&audio=null" }, lastSwap(), "the streams that play")
+        assertEquals(720, shown, "the quality shown")
+        assertEquals(emptyList(), settingChanges, "the quality setting's changes")
+    }
+
+    @Test
+    fun `the same item again is not looked at, so a reload during an item keeps its stream`() {
+        assertNull(switches.itemPlays(e2, streamCap = 0))
+        // The network changes during the item, and the player reports it again (a reload).
+        setting = 720
+
+        assertNull(switches.itemPlays(e2, streamCap = 0), "the queue asked for again")
+        assertEquals(emptyList(), requests, "stream requests")
+    }
+
+    @Test
+    fun `a download has no cap to follow`() {
+        setting = 720
+
+        assertNull(switches.itemPlays(e1, streamCap = null), "the queue asked for again")
+        assertEquals(0, shown, "the quality shown")
+        assertEquals(emptyList(), requests, "stream requests")
+    }
+
+    @Test
+    fun `an item after a download is looked at again`() {
+        setting = 720
+        switches.itemPlays(e1, streamCap = null)
+
+        assertEquals(720, switches.itemPlays(e2, streamCap = 0), "the queue asked for again")
     }
 }

@@ -23,13 +23,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.playback.service.PlayQueue
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.StreamSwitches
 import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
 import dev.jdtech.jellyfin.application.playback.service.TrackSelection
 import dev.jdtech.jellyfin.application.playback.service.TrackedItem
 import dev.jdtech.jellyfin.application.playback.service.TracksChoice
 import dev.jdtech.jellyfin.application.playback.service.trackSelections
 import dev.jdtech.jellyfin.device.NetworkSignals
-import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
@@ -67,7 +67,6 @@ import dev.jdtech.jellyfin.player.core.domain.models.SubtitleSyncCue
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.player.local.PlaybackSessionStore
 import dev.jdtech.jellyfin.player.local.PlayerDevice
-import dev.jdtech.jellyfin.player.local.PlayerMediaSessions
 import dev.jdtech.jellyfin.player.local.PlayerTexts
 import dev.jdtech.jellyfin.player.local.R
 import dev.jdtech.jellyfin.player.local.domain.AutoSyncSubtitleCueParser
@@ -77,22 +76,22 @@ import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
-import dev.jdtech.jellyfin.player.local.domain.StreamSwitches
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
-import dev.jdtech.jellyfin.player.local.domain.TrackChoices
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
-import dev.jdtech.jellyfin.player.local.domain.getTrackNames
-import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
-import dev.jdtech.jellyfin.player.local.domain.trackKindOf
-import dev.jdtech.jellyfin.player.local.domain.trackType
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
+import dev.jdtech.jellyfin.player.local.mapping.NETWORK_ERROR_CODES
+import dev.jdtech.jellyfin.player.local.mapping.TrackChoices
+import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
+import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItemReport
+import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
+import dev.jdtech.jellyfin.player.local.mapping.trackType
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackMedia
@@ -281,7 +280,8 @@ constructor(
     private var sleepTimerJob: Job? = null
 
     /** CE (#450): waiting for the network after the connection was lost. */
-    private val networkRecovery = NetworkRecovery { SystemClock.elapsedRealtime() }
+    private val networkRecovery =
+        NetworkRecovery(NETWORK_ERROR_CODES) { SystemClock.elapsedRealtime() }
     private var lastNetworkError: PlaybackException? = null
     private var networkWatchJob: Job? = null
     private var networkRetryJob: Job? = null
@@ -1216,7 +1216,7 @@ constructor(
         lastPlayWhenReady = playWhenReady
         // End of the current item: transition to the next one, or close the player if autoplay is
         // off. On an advance, the stop for the finished item is reported by onMediaItemTransition.
-        if (isNewEndOfItem(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
+        if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
             // Dispatched (not immediate) so the advance runs after this listener callback returns,
             // as it did when a network call came first.
             viewModelScope.launch(Dispatchers.Main) {
@@ -1945,8 +1945,8 @@ constructor(
     /**
      * Swaps the whole queue for [rebuilt], the same items with new streams, keeping the item, the
      * position and the pause state, unless every stream is the one that plays already. [rebuilt]
-     * comes from [rebuildQueue] with no suspension since, so it is in the order the player's
-     * current index counts (#721).
+     * comes from StreamSwitches' `rebuildQueue` with no suspension since, so it is in the order the
+     * player's current index counts (#721).
      */
     private fun swapInQueue(rebuilt: List<PlayerItem>) {
         // Same URLs for the whole queue (local file, or every source already below the cap):
@@ -1993,9 +1993,8 @@ constructor(
      */
     fun selectMaxBitrate(bitrate: Int) {
         markUserInteraction()
-        // CE (#837): the pick is the quality of the network in use when it is made.
-        pickedBitrateNetwork = resolvePlayback.qualityNetwork()
-        // CE (#726): one switch at a time, see StreamSwitches.
+        // CE (#726): one switch at a time, see StreamSwitches. CE (#837): stored for the network
+        // in use.
         streamSwitches.selectBitrate(bitrate)
     }
 
@@ -2009,35 +2008,17 @@ constructor(
         return NowPlaying.of(item, size.width, size.height)
     }
 
-    /** CE (#837): the network the last quality pick is stored for, and a failed one undone for. */
-    private var pickedBitrateNetwork: QualityNetwork? = null
-
-    private fun pickedNetwork(): QualityNetwork =
-        pickedBitrateNetwork ?: resolvePlayback.qualityNetwork()
-
-    /** CE (#837): the item [followNetworkQuality] looked at last. */
-    private var networkQualityItemId: ItemId? = null
-
     /**
-     * CE (#837): the item the player moved on to plays at the quality of the network in use now.
-     * Its stream was asked for earlier (the next item is queued when the one before it starts), so
-     * when the network changed since, it is asked for again, like a quality switch. A network
-     * change during an item leaves that item as it plays, also when its stream is reloaded
-     * (ExoPlayer reports a reload as a transition to the same item, mpv reports none). A download
-     * has no cap to follow.
+     * CE (#837): the item the player moved on to plays at the quality of the network in use now
+     * (StreamSwitches.itemPlays asks for the queue again when the network changed since).
      */
     private fun followNetworkQuality(item: PlayerItem) {
-        if (item.itemId == networkQualityItemId) return
-        networkQualityItemId = item.itemId
-        val cap = item.streamCap ?: return
-        val now = resolvePlayback.maxBitrateSetting()
-        if (cap == now) {
-            // Asked for under this network already: the quality shown is the one it plays at.
-            streamSwitches.playingAt(cap)
-            return
-        }
-        Timber.i("Network quality changed from %d to %d: asking for the queue again", cap, now)
-        streamSwitches.followBitrate(now)
+        val now = streamSwitches.itemPlays(item.itemId, item.streamCap) ?: return
+        Timber.i(
+            "Network quality changed from %d to %d: asking for the queue again",
+            item.streamCap,
+            now,
+        )
     }
 
     /**
@@ -2047,9 +2028,12 @@ constructor(
     private val streamSwitches by lazy {
         StreamSwitches(
             scope = viewModelScope,
+            resolvePlayback = resolvePlayback,
             playingBitrate = maxBitrate,
             host =
-                object : StreamSwitches.Host {
+                object : StreamSwitches.Host<PlayerItem> {
+                    override fun idOf(item: PlayerItem) = item.itemId
+
                     override fun queue(): List<PlayerItem> = items
 
                     // CE (#580): the playing item keeps its audio track when the switch leads to
@@ -2077,13 +2061,6 @@ constructor(
 
                     override fun showBitrate(bitrate: Int) {
                         maxBitrate = bitrate
-                    }
-
-                    override fun storeBitrate(bitrate: Int): () -> Unit {
-                        val network = pickedNetwork()
-                        val before = resolvePlayback.storedMaxBitrate(network)
-                        resolvePlayback.storeMaxBitrate(network, bitrate)
-                        return { resolvePlayback.storeMaxBitrate(network, before) }
                     }
 
                     override fun swapIn(rebuilt: List<PlayerItem>) = swapInQueue(rebuilt)

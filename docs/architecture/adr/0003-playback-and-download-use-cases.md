@@ -55,7 +55,7 @@ PR 11 is done (2026-12-02): the end of an item is a rule in steps, `EndOfItemSte
 rows, each a test in `EndOfItemStepsTest`. The Q4 test no longer lets a changed non-Kotlin rename
 under `player/` through (#1112). What looks wrong in today's order is under "What PR 11 found".
 
-PR 12 is in review (2026-12-02) and waits for the owner's device check: `PlayerViewModel` calls
+PR 12 is done (2026-12-02, PR 1117): `PlayerViewModel` calls
 `EndOfItemSteps` at the end of an item, in the "Up next" update, the outro skip, the prompt's
 confirmation and play after the sleep timer, and carries out what each step returns. The rule
 needed no change. A new `PlayerInvariantsTest` case fails when the view model reads the trackers'
@@ -73,7 +73,7 @@ repository's `RepositoryLog` renamed, with `FallbackLog` folded into it, and `Ti
 tests of `PlaybackReporterTest` moved to `application` unchanged but for the stream value, and
 `PlayerInvariantsTest` reads the service's file there. The rest is under "What PR 13 found".
 
-PR 14 is in review (2026-12-02) and waits for the owner's check on a real receiver: Cast's stop
+PR 14 is done (2026-12-02, PR 1130): Cast's stop
 takes its percentage from `playbackStopReport`, which has Cast's clamp to 0..100 as an input
 (`clampPercentage`), and `CastPlayerControllerImpl` sends Cast's three reports through
 `PlaybackReporter` (`sendDecidedStart`, `sendDecidedProgress`, `sendDecidedStop`). Cast keeps its
@@ -128,8 +128,7 @@ is internal. The order of apply, reset and read was pinned first, on a copy of t
 code in `player/local`, and the same tests now run in `application` over fakes of `testing`. The
 R24 ceiling of `PlayerViewModel` went down from 2530 to 2443. The rest is under "What PR 16 found".
 
-PR 17 is in review (2026-12-02) and waits for the owner's check on a phone and on a real receiver:
-the play queue is `PlayQueue`, a service of `application`
+PR 17 is done (2026-12-03, PR 1139): the play queue is `PlayQueue`, a service of `application`
 (`dev.jdtech.jellyfin.application.playback.service`). It holds what `PlaylistManager` held: the
 queue of a movie, an episode, a season, a series from next up and a shuffle, the item that plays,
 previous and next with the next season, which items it handed out, and where the first item starts.
@@ -137,6 +136,19 @@ previous and next with the next season, which items it handed out, and where the
 player and Cast both use the queue through it. The rules no test held were pinned on
 `PlaylistManager` first, then moved with the queue's tests. No R24 ceiling changed. The rest is
 under "What PR 17 found".
+
+PR 18 (2026-12-03) moves the stream switches: `StreamSwitches` and `rebuildQueue` are a service of
+`application` (`dev.jdtech.jellyfin.application.playback.service`), generic over the player's item.
+The service also stores a quality pick for the network in use, through `ResolvePlayback`, and
+decides when an item asked for on the other network has the queue asked for again (`itemPlays`),
+which the view model did. The view model keeps the reload (`swapInQueue`), the `PlayerItem` and the
+failure text. Cast's audio switch shares too little to join it. R27 landed with it
+(`PlayerRulesMedia3Test`): the media3 mappers of the player's `domain` package moved to a `mapping`
+package, and its two rules that read media3 values take our own. The R24 ceiling of
+`PlayerViewModel` went down from 2443 to 2420. The rest is under "What PR 18 found".
+
+With PR 18 the 18 steps of this ADR are done. What they did not reach is under "Where the series
+ended".
 
 ## Context
 
@@ -961,7 +973,7 @@ One flow per PR, smallest and best tested first. The marks:
 | 15 | `ResolvePlayback` to `application` | the use case, with a resolved stream of our own | every request to the server | without `AppPreferences` | Player (a quality switch over https) |
 | 16 | Track preferences to `application` | `PlaylistManager`'s audio choice and the view model's remembering and applying | which tracks play | the order of apply, reset and read | Player (a series' saved choice and a movie) |
 | 17 | The play queue to `application` | `PlaylistManager`'s queue and the start position | the queue on both players | the queue without the mapping | Player, Cast |
-| 18 | The stream switches to `application` | `StreamSwitches` over 15 and 17 | the newest switch wins; the reload | the switches over fakes | Player (the checklist's switch and slow link lines), Cast |
+| 18 | The stream switches to `application` | `StreamSwitches` over 15 and 17 | the newest switch wins; the reload | the switches over fakes | Player (the checklist's switch and slow link lines), Cast. Cast's switch stayed Cast's; R27 landed |
 
 Without a receiver the series goes on past 14 with 15 and 16, and stops before 17. Rule R25 then
 does not land, and R27 waits as well.
@@ -1022,7 +1034,8 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
   the rule waits until what is left of the player's `domain` package is either moved to `domain`
   or `application`, or is a mapper in a `mapping` package of `player/local`. The rule then says
   that no file of `player/local` outside `engine`, `mapping`, `presentation` and `di` imports
-  media3.
+  media3. Landed with PR 18 (`PlayerRulesMedia3Test`), with an allowlist of one file: see "What
+  PR 18 found".
 - **Dropped:** a rule that "the download stages are declared in `domain` alone". As a test it is a
   denylist of two names (`EntryState`, `DownloadStatus`), and PR 7 deletes both types, which is
   stronger than forbidding their names.
@@ -1399,6 +1412,71 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   playback-reporting areas list, for `SubtitleStyle.kt`, and the player area lists its `domain/`
   folder in place of three of its files, which made room for `JellyfinDeviceProfiles.kt` and
   `PlaybackService.kt`.
+
+**What PR 18 found.**
+- The two players share less than P4 assumed. The local player's switch asks for the whole queue
+  again, keeps the newest of overlapping picks, and stores and undoes a cap per network. Cast's
+  audio switch asks for one receiver source with the picked track (`PlaybackTarget.CastReceiver`,
+  not `ResolvePlayback`), loads it at the receiver's position and lets the receiver refill its own
+  queue; it stores no cap, and its quality applies on the next load. What both do is "the newest
+  switch wins, a failure undoes its own change", and Cast does that with its own job and a load
+  token that live in the Cast SDK's callbacks. Moving that into the service would have changed what
+  Cast sends, so Cast's switch stayed in `CastPlayerControllerImpl`, and its ceiling (1190) and
+  `CastViewModel`'s (609) did not change. `docs/areas/cast.md` says so.
+- The service is generic over the player's item (`StreamSwitches<T>`, `rebuildQueue<T>` with an
+  `idOf`), not over a stream type of `application`: what the view model swaps in is its own
+  `PlayerItem` list, built by `PlaylistManager.recreatePlayerItem`, and a copy into a type of our
+  own and back would add a mapping for nothing.
+- The failure still comes back through the host (`Host.failed`), not as a returned value: a switch
+  runs in the caller's scope and ends when a newer one cancels it, so nobody waits on a result.
+  The text is `switchFailureText`, now in a file of its own in `player/local` (`domain/
+  SwitchFailureText.kt`), since `StreamSwitches.kt` left the module.
+- The cap per network moved into the service (PR 15 left "the cap" to this step). The view model
+  no longer keeps the network of the last pick (`pickedBitrateNetwork`): `selectBitrate` reads the
+  network when the pick is made and stores it there, which is what the view model did in the same
+  call. `followNetworkQuality` became `itemPlays(itemId, streamCap)`, which returns the cap the
+  queue is asked for again under; the view model logs that line, as before, since `AppLog` has no
+  info level. The line is now written just after the first request starts, not before it.
+- `swapInQueue` stays in the view model: whether every URL is the same, the index and position,
+  the start report on mpv, `prepare` and `playWhenReady` all read or drive the player.
+- R27 needed more than the moves of steps 9 to 18. Five files of the player's `domain` package
+  imported media3: `EndOfItem.kt`, `Extensions.kt` (the track names), `SubtitleFiles.kt` (MIME
+  types), `TrackPicks.kt` (track types) and `NetworkRecovery.kt` (two error codes).
+  `Extensions.kt`, `SubtitleFiles.kt` and `TrackPicks.kt` are mappers and moved to
+  `dev.jdtech.jellyfin.player.local.mapping` as renames, with their tests. The other two hold
+  rules, which stay in `domain` on our own values: `isNewEndOfItem` (#477) takes two booleans, and
+  `isNewEndOfItemReport` in `mapping` reads media3's reason and state for it. `NetworkRecovery`
+  takes the error codes as a constructor parameter, and the set is `NETWORK_ERROR_CODES` in
+  `mapping` (`PlaybackErrorsTest` pins it). `PlaylistManager` no longer imports media3 since step
+  17 and stays in `domain`.
+- One file outside the four packages still names media3: `PlaybackService.kt`, the media session's
+  service, whose class name the manifest holds. `architecture/baseline/player-media3.txt` lists it
+  with that reason. `PlayerMediaSessions.kt`, which hands the view model's session to it, moved to
+  `presentation`.
+- R27 is a text check, as R6 is: a full name without an import counts, a comment does not. It
+  checks names, not use: a rule could still use a media3 type that a `mapping` function returns,
+  through inference, without naming it. Nothing does today. Its scanner test is
+  `R27 finds media3 in code only`.
+- Tests: `StreamSwitchesTest` moved to `application` with its 19 tests, over `FakePlayerSettings` and
+  `FakeNetworkConnectivity` instead of a map the host stored in; five more test `itemPlays`, which
+  had no test in the view model, and `RebuildQueueTest` (4) tests `rebuildQueue` on its own.
+  `QueueRebuildTest` stays in `player/local`: it runs the rebuild with `NeighbourLoader` and
+  `PlaylistManager`. `PlaybackErrorsTest` (1) is new. `application` went from 311 to 339 tests,
+  `player/local` from 416 to 398 (19 out, 1 in), `architecture` from 65 to 67; `domain` (356) and
+  `player/cast` (144 proprietary, 45 libre) did not change.
+- The R24 ceiling of `PlayerViewModel` went down from 2443 to 2420.
+
+**Where the series ended.** "Done for #970" set three numbers, and they were not all reached:
+- `PlayerViewModel` has 2420 lines, not at most 1800. The rules left it, but the glue that carries
+  their results out, the media3 wiring, the subtitle sync sheet and trickplay are still in it.
+  Splitting the view model further is a task of its own.
+- `DownloaderImpl` has 1493 lines, not at most 1100: step 8 took its rules, and what is left is the
+  engine's I/O.
+- `DownloadQueue` left `downloads` (step 6); its Android side has 113 lines, under the 150 allowed.
+- Every flow P1 to P7 and D1, D2, D4 has its tests in `domain` or `application`. Cast uses the stop
+  rule and the segment rule of `domain`, and R25 holds. Cast's switch is its own (above), so one
+  playback flow still exists twice, in a different shape.
+- R24 to R27 landed; R27 last, with this step.
 
 ## Consequences
 

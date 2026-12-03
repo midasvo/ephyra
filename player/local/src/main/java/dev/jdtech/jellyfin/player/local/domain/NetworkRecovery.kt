@@ -1,7 +1,5 @@
 package dev.jdtech.jellyfin.player.local.domain
 
-import androidx.media3.common.PlaybackException
-
 /**
  * CE (#450): what the player does when a stream breaks because the connection went. ExoPlayer stops
  * with a network error once its buffer runs out and stays stopped; this waits for the network and
@@ -15,8 +13,12 @@ import androidx.media3.common.PlaybackException
  * [RETRY_INTERVAL_MS] while one is up but loading still fails. After [GIVE_UP_MS] without success
  * the normal error stays, with Play as the manual retry. An item change, leaving the player or
  * playback picking up again ends the wait.
+ *
+ * [networkErrors] are the player's error codes of a lost connection: media3's numbers, which the
+ * view model passes (`NETWORK_ERROR_CODES` in the `mapping` package), so this rule imports no
+ * media3 (R27, #970).
  */
-class NetworkRecovery(private val nowMs: () -> Long) {
+class NetworkRecovery(private val networkErrors: Set<Int>, private val nowMs: () -> Long) {
 
     enum class OnError {
         /** Not a network error, or the player can't load again: show the error as before. */
@@ -41,7 +43,7 @@ class NetworkRecovery(private val nowMs: () -> Long) {
      * [canPrepare]: the player can load the item again (`COMMAND_PREPARE`).
      */
     fun onError(errorCode: Int, mediaId: String?, canPrepare: Boolean): OnError {
-        val recoverable = errorCode in NETWORK_ERRORS && mediaId != null && canPrepare
+        val recoverable = errorCode in networkErrors && mediaId != null && canPrepare
         if (!recoverable) {
             val wasWaiting = isWaiting
             stop()
@@ -92,11 +94,5 @@ class NetworkRecovery(private val nowMs: () -> Long) {
     companion object {
         const val RETRY_INTERVAL_MS = 15_000L
         const val GIVE_UP_MS = 10 * 60_000L
-
-        val NETWORK_ERRORS =
-            setOf(
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-            )
     }
 }
