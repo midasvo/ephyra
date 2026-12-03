@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.player.local.mapping
 
 import androidx.media3.common.MimeTypes
 import dev.jdtech.jellyfin.models.ItemSource

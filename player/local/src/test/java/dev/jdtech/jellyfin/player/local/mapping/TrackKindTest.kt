@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.player.local.domain
+package dev.jdtech.jellyfin.player.local.mapping
 
 import androidx.media3.common.C
 import dev.jdtech.jellyfin.application.playback.service.TrackKind

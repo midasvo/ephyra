@@ -78,20 +78,21 @@ import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
-import dev.jdtech.jellyfin.player.local.domain.TrackChoices
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
-import dev.jdtech.jellyfin.player.local.domain.getTrackNames
-import dev.jdtech.jellyfin.player.local.domain.isNewEndOfItem
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
-import dev.jdtech.jellyfin.player.local.domain.trackKindOf
-import dev.jdtech.jellyfin.player.local.domain.trackType
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
+import dev.jdtech.jellyfin.player.local.mapping.NETWORK_ERROR_CODES
+import dev.jdtech.jellyfin.player.local.mapping.TrackChoices
+import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
+import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItem
+import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
+import dev.jdtech.jellyfin.player.local.mapping.trackType
 import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.repository.PlaybackMedia
@@ -280,7 +281,8 @@ constructor(
     private var sleepTimerJob: Job? = null
 
     /** CE (#450): waiting for the network after the connection was lost. */
-    private val networkRecovery = NetworkRecovery { SystemClock.elapsedRealtime() }
+    private val networkRecovery =
+        NetworkRecovery(NETWORK_ERROR_CODES) { SystemClock.elapsedRealtime() }
     private var lastNetworkError: PlaybackException? = null
     private var networkWatchJob: Job? = null
     private var networkRetryJob: Job? = null

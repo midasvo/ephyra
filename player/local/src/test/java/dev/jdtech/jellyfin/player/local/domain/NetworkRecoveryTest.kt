@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.player.local.domain
 import androidx.media3.common.PlaybackException
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery.Check
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery.OnError
+import dev.jdtech.jellyfin.player.local.mapping.NETWORK_ERROR_CODES
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test
 class NetworkRecoveryTest {
 
     private var now = 0L
-    private val recovery = NetworkRecovery { now }
+    private val recovery = NetworkRecovery(NETWORK_ERROR_CODES) { now }
 
     private val connectionFailed = PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
 

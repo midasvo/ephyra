@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
-import dev.jdtech.jellyfin.player.local.domain.trackName
+import dev.jdtech.jellyfin.player.local.mapping.trackName
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

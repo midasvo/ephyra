@@ -33,4 +33,5 @@ The Konsist rules in `architecture/`, read from the names of their tests. Run th
 | R24 | the largest files of playback and downloads stay under their line ceilings | [SizeCeilingTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/SizeCeilingTest.kt) |
 | R25 | only the reports service calls the report operations, and only the repository the port's | [ReportSenderTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/ReportSenderTest.kt) |
 | R26 | domain names no dispatcher and no clock, application only as a constructor default | [HiddenTimeTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/HiddenTimeTest.kt) |
+| R27 | no file of the local player outside engine, mapping, presentation and di uses media3 | [PlayerRulesMedia3Test.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/PlayerRulesMedia3Test.kt) |
 | R28 | no production file outside device and the apps asks Android about networks or permissions | [DeviceAdapterTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/DeviceAdapterTest.kt) |
