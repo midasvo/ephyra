@@ -5,7 +5,7 @@ Status: works on both engines, phone and TV, as of 2026-11-23 (`main` at `b24b19
 ## Start here
 
 - The player is `PlayerViewModel` in `player/local`; both engines are a media3 `Player`, so shared code reads media3 `Tracks`, never an engine class (rule R6).
-- Which tracks start: `TrackPreferences` and `TranscodeAudio`, services in `application/.../playback/service/` since step 16 of ADR 0003, over the matching in `SeriesTrackPreference.kt` (in `domain/.../playback/rule/` since step 10). The view model resets media3's track selection and applies what `TrackPreferences.onTracks` returns; `PlaylistManager` asks `TranscodeAudio` for the audio of a transcode. Subtitle files: `domain/SubtitleFiles.kt`, then `engine/exo/` or `engine/mpv/MpvSubtitleFiles.kt`.
+- Which tracks start: `TrackPreferences` and `TranscodeAudio`, services in `application/.../playback/service/` since step 16 of ADR 0003, over the matching in `SeriesTrackPreference.kt` (in `domain/.../playback/rule/` since step 10). The view model resets media3's track selection and applies what `TrackPreferences.onTracks` returns; `PlaylistManager` asks `TranscodeAudio` for the audio of a transcode. Subtitle files: `mapping/SubtitleFiles.kt`, then `engine/exo/` or `engine/mpv/MpvSubtitleFiles.kt`.
 - Styles: `AppPreferences` → `core/.../SubtitleStyle.kt` (ExoPlayer) or `engine/mpv/MpvSubtitleOptions.kt` (mpv).
 - What the server sends: the device profile in `server/jellyfin/.../JellyfinDeviceProfiles.kt`.
 - Ports: `SeriesTrackPreferences` (`getSeriesTrackPreferences`, `saveSeriesTrackPreference`), `PlaybackPort` (the `audioStreamIndex` of a `PlaybackRequest`, for a transcode), `EnginePlayer` (`setSubtitleDelayMs`).
@@ -34,11 +34,11 @@ Both engines are a media3 `Player` to the rest of the app: `MPVPlayer` extends `
 | [application/.../TranscodeAudio.kt](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TranscodeAudio.kt) | `TranscodeAudio.choose`: the audio index a transcode is asked for (the pick, the playing track, the saved series choice, the last request, the preferred language) and the second request; `audioStreamIndex`, `transcodeAudioStreams`. One per `PlaylistManager` |
 | [domain/.../playback/rule/SeriesTrackPreference.kt](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SeriesTrackPreference.kt) | `normalizeLanguage`, `matchSeriesTrack`, `seriesTrackChoice`: finding a stored choice again in the next file. Tested in `:domain:test` |
 | [domain/ServerAudioTracks.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/ServerAudioTracks.kt) | `serverAudioTracks`: the server's audio streams of a transcode as the audio dialog lists them |
-| [domain/TrackPicks.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrackPicks.kt) | `TrackChoices` (what a dialog lists), `TrackKind.trackType` and `trackKindOf` (our kinds to media3's track types) |
-| [domain/SubtitleFiles.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleFiles.kt) | Which subtitles of a source load as files, in dialog order |
-| [domain/StreamSwitches.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/StreamSwitches.kt) | Quality and transcode audio switches; the latest one wins |
+| [mapping/TrackPicks.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackPicks.kt) | `TrackChoices` (what a dialog lists), `TrackKind.trackType` and `trackKindOf` (our kinds to media3's track types) |
+| [mapping/SubtitleFiles.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/SubtitleFiles.kt) | Which subtitles of a source load as files, in dialog order, with media3's MIME types |
+| [application/.../StreamSwitches.kt](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt) | Quality and transcode audio switches; the latest one wins (a service in `application` since step 18 of #970) |
 | [domain/PlaylistManager.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt) | Builds each `PlayerItem` with the stream `TranscodeAudio` chose |
-| [domain/Extensions.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/Extensions.kt) | `trackName`, `serverTrackName`: the names in the dialogs. The word for a forced track comes from `PlayerTexts.forcedTrack`, so `trackChoices` takes no `Context` (#969) |
+| [mapping/Extensions.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/Extensions.kt) | `trackName`, `serverTrackName`: the names in the dialogs. The word for a forced track comes from `PlayerTexts.forcedTrack`, so `trackChoices` takes no `Context` (#969) |
 | [domain/AutoSyncSubtitleCueParser.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt) | Reads SRT, WebVTT, ASS/SSA, TTML cues for the sync sheet |
 | [engine/EngineDefaults.kt](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineDefaults.kt) | The track selector with the preferred languages; mpv takes its parameters |
 | [engine/exo/](../../player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/) | `SubtitleFileMediaSource` (files load beside the stream), `ImageSubtitleFiles` (whole `.sup`/`.mks` files), `SubtitleDelayMediaSource`/`SubtitleDelayMediaPeriod`, `SubtitleOffsetRenderer`, `SubtitleReplaySampleStream` (delay) |
@@ -69,9 +69,9 @@ Both engines are a media3 `Player` to the rest of the app: `MPVPlayer` extends `
 Unit tests, no device (`player/local`, `data` and `server/jellyfin` have no flavor; `core` has `libre`):
 
 ```bash
-./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*' --tests '*StreamSwitches*' --tests '*AudioChoice*' --tests '*SwitchFailureText*' --tests '*PlayerInvariantsTest'
+./gradlew :player:local:testDebugUnitTest --tests '*Subtitle*' --tests '*Track*' --tests '*AudioChoice*' --tests '*SwitchFailureText*' --tests '*PlayerInvariantsTest'
 ./gradlew :domain:test --tests '*SeriesTrackPreference*'
-./gradlew :application:test --tests '*MediaRepositoryImplTest' --tests '*TrackPreferences*' --tests '*TranscodeAudio*' --tests '*SessionTrackPicks*'
+./gradlew :application:test --tests '*MediaRepositoryImplTest' --tests '*TrackPreferences*' --tests '*TranscodeAudio*' --tests '*SessionTrackPicks*' --tests '*StreamSwitches*'
 ./gradlew :data:testDebugUnitTest --tests '*RoomStoredReadsTest'
 ./gradlew :server:jellyfin:testDebugUnitTest --tests '*JellyfinDeviceProfilesTest' --tests '*PlaybackSourceMappingTest'
 ./gradlew :core:testLibreDebugUnitTest --tests '*SubtitleStyleTest'
@@ -132,7 +132,7 @@ Add `:app:phone:compileProprietaryDebugKotlin` when Cast's `Track` or `TrackForm
 - **mpv draws subtitles itself**: ExoPlayer's `SubtitleView` style never reaches it; it gets `MpvSubtitleOptions` (#308). mpv applies a style change while it plays, ExoPlayer on the next playback.
 - **Changing `sub-ass-override` while mpv plays loses a cue** unless the track is selected again (`MpvSubtitleOptions.kt`, #833).
 - **A positive delay** left cues missing after a forward seek (#650) and kept the item on its last frame for the delay (#619). The delay belongs to the playing item only; the next item starts at 0.
-- **On a downloaded (LOCAL) source every subtitle row is a sidecar file**, whatever `isExternal` says (`SubtitleFiles.kt`).
+- **On a downloaded (LOCAL) source every subtitle row is a sidecar file**, whatever `isExternal` says (`mapping/SubtitleFiles.kt`).
 - **A track with neither language nor title cannot be found again**: it is not remembered (`TrackPreferences.remember`).
 - **mpv lists subtitle files after the stream's tracks**, so the item's track count changes and the choice is applied again (`trackPreferenceKey`).
 - **The saved rows hold media3's numbers.** `SeriesTrackPreference.trackType` is `C.TRACK_TYPE_AUDIO` (1) or `C.TRACK_TYPE_TEXT` (3), as Room stores them; `TrackKind.storedType` keeps those numbers, and `TrackKindTest` fails if the two part. Changing them is a Room migration.

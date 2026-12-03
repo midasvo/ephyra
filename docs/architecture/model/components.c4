@@ -57,6 +57,11 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueue.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/player/ 'Guide: player'
     }
+    streamSwitches = component 'StreamSwitches' {
+      description 'The quality and transcode-audio switches of the local player: the newest wins, a failed one undoes what it stored, a pick is stored for the network in use, and an item asked for on the other network has the queue asked for again (#970: a service of application since step 18). The player makes its items with new streams and reloads. application/playback/service/StreamSwitches.kt, QueueRebuild.kt'
+      link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt 'Source'
+      link https://midasvo.nl/ephyra/dev/areas/player/ 'Guide: player'
+    }
     trackPreferences = component 'Track choice' {
       description 'Which audio and subtitle tracks play, and a track picked by hand remembered per series or for the open player (#970: a service of application since step 16, TrackPreferences; the audio a transcode is asked for is TranscodeAudio). application/playback/service/TrackPreferences.kt, TranscodeAudio.kt; the matching is a rule in the domain module, playback/rule/SeriesTrackPreference.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt 'Source: TrackPreferences.kt'
@@ -157,7 +162,7 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/player/local/src/main/java/dev/jdtech/jellyfin/player/local/PlaybackService.kt 'Source'
     }
 
-    playerViewModel -> playlistManager 'next, previous'
+    playerViewModel -> playlistManager 'next, previous, the items of a switch'
     playerViewModel -> playerEngine 'builds the player'
     playerViewModel -> playbackService 'hands it the media session'
     exoEngine -> playerEngine 'implements'
@@ -170,6 +175,8 @@ model {
   ephyra.application.trackPreferences -> ephyra.application.resolvePlayback 'asks again with the audio'
   ephyra.playerLocal.playerViewModel -> ephyra.application.playbackMedia 'segments, trickplay, chapters'
   ephyra.playerLocal.playerViewModel -> ephyra.application.resolvePlayback 'the cap of the network in use'
+  ephyra.playerLocal.playerViewModel -> ephyra.application.streamSwitches 'a quality or audio pick, the item that plays'
+  ephyra.application.streamSwitches -> ephyra.application.resolvePlayback 'the cap per network, stored and undone'
   ephyra.playerLocal.playlistManager -> ephyra.application.resolvePlayback 'opens an item'
   ephyra.application.resolvePlayback -> ephyra.application.playbackMedia 'getPlaybackSources'
   ephyra.playerLocal.playlistManager -> ephyra.application.playQueue 'the queue, previous, next'

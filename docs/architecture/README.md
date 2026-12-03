@@ -95,8 +95,9 @@ ids opaque and renamed the repository and the models at once.
 ## The rules
 
 `./gradlew :architecture:test` (part of `testDebugUnitTest`) runs them over the source tree. When
-one fails, fix the code. `architecture/baseline/` has one allowlist, not debt: `uuid-imports.txt`
-(files that may name `java.util.UUID`, for a random value the app makes itself; empty since #918).
+one fails, fix the code. `architecture/baseline/` has two allowlists, not debt: `uuid-imports.txt`
+(files that may name `java.util.UUID`, for a random value the app makes itself; empty since #918)
+and `player-media3.txt` (R27: the media session and its service, media3's session API by nature).
 The others are exceptions with an issue each: `pure-kotlin-*.txt` (R19) and
 `room-adapter-imports.txt` (R20), both empty since #968, and `wide-ports.txt` (R21), empty since the third PR of #967 split
 the server's catalog port. A line is added only with its reason,
@@ -129,6 +130,7 @@ given in the PR.
 | R24 | The largest files of playback and downloads (`PlayerViewModel`, `CastPlayerControllerImpl`, `CastViewModel`, `DownloaderImpl`, `DownloadQueue`) stay under the line ceilings in `architecture/size-ceilings.txt`: a list of ceilings, not a baseline, lowered by the PRs of ADR 0003 (#970) |
 | R25 | Only the reports service, `PlaybackReporter` in `application`, calls the report operations (`postPlaybackStart`, `postPlaybackProgress`, `postPlaybackStop`), and only `MediaRepositoryImpl` and the server adapter call those of the playback port (`reportStart`, `reportProgress`, `reportStopped`). Cast sends what its own decider returns through the service (step 14 of #970; no exceptions) |
 | R26 | No production file of `domain` names `Dispatchers` or reads a clock (`System.currentTimeMillis`, `System.nanoTime`, the `now()` of the `java.time` types, `Clock.system…`, `TimeSource.Monotonic`); `application` names them only as the default of a constructor parameter. `delay` is fine (#1104; no exceptions) |
+| R27 | No production file of `player/local` outside the packages `engine`, `mapping`, `presentation` and `di` names media3: the player's rules take our own types, and `mapping` turns media3's values into them (step 18 of #970; an allowlist for the media session) |
 | R28 | No production file outside `device` and the apps names `ConnectivityManager` (or its `Compat`), `checkSelfPermission`, `checkCallingOrSelfPermission`, `checkPermission` or `getGroupOfPlatformPermission`: the rest takes `NetworkConnectivity`, `NetworkSignals` or `RuntimePermissions` (#998; no exceptions) |
 
 ## Not done
