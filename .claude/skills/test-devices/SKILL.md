@@ -23,15 +23,22 @@ The server the app logs in to comes from the `test-server` skill.
 2. **Tools and images.** `scripts/doctor.sh devices` checks the emulator, acceleration, `adb` and
    the system images (the same list as `scripts/avds.sh images`). Installing a missing image
    means accepting Google's licence, so that is the user's step: give them the command and wait.
+   For a genuine Android TV test that must seed or inspect private data in a non-debuggable APK,
+   use the [isolated rootable Android TV AVD recipe](../../../docs/dev-environment.md#isolated-android-tv-avd-for-private-data-tests); never borrow
+   another AVD's user data.
 3. **Build.** `./gradlew :app:phone:assembleLibreDebug` (or `:app:tv:`).
 4. **Create, start and install.** `scripts/avds.sh up <name>`, in the background: it creates the
    AVD if missing, starts it if not running (returns when Android has booted, with the media
-   volume at 0) and installs the debug build. `create`, `start` and `install` do the steps one by
-   one. Never uninstall to "start clean" on an AVD that is logged in.
+   volume at 0) and installs the repo debug build. If the task names a published APK, start the
+   selected AVD (use `scripts/avds.sh start <name>` for a managed AVD, or the isolated recipe's
+   commands for its task-local AVD) and install that exact APK with
+   `adb -s <serial> install -r <apk>`; don't substitute the debug artifact. `create`, `start` and
+   `install` do the steps one by one. Never uninstall to "start clean" on an AVD that is logged in.
 5. **Log in.** Server `http://10.0.2.2:8096`, a test user from the `test-server` skill. Typing a
    generated test password into the app on an emulator is fine; typing the user's own password
    for a real server is not: they log in there themselves.
-6. **Stop what you started** when the task is done: `scripts/avds.sh stop <name>`. Leave the rest.
+6. **Stop what you started** when the task is done: `scripts/avds.sh stop <name>` for managed
+   AVDs, or use the isolated recipe's stop and cleanup steps. Leave other AVDs running.
 
 ## Sending input
 
@@ -43,6 +50,9 @@ The server the app logs in to comes from the `test-server` skill.
 - **TV: use `scripts/tv-dpad.sh`,** not `input keyevent`, for anything near a text field, and
   whenever a focus bug is the thing under test. A focus problem seen only with `input keyevent`
   is not a finding.
+- **Isolated API 28 Android TV:** the image has no `uinput`. Use the emulator window's D-pad
+  and host keyboard for interactive login. For unattended smoke tests, use `input keyevent`
+  away from text fields. Use the regular API 34 TV AVD for remote focus verification.
 - **Git Bash:** `export MSYS_NO_PATHCONV=1`, or `/sdcard/…` and `/data/…` arguments get rewritten.
 - **Screenshots:** `scripts/avds.sh shot <name> <file.png>`, then look at the image. A screenshot
   you did not look at is not evidence.
