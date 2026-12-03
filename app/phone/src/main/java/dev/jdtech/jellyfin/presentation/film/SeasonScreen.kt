@@ -236,6 +236,7 @@ private fun SeasonScreenLayout(
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
+    val castPlayback = LocalCastPlayback.current
     val safePadding = rememberSafePadding()
 
     val paddingStart = safePadding.start + MaterialTheme.spacings.default
@@ -410,7 +411,22 @@ private fun SeasonScreenLayout(
                         downloadProgress = episodeProgress[episode.id],
                         onPlayClick =
                             if (episode.canPlay) {
-                                { context.playDownloadedItem(episode) }
+                                {
+                                    // CE (#1145): on the Cast receiver when one is connected, as
+                                    // the
+                                    // episode page's Play does (#626).
+                                    if (
+                                        !castPlayback.play(
+                                            episode.id,
+                                            ItemKind.EPISODE,
+                                            false,
+                                            null,
+                                            shuffle = false,
+                                        )
+                                    ) {
+                                        context.playDownloadedItem(episode)
+                                    }
+                                }
                             } else null,
                         onDownloadClick =
                             episodeRowDownloadClick(
