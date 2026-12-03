@@ -233,6 +233,186 @@ Give each a port of its own (`-port` on the emulator command line) that the tabl
 use. What the table says about each version comes from the test runs of November 2026; the image
 names were checked against `sdkmanager --list`.
 
+#### Isolated Android TV AVD for private-data tests
+
+The API 34 Android TV image distributed by the SDK is a production `user` build: `adb root` is
+rejected. For tests that must seed or inspect private app data in a non-debuggable APK (for example,
+a staging build), use a separate AVD with the Android 9 / API 28 Android TV x86 image. That image is
+`userdebug`, supports `adb root`, and is the TV app's minimum API. It is GLES 2.0 only and does not
+provide the `uinput` device used by `scripts/tv-dpad.sh`; use the regular API 34 AVD for D-pad or
+newer-Android behavior.
+
+First look for an already-installed image. Older SDK installs may have it under
+`$env:USERPROFILE\.android\sysimg\android-28\android-tv\x86`; a current SDK install may have it
+under `$env:ANDROID_SDK_ROOT\system-images\android-28\android-tv\x86` (or `ANDROID_HOME`). Check
+`build.prop` for `ro.build.version.sdk=28` and `ro.build.type=userdebug`. If it is missing, stop and
+give the user the package ID `system-images;android-28;android-tv;x86` to install after accepting
+Google's SDK licence; do not install it for them.
+
+In Windows PowerShell, this creates a new, task-local AVD configuration and writable data directory.
+It references only the cached system image, so it leaves any existing AVD and its userdata alone.
+The example uses a fresh name per run and a free even emulator port starting at 5600, advancing by
+two if that serial is already attached.
+
+```powershell
+$sdk = $env:ANDROID_SDK_ROOT
+if (-not $sdk) { $sdk = $env:ANDROID_HOME }
+if (-not $sdk -and (Test-Path local.properties)) {
+    $sdkLine = Get-Content local.properties | Where-Object { $_ -match '^sdk\.dir=' } | Select-Object -First 1
+    if ($sdkLine) { $sdk = ($sdkLine -replace '^sdk\.dir=', '').Replace('\\', '\') }
+}
+if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+if (-not $sdk) { throw 'Set ANDROID_SDK_ROOT or ANDROID_HOME to the Android SDK.' }
+$adb = Join-Path $sdk 'platform-tools\adb.exe'
+$emulator = Join-Path $sdk 'emulator\emulator.exe'
+if (-not (Test-Path $adb) -or -not (Test-Path $emulator)) {
+    throw "Android SDK tools were not found under $sdk."
+}
+
+$imageCandidates = @(
+    (Join-Path $env:USERPROFILE '.android\sysimg\android-28\android-tv\x86'),
+    (Join-Path $sdk 'system-images\android-28\android-tv\x86')
+)
+if ($env:ANDROID_HOME) {
+    $imageCandidates += Join-Path $env:ANDROID_HOME 'system-images\android-28\android-tv\x86'
+}
+$image = $imageCandidates | Where-Object { Test-Path (Join-Path $_ 'system.img') } | Select-Object -First 1
+if (-not $image) {
+    throw 'Android TV API 28 x86 is missing. Ask the user to install system-images;android-28;android-tv;x86 after accepting its SDK licence.'
+}
+$buildProps = Get-Content (Join-Path $image 'build.prop')
+$buildProps | Select-String '^(ro.build.type|ro.build.version.sdk|ro.product.model)='
+if ($buildProps -notcontains 'ro.build.version.sdk=28' -or $buildProps -notcontains 'ro.build.type=userdebug') {
+    throw 'This image is not the expected API 28 userdebug image.'
+}
+
+$id = [guid]::NewGuid().ToString('N').Substring(0, 8)
+$testRoot = Join-Path $env:TEMP "ephyra-tv28-$id"
+$avdHome = Join-Path $testRoot 'avds'
+$name = "ephyra_tv28_$id"
+$avdDir = Join-Path $avdHome "$name.avd"
+New-Item -ItemType Directory -Force -Path $avdDir | Out-Null
+@(
+    'PlayStore.enabled=no'
+    'abi.type=x86'
+    "avd.id=$name"
+    'avd.ini.encoding=UTF-8'
+    "avd.name=$name"
+    'disk.dataPartition.size=10G'
+    'fastboot.forceChosenSnapshotBoot=no'
+    'fastboot.forceColdBoot=yes'
+    'hw.audioInput=yes'
+    'hw.audioOutput=yes'
+    'hw.battery=no'
+    'hw.cpu.arch=x86'
+    'hw.cpu.ncore=4'
+    'hw.device.manufacturer=Google'
+    'hw.device.name=tv_1080p'
+    'hw.dPad=yes'
+    'hw.gps=no'
+    'hw.keyboard=yes'
+    'hw.lcd.density=320'
+    'hw.lcd.height=1080'
+    'hw.lcd.width=1920'
+    'hw.mainKeys=yes'
+    'hw.ramSize=2048'
+    'hw.screen=no-touch'
+    'hw.touchScreen=no'
+    "image.sysdir.1=$image"
+    'tag.display=Android TV'
+    'tag.id=android-tv'
+    'tag.ids=android-tv'
+    'target=android-28'
+) | Set-Content -Path (Join-Path $avdDir 'config.ini') -Encoding ascii
+@(
+    'avd.ini.encoding=UTF-8'
+    "path=$avdDir"
+    "path.rel=avd/$name.avd"
+    'target=android-28'
+) | Set-Content -Path (Join-Path $avdHome "$name.ini") -Encoding ascii
+
+$port = 5600
+while (& $adb devices | Select-String -Quiet "^emulator-$port\s") { $port += 2 }
+$serial = "emulator-$port"
+$quotedImage = '"{0}"' -f $image
+$quotedAvdDir = '"{0}"' -f $avdDir
+$emulatorArgs = @(
+    '-avd', $name, '-port', "$port", '-no-snapshot', '-no-boot-anim', '-no-metrics',
+    '-crash-report-mode', 'never', '-sysdir', $quotedImage, '-datadir', $quotedAvdDir
+)
+$previousAvdHome = $env:ANDROID_AVD_HOME
+try {
+    $env:ANDROID_AVD_HOME = $avdHome
+    Start-Process -FilePath $emulator -ArgumentList $emulatorArgs -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $testRoot 'emulator.out.log') `
+        -RedirectStandardError (Join-Path $testRoot 'emulator.err.log')
+} finally {
+    $env:ANDROID_AVD_HOME = $previousAvdHome
+}
+
+$booted = $false
+for ($i = 0; $i -lt 36; $i++) {
+    $state = & $adb -s $serial get-state 2>$null
+    $bootComplete = & $adb -s $serial shell getprop sys.boot_completed 2>$null
+    if ("$state".Trim() -eq 'device' -and "$bootComplete".Trim() -eq '1') {
+        $booted = $true
+        break
+    }
+    Start-Sleep -Seconds 5
+}
+if (-not $booted) {
+    $reportedName = & $adb -s $serial emu avd name 2>$null | Select-Object -First 1
+    if ("$reportedName".Trim() -eq $name) {
+        & $adb -s $serial emu kill
+        throw "The new AVD did not boot and the matching AVD was stopped; check $testRoot\emulator.err.log."
+    }
+    throw "The new AVD did not boot and its name could not be verified, so nothing was stopped; check $testRoot\emulator.err.log."
+}
+$reportedName = & $adb -s $serial emu avd name | Select-Object -First 1
+if ("$reportedName".Trim() -ne $name) {
+    throw "The emulator on $serial is not the AVD created for this test."
+}
+
+& $adb -s $serial root
+$rootReady = $false
+for ($i = 0; $i -lt 12; $i++) {
+    $state = & $adb -s $serial get-state 2>$null
+    $identity = & $adb -s $serial shell id 2>$null
+    if ("$state".Trim() -eq 'device' -and "$identity" -match '^uid=0\(root\)') {
+        $rootReady = $true
+        break
+    }
+    Start-Sleep -Seconds 2
+}
+if (-not $rootReady) { throw "adb root did not succeed on $serial; check the image and emulator log." }
+$runningApi = [string](& $adb -s $serial shell getprop ro.build.version.sdk)
+$runningType = [string](& $adb -s $serial shell getprop ro.build.type)
+$features = @(& $adb -s $serial shell pm list features)
+if ("$runningApi".Trim() -ne '28' -or "$runningType".Trim() -ne 'userdebug') {
+    throw "Expected Android API 28 userdebug; got API $runningApi, build $runningType."
+}
+if (-not ($features -match 'android.hardware.type.television') -or -not ($features -match 'android.software.leanback')) {
+    throw 'The booted image does not advertise Android TV and Leanback features.'
+}
+$identity
+"Android API $($runningApi.Trim()), build $($runningType.Trim())"
+$features | Select-String 'android.hardware.type.television|android.software.leanback'
+```
+
+Set `$tvApk` to the x86 Android TV APK that the task names, then install it on this emulator; do not
+use `scripts/avds.sh up`, which installs the repo debug APK:
+
+```powershell
+$tvApk = 'C:\path\to\ephyra-v2.9.3-beta.567-libre-tv-x86.apk'
+& $adb -s $serial install -r $tvApk
+```
+
+Keep app commands tied to `$serial`. Root can read or replace files under that emulator's
+`/data/user/0/<package>/`; `run-as` cannot access a staging APK that inherits the release build's
+non-debuggable flag. To finish, stop only this AVD with `& $adb -s $serial emu kill`. Do not use the
+existing `ce_tv_api28` AVD as the test data directory, and do not use an unqualified `adb` command
+for app or emulator actions.
+
 `sdkmanager` now prints that it is deprecated in favour of `android sdk` (the `android` binary in
 the same `cmdline-tools/latest/bin` folder). It still installs packages.
 
