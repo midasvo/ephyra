@@ -28,6 +28,10 @@ The scripts are in `scripts/` next to this file (run them from the repository ro
 Below, `PV` stands for `sh .claude/skills/player-verify/scripts/pv.sh`, `UI` for
 `python3 .claude/skills/player-verify/scripts/ui.py`, and `$S` for the device's serial.
 
+In Git Bash on Windows, prefix every `ui.py` call with `MSYS_NO_PATHCONV=1`, for example:
+`MSYS_NO_PATHCONV=1 python .claude/skills/player-verify/scripts/ui.py "$S" exo_ btn_`.
+For a `scrub` screenshot, give Windows Python a Windows path such as `C:/Temp/trickplay.png`.
+
 ## Before you start
 
 1. **A device nobody else is using.** List the other sessions and ask any that test on devices
@@ -48,12 +52,17 @@ Below, `PV` stands for `sh .claude/skills/player-verify/scripts/pv.sh`, `UI` for
    app in once (the `test-devices` skill). Look up the item ids, once per server:
    `sh .claude/skills/player-verify/scripts/item-ids.sh <user>` where the server's scripts run (on
    Windows: `wsl -d <distro> -- sh .claude/skills/player-verify/scripts/item-ids.sh <user>`).
+   Keep WSL running between checks on Windows; follow the
+   [test-server skill's WSL keepalive rule](../test-server/SKILL.md#rules).
 5. **Root, for opening the player.** `adb -s $S root` (google_apis images; no reboot).
    `PlayerActivity` is not exported, so only a root shell can start it. Without root (Android TV
    and Play Store images, real devices) open each item in the app instead.
 6. **Save the settings.** `PV save $S` now, `PV restore $S` when you are done. The backend and
    the quality cap you pick in the player are settings that stay, and the next session would test
    with yours.
+7. **The first fullscreen prompt.** If first playback on a fresh AVD shows Android's "Viewing
+   full screen" overlay, dismiss "Got it" on the intended emulator before `ui.py` reads the
+   player's controls.
 
 ## How to read the player
 
@@ -237,7 +246,7 @@ A host-GPU emulator crashes as soon as mpv starts.
   episodes.
 - **The 1-minute q837 clips** end and close the player while you are still reading a dialog.
 - **Git Bash** rewrites `/sdcard/…` and `/data/…` in `adb shell` arguments: `pv.sh` sets
-  `MSYS_NO_PATHCONV=1` itself; set it for your own `adb shell` lines.
+  `MSYS_NO_PATHCONV=1` itself; set it for `ui.py` and your own `adb shell` lines.
 - A difference you have not reproduced is a hypothesis: write it as one in the report, with the
   log lines.
 
