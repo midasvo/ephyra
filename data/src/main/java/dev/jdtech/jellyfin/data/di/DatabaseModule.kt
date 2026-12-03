@@ -45,14 +45,17 @@ import javax.inject.Singleton
 object DatabaseModule {
     @Singleton
     @Provides
-    fun provideServerDatabaseDao(@ApplicationContext app: Context): ServerDatabaseDao {
-        return Room.databaseBuilder(app.applicationContext, ServerDatabase::class.java, "servers")
+    fun provideServerDatabase(@ApplicationContext app: Context): ServerDatabase =
+        Room.databaseBuilder(app.applicationContext, ServerDatabase::class.java, "servers")
             .setDriver(AndroidSQLiteDriver())
             .addMigrations(MIGRATION_6_7)
-            .fallbackToDestructiveMigration(dropAllTables = true)
+            // Version 1 predates the supported migrations. Newer databases must stay intact.
+            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
             .build()
-            .getServerDatabaseDao()
-    }
+
+    @Provides
+    fun provideServerDatabaseDao(database: ServerDatabase): ServerDatabaseDao =
+        database.getServerDatabaseDao()
 
     /** #899: what the user data sync reads and writes in Room. */
     @Singleton

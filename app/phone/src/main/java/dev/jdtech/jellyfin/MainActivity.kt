@@ -14,7 +14,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.core.presentation.database.DatabaseStartupError
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadPumpService
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
@@ -35,6 +38,7 @@ import dev.jdtech.jellyfin.viewmodels.MainViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -44,7 +48,7 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var dataChangeEvents: DataChangeEvents
 
-    @Inject lateinit var serverSession: ServerSession
+    @Inject lateinit var serverSession: Lazy<ServerSession>
 
     // CE (#372): registered here rather than in the download quality dialog, which closes on the
     // tap that asks. The download has already started; once allowed, its notification is posted
@@ -59,6 +63,16 @@ class MainActivity : AppCompatActivity() {
 
         enableEdgeToEdge()
 
+        lifecycleScope.launch {
+            if ((application as BaseApplication).databaseReady.await()) {
+                showMainContent()
+            } else {
+                setContent { FindroidTheme { DatabaseStartupError() } }
+            }
+        }
+    }
+
+    private fun showMainContent() {
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             // CE (#633): a sync that sent offline progress reloads the screen on display too.
@@ -84,7 +98,7 @@ class MainActivity : AppCompatActivity() {
                         LocalSpoilers provides Spoilers(state.hideSpoilers),
                         LocalSideBackdrop provides state.sideBackdrop,
                         LocalServerStatus provides serverStatus,
-                        LocalServerSession provides serverSession,
+                        LocalServerSession provides serverSession.get(),
                         LocalPlaybackStopped provides stopped,
                         LocalNotificationPermissionRequest provides ::requestNotificationPermission,
                     ) {

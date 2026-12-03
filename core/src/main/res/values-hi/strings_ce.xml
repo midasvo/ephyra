@@ -147,4 +147,5 @@
     <string name="ce_music_videos_label">म्यूज़िक वीडियो</string>
     <string name="ce_home_videos_label">होम वीडियो</string>
     <string name="ce_videos_label">वीडियो</string>
+    <string name="ce_database_open_error">Ephyra आपका सहेजा गया डेटा नहीं खोल सका। अगर आपने कोई पुराना वर्शन इंस्टॉल किया है, तो Ephyra को अपडेट करें।</string>
 </resources>

@@ -147,4 +147,5 @@
     <string name="ce_music_videos_label">Videoclipes</string>
     <string name="ce_home_videos_label">Vídeos caseiros</string>
     <string name="ce_videos_label">Vídeos</string>
+    <string name="ce_database_open_error">O Ephyra não conseguiu abrir seus dados salvos. Se você instalou uma versão anterior, atualize o Ephyra.</string>
 </resources>

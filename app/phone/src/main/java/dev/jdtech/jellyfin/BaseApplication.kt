@@ -20,11 +20,13 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import com.google.android.material.color.DynamicColors
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
+import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.JellyfinImageCacheStrategy
 import dev.jdtech.jellyfin.utils.JellyfinImageSizeInterceptor
@@ -35,8 +37,10 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
@@ -47,15 +51,21 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var serverSessionKeeper: ServerSessionKeeper
+    // Session restoration may open Room during injection when no preference snapshot exists.
+    @Inject lateinit var serverSessionKeeper: Lazy<ServerSessionKeeper>
 
-    @Inject lateinit var downloadQueue: DownloadQueue
+    @Inject lateinit var downloadQueue: Lazy<DownloadQueue>
 
-    @Inject lateinit var smartDownloads: SmartDownloads
+    @Inject lateinit var smartDownloads: Lazy<SmartDownloads>
 
-    @Inject lateinit var userDataSync: UserDataSync
+    @Inject lateinit var userDataSync: Lazy<UserDataSync>
 
-    @Inject lateinit var serverReachability: ServerReachability
+    @Inject lateinit var serverReachability: Lazy<ServerReachability>
+
+    @Inject lateinit var databaseStartup: ServerDatabaseStartup
+
+    internal lateinit var databaseReady: Deferred<Boolean>
+        private set
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -91,25 +101,32 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         // CE (#837): the one streaming quality becomes the one for Wi-Fi and for mobile data.
         appPreferences.migrateMaxBitratePerNetwork()
 
+        databaseReady =
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).async {
+                databaseStartup.canOpen().also { if (it) startBackgroundServices() }
+            }
+    }
+
+    private fun startBackgroundServices() {
         // Smart Downloads reacts to the player reporting a stop, which can happen at any time.
-        smartDownloads.start()
+        smartDownloads.get().start()
 
         // CE (#334): keep the session list on the server in step with the app.
-        serverSessionKeeper.start()
+        serverSessionKeeper.get().start()
 
         // CE (#281): know while the app runs whether the server answers, for the banner that
         // points at Downloads. Takes over the network callback the sync below had.
-        serverReachability.start()
+        serverReachability.get().start()
 
         // CE (#552): send progress watched offline as soon as the server can be reached again.
-        userDataSync.start()
+        userDataSync.get().start()
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             // CE (#250): WorkManager is set up here, off the main thread, rather than in onCreate.
             val workManager = WorkManager.getInstance(applicationContext)
 
             // CE (#250): leave the first seconds to the Home screen's own requests.
-            userDataSync.request(initialDelaySeconds = SYNC_INITIAL_DELAY_SECONDS)
+            userDataSync.get().request(initialDelaySeconds = SYNC_INITIAL_DELAY_SECONDS)
 
             if (!appPreferences.getValue(appPreferences.mpvMigrated)) {
                 scheduleMpvCleanup(workManager)
@@ -127,7 +144,7 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             // Re-attach any downloads that were in-flight before process death. The OkHttp
             // engine is in-process and does not survive, so partials are resumed via Range.
             try {
-                downloadQueue.restoreAll()
+                downloadQueue.get().restoreAll()
             } catch (e: Exception) {
                 Timber.e(e, "Failed to restore active downloads")
             }
