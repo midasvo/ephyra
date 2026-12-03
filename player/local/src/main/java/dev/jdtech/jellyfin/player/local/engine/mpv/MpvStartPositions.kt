@@ -18,6 +18,9 @@ internal class MpvStartPositions<T : Any> {
     fun needsSeek(item: T?, requestedPositionMs: Long): Boolean =
         requestedPositionMs.coerceAtLeast(0L) != (starts[item] ?: 0L)
 
+    fun correctsRetainedStart(item: T?, requestedPositionMs: Long): Boolean =
+        requestedPositionMs == 0L && (starts[item] ?: 0L) > 0L
+
     fun forget(item: T) {
         starts.remove(item)
     }

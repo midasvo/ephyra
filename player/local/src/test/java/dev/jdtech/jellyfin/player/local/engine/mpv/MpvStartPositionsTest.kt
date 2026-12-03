@@ -71,6 +71,16 @@ class MpvStartPositionsTest {
     }
 
     @Test
+    fun `only a seek back from a retained start needs the completion guard`() {
+        starts.remember(first, 378_542L)
+        assertTrue(starts.correctsRetainedStart(first, 0L))
+        assertFalse(starts.correctsRetainedStart(first, 378_542L))
+        assertFalse(starts.correctsRetainedStart(first, 100_000L))
+        assertFalse(starts.correctsRetainedStart(next, 0L))
+        assertFalse(starts.correctsRetainedStart(next, 100_000L))
+    }
+
+    @Test
     fun `an unset default position needs no seek on an entry without a start option`() {
         assertFalse(starts.needsSeek(first, Long.MIN_VALUE + 1))
     }
