@@ -13,6 +13,74 @@ following the Findroid version they were based on.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2.10.0] — 2026-12-03
+
+Home videos and music videos can be downloaded now, each with a section of its own. When the
+server can't be reached, Home shows what you have downloaded instead of an error page. On the
+phone, the profile sheet can approve a Quick Connect code, so a TV or a browser signs in as you
+without your password. The rest is fixes, most of them in downloads and the mpv player. Nothing
+needs doing after the update: an update from v2.9.2 keeps your login, settings, downloads and
+resume positions. New downloads go into folders whose names include the item's id; the ones you
+already have keep their folders and still play. A download that can't reach the server shows as
+failed with "Can't reach the Jellyfin server" and starts again by itself once the server is back.
+
+### Added
+- Downloads: home videos and music videos can be downloaded when the server allows it. They get
+  their own Music Videos and Home Videos sections on the Downloads screen, in the storage bar and
+  in Favorites, and while the server is away the Media tab shows them as libraries of their own
+  and search finds them (#1068, #1076).
+- Home: when the server can't be reached and something is downloaded, Home shows the downloads
+  in its rows: suggestions, Continue Watching, Next Up, and the latest movies and shows. On phone
+  and tablet (#1054).
+- Profiles: "Approve a Quick Connect code" in the profile sheet. Type the code another device
+  shows, and that device signs in as you. On phone and tablet, when the server has Quick Connect
+  turned on (#855).
+
+### Changed
+- Player: the quality dialog on the phone says what is playing: the original, the download or a
+  version the server converts, with its resolution and bitrate (#1016).
+
+### Fixed
+- Player (ExoPlayer): a video the device's decoder can't handle (H.264, HEVC or AV1 above the
+  decoder's level, or 10-bit AV1 on a decoder that only does 8-bit) is converted by the server
+  instead of failing to play (#1029, #1061).
+- Player (ExoPlayer): an mkv played directly with tunneling, as on some TV boxes, tells the
+  display its frame rate, as a converted stream already did (#1024).
+- Player (mpv): on the Pixel 11 phones, switching subtitles no longer freezes the video (#1073).
+- Player (mpv): Next or Previous while paused keeps the player paused, as ExoPlayer does (#1121).
+- Player (mpv): after a switch to a lower quality, a forced subtitle shows only when it is in the
+  language of the audio (#1134).
+- Player (mpv): an item that stands still on its last frame after a seek ends and moves on,
+  instead of staying open (#1116).
+- Cast: the play button of an episode row on a season page casts when a receiver is connected,
+  instead of playing on the phone (#1145).
+- Downloads: two movies or two shows with the same title no longer overwrite each other's files,
+  and a very long title no longer breaks a download (#1068, #1079).
+- Downloads: after a restart, a download that was halfway starts before the ones still waiting,
+  and when the server is back, the downloads that waited for it start again in their old order
+  (#1098, #1124).
+- Downloads: an episode keeps its trickplay previews when its download runs across an app update
+  or a restart, or was started from a season, a show or Smart Downloads (#1015).
+- Downloads: when a restore brings back two unfinished downloads of one item, each resumes its
+  own file and its own subtitles, and their progress is no longer mixed up (#1106, #1109, #1118).
+- Setup: after changing server, Back no longer goes through an extra Users screen and server
+  list (#1071).
+- Installing an older version over this one no longer wipes the saved servers, logins and
+  downloads: the app asks you to update instead. On Android TV, the Watch Next entries leave the
+  home screen until the app can read its data again (#1127).
+
+### From Findroid
+- Synced with Findroid up to `956574081` (Findroid 1.2.1). Its fixes for the Pixel 11 and for the
+  Users screen are re-implemented above (#1073, #1071).
+
+### Maintenance
+- The player and download code was restructured, with the playback and download rules moved
+  into their own layers. Nothing changes in how the app behaves (#970).
+- A release can be rebuilt from its tag and compared with its published APKs; all twelve APKs of
+  v2.9.2 came out the same. The install guide says how to do it yourself (#977).
+- Translation updates for Romanian, from Findroid's Weblate.
+- Android Gradle Plugin 9.5.3.
+
 ## [v2.9.2] — 2026-11-27
 
 A small patch release. The Home tab no longer keeps stale online rows on screen when the server is
@@ -1260,6 +1328,7 @@ Initial CE fork off findroid `1.0.2`. These rapid early iterations established t
 `nl.midasvo.findroid.ce` application ID, downloads and SD-card storage improvements, and ongoing
 tracking of upstream. See the git history between the corresponding tags for commit-level detail.
 
+[v2.10.0]: https://github.com/midasvo/ephyra/releases/tag/v2.10.0
 [v2.9.2]: https://github.com/midasvo/ephyra/releases/tag/v2.9.2
 [v2.9.1]: https://github.com/midasvo/ephyra/releases/tag/v2.9.1
 [v2.9.0]: https://github.com/midasvo/ephyra/releases/tag/v2.9.0
