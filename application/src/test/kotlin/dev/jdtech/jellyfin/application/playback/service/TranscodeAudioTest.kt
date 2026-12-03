@@ -165,8 +165,15 @@ class TranscodeAudioTest {
     }
 
     @Test
-    fun `saved subtitles or audio switched off are no audio choice`() = runTest {
+    fun `saved subtitles are no audio choice`() = runTest {
         store.rows += saved(language = "nld", title = "Nederlands").copy(trackType = 3)
+
+        assertEquals(ENGLISH, choose().audioStreamIndex)
+    }
+
+    @Test
+    fun `saved audio that was switched off is no audio choice`() = runTest {
+        store.rows += saved(language = "nld", title = "Nederlands").copy(disabled = true)
 
         assertEquals(ENGLISH, choose().audioStreamIndex)
     }
