@@ -381,7 +381,12 @@ if (-not $booted) {
         & $adb -s $serial emu kill
         throw "The new AVD did not boot and the matching AVD was stopped; check $testRoot\emulator.err.log."
     }
-    throw "The new AVD did not boot and its name could not be verified, so nothing was stopped; check $testRoot\emulator.err.log. If another process took the port, run the recipe again to select the next free pair."
+    # A launcher can still be running before ADB knows about it. Stop only the process
+    # tree returned by Start-Process, which includes the emulator's QEMU child.
+    if (-not $emulatorProcess.HasExited) {
+        & taskkill.exe /PID $emulatorProcess.Id /T /F
+    }
+    throw "The new AVD did not boot and its name could not be verified; check $testRoot\emulator.err.log. If another process took the port, run the recipe again to select the next free pair."
 }
 $reportedName = & $adb -s $serial emu avd name | Select-Object -First 1
 if ("$reportedName".Trim() -ne $name) {
