@@ -1,25 +1,36 @@
 # Amazon Appstore submission kit
 
-What to enter on each page of the Amazon Developer Console for Ephyra's first submission, in the
-order the console asks for it. The background and decisions are in `docs/amazon-appstore.md`.
-Amazon blocks AI agents on its sign-in, so this is done by hand.
+Draft listing copy and fields for Ephyra's first submission. The background and decisions are in
+`docs/amazon-appstore.md`.
+This is a manual submission checklist, not evidence that the account, submission or listing is
+ready. Console labels can change; follow Amazon's
+[current submission guide](https://developer.amazon.com/docs/app-submission/submitting-apps-to-amazon-appstore).
 
-Start at *Apps & Services → My Apps → Add New App → Android*.
+Start with *Add a New App* in the Developer Console. The current workflow separates *App Setup*
+(general information, listing, pricing, policies) from *Release Tracks* (binaries, device
+targeting and submission). The sections below group the material to prepare; follow the current
+console order.
 
 ## Before you start
 
 - **Company profile** (*Settings → Company Profile*): the developer name shown on the listing and
   the support contact. Suggested website: `https://github.com/midasvo/ephyra/issues`.
-- **APKs:** the two `armeabi-v7a` APKs of the latest release:
+- **Release and device scope:** choose a tested stable release and record the tag, version codes
+  and supported devices. The example below uses v2.10.0 (published 2026-12-03); it is not an
+  instruction to submit it without testing. These two APKs exclude 64-bit-only devices; settle
+  the ABI strategy in `docs/amazon-appstore.md` before promising broader coverage.
+- **APKs:** download only the two `libre` APKs for that scope:
 
   ```bash
-  gh release download v2.1.0 --repo midasvo/ephyra --pattern "*-armeabi-v7a.apk" --dir amazon-upload
+  gh release download v2.10.0 --repo midasvo/ephyra \
+    --pattern "ephyra-v2.10.0-libre-armeabi-v7a.apk" \
+    --pattern "ephyra-v2.10.0-libre-tv-armeabi-v7a.apk" --dir amazon-upload
   ```
 
   | File | For | versionCode |
   |---|---|---|
-  | `ephyra-v2.1.0-libre-tv-armeabi-v7a.apk` | Fire TV | 2010001 |
-  | `ephyra-v2.1.0-libre-armeabi-v7a.apk` | Fire tablets | 2010000 |
+  | `ephyra-v2.10.0-libre-tv-armeabi-v7a.apk` | Fire TV | 2100001 |
+  | `ephyra-v2.10.0-libre-armeabi-v7a.apk` | Fire tablets | 2100000 |
 
 - **Images** in `images/branding/ephyra/` (from `make-ephyra.sh`), and the screenshots in
   `images/amazon/`.
@@ -41,8 +52,8 @@ Start at *Apps & Services → My Apps → Add New App → Android*.
 **Supported devices.** Amazon doesn't split devices between APKs on its own, and two APKs can't
 both claim a device. Set:
 
-- `ephyra-v2.1.0-libre-tv-armeabi-v7a.apk`: all Fire TV devices, no tablets.
-- `ephyra-v2.1.0-libre-armeabi-v7a.apk`: all Fire tablets, no Fire TV.
+- `ephyra-v2.10.0-libre-tv-armeabi-v7a.apk`: tested, compatible Fire OS TV devices, no tablets or Vega OS devices.
+- `ephyra-v2.10.0-libre-armeabi-v7a.apk`: tested, compatible Fire tablets, no Fire TV.
 - Amazon Automotive: off for both.
 
 Fire OS 7 devices are only offered from the first release with minSdk 28 (#675). Leave any device
@@ -50,10 +61,10 @@ the manifest greys out.
 
 | Section | Answer |
 |---|---|
-| Availability | All countries |
-| Target audience | Not directed at children (no COPPA) |
-| Content rating | *None* for every content category. Account creation: no (users sign in to their own server). Advertisements: no. Gambling: no. Location: no. User-generated content: no. |
-| Collects or transfers user data? | No. Data goes only to the Jellyfin server the user adds. |
+| Availability | Maintainer selects countries for the intended release |
+| Target audience | Not directed at children; review Amazon's current questionnaire |
+| Content rating | Complete the current questionnaire for the app and accessible content; do not default every category to None. Ephyra is a media client requiring a Jellyfin server login, with no ads or in-app purchases |
+| Collects or transfers user data? | Review `site/privacy.html` on the selected release: credentials and playback data go to Jellyfin; optional ratings send media IDs and the user's key to MDBList. Review Amazon's wrapper too, then answer the form's actual definitions |
 | Privacy policy URL (if asked) | https://midasvo.nl/ephyra/privacy.html |
 
 ## Step 3: Appstore details
@@ -69,7 +80,7 @@ Ephyra for Jellyfin
 **Short description** (Fire TV shows the first 200 characters):
 
 ```
-Watch your movies and series from your own Jellyfin server. Download for offline viewing, Dolby Vision direct play, subtitle styling and intro skipping, in a native, remote-friendly app.
+Watch movies and series from your own Jellyfin server, with subtitle styling, intro skipping and controls built for your remote or touch screen. Downloads are available on Fire tablets.
 ```
 
 **Long description** (max 4,000 characters):
@@ -80,16 +91,16 @@ Ephyra is a native Jellyfin client for TVs, tablets and phones, and a community-
 To use this app you need a Jellyfin server. Jellyfin is free, open-source media server software that you run yourself.
 
 What Ephyra offers:
-- Resumable downloads with quality selection, bulk downloads and Smart Downloads
-- Dolby Vision direct play and wide audio codec support (Atmos, ffmpeg fallback)
+- On Fire tablets: resumable downloads with quality selection, bulk downloads and Smart Downloads
+- Dolby Vision direct play on compatible hardware, with broad audio codec support
 - Video quality and version picker during playback
 - Subtitle styling (colours, size, fonts) and wide format support (PGS, VobSub, SSA/ASS)
 - Audio and subtitle choices remembered per series
 - Chapter list and intro and outro skipping
-- Background audio playback
-- Hide-watched filter and automatic offline mode
+- On Fire tablets: background audio playback
+- Hide-watched filter; on Fire tablets, downloaded items play when the server is unreachable
 
-Ephyra has no ads, no analytics and no tracking. Your data only goes to your own server.
+Ephyra has no ads or developer analytics. It connects to your Jellyfin server. Optional external ratings connect to MDBList using your own key; this is off by default. See the privacy policy for details.
 
 Based on Findroid by Jarne Demeulemeester. Ephyra is open source: github.com/midasvo/ephyra
 ```
@@ -98,10 +109,10 @@ Based on Findroid by Jarne Demeulemeester. Ephyra is open source: github.com/mid
 
 ```
 Native app for your own Jellyfin server
-Download movies and episodes to watch offline
-Dolby Vision direct play and wide audio and subtitle support
+Download movies and episodes on Fire tablets to watch without the server
+Dolby Vision on compatible hardware, with broad audio and subtitle support
 Skip intros and outros, with chapters and per-series track memory
-No ads, no tracking: data only goes to your own server
+No ads or developer analytics; optional external ratings are off by default
 ```
 
 **Keywords:**
@@ -126,9 +137,9 @@ jellyfin, media server, home media, movies, tv shows, video player, offline, sel
 
 | Field | Value |
 |---|---|
-| When to publish | Leave blank: publish as soon as it passes review |
+| When to publish | Maintainer chooses the publication timing |
 | Testing instructions | See below |
-| Export compliance | Confirm. The app only uses standard HTTPS encryption. |
+| Export compliance | Maintainer reviews the current declaration for the app and bundled libraries before certifying |
 
 **Testing instructions:**
 
@@ -142,7 +153,12 @@ Password: (leave empty)
 On the first screen, enter the server address, then pick the "demo" user and sign in with an empty password. The demo server only contains public-domain films.
 ```
 
-Then click **Submit App**.
+Before submitting, recheck the reviewer login, supported devices, listing claims and screenshots
+against the selected release, and record the Fire TV/Fire tablet test results. The screenshots
+below are from v2.1.0, so their presence alone does not establish that they match the chosen
+release. Submit after the maintainer has completed the account and compliance fields.
+Record the submission ID and later review/live status separately; this kit establishes none
+of those statuses.
 
 ## Screenshots
 
@@ -157,5 +173,5 @@ free-culture films. Other artwork risks an IP rejection (`docs/play-store.md`).
   to 16:9 to drop the status bar and taskbar, then scaled down.
 
 To retake them, sign in on throwaway emulators, capture with `adb shell screencap`, and convert to
-JPG without transparency. On the TV login screen, the D-pad doesn't leave the username field: use
+JPG without transparency. In the v2.1.0 capture flow, the D-pad did not leave the username field: use
 Tab (`adb shell input keyevent TAB`) to reach Login.
