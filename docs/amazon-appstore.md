@@ -1,11 +1,10 @@
 # Amazon Appstore
 
-What it would take to put Ephyra on the Amazon Appstore. The two decisions below are
-recorded in this PR; submission still needs the checks below. Google Play has a separate
-procedure (`docs/play-store.md`).
+The plan for publishing Ephyra on the Amazon Appstore covers Fire device targeting, signing
+and release checks. The [Google Play procedure](play-store.md) covers that store.
 
-Last checked against `origin/main` at `6a23ebe05` (v2.10.0), 2026-12-03. This document does not
-confirm an Amazon submission, approval or live listing; check those in the Developer Console.
+Last checked against v2.10.0 on 2026-12-03. Check submission, approval and listing status in
+the Developer Console.
 
 ## Where it reaches
 
@@ -68,7 +67,7 @@ these two APKs cover only compatible 32-bit-capable devices. Amazon documents
 `armeabi-v7a` does not cover every Fire device. Before promising wider coverage, decide on and
 validate a packaging strategy (for example a binary containing both ARM ABIs, or separate APKs
 with unique version codes and disjoint device targeting). Do not upload existing ABI splits
-together: they share a code. This docs PR does not change packaging.
+together: they share a code.
 
 [Amazon requires unique version codes for multiple APKs](https://developer.amazon.com/docs/app-submission/device-filtering-and-compatibility#requirements-for-multiple-apks)
 and manual device assignment; inspect the supported-device list before choosing the submission
@@ -78,8 +77,8 @@ The App Submission API can automate this later, the way `fastlane android deploy
 
 ## Store listing
 
-`docs/amazon-appstore-submission.md` has the listing text, the images and the value for every
-console field. The Amazon images come from `make-ephyra.sh`. The screenshots come from the
+`docs/amazon-appstore-submission.md` has draft listing text, images and console fields to complete.
+The Amazon images come from `make-ephyra.sh`. The screenshots come from the
 Jellyfin demo server, same as for Play (`docs/play-store.md`), to avoid IP rejections.
 
 ## App content forms

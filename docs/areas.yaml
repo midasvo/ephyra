@@ -359,4 +359,4 @@ areas:
       - .github/workflows/build.yaml
       - .claude/skills/release/SKILL.md
       - fastlane/metadata/android/
-    docs: [docs/play-store.md, docs/screenshots.md, docs/upstream-sync.md, docs/upstream-ledger.md]
+    docs: [docs/play-store.md, docs/amazon-appstore.md, docs/amazon-appstore-submission.md, docs/screenshots.md, docs/upstream-sync.md, docs/upstream-ledger.md]
