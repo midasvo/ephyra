@@ -190,17 +190,15 @@ wide ephyra-tv-banner-play.svg 1280 720 300 360 2.5 540 424 192 13
 wide ephyra-firetv-icon.svg 1280 720 370 360 1.8 545 410 148 17
 
 # Amazon Fire TV background, 1920x1080. Fire TV draws the title and description over the left
-# side, so no wordmark, and the mark stays inside the 1214x830 safe area.
+# side. Amazon prohibits embedded logos and titles in this background.
 cat > "$OUT/ephyra-firetv-background.svg" <<EOF
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
   <defs>
 $(bg_defs wideBg 0.68 0.5)
-$(mark_defs)
   </defs>
   <rect width="1920" height="1080" fill="url(#wideBg)"/>
   <rect width="1920" height="1080" fill="url(#wideBgHalo)"/>
 $(specks 1920 1080 106 19)
-  <use href="#ephMark" transform="translate(1300 540) scale(3.2)"/>
 </svg>
 EOF
 

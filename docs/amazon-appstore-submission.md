@@ -133,6 +133,10 @@ jellyfin, media server, home media, movies, tv shows, video player, offline, sel
 | Fire TV background, 1920×1080 | `images/branding/ephyra/ephyra-firetv-background.png` | Ready |
 | Fire TV screenshots, 3–10 at 1920×1080 | `images/amazon/firetv/*.jpg` (5) | Ready |
 
+Keep the Fire TV background free of logos and titles, as required by
+[Amazon's image guidelines](https://developer.amazon.com/docs/app-submission/add-store-listing-information).
+The separate Fire TV app icon carries the mark and wordmark.
+
 ## Step 4: Review and submit
 
 | Field | Value |
