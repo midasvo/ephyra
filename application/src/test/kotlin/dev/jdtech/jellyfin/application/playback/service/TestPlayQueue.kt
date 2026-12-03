@@ -12,15 +12,15 @@ import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.FakeRoles
 
 /** A [PlayQueue] over [repository], a fake of [ItemCatalog] and [PlaybackMedia]. */
-internal fun playQueue(repository: FakeRoles) =
-    playQueue(repository.role<ItemCatalog>(), repository.role<PlaybackMedia>())
+internal fun playQueue(repository: FakeRoles, log: AppLog = AppLog.NONE) =
+    playQueue(repository.role<ItemCatalog>(), repository.role<PlaybackMedia>(), log)
 
 /** A [PlayQueue] over [catalog], that asks [media] for the sources of its first item. */
-internal fun playQueue(catalog: ItemCatalog, media: PlaybackMedia) =
+internal fun playQueue(catalog: ItemCatalog, media: PlaybackMedia, log: AppLog = AppLog.NONE) =
     PlayQueue(
         catalog,
         ResolvePlayback(media, FakePlayerSettings(), FakeNetworkConnectivity(), true),
-        AppLog.NONE,
+        log,
     )
 
 // The queue's operations with the items themselves as what is handed out, as a player that makes
