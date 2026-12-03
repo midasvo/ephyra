@@ -239,8 +239,10 @@ The API 34 Android TV image distributed by the SDK is a production `user` build:
 rejected. For tests that must seed or inspect private app data in a non-debuggable APK (for example,
 a staging build), use a separate AVD with the Android 9 / API 28 Android TV x86 image. That image is
 `userdebug`, supports `adb root`, and is the TV app's minimum API. It is GLES 2.0 only and does not
-provide the `uinput` device used by `scripts/tv-dpad.sh`; use the regular API 34 AVD for D-pad or
-newer-Android behavior.
+provide the `uinput` device used by `scripts/tv-dpad.sh`. For basic setup on API 28, use the
+emulator window's D-pad and enter text with the host keyboard when the field is active. For
+unattended smoke tests, `adb -s <serial> shell input keyevent` works away from text fields. Use
+the regular API 34 AVD with `scripts/tv-dpad.sh` for automated focus or remote-behavior checks.
 
 First look for an already-installed image. Older SDK installs may have it under
 `$env:USERPROFILE\.android\sysimg\android-28\android-tv\x86`; a current SDK install may have it
@@ -251,15 +253,17 @@ Google's SDK licence; do not install it for them.
 
 In Windows PowerShell, this creates a new, task-local AVD configuration and writable data directory.
 It references only the cached system image, so it leaves any existing AVD and its userdata alone.
-The example uses a fresh name per run and a free even emulator port starting at 5600, advancing by
-two if that serial is already attached.
+The example uses a fresh name per run and looks for a free console and ADB port pair starting at
+5600/5601. It advances by two when either port is in use. If a separate process takes a port
+between the check and launch, rerunning the recipe selects a new pair. For interactive setup,
+change `-WindowStyle Hidden` to `-WindowStyle Normal`.
 
 ```powershell
 $sdk = $env:ANDROID_SDK_ROOT
 if (-not $sdk) { $sdk = $env:ANDROID_HOME }
 if (-not $sdk -and (Test-Path local.properties)) {
     $sdkLine = Get-Content local.properties | Where-Object { $_ -match '^sdk\.dir=' } | Select-Object -First 1
-    if ($sdkLine) { $sdk = ($sdkLine -replace '^sdk\.dir=', '').Replace('\\', '\') }
+    if ($sdkLine) { $sdk = ($sdkLine -replace '^sdk\.dir=', '').Replace('\:', ':').Replace('\\', '\') }
 }
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 if (-not $sdk) { throw 'Set ANDROID_SDK_ROOT or ANDROID_HOME to the Android SDK.' }
@@ -292,7 +296,8 @@ $avdHome = Join-Path $testRoot 'avds'
 $name = "ephyra_tv28_$id"
 $avdDir = Join-Path $avdHome "$name.avd"
 New-Item -ItemType Directory -Force -Path $avdDir | Out-Null
-@(
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+[System.IO.File]::WriteAllLines((Join-Path $avdDir 'config.ini'), [string[]]@(
     'PlayStore.enabled=no'
     'abi.type=x86'
     "avd.id=$name"
@@ -323,35 +328,45 @@ New-Item -ItemType Directory -Force -Path $avdDir | Out-Null
     'tag.id=android-tv'
     'tag.ids=android-tv'
     'target=android-28'
-) | Set-Content -Path (Join-Path $avdDir 'config.ini') -Encoding ascii
-@(
+), $utf8)
+[System.IO.File]::WriteAllLines((Join-Path $avdHome "$name.ini"), [string[]]@(
     'avd.ini.encoding=UTF-8'
     "path=$avdDir"
     "path.rel=avd/$name.avd"
     'target=android-28'
-) | Set-Content -Path (Join-Path $avdHome "$name.ini") -Encoding ascii
+), $utf8)
 
-$port = 5600
-while (& $adb devices | Select-String -Quiet "^emulator-$port\s") { $port += 2 }
-$serial = "emulator-$port"
+function Test-EmulatorPortsInUse([int]$consolePort) {
+    $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    return ($consolePort -in $listeners.Port -or ($consolePort + 1) -in $listeners.Port)
+}
+
 $quotedImage = '"{0}"' -f $image
 $quotedAvdDir = '"{0}"' -f $avdDir
-$emulatorArgs = @(
-    '-avd', $name, '-port', "$port", '-no-snapshot', '-no-boot-anim', '-no-metrics',
-    '-crash-report-mode', 'never', '-sysdir', $quotedImage, '-datadir', $quotedAvdDir
-)
+$serial = $null
 $previousAvdHome = $env:ANDROID_AVD_HOME
 try {
     $env:ANDROID_AVD_HOME = $avdHome
-    Start-Process -FilePath $emulator -ArgumentList $emulatorArgs -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $testRoot 'emulator.out.log') `
-        -RedirectStandardError (Join-Path $testRoot 'emulator.err.log')
+    for ($port = 5600; $port -le 5682; $port += 2) {
+        if (Test-EmulatorPortsInUse $port) { continue }
+        $emulatorArgs = @(
+            '-avd', $name, '-port', "$port", '-no-snapshot', '-no-boot-anim', '-no-metrics',
+            '-crash-report-mode', 'never', '-sysdir', $quotedImage, '-datadir', $quotedAvdDir
+        )
+        $emulatorProcess = Start-Process -FilePath $emulator -ArgumentList $emulatorArgs -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput (Join-Path $testRoot 'emulator.out.log') `
+            -RedirectStandardError (Join-Path $testRoot 'emulator.err.log')
+        $serial = "emulator-$port"
+        break
+    }
 } finally {
     $env:ANDROID_AVD_HOME = $previousAvdHome
 }
+if (-not $serial) { throw 'No free emulator port pair in 5600–5683.' }
 
 $booted = $false
 for ($i = 0; $i -lt 36; $i++) {
+    if ($emulatorProcess.HasExited) { break }
     $state = & $adb -s $serial get-state 2>$null
     $bootComplete = & $adb -s $serial shell getprop sys.boot_completed 2>$null
     if ("$state".Trim() -eq 'device' -and "$bootComplete".Trim() -eq '1') {
@@ -366,7 +381,7 @@ if (-not $booted) {
         & $adb -s $serial emu kill
         throw "The new AVD did not boot and the matching AVD was stopped; check $testRoot\emulator.err.log."
     }
-    throw "The new AVD did not boot and its name could not be verified, so nothing was stopped; check $testRoot\emulator.err.log."
+    throw "The new AVD did not boot and its name could not be verified, so nothing was stopped; check $testRoot\emulator.err.log. If another process took the port, run the recipe again to select the next free pair."
 }
 $reportedName = & $adb -s $serial emu avd name | Select-Object -First 1
 if ("$reportedName".Trim() -ne $name) {
@@ -409,9 +424,12 @@ $tvApk = 'C:\path\to\ephyra-v2.9.3-beta.567-libre-tv-x86.apk'
 
 Keep app commands tied to `$serial`. Root can read or replace files under that emulator's
 `/data/user/0/<package>/`; `run-as` cannot access a staging APK that inherits the release build's
-non-debuggable flag. To finish, stop only this AVD with `& $adb -s $serial emu kill`. Do not use the
-existing `ce_tv_api28` AVD as the test data directory, and do not use an unqualified `adb` command
-for app or emulator actions.
+non-debuggable flag. To finish, check that `& $adb -s $serial emu avd name` still reports `$name`
+before stopping it with `& $adb -s $serial emu kill`. Once the emulator has exited and you have
+saved any logs or test data you need, remove the task directory printed by `$testRoot`. It is the
+specific `ephyra-tv28-<id>` directory created above under `$env:TEMP`. Do not use the existing
+`ce_tv_api28` AVD as the test data directory, and always qualify ADB app and emulator commands
+with the serial.
 
 `sdkmanager` now prints that it is deprecated in favour of `android sdk` (the `android` binary in
 the same `cmdline-tools/latest/bin` folder). It still installs packages.
