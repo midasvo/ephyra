@@ -26,6 +26,17 @@ class PlaybackEvents(private val dataChanges: DataChangeEvents = DataChangeEvent
     /** The item the local player has open right now, or null when no player is active. */
     val playingItemId: StateFlow<ItemId?> = _playingItemId.asStateFlow()
 
+    private val _queuedDownloadIds = MutableStateFlow<Set<ItemId>>(emptySet())
+    /** Downloads held by the local player's resolved playlist, including its neighbours. */
+    val queuedDownloadIds: StateFlow<Set<ItemId>> = _queuedDownloadIds.asStateFlow()
+
+    fun onQueuedDownloads(itemIds: Set<ItemId>) {
+        _queuedDownloadIds.value = itemIds.toSet()
+    }
+
+    fun holdsDownload(itemId: ItemId): Boolean =
+        itemId == playingItemId.value || itemId in queuedDownloadIds.value
+
     fun onStopped(itemId: ItemId) {
         dataChanges.playbackPending = false
         dataChanges.onChanged()
@@ -43,6 +54,7 @@ class PlaybackEvents(private val dataChanges: DataChangeEvents = DataChangeEvent
 
     fun onPlaying(itemId: ItemId?) {
         if (itemId != null) dataChanges.playbackPending = true
+        else _queuedDownloadIds.value = emptySet()
         _playingItemId.value = itemId
     }
 }

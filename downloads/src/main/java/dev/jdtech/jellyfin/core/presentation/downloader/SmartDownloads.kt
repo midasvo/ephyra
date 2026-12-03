@@ -178,6 +178,7 @@ constructor(
                 since = since,
                 finishedRecently = finishedRecently,
                 playingItemId = playbackEvents.playingItemId.value,
+                queuedDownloadIds = playbackEvents.queuedDownloadIds.value,
             )
 
         Timber.d(
@@ -185,11 +186,13 @@ constructor(
         )
 
         for (episode in plan.toDelete) {
-            // The player may have opened it since the plan was made.
-            if (playbackEvents.playingItemId.value == episode.id) continue
+            // The player may have opened or queued it since the plan was made.
+            if (playbackEvents.holdsDownload(episode.id)) continue
             val source = completed[episode.id]?.firstOrNull() ?: continue
+            val itemSource = downloadSources.itemSource(source)
+            if (playbackEvents.holdsDownload(episode.id)) continue
             Timber.i("Smart Downloads: removing watched ${episode.describe()}")
-            downloader.deleteItem(episode, downloadSources.itemSource(source))
+            downloader.deleteItem(episode, itemSource)
         }
 
         if (plan.toQueue.isEmpty()) return

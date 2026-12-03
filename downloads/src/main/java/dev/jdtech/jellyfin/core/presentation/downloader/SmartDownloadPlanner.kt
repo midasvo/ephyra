@@ -24,6 +24,7 @@ internal data class SmartDownloadPlan(val toQueue: List<Episode>, val toDelete: 
  * @param since epoch ms at which Smart Downloads was turned on.
  * @param finishedRecently whether the check was triggered by an episode being finished.
  * @param playingItemId the episode the player has open, if any.
+ * @param queuedDownloadIds downloads held by the player's resolved playlist.
  */
 internal fun planSmartDownloads(
     episodes: List<Episode>,
@@ -33,6 +34,7 @@ internal fun planSmartDownloads(
     since: Long,
     finishedRecently: Boolean,
     playingItemId: ItemId?,
+    queuedDownloadIds: Set<ItemId> = emptySet(),
 ): SmartDownloadPlan {
     // Specials do not take part in the aired order, so neither deleting nor topping up looks at
     // them.
@@ -56,7 +58,9 @@ internal fun planSmartDownloads(
     }
 
     val watchedEpisodes = ordered.filter { watched(it) }
-    val toDelete = watchedEpisodes.filter { downloads.getValue(it.id).smartQueued }
+    val toDelete = watchedEpisodes.filter {
+        downloads.getValue(it.id).smartQueued && it.id !in queuedDownloadIds
+    }
 
     // Nothing is queued for a series nobody is watching.
     val furthest = ordered.indexOfLast { played(it) }

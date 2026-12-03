@@ -293,6 +293,35 @@ class SmartDownloadPlannerTest {
         assertEquals(listOf(e1), plan.toDelete)
     }
 
+    @Test
+    fun `going back preserves the watched next download without changing the top up`() {
+        val e1 = watchedEpisode(1, 1, playedAt = 5_000)
+        val e2 = watchedEpisode(1, 2, playedAt = 6_000)
+        val e3 = episode(1, 3)
+        val episodes = listOf(e1, e2, e3)
+        val downloads =
+            mapOf(
+                e1.id to download(downloadedAt = 2_000, smart = true),
+                e2.id to download(downloadedAt = 2_000, smart = true),
+            )
+
+        val held =
+            plan(
+                episodes,
+                downloads,
+                keepReady = 2,
+                finishedRecently = true,
+                playingItemId = e1.id,
+                queuedDownloadIds = setOf(e1.id, e2.id),
+            )
+        assertTrue(held.toDelete.isEmpty())
+        assertEquals(listOf(e3), held.toQueue)
+
+        val released = plan(episodes, downloads, keepReady = 2, finishedRecently = true)
+        assertEquals(listOf(e1, e2), released.toDelete)
+        assertEquals(held.toQueue, released.toQueue)
+    }
+
     private fun plan(
         episodes: List<Episode>,
         downloads: Map<ItemId, SmartDownload> = emptyMap(),
@@ -300,6 +329,7 @@ class SmartDownloadPlannerTest {
         keepReady: Int,
         finishedRecently: Boolean,
         playingItemId: ItemId? = null,
+        queuedDownloadIds: Set<ItemId> = emptySet(),
     ) =
         planSmartDownloads(
             episodes = episodes,
@@ -309,6 +339,7 @@ class SmartDownloadPlannerTest {
             since = since,
             finishedRecently = finishedRecently,
             playingItemId = playingItemId,
+            queuedDownloadIds = queuedDownloadIds,
         )
 
     private fun download(downloadedAt: Long?, smart: Boolean) =
