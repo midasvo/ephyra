@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * R27 (#970, ADR 0003, after step 18). The player's rules use no media3: no production file of
+ * R27 (#970, ADR 0003, after step 18). The player's rules name no media3: no production file of
  * `player/local` outside the packages that talk to media3 by their nature names a media3 package.
  * Those packages, under `dev.jdtech.jellyfin.player.local`:
  * - `engine`: ExoPlayer, mpv and what they share (R6);
@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 class PlayerRulesMedia3Test {
 
     @Test
-    fun `R27 no file of the local player outside engine, mapping, presentation and di uses media3`() {
+    fun `R27 no file of the local player outside engine, mapping, presentation and di names media3`() {
         val files = ProjectTree.productionKotlinFiles.filterKeys { it.startsWith("$MODULE/src/") }
         assertTrue(
             files.keys.any { it.contains("/$PACKAGE_PATH/domain/") },

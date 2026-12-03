@@ -67,7 +67,6 @@ import dev.jdtech.jellyfin.player.core.domain.models.SubtitleSyncCue
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.player.local.PlaybackSessionStore
 import dev.jdtech.jellyfin.player.local.PlayerDevice
-import dev.jdtech.jellyfin.player.local.PlayerMediaSessions
 import dev.jdtech.jellyfin.player.local.PlayerTexts
 import dev.jdtech.jellyfin.player.local.R
 import dev.jdtech.jellyfin.player.local.domain.AutoSyncSubtitleCueParser
@@ -90,7 +89,7 @@ import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
 import dev.jdtech.jellyfin.player.local.mapping.NETWORK_ERROR_CODES
 import dev.jdtech.jellyfin.player.local.mapping.TrackChoices
 import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
-import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItem
+import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItemReport
 import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
 import dev.jdtech.jellyfin.player.local.mapping.trackType
 import dev.jdtech.jellyfin.repository.CurrentAccount
@@ -1217,7 +1216,7 @@ constructor(
         lastPlayWhenReady = playWhenReady
         // End of the current item: transition to the next one, or close the player if autoplay is
         // off. On an advance, the stop for the finished item is reported by onMediaItemTransition.
-        if (isNewEndOfItem(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
+        if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
             // Dispatched (not immediate) so the advance runs after this listener callback returns,
             // as it did when a network call came first.
             viewModelScope.launch(Dispatchers.Main) {

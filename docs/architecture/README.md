@@ -97,7 +97,7 @@ ids opaque and renamed the repository and the models at once.
 `./gradlew :architecture:test` (part of `testDebugUnitTest`) runs them over the source tree. When
 one fails, fix the code. `architecture/baseline/` has two allowlists, not debt: `uuid-imports.txt`
 (files that may name `java.util.UUID`, for a random value the app makes itself; empty since #918)
-and `player-media3.txt` (R27: the media session and its service, media3's session API by nature).
+and `player-media3.txt` (R27: the media session's service, whose class name the manifest holds).
 The others are exceptions with an issue each: `pure-kotlin-*.txt` (R19) and
 `room-adapter-imports.txt` (R20), both empty since #968, and `wide-ports.txt` (R21), empty since the third PR of #967 split
 the server's catalog port. A line is added only with its reason,

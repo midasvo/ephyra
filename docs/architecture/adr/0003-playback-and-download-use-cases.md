@@ -144,8 +144,8 @@ decides when an item asked for on the other network has the queue asked for agai
 which the view model did. The view model keeps the reload (`swapInQueue`), the `PlayerItem` and the
 failure text. Cast's audio switch shares too little to join it. R27 landed with it
 (`PlayerRulesMedia3Test`): the media3 mappers of the player's `domain` package moved to a `mapping`
-package. The R24 ceiling of `PlayerViewModel` went down from 2443 to 2421. The rest is under "What
-PR 18 found".
+package, and its two rules that read media3 values take our own. The R24 ceiling of
+`PlayerViewModel` went down from 2443 to 2420. The rest is under "What PR 18 found".
 
 With PR 18 the 18 steps of this ADR are done. What they did not reach is under "Where the series
 ended".
@@ -1034,7 +1034,7 @@ cannot check ("a view model holds no rule") is replaced by what a test can:
   the rule waits until what is left of the player's `domain` package is either moved to `domain`
   or `application`, or is a mapper in a `mapping` package of `player/local`. The rule then says
   that no file of `player/local` outside `engine`, `mapping`, `presentation` and `di` imports
-  media3. Landed with PR 18 (`PlayerRulesMedia3Test`), with an allowlist of two files: see "What
+  media3. Landed with PR 18 (`PlayerRulesMedia3Test`), with an allowlist of one file: see "What
   PR 18 found".
 - **Dropped:** a rule that "the download stages are declared in `domain` alone". As a test it is a
   denylist of two names (`EntryState`, `DownloadStatus`), and PR 7 deletes both types, which is
@@ -1441,17 +1441,22 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   the start report on mpv, `prepare` and `playWhenReady` all read or drive the player.
 - R27 needed more than the moves of steps 9 to 18. Five files of the player's `domain` package
   imported media3: `EndOfItem.kt`, `Extensions.kt` (the track names), `SubtitleFiles.kt` (MIME
-  types), `TrackPicks.kt` (track types) and `NetworkRecovery.kt` (two error codes). The first four
-  are mappers and moved to `dev.jdtech.jellyfin.player.local.mapping` as renames, with their tests.
-  `NetworkRecovery` is a rule: it takes the codes as a constructor parameter now, and the set is
-  `NETWORK_ERROR_CODES` in `mapping` (`PlaybackErrorsTest` pins it). `PlaylistManager` no longer
-  imports media3 since step 17 and stays in `domain`.
-- Two files outside the four packages still name media3: `PlaybackService.kt` and
-  `PlayerMediaSessions.kt`, the media session and its service in the module's root package. They
-  are media3's session API, not a rule, and the service's class name is in the manifest, so they
-  are listed in `architecture/baseline/player-media3.txt` with that reason instead of moving.
-- R27 is a text check, as R6 is: a full name without an import counts, a comment does not. Its
-  scanner test is `R27 finds media3 in code only`.
+  types), `TrackPicks.kt` (track types) and `NetworkRecovery.kt` (two error codes).
+  `Extensions.kt`, `SubtitleFiles.kt` and `TrackPicks.kt` are mappers and moved to
+  `dev.jdtech.jellyfin.player.local.mapping` as renames, with their tests. The other two hold
+  rules, which stay in `domain` on our own values: `isNewEndOfItem` (#477) takes two booleans, and
+  `isNewEndOfItemReport` in `mapping` reads media3's reason and state for it. `NetworkRecovery`
+  takes the error codes as a constructor parameter, and the set is `NETWORK_ERROR_CODES` in
+  `mapping` (`PlaybackErrorsTest` pins it). `PlaylistManager` no longer imports media3 since step
+  17 and stays in `domain`.
+- One file outside the four packages still names media3: `PlaybackService.kt`, the media session's
+  service, whose class name the manifest holds. `architecture/baseline/player-media3.txt` lists it
+  with that reason. `PlayerMediaSessions.kt`, which hands the view model's session to it, moved to
+  `presentation`.
+- R27 is a text check, as R6 is: a full name without an import counts, a comment does not. It
+  checks names, not use: a rule could still use a media3 type that a `mapping` function returns,
+  through inference, without naming it. Nothing does today. Its scanner test is
+  `R27 finds media3 in code only`.
 - Tests: `StreamSwitchesTest` moved to `application` with its 19 tests, over `FakePlayerSettings` and
   `FakeNetworkConnectivity` instead of a map the host stored in; five more test `itemPlays`, which
   had no test in the view model, and `RebuildQueueTest` (4) tests `rebuildQueue` on its own.
@@ -1459,10 +1464,10 @@ Both commands must print nothing. A PR for which either prints a line is marked 
   `PlaylistManager`. `PlaybackErrorsTest` (1) is new. `application` went from 311 to 339 tests,
   `player/local` from 416 to 398 (19 out, 1 in), `architecture` from 65 to 67; `domain` (356) and
   `player/cast` (144 proprietary, 45 libre) did not change.
-- The R24 ceiling of `PlayerViewModel` went down from 2443 to 2421.
+- The R24 ceiling of `PlayerViewModel` went down from 2443 to 2420.
 
 **Where the series ended.** "Done for #970" set three numbers, and they were not all reached:
-- `PlayerViewModel` has 2421 lines, not at most 1800. The rules left it, but the glue that carries
+- `PlayerViewModel` has 2420 lines, not at most 1800. The rules left it, but the glue that carries
   their results out, the media3 wiring, the subtitle sync sheet and trickplay are still in it.
   Splitting the view model further is a task of its own.
 - `DownloaderImpl` has 1493 lines, not at most 1100: step 8 took its rules, and what is left is the

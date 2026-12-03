@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
  * and prompted "Are you still watching?" again.
  *
  * [Ends] follows the reports the way PlayerViewModel.onPlayWhenReadyChanged does: it keeps the last
- * playWhenReady, starting from true, and counts the ends [isNewEndOfItem] accepts.
+ * playWhenReady, starting from true, and counts the ends [isNewEndOfItemReport] accepts.
  */
 class EndOfItemTest {
     private class Ends {
@@ -19,7 +19,7 @@ class EndOfItemTest {
             private set
 
         fun report(playWhenReady: Boolean, reason: Int, state: Int = Player.STATE_READY) {
-            if (isNewEndOfItem(lastPlayWhenReady, playWhenReady, reason, state)) count++
+            if (isNewEndOfItemReport(lastPlayWhenReady, playWhenReady, reason, state)) count++
             lastPlayWhenReady = playWhenReady
         }
 
