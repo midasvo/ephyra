@@ -57,9 +57,10 @@ from Findroid CE, the update installs over it and
 ### [Downloads](https://midasvo.nl/ephyra/guide/downloads/)
 
 A quality per download, from the original down to 360p. Whole seasons or only the unwatched
-episodes, to internal storage or an SD card. Smart Downloads keeps the next episodes ready. There
-is no offline mode to switch on: downloads just play, and what you watched is sent to the server
-when it is back.
+episodes, to internal storage or an SD card, and home videos and music videos too. Smart
+Downloads keeps the next episodes ready. There is no offline mode to switch on: downloads just
+play, Home shows them while the server is away, and what you watched is sent to the server when
+it is back.
 
 <table>
   <tr>
@@ -117,7 +118,7 @@ TV home screen and a screensaver with your library's artwork.
   <img src="images/screenshots/tv-trickplay.webp" alt="A trickplay thumbnail above the seek time while skipping forward on TV" width="49%">
 </p>
 
-And more: [profiles](https://midasvo.nl/ephyra/guide/profiles/) with a PIN, [Home rows](https://midasvo.nl/ephyra/guide/library/) you choose, hide watched,
+And more: [profiles](https://midasvo.nl/ephyra/guide/profiles/) with a PIN and Quick Connect approval from the phone, [Home rows](https://midasvo.nl/ephyra/guide/library/) you choose, hide watched,
 hide spoilers, fuller movie and show pages, ratings from IMDb, Rotten Tomatoes, Metacritic and
 Letterboxd (opt-in, with your own MDBList key), and [a look of its own](https://midasvo.nl/ephyra/guide/look/).
 
@@ -133,7 +134,7 @@ the phone app has for a tablet.
   <a href="https://midasvo.nl/ephyra/guide/devices/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="images/readme/radar-dark.svg">
-      <img src="images/readme/radar-light.svg" alt="Radar chart of what Ephyra adds per area. Phone and tablet against Android TV: downloads 8 and 0, playback 13 and 10, subtitles and audio 4 and 4, Cast 1 and 0, library and Home 8 and 7, item pages 5 and 4, profiles 3 and 2, look 2 and 1, made for the device 7 and 12" width="640">
+      <img src="images/readme/radar-light.svg" alt="Radar chart of what Ephyra adds per area. Phone and tablet against Android TV: downloads 9 and 0, playback 13 and 10, subtitles and audio 4 and 4, Cast 1 and 0, library and Home 8 and 7, item pages 5 and 4, profiles 4 and 2, look 2 and 1, made for the device 7 and 12" width="640">
     </picture>
   </a>
 </p>

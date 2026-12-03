@@ -81,7 +81,7 @@ features:
   - id: downloads-without-server
     area: downloads
     title: Downloads play without the server
-    text: There is no offline mode to switch on. When the server can't be reached, downloads open and play, and Favorites, Media and search show what is downloaded.
+    text: There is no offline mode to switch on. When the server can't be reached, downloads open and play, and Home, Favorites, Media and search show what is downloaded.
     on: [phone, tablet]
   - id: downloads-sync
     area: downloads
@@ -92,6 +92,11 @@ features:
     area: downloads
     title: Dolby Vision downloads your device can play
     text: A Dolby Vision file the device can't play can be downloaded as a converted, compatible copy.
+    on: [phone, tablet]
+  - id: downloads-videos
+    area: downloads
+    title: Home videos and music videos too
+    text: Downloaded like movies, with a section of their own on the Downloads screen and in the storage bar.
     on: [phone, tablet]
 
   - id: dolby-vision
@@ -265,6 +270,12 @@ features:
     area: profiles
     title: Pattern lock
     on: [phone, tablet]
+  - id: quick-connect-approve
+    area: profiles
+    title: Approve a Quick Connect code
+    text: Type the code a TV or a browser shows, and it signs in as you without your password.
+    on: [phone, tablet]
+    setting: Profile sheet → Approve a Quick Connect code
 
   - id: identity
     area: look
