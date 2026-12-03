@@ -296,6 +296,7 @@ fun SeasonWideLayout(
     detailOverArtwork: () -> Boolean = { false },
 ) {
     val context = LocalContext.current
+    val castPlayback = LocalCastPlayback.current
     val safePadding = rememberSafePadding()
 
     val paddingStart = safePadding.start + MaterialTheme.spacings.default
@@ -464,7 +465,20 @@ fun SeasonWideLayout(
                                     downloadProgress = episodeProgress[episode.id],
                                     onPlayClick =
                                         if (episode.canPlay) {
-                                            { context.playDownloadedItem(episode) }
+                                            {
+                                                // CE (#1145): cast when a receiver is connected.
+                                                if (
+                                                    !castPlayback.play(
+                                                        episode.id,
+                                                        ItemKind.EPISODE,
+                                                        false,
+                                                        null,
+                                                        shuffle = false,
+                                                    )
+                                                ) {
+                                                    context.playDownloadedItem(episode)
+                                                }
+                                            }
                                         } else null,
                                     onDownloadClick =
                                         episodeRowDownloadClick(
