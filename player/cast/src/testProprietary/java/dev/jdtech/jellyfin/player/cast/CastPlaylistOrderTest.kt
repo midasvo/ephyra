@@ -5,9 +5,13 @@ import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
 /**
@@ -272,6 +276,73 @@ class CastPlaylistOrderTest {
                 before = true,
             ),
         )
+    }
+
+    @Test
+    fun `cancelling the second lookup preserves the first handoff for a later job`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var nextHandedOut = false
+        val next: suspend () -> PlayerItem? = {
+            if (nextHandedOut) null else episode3.also { nextHandedOut = true }
+        }
+        val cancellation = CancellationException("previous lookup cancelled")
+
+        assertSame(
+            cancellation,
+            assertFailsWith<CancellationException> {
+                order.loadNeighbours(episode2.itemId, next, { throw cancellation }, { true })
+            },
+        )
+        assertSame(episode3, order.next(episode2.itemId))
+        assertNull(order.previous(episode2.itemId))
+
+        order.loadNeighbours(episode2.itemId, next, { episode1 }, { true })
+        assertSame(episode3, order.next(episode2.itemId))
+        assertSame(episode1, order.previous(episode2.itemId))
+    }
+
+    @Test
+    fun `a replaced playlist does not accept a late first lookup`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var previousCalled = false
+
+        assertFalse(
+            order.loadNeighbours(
+                episode2.itemId,
+                next = {
+                    order.restart(movie)
+                    episode3
+                },
+                previous = {
+                    previousCalled = true
+                    episode1
+                },
+                isCurrentPlaylist = { false },
+            )
+        )
+        assertFalse(previousCalled)
+        assertNull(order.next(episode2.itemId))
+    }
+
+    @Test
+    fun `a replaced playlist does not accept a late second lookup`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var current = true
+
+        assertFalse(
+            order.loadNeighbours(
+                episode2.itemId,
+                next = { episode3 },
+                previous = {
+                    order.restart(movie)
+                    current = false
+                    episode1
+                },
+                isCurrentPlaylist = { current },
+            )
+        )
+        assertNull(order.next(episode2.itemId))
+        assertNull(order.previous(episode2.itemId))
     }
 
     private fun item(name: String) =

@@ -83,6 +83,8 @@ Supported scenarios via `debug.ephyra.cast`: `fake` (normal connected devices), 
 
 ## Pitfalls
 
+- **Accept each neighbour before asking for the other (#1141).** `PlayQueue` hands out each successfully converted item once. `CastPlaylistOrder.loadNeighbours` records Next before asking for Previous, so cancellation of Previous cannot lose Next. A later job using the same `PlaylistManager` keeps that first answer even if the manager returns null for it. Each handoff checks that the manager still belongs to the current playlist; a late lookup must not fill a playlist that replaced it.
+
 - **Compiling only `libre` misses `proprietary` breakages.** `app/phone` and `player/cast` default to `libre`; always run `compileProprietaryDebugKotlin` and `testProprietaryDebugUnitTest` when touching shared Cast code.
 - **Stand-in hides receiver timing quirks.** `FakeCastPlayerController` updates position immediately on seek and does not report to the server, so late position reports, end-of-item position-0 blips, and playback reporting must be covered by unit tests (`CastSegmentSkipperTest`, `CastViewModelSegmentTest`, `CastPlaybackReporterTest`) and verified on a real receiver when available.
 - **Direct play container assumption (`CastUrls.kt`).** `castContentType(isTranscoded)` returns `"video/mp4"` for direct play and `"application/x-mpegurl"` for transcodes rather than trusting ffprobe's container list.

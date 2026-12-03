@@ -875,16 +875,16 @@ constructor(
             try {
                 val manager =
                     playlistManager ?: playlistManagers.get().also { playlistManager = it }
-                manager.setCurrentMediaItemIndex(itemId)
                 manager.loadQueue()
-                manager.setCurrentMediaItemIndex(itemId)
 
-                val nextItem = manager.getNextPlayerItem()
-                val previousItem = manager.getPreviousPlayerItem()
-                // The order of another playlist is of no use to the one that replaced it.
-                if (playlistManager !== manager) return@launch
-                playlist.setNeighbours(itemId, next = nextItem, previous = previousItem)
-                if (_currentItem.value?.item?.itemId != itemId) return@launch
+                val neighboursLoaded =
+                    playlist.loadNeighbours(
+                        itemId,
+                        next = { manager.getNextPlayerItem(itemId) },
+                        previous = { manager.getPreviousPlayerItem(itemId) },
+                        isCurrentPlaylist = { playlistManager === manager },
+                    )
+                if (!neighboursLoaded || _currentItem.value?.item?.itemId != itemId) return@launch
 
                 val next = playlist.next(itemId)
                 val previous = playlist.previous(itemId)

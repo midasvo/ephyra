@@ -41,6 +41,22 @@ internal class CastPlaylistOrder {
         }
     }
 
+    /** Accept each handoff before the next lookup can suspend or be cancelled (#1141). */
+    suspend fun loadNeighbours(
+        itemId: ItemId,
+        next: suspend () -> PlayerItem?,
+        previous: suspend () -> PlayerItem?,
+        isCurrentPlaylist: () -> Boolean,
+    ): Boolean {
+        val nextItem = next()
+        if (!isCurrentPlaylist()) return false
+        setNeighbours(itemId, next = nextItem, previous = null)
+        val previousItem = previous()
+        if (!isCurrentPlaylist()) return false
+        setNeighbours(itemId, next = null, previous = previousItem)
+        return true
+    }
+
     fun next(itemId: ItemId): PlayerItem? = nextOf[itemId]?.let { playerItems[it] }
 
     fun previous(itemId: ItemId): PlayerItem? = previousOf[itemId]?.let { playerItems[it] }
