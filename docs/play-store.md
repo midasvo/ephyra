@@ -4,6 +4,12 @@ How Ephyra gets onto Google Play (issue #177). Phone and TV share one applicatio
 (`nl.midasvo.findroid.ce`, ADR 0005). The TV bundle has a versionCode one higher than the phone
 bundle (`EphyraVersion.TV_CODE`) and goes to the Android TV form factor track.
 
+The phone bundle is the `proprietary` flavor and the TV bundle is `libre` (#641). Cast needs Google
+Play services, which Play devices have, and the TV app has no `proprietary` flavor. Every other
+channel (F-Droid, Amazon Appstore) ships `libre`. All flavors share the application ID and the
+signing key, so a user can switch between a Play install and a GitHub or F-Droid APK in either
+direction.
+
 ## Signing
 
 Use Play App Signing with our **existing** release key, the one in the `KEYSTORE_BASE64` secret. If
@@ -25,35 +31,99 @@ key can't be replaced.
 
 ## Building and uploading
 
-`fastlane android deploy` builds both bundles and uploads them (see the comments in
-`fastlane/Fastfile`). It signs with whatever the `KEYSTORE_*` variables point at, so point them at
-the **upload** key, and set `PLAY_API_CREDENTIALS` to a service account JSON key with release access
-to the app.
-
 Until the app has its first live release, the Play API only accepts drafts, and the TV track only
-exists once Android TV is added under *Test and release → Advanced settings → Form factors*:
+exists once Android TV is added under *Test and release → Advanced settings → Form factors*.
+
+The API can't create the app's first release: upload the first bundle by hand in the Play Console
+(the signing choice above is made there). After that, CI or fastlane can upload.
+
+### In CI
+
+`.github/workflows/play.yml` runs on every release tag (`vX.Y.Z`, the same tags as `release.yml`)
+and by hand. It builds both bundles signed with the upload key, keeps them and their R8 mappings
+as the run's `play-bundles` artifact, and uploads them with `fastlane android upload`. It is
+separate from `release.yml`, so a Play failure never holds up the GitHub release or F-Droid.
+
+Secrets (*Settings → Secrets and variables → Actions*), apart from the release key's `KEYSTORE_*`:
+
+| Secret | What |
+|---|---|
+| `PLAY_UPLOAD_KEYSTORE_BASE64` | `base64 -w0 ephyra-upload.jks` |
+| `PLAY_UPLOAD_KEYSTORE_PASSWORD` | its store password |
+| `PLAY_UPLOAD_KEY_ALIAS` | `upload` |
+| `PLAY_UPLOAD_KEY_PASSWORD` | its key password |
+| `PLAY_SERVICE_ACCOUNT_JSON` | the service account's JSON key, with release access to the app |
+
+Without the four upload key secrets a tag run builds nothing and says so in the run's summary,
+so a release stays green before Play is set up; a run by hand fails. Some of them but not all is
+always a failure. Without `PLAY_SERVICE_ACCOUNT_JSON` the bundles are built and kept, and the
+upload is skipped with a note in the summary. The summary also has the SHA-256 of the certificate
+each bundle is signed with: it must match the upload key under *Test and release → App integrity*.
+
+A tag run takes its options from repository variables (same page, *Variables*), so they change
+without a code change:
+
+| Variable | Unset | Values |
+|---|---|---|
+| `PLAY_TRACK` | `alpha` | the phone track; the TV bundle goes to `tv:<track>` |
+| `PLAY_RELEASE_STATUS` | `draft` | `draft` or `completed` |
+| `PLAY_TV` | `false` | `true` to upload the TV bundle too |
+
+Once the first release is live, set `PLAY_RELEASE_STATUS` to `completed`; once Android TV is
+enabled, set `PLAY_TV` to `true`. By hand, for a tag that is already out or a retry:
+
+```bash
+gh workflow run play.yml --ref v2.10.0 -f track=alpha -f release_status=draft -f tv=false
+```
+
+Play refuses a versionCode it already has, so a rerun only helps when the upload didn't get
+through.
+
+### On a laptop
+
+`fastlane android deploy` builds both bundles and uploads them (see the comments in
+`fastlane/Fastfile`); `fastlane android upload` uploads bundles that are already built. They sign
+with whatever the `KEYSTORE_*` variables point at, so point them at the **upload** key, and set
+`PLAY_API_CREDENTIALS` to the path of the service account JSON key.
 
 ```bash
 fastlane android deploy tv:false release_status:draft
 ```
 
-By hand, without fastlane:
+Without fastlane:
 
 ```bash
-./gradlew :app:phone:bundleLibreRelease :app:tv:bundleLibreRelease
+./gradlew :app:phone:bundleProprietaryRelease :app:tv:bundleLibreRelease
 ```
 
-The bundles are in `app/{phone,tv}/build/outputs/bundle/libreRelease/`.
+The bundles are in `app/phone/build/outputs/bundle/proprietaryRelease/` and
+`app/tv/build/outputs/bundle/libreRelease/`. Each carries its R8 mapping
+(`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), which Play uses for its crash
+reports.
 
 ## Store listing
 
 The listing comes from `fastlane/metadata/android/en-US/`: title, short and full description,
 icon, feature graphic, TV banner and the changelog per versionCode.
 
-The phone and tablet screenshots there are still upstream Findroid's and must be replaced before the
-first upload. Take the new ones, and the TV screenshots (`images/tvScreenshots/` in the same folder, 1920×1080), on
-the Jellyfin demo server (`demo.jellyfin.org/stable`, user `demo`, no password), which only has
-public-domain films. Third-party artwork in listing screenshots risks an IP rejection.
+All four screenshot sets in `images/` are Ephyra's own, five each (`1_en-US.png` to
+`5_en-US.png`), taken on emulators signed in to the Jellyfin demo server
+(`demo.jellyfin.org/stable`, user `demo`, no password), which only has public-domain films. Keep
+it that way when retaking them: never a personal server, since third-party artwork in listing
+screenshots risks an IP rejection.
+
+| Set | Emulator | Size | Shots |
+|---|---|---|---|
+| `phoneScreenshots/` | `ce_phone_tmp` (`pixel_6`), dark theme | 1080×2160 (cropped from 1080×2400 for Play's 2:1 limit), player 2160×1080 | Home, Sahara, Movies, Pioneer One Season 1, player with controls |
+| `sevenInchScreenshots/` | `ce_tablet_8` set to 2048×1280 at 320 dpi (1024×640 dp), landscape, dark theme | 2048×1160 (taskbar cropped), player 2048×1280 | Home, Sahara, Movies, Pioneer One Season 1 in list-detail, player with controls |
+| `tenInchScreenshots/` | `ce_tablet_10` (`pixel_tablet`), landscape, dark theme | 2560×1480 (taskbar cropped), player 2560×1600 | as the seven-inch set |
+| `tvScreenshots/` | a throwaway `tv_1080p` AVD (`android-34;android-tv;x86`), x86 TV APK | 1920×1080 | Home with a focused card, Movies with the A–Z bar, Pioneer One Season 1, Sahara, player overlay |
+
+The phone and tablets run with the status bar in demo mode (12:00, full battery and Wi-Fi), and
+the player shots are taken a tap after playback starts so the controls show. On TV, the D-pad
+drives everything (`adb shell input keyevent DPAD_*`), the player overlay comes up with Down,
+and the open drawer is never captured. [docs/tablet/6-test-matrix.md](tablet/6-test-matrix.md)
+has the AVD script, the demo-mode commands and the crop.
 
 ## App content forms
 
@@ -64,7 +134,7 @@ public-domain films. Third-party artwork in listing screenshots risks an IP reje
 | Ads | No ads |
 | Content rating | Media player; no user-generated content shared by the app |
 | Target audience | 18 and over only, so the Families policy doesn't apply |
-| Data safety | No data collected or shared; data goes only to the user's own server |
+| Data safety | No data collected or shared; data goes only to the user's own server. **Review before the first proprietary upload:** the phone bundle now contains the Google Play services Cast SDK, so check the Data safety form and the Play Console's SDK and declaration pages against what that SDK does, and update the answer if needed |
 | Foreground services | `dataSync` for downloads, `mediaPlayback` for playback, each with a short video |
 
 ## Closed test

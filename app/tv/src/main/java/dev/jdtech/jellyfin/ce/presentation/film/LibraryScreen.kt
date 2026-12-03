@@ -32,7 +32,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -42,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -64,6 +62,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.TvSortByDialog
 import dev.jdtech.jellyfin.ce.ui.focus.FocusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
@@ -74,18 +73,18 @@ import dev.jdtech.jellyfin.film.presentation.library.LetterIndex
 import dev.jdtech.jellyfin.film.presentation.library.LibraryAction
 import dev.jdtech.jellyfin.film.presentation.library.LibraryState
 import dev.jdtech.jellyfin.film.presentation.library.LibraryViewModel
+import dev.jdtech.jellyfin.models.BoxSet
 import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.FindroidBoxSet
-import dev.jdtech.jellyfin.models.FindroidFolder
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidShow
-import dev.jdtech.jellyfin.presentation.film.components.SortByDialog
+import dev.jdtech.jellyfin.models.Folder
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard
-import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -99,25 +98,22 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun LibraryScreen(
-    libraryId: UUID,
+    libraryId: ItemId,
     libraryName: String,
     libraryType: CollectionType,
-    navigateToLibrary: (libraryId: UUID, libraryName: String, libraryType: CollectionType) -> Unit,
-    navigateToMovie: (itemId: UUID) -> Unit,
-    navigateToShow: (itemId: UUID) -> Unit,
-    navigateToCollection: (collectionId: UUID, collectionName: String) -> Unit,
-    viewModel: LibraryViewModel = hiltViewModel(key = libraryId.toString()),
+    navigateToLibrary:
+        (libraryId: ItemId, libraryName: String, libraryType: CollectionType) -> Unit,
+    navigateToMovie: (itemId: ItemId) -> Unit,
+    navigateToShow: (itemId: ItemId) -> Unit,
+    navigateToCollection: (collectionId: ItemId, collectionName: String) -> Unit,
+    viewModel: LibraryViewModel = hiltViewModel(key = libraryId.asString()),
 ) {
     val state by viewModel.state.collectAsState()
 
-    var initialLoad by rememberSaveable { mutableStateOf(true) }
-
     LaunchedEffect(true) {
         viewModel.setup(parentId = libraryId, libraryType = libraryType, indexed = true)
-        if (initialLoad) {
-            viewModel.loadItems()
-            initialLoad = false
-        }
+        // CE (#371): the ViewModel decides, a saved flag would skip the load after process death.
+        viewModel.loadItemsIfNeeded()
     }
 
     LibraryScreenLayout(
@@ -127,12 +123,11 @@ fun LibraryScreen(
             when (action) {
                 is LibraryAction.OnItemClick -> {
                     when (action.item) {
-                        is FindroidMovie -> navigateToMovie(action.item.id)
-                        is FindroidShow -> navigateToShow(action.item.id)
-                        is FindroidFolder ->
+                        is Movie -> navigateToMovie(action.item.id)
+                        is Show -> navigateToShow(action.item.id)
+                        is Folder ->
                             navigateToLibrary(action.item.id, action.item.name, libraryType)
-                        is FindroidBoxSet ->
-                            navigateToCollection(action.item.id, action.item.name)
+                        is BoxSet -> navigateToCollection(action.item.id, action.item.name)
                     }
                 }
                 else -> Unit
@@ -215,7 +210,9 @@ internal fun LibraryScreenLayout(
                             modifier = Modifier.weight(1f),
                         )
                         val canFocusHeader =
-                            !state.isLoading || items.itemCount > 0 || focusPosition.row == ROW_HEADER
+                            !state.isLoading ||
+                                items.itemCount > 0 ||
+                                focusPosition.row == ROW_HEADER
                         Button(
                             onClick = {
                                 onAction(LibraryAction.ToggleWatchedFilter(!state.filterWatched))
@@ -258,8 +255,7 @@ internal fun LibraryScreenLayout(
                         // Not loaded yet, for example right after a jump.
                         ItemCardSkeleton(
                             modifier =
-                                Modifier.focusPosition(focusPosition, ROW_ITEMS, i)
-                                    .focusable(),
+                                Modifier.focusPosition(focusPosition, ROW_ITEMS, i).focusable()
                         )
                     } else {
                         ItemCard(
@@ -267,9 +263,15 @@ internal fun LibraryScreenLayout(
                             direction = Direction.VERTICAL,
                             onClick = { onAction(LibraryAction.OnItemClick(item)) },
                             showYear = true,
+                            // No animateItem() (#257): the grid pages and jumps, and placement
+                            // animations there only cost bookkeeping while a key is held.
                             modifier =
-                                Modifier.animateItem()
-                                    .focusPosition(focusPosition, ROW_ITEMS, i, item.id.toString())
+                                Modifier.focusPosition(
+                                        focusPosition,
+                                        ROW_ITEMS,
+                                        i,
+                                        item.id.asString(),
+                                    )
                                     .onFocusChanged { if (it.hasFocus) focusedIndex.intValue = i }
                                     .testTag(libraryCardTag(item.id)),
                         )
@@ -307,7 +309,8 @@ internal fun LibraryScreenLayout(
                     Modifier.align(Alignment.BottomEnd)
                         .padding(
                             end = TvSafeArea.horizontal + LETTER_BAR_WIDTH,
-                            bottom = TvSafeArea.vertical / 2,
+                            // #423: the whole safe area; the grid's padding leaves room for it.
+                            bottom = TvSafeArea.vertical,
                         ),
             )
         }
@@ -331,7 +334,7 @@ internal fun LibraryScreenLayout(
     }
 
     if (showSortByDialog) {
-        SortByDialog(
+        TvSortByDialog(
             currentSortBy = state.sortBy,
             currentSortOrder = state.sortOrder,
             onUpdate = { sortBy, sortOrder ->
@@ -342,7 +345,7 @@ internal fun LibraryScreenLayout(
     }
 }
 
-internal fun libraryCardTag(id: UUID) = "ce_library_card_$id"
+internal fun libraryCardTag(id: ItemId) = "ce_library_card_${id.asString()}"
 
 internal const val LETTER_BAR_TAG = "ce_library_letter_bar"
 
@@ -353,8 +356,7 @@ private val LETTER_BAR_WIDTH = 32.dp
 /** About two seconds at 60 fps, for the page of a jump to come in on a slow box. */
 private const val JUMP_FOCUS_FRAMES = 120
 
-private fun LazyPagingItems<FindroidItem>.peekId(index: Int): String? =
-    peek(index)?.id?.toString()
+private fun LazyPagingItems<Item>.peekId(index: Int): String? = peek(index)?.id?.asString()
 
 /** Scrolls only when [index] isn't on screen, so a return keeps the old scroll position. */
 private suspend fun LazyGridState.scrollIntoView(index: Int) {
@@ -497,7 +499,7 @@ private fun ItemCardSkeleton(modifier: Modifier = Modifier) {
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun LibraryScreenLayoutPreview() {
-    val items: Flow<PagingData<FindroidItem>> = flowOf(PagingData.from(dummyMovies))
+    val items: Flow<PagingData<Item>> = flowOf(PagingData.from(dummyMovies))
     FindroidTheme {
         LibraryScreenLayout(
             libraryName = "Movies",

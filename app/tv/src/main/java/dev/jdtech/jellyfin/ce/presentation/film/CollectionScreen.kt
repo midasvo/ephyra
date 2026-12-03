@@ -34,43 +34,43 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovies
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionViewModel
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard
-import java.util.UUID
 
 /**
- * CE collection grid on Android TV (ADR 0001). Back from an item restores focus to that card (ADR 0003).
+ * CE collection grid on Android TV (ADR 0001). Back from an item restores focus to that card (ADR
+ * 0003).
  */
 @Composable
 fun CollectionScreen(
-    collectionId: UUID,
+    collectionId: ItemId,
     collectionName: String,
-    navigateToMovie: (itemId: UUID) -> Unit,
-    navigateToShow: (itemId: UUID) -> Unit,
-    navigateToEpisode: (episodeId: UUID) -> Unit,
-    viewModel: CollectionViewModel = hiltViewModel(key = collectionId.toString()),
+    navigateToMovie: (itemId: ItemId) -> Unit,
+    navigateToShow: (itemId: ItemId) -> Unit,
+    navigateToEpisode: (episodeId: ItemId) -> Unit,
+    viewModel: CollectionViewModel = hiltViewModel(key = collectionId.asString()),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(collectionId) {
-        viewModel.loadItems(parentId = collectionId)
-    }
+    LaunchedEffect(collectionId) { viewModel.loadItems(parentId = collectionId) }
 
     CollectionScreenLayout(
         collectionName = collectionName,
         state = state,
         onItemClick = { item ->
             when (item) {
-                is FindroidMovie -> navigateToMovie(item.id)
-                is FindroidShow -> navigateToShow(item.id)
-                is FindroidEpisode -> navigateToEpisode(item.id)
+                is Movie -> navigateToMovie(item.id)
+                is Show -> navigateToShow(item.id)
+                is Episode -> navigateToEpisode(item.id)
                 else -> Unit
             }
         },
@@ -81,7 +81,7 @@ fun CollectionScreen(
 internal fun CollectionScreenLayout(
     collectionName: String,
     state: CollectionState,
-    onItemClick: (FindroidItem) -> Unit,
+    onItemClick: (Item) -> Unit,
     gridState: LazyGridState = rememberLazyGridState(),
     focusPosition: FocusPosition = rememberFocusPosition(row = 0, column = 0),
 ) {
@@ -112,10 +112,7 @@ internal fun CollectionScreenLayout(
                     modifier = Modifier.fillMaxSize().focusRestorer(),
                 ) {
                     item(span = { GridItemSpan(this.maxLineSpan) }) {
-                        Text(
-                            text = collectionName,
-                            style = MaterialTheme.typography.displayMedium,
-                        )
+                        Text(text = collectionName, style = MaterialTheme.typography.displayMedium)
                     }
                     state.sections.forEachIndexed { sectionIndex, section ->
                         if (state.sections.size > 1) {
@@ -123,19 +120,14 @@ internal fun CollectionScreenLayout(
                                 Text(
                                     text = section.name.asString(),
                                     style = MaterialTheme.typography.headlineSmall,
-                                    modifier =
-                                        Modifier.padding(top = MaterialTheme.spacings.medium),
+                                    modifier = Modifier.padding(top = MaterialTheme.spacings.medium),
                                 )
                             }
                         }
-                        items(
-                            count = section.items.size,
-                            key = { i -> section.items[i].id },
-                        ) { i ->
+                        items(count = section.items.size, key = { i -> section.items[i].id }) { i ->
                             val item = section.items[i]
                             val direction =
-                                if (item is FindroidEpisode) Direction.HORIZONTAL
-                                else Direction.VERTICAL
+                                if (item is Episode) Direction.HORIZONTAL else Direction.VERTICAL
                             ItemCard(
                                 item = item,
                                 direction = direction,
@@ -146,7 +138,7 @@ internal fun CollectionScreenLayout(
                                             focusPosition,
                                             row = sectionIndex,
                                             column = i,
-                                            key = item.id.toString(),
+                                            key = item.id.asString(),
                                         )
                                         .testTag(collectionCardTag(item.id)),
                             )
@@ -161,7 +153,7 @@ internal fun CollectionScreenLayout(
                     val sectionIndex = position.row.coerceIn(0, state.sections.lastIndex)
                     val section = state.sections[sectionIndex]
                     position.resolve(sectionIndex, section.items.size) { i ->
-                        section.items.getOrNull(i)?.id?.toString()
+                        section.items.getOrNull(i)?.id?.asString()
                     }
                     val flatIndex =
                         calculateFlatGridIndex(position.row, position.column, state.sections)
@@ -172,7 +164,7 @@ internal fun CollectionScreenLayout(
     }
 }
 
-internal fun collectionCardTag(id: UUID) = "ce_collection_card_$id"
+internal fun collectionCardTag(id: ItemId) = "ce_collection_card_${id.asString()}"
 
 private fun calculateFlatGridIndex(row: Int, column: Int, sections: List<CollectionSection>): Int {
     var index = 1 // 0 is collectionName title

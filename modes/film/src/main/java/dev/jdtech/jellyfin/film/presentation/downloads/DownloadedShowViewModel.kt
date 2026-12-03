@@ -3,15 +3,16 @@ package dev.jdtech.jellyfin.film.presentation.downloads
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidSourceType
-import dev.jdtech.jellyfin.models.toFindroidEpisode
-import dev.jdtech.jellyfin.repository.JellyfinRepository
-import dev.jdtech.jellyfin.utils.Downloader
+import dev.jdtech.jellyfin.models.AccountKey
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerId
+import dev.jdtech.jellyfin.repository.DownloadDeleter
+import dev.jdtech.jellyfin.repository.DownloadList
+import dev.jdtech.jellyfin.repository.DownloadQueuePort
 import java.io.File
-import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,37 +25,37 @@ import kotlinx.coroutines.withContext
 class DownloadedShowViewModel
 @Inject
 constructor(
-    private val repository: JellyfinRepository,
-    private val downloadQueue: DownloadQueue,
-    private val downloader: Downloader,
-    private val database: ServerDatabaseDao,
+    private val account: CurrentAccount,
+    private val downloadQueue: DownloadQueuePort,
+    private val downloadDeleter: DownloadDeleter,
+    private val downloadList: DownloadList,
+    private val currentServer: CurrentServerId,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DownloadedShowState())
     val state = _state.asStateFlow()
 
-    fun loadEpisodes(showId: UUID) {
+    fun loadEpisodes(showId: ItemId) {
         viewModelScope.launch {
             val (episodes, sizes) =
                 withContext(Dispatchers.IO) {
-                    val userId = repository.getUserId()
+                    val userId = account.getUserId()
                     // Episodes with only a `.download` source are still in progress.
+                    // CE (#718): the ones the current server downloaded.
                     val episodes =
-                        database
-                            .getEpisodesByShowId(showId)
-                            .filter { ep ->
-                                database.getSources(ep.id).any { !it.path.endsWith(".download") }
+                        (currentServer.get()?.let {
+                                downloadList.downloadedEpisodesOfShow(
+                                    AccountKey(it, userId),
+                                    showId,
+                                )
+                            } ?: emptyList())
+                            .sortedWith(compareBy({ it.parentIndexNumber }, { it.indexNumber }))
+                    // An episode's sources are its local sources, read with it.
+                    val sizes = episodes.associate { ep ->
+                        ep.id to
+                            ep.sources.sumOf { src ->
+                                File(src.path).takeIf { it.exists() }?.length() ?: 0L
                             }
-                            .map { it.toFindroidEpisode(database, userId) }
-                            .sortedWith(
-                                compareBy({ it.parentIndexNumber }, { it.indexNumber })
-                            )
-                    val sizes =
-                        episodes.associate { ep ->
-                            ep.id to
-                                database.getSources(ep.id).sumOf { src ->
-                                    File(src.path).takeIf { it.exists() }?.length() ?: 0L
-                                }
-                        }
+                    }
                     episodes to sizes
                 }
             val seasons =
@@ -67,17 +68,19 @@ constructor(
                             episodes = seasonEpisodes,
                         )
                     }
-            _state.emit(DownloadedShowState(seasons = seasons, itemSizes = sizes, isLoading = false))
+            _state.emit(
+                DownloadedShowState(seasons = seasons, itemSizes = sizes, isLoading = false)
+            )
         }
     }
 
-    fun deleteEpisodes(showId: UUID, episodes: List<FindroidEpisode>) {
+    fun deleteEpisodes(showId: ItemId, episodes: List<Episode>) {
         downloadDeletionScope.launch {
             for (episode in episodes) {
                 downloadQueue.remove(episode.id)
                 val source =
-                    episode.sources.firstOrNull { it.type == FindroidSourceType.LOCAL } ?: continue
-                downloader.deleteItem(episode, source)
+                    episode.sources.firstOrNull { it.type == ItemSourceType.LOCAL } ?: continue
+                downloadDeleter.deleteItem(episode, source)
             }
             loadEpisodes(showId)
         }

@@ -2,7 +2,13 @@ package dev.jdtech.jellyfin.ce.presentation.screensaver
 
 import android.text.format.DateFormat
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,27 +40,24 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Scale
-import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.ce.presentation.film.heroBackdropUrl
 import dev.jdtech.jellyfin.ce.presentation.film.heroLogoUrl
 import dev.jdtech.jellyfin.ce.ui.tvSafeAreaPadding
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.SortBy
-import dev.jdtech.jellyfin.models.SortOrder
-import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.core.presentation.ephyra.SPECK_LOOP_MILLIS
+import dev.jdtech.jellyfin.core.presentation.ephyra.drawSpecks
+import dev.jdtech.jellyfin.core.presentation.ephyra.reducedMotion
+import dev.jdtech.jellyfin.domain.ports.ServerSession
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.repository.ItemLists
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.Date
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.model.api.BaseItemKind
-import timber.log.Timber
 
 @Composable
 fun ScreensaverScreen(
-    jellyfinApi: JellyfinApi,
-    repository: JellyfinRepository,
+    serverSession: ServerSession,
+    lists: ItemLists,
     appPreferences: AppPreferences,
     modifier: Modifier = Modifier,
 ) {
@@ -86,10 +89,10 @@ fun ScreensaverScreen(
 
     val intervalSeconds = remember(intervalStr) { intervalStr.toIntOrNull() ?: 20 }
 
-    var items by remember { mutableStateOf<List<FindroidItem>>(emptyList()) }
+    var items by remember { mutableStateOf<List<Item>>(emptyList()) }
     var currentIndex by remember { mutableIntStateOf(0) }
 
-    val userId = jellyfinApi.userId
+    val userId = serverSession.userId
 
     // Load items when screensaver starts or source changes
     LaunchedEffect(userId, source) {
@@ -97,7 +100,7 @@ fun ScreensaverScreen(
             items = emptyList()
             return@LaunchedEffect
         }
-        items = loadScreensaverItems(repository, source)
+        items = loadScreensaverItems(lists, source)
         currentIndex = 0
     }
 
@@ -112,11 +115,10 @@ fun ScreensaverScreen(
 
     val currentItem = items.getOrNull(currentIndex)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-    ) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        // Behind the artwork, so they show only in the crossfade gaps and when there is none.
+        ScreensaverSpecks(modifier = Modifier.fillMaxSize())
+
         Crossfade(
             targetState = currentItem,
             animationSpec = tween(durationMillis = 1000),
@@ -130,27 +132,51 @@ fun ScreensaverScreen(
                     screenHeightPx = screenHeightPx,
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                )
+                Box(modifier = Modifier.fillMaxSize())
             }
         }
 
         if (showClock) {
-            ScreensaverClock(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .tvSafeAreaPadding()
-            )
+            ScreensaverClock(modifier = Modifier.align(Alignment.TopEnd).tvSafeAreaPadding())
         }
+    }
+}
+
+/** The speck field at panel scale, drifting up 4 dp/s; still under reduced motion. */
+@Composable
+private fun ScreensaverSpecks(modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val drift =
+        if (reducedMotion()) {
+            null
+        } else {
+            rememberInfiniteTransition(label = "ScreensaverSpecks")
+                .animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec =
+                        infiniteRepeatable(
+                            tween(SPECK_LOOP_MILLIS, easing = LinearEasing),
+                            RepeatMode.Restart,
+                        ),
+                    label = "ScreensaverSpecksDrift",
+                )
+        }
+    Canvas(modifier = modifier) {
+        drawSpecks(
+            count = 60,
+            seed = 42,
+            primary = primary,
+            tertiary = tertiary,
+            drift = drift?.value,
+        )
     }
 }
 
 @Composable
 private fun ScreensaverArtwork(
-    item: FindroidItem,
+    item: Item,
     screenWidthPx: Int,
     screenHeightPx: Int,
     modifier: Modifier = Modifier,
@@ -183,17 +209,13 @@ private fun ScreensaverArtwork(
                     .align(Alignment.BottomStart)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
                         )
                     )
         )
 
         // Bottom-start title or logo within TV safe area
-        Box(
-            modifier =
-                Modifier.align(Alignment.BottomStart)
-                    .tvSafeAreaPadding()
-        ) {
+        Box(modifier = Modifier.align(Alignment.BottomStart).tvSafeAreaPadding()) {
             var logoFailed by remember(item.id) { mutableStateOf(false) }
 
             if (logoUrl != null && !logoFailed) {

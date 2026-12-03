@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +21,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SubtitleStyleViewModel @Inject constructor(
-    private val appPreferences: AppPreferences,
-) : ViewModel() {
+class SubtitleStyleViewModel @Inject constructor(private val appPreferences: AppPreferences) :
+    ViewModel() {
     private val _state =
         MutableStateFlow(
             SubtitleStyleState(
@@ -59,10 +59,7 @@ class SubtitleStyleViewModel @Inject constructor(
             is SubtitleStyleAction.OnUpdate -> {
                 when (val preference = action.preference) {
                     is PreferenceSelect ->
-                        appPreferences.setValue(
-                            preference.backendPreference,
-                            preference.value,
-                        )
+                        appPreferences.setValue(preference.backendPreference, preference.value)
                     is PreferenceIntInput ->
                         appPreferences.setValue(
                             preference.backendPreference,
@@ -71,6 +68,8 @@ class SubtitleStyleViewModel @Inject constructor(
                                 Constants.SubtitleStyle.FONT_SCALE_MAX,
                             ),
                         )
+                    is PreferenceSwitch ->
+                        appPreferences.setValue(preference.backendPreference, preference.value)
                     else -> Unit
                 }
                 rebuildPreferences()
@@ -78,9 +77,7 @@ class SubtitleStyleViewModel @Inject constructor(
             is SubtitleStyleAction.OnOpenSystemCaptionSettings -> {
                 viewModelScope.launch {
                     eventsChannel.send(
-                        SubtitleStyleEvent.LaunchIntent(
-                            Intent(Settings.ACTION_CAPTIONING_SETTINGS)
-                        )
+                        SubtitleStyleEvent.LaunchIntent(Intent(Settings.ACTION_CAPTIONING_SETTINGS))
                     )
                 }
             }
@@ -102,9 +99,7 @@ class SubtitleStyleViewModel @Inject constructor(
                                 options = R.array.subtitle_foreground_colors,
                                 optionValues = R.array.subtitle_foreground_color_values,
                                 value =
-                                    appPreferences.getValue(
-                                        appPreferences.subtitleForegroundColor
-                                    ),
+                                    appPreferences.getValue(appPreferences.subtitleForegroundColor),
                             ),
                             PreferenceSelect(
                                 nameStringResource = R.string.subtitle_background_color,
@@ -112,9 +107,7 @@ class SubtitleStyleViewModel @Inject constructor(
                                 options = R.array.subtitle_background_colors,
                                 optionValues = R.array.subtitle_background_color_values,
                                 value =
-                                    appPreferences.getValue(
-                                        appPreferences.subtitleBackgroundColor
-                                    ),
+                                    appPreferences.getValue(appPreferences.subtitleBackgroundColor),
                             ),
                             PreferenceSelect(
                                 nameStringResource = R.string.subtitle_edge_type,
@@ -128,22 +121,30 @@ class SubtitleStyleViewModel @Inject constructor(
                                 backendPreference = appPreferences.subtitleEdgeColor,
                                 options = R.array.subtitle_edge_colors,
                                 optionValues = R.array.subtitle_edge_color_values,
-                                value =
-                                    appPreferences.getValue(appPreferences.subtitleEdgeColor),
+                                value = appPreferences.getValue(appPreferences.subtitleEdgeColor),
                             ),
                             PreferenceSelect(
                                 nameStringResource = R.string.subtitle_font_family,
                                 backendPreference = appPreferences.subtitleFontFamily,
                                 options = R.array.subtitle_font_families,
                                 optionValues = R.array.subtitle_font_family_values,
-                                value =
-                                    appPreferences.getValue(appPreferences.subtitleFontFamily),
+                                value = appPreferences.getValue(appPreferences.subtitleFontFamily),
                             ),
                             PreferenceIntInput(
                                 nameStringResource = R.string.subtitle_font_scale,
                                 backendPreference = appPreferences.subtitleFontScale,
                                 suffixRes = R.string.subtitle_font_scale_suffix,
                                 value = appPreferences.getValue(appPreferences.subtitleFontScale),
+                            ),
+                            PreferenceSwitch(
+                                nameStringResource = R.string.subtitle_override_embedded_styles,
+                                descriptionStringRes =
+                                    R.string.subtitle_override_embedded_styles_summary,
+                                backendPreference = appPreferences.subtitleOverrideEmbeddedStyles,
+                                value =
+                                    appPreferences.getValue(
+                                        appPreferences.subtitleOverrideEmbeddedStyles
+                                    ),
                             ),
                         ),
                 )

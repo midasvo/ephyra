@@ -1,20 +1,21 @@
 package dev.jdtech.jellyfin.viewmodels
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.about.AboutInfo
-import dev.jdtech.jellyfin.about.AboutInfoReader
+import dev.jdtech.jellyfin.about.AboutInfoSource
 import dev.jdtech.jellyfin.about.AboutServer
 import dev.jdtech.jellyfin.core.AppVariant
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.player.DeviceCapabilityReportBuilder
-import dev.jdtech.jellyfin.player.DeviceProfileBuilder
+import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
+import dev.jdtech.jellyfin.domain.ports.DeviceReportSource
+import dev.jdtech.jellyfin.domain.ports.snapshot
 import dev.jdtech.jellyfin.player.ProbedCodecs
-import dev.jdtech.jellyfin.repository.JellyfinRepository
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerId
+import dev.jdtech.jellyfin.repository.DownloadSettings
+import dev.jdtech.jellyfin.repository.StoredServers
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
@@ -32,26 +33,28 @@ import timber.log.Timber
  * Backs the About screen's "Export device profile" action, and (CE #211) the install, server and
  * device info the TV About screen shows.
  *
- * Lives in `core` because both the device-profile builder (in `data`) and
- * `AppPreferences` (in `settings`) need to be assembled, and `core` is the
- * lowest module that depends on both. The AboutScreen itself stays in
- * `app/phone` and consumes this VM via `hiltViewModel()`.
+ * Lives in `core`, where the About information is read ([AboutInfoSource]) next to the device
+ * report (the [DeviceReportSource] of the server adapter) and the settings ports (#969). The
+ * AboutScreen itself stays in `app/phone` and consumes this VM via `hiltViewModel()`.
  *
- * Report assembly + JSON encoding runs on [kotlinx.coroutines.Dispatchers.Default]
- * (see [DeviceCapabilityReportBuilder.buildJson]) so the UI thread is never
- * blocked while a few KB of `kotlinx.serialization` output is produced. The
- * resulting payload is delivered to the UI as a one-shot event.
+ * Report assembly + JSON encoding runs on [kotlinx.coroutines.Dispatchers.Default] (see
+ * [DeviceReportSource.buildJson]) so the UI thread is never blocked while a few KB of
+ * `kotlinx.serialization` output is produced. The resulting payload is delivered to the UI as a
+ * one-shot event.
  */
 @HiltViewModel
 class AboutViewModel
 @Inject
 constructor(
-    @ApplicationContext private val context: Context,
-    private val deviceProfileBuilder: DeviceProfileBuilder,
-    private val appPreferences: AppPreferences,
-    private val database: ServerDatabaseDao,
-    // A Provider, so the online or offline repository is picked when the info loads.
-    private val repository: Provider<JellyfinRepository>,
+    private val aboutInfo: AboutInfoSource,
+    private val codecs: DeviceCodecs,
+    private val deviceReport: DeviceReportSource,
+    private val currentServer: CurrentServerId,
+    private val playerSettings: PlayerSettings,
+    private val downloadSettings: DownloadSettings,
+    private val storedServers: StoredServers,
+    // A Provider, so the repository is only made when the info loads.
+    private val account: Provider<CurrentAccount>,
     val appVariant: AppVariant,
 ) : ViewModel() {
 
@@ -77,16 +80,11 @@ constructor(
     private fun loadInfo() {
         if (_state.value.info != null) return
         viewModelScope.launch {
-            val info =
-                withContext(Dispatchers.Default) {
-                    AboutInfoReader.read(context, deviceProfileBuilder)
-                }
-            _state.update {
-                it.copy(info = info, codecs = deviceProfileBuilder.probedCodecsSnapshot())
-            }
+            val info = withContext(Dispatchers.Default) { aboutInfo.read() }
+            _state.update { it.copy(info = info, codecs = codecs.probedCodecsSnapshot()) }
 
-            val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return@launch
-            val data = database.getServerWithAddressAndUser(serverId) ?: return@launch
+            val serverId = currentServer.get() ?: return@launch
+            val data = storedServers.serverWithAddressAndUser(serverId) ?: return@launch
             _state.update {
                 it.copy(
                     server =
@@ -100,7 +98,7 @@ constructor(
             }
             val version =
                 try {
-                    repository.get().getPublicSystemInfo().version
+                    account.get().getServerInfo().version
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -123,23 +121,24 @@ constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isExporting = true)
             try {
-                val json = DeviceCapabilityReportBuilder.buildJson(
-                    context = context,
-                    deviceProfileBuilder = deviceProfileBuilder,
-                    findroidVersion = findroidVersion,
-                    findroidBuildType = findroidBuildType,
-                    transcodeDolbyVision = appPreferences.getValue(
-                        appPreferences.downloadTranscodeDolbyVision,
-                    ),
-                    directPlayDolbyVision = appPreferences.getValue(
-                        appPreferences.playerDirectPlayDolbyVision,
-                    ),
-                )
+                val directPlayDolbyVision = playerSettings.directPlayDolbyVision
+                val decoders =
+                    withContext(Dispatchers.Default) {
+                        codecs.snapshot(checkDisplayDolbyVision = directPlayDolbyVision)
+                    }
+                val json =
+                    deviceReport.buildJson(
+                        appVersion = findroidVersion,
+                        buildType = findroidBuildType,
+                        transcodeDolbyVision = downloadSettings.downloadTranscodeDolbyVision,
+                        directPlayDolbyVision = directPlayDolbyVision,
+                        decoders = decoders,
+                    )
                 eventsChannel.send(
                     when (target) {
                         ExportTarget.Share -> AboutEvent.ShareDeviceProfile(json)
                         ExportTarget.Clipboard -> AboutEvent.CopyDeviceProfile(json)
-                    },
+                    }
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -171,10 +170,15 @@ sealed interface AboutAction {
     ) : AboutAction
 }
 
-enum class ExportTarget { Share, Clipboard }
+enum class ExportTarget {
+    Share,
+    Clipboard,
+}
 
 sealed interface AboutEvent {
     data class ShareDeviceProfile(val json: String) : AboutEvent
+
     data class CopyDeviceProfile(val json: String) : AboutEvent
+
     data class ExportFailed(val cause: Throwable) : AboutEvent
 }

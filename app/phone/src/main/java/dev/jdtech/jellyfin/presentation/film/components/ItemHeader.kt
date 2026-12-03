@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,54 +15,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidSeason
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.FadeIntoPageHeight
+import dev.jdtech.jellyfin.presentation.utils.Layout
+import dev.jdtech.jellyfin.presentation.utils.drawFadeIntoPage
+import dev.jdtech.jellyfin.presentation.utils.drawTopScrimOverArt
 import dev.jdtech.jellyfin.presentation.utils.parallaxLayoutModifier
+import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 
 @Composable
 fun ItemHeader(
-    item: FindroidItem,
+    item: Item,
     scrollState: ScrollState,
     showLogo: Boolean = false,
+    artwork: ArtworkState = rememberArtworkState(item, ArtworkPlacement.Header),
     content: @Composable (BoxScope.() -> Unit) = {},
 ) {
-    val context = LocalContext.current
-    var backdropUri =
-        when (item) {
-            is FindroidEpisode -> item.images.primary
-            else -> item.images.backdrop
-        }
-
-    // Ugly workaround to append the files directory when loading local images
-    if (backdropUri != null && backdropUri.scheme == null) {
-        backdropUri =
-            Uri.Builder()
-                .appendEncodedPath("${context.filesDir}")
-                .appendEncodedPath(backdropUri.path)
-                .build()
-    }
-
     ItemHeaderBase(
         item = item,
+        artwork = artwork,
         showLogo = showLogo,
         backdropImage = {
-            AsyncImage(
-                model = backdropUri,
-                contentDescription = null,
+            ArtworkBackdrop(
+                state = artwork,
                 modifier =
                     Modifier.fillMaxSize()
                         .parallaxLayoutModifier(scrollState = scrollState, rate = 2),
-                placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceContainer),
-                contentScale = ContentScale.Crop,
             )
         },
         content = content,
@@ -71,40 +57,22 @@ fun ItemHeader(
 
 @Composable
 fun ItemHeader(
-    item: FindroidItem,
+    item: Item,
     lazyListState: LazyListState,
     showLogo: Boolean = false,
+    artwork: ArtworkState = rememberArtworkState(item, ArtworkPlacement.Header),
     content: @Composable (BoxScope.() -> Unit) = {},
 ) {
-    val context = LocalContext.current
-    var backdropUri =
-        when (item) {
-            is FindroidEpisode -> item.images.primary
-            is FindroidSeason -> item.images.showBackdrop
-            else -> item.images.backdrop
-        }
-
-    // Ugly workaround to append the files directory when loading local images
-    if (backdropUri != null && backdropUri.scheme == null) {
-        backdropUri =
-            Uri.Builder()
-                .appendEncodedPath("${context.filesDir}")
-                .appendEncodedPath(backdropUri.path)
-                .build()
-    }
-
     ItemHeaderBase(
         item = item,
+        artwork = artwork,
         showLogo = showLogo,
         backdropImage = {
-            AsyncImage(
-                model = backdropUri,
-                contentDescription = null,
+            ArtworkBackdrop(
+                state = artwork,
                 modifier =
                     Modifier.fillMaxSize()
                         .parallaxLayoutModifier(lazyListState = lazyListState, rate = 2),
-                placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceContainer),
-                contentScale = ContentScale.Crop,
             )
         },
         content = content,
@@ -113,7 +81,8 @@ fun ItemHeader(
 
 @Composable
 private fun ItemHeaderBase(
-    item: FindroidItem,
+    item: Item,
+    artwork: ArtworkState,
     showLogo: Boolean = false,
     backdropImage: @Composable (() -> Unit),
     content: @Composable (BoxScope.() -> Unit) = {},
@@ -122,34 +91,60 @@ private fun ItemHeaderBase(
 
     val logoUri =
         when (item) {
-            is FindroidEpisode -> item.images.showLogo
+            is Episode -> item.images.showLogo
             else -> item.images.logo
         }
 
-    Box(modifier = Modifier.height(288.dp).clipToBounds()) {
-        backdropImage()
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(Color.Black.copy(alpha = 0.1f))
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, backgroundColor),
-                        startY = 0f,
-                    )
-            )
-        }
-        content()
-        if (showLogo) {
-            AsyncImage(
-                model = logoUri,
-                contentDescription = null,
+    // CE (#433): without any artwork the header is only the room below the top bar for the title.
+    if (!artwork.hasArtwork) {
+        Box(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(top = rememberSafePadding().top + Layout.topBarHeight),
+            content = content,
+        )
+        return
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val windowHeight =
+            with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        // Phones keep the fixed 288 dp. Wider windows grow the header towards 16:9 so the
+        // backdrop isn't cropped to a thin strip, but never past half the window height.
+        val headerHeight = maxOf(288.dp, minOf(maxWidth * 9f / 16f, windowHeight * 0.5f))
+        Box(modifier = Modifier.height(headerHeight).clipToBounds()) {
+            backdropImage()
+            Canvas(modifier = Modifier.fillMaxSize()) { drawTopScrimOverArt() }
+            // CE (#631): the page colour only comes in where the text needs it. Over the text the
+            // fade is what it was over the whole header (clear at the top edge, the page colour
+            // at the bottom); above the text it eases out over FadeIntoPageHeight, and the artwork
+            // above that is left as it is.
+            Box(
                 modifier =
-                    Modifier.align(Alignment.BottomCenter)
-                        .padding(MaterialTheme.spacings.default)
-                        .height(100.dp)
-                        .fillMaxWidth(),
-                contentScale = ContentScale.Fit,
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().drawBehind {
+                        val header = headerHeight.toPx()
+                        drawFadeIntoPage(
+                            background = backgroundColor,
+                            fadeTop = -FadeIntoPageHeight.toPx(),
+                            fadeBottom = 0f,
+                            alpha = ((header - size.height) / header).coerceIn(0f, 1f),
+                            artBottom = size.height,
+                        )
+                    },
+                content = content,
             )
+            if (showLogo) {
+                AsyncImage(
+                    model = logoUri,
+                    contentDescription = null,
+                    modifier =
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(MaterialTheme.spacings.default)
+                            .height(100.dp)
+                            .fillMaxWidth(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
         }
     }
 }

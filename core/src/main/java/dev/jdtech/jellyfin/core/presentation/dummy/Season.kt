@@ -1,14 +1,13 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.FindroidImages
-import dev.jdtech.jellyfin.models.FindroidSeason
-import java.util.UUID
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.Season
 
 val dummySeason =
-    FindroidSeason(
-        id = UUID.randomUUID(),
+    Season(
+        id = randomItemId(),
         name = "Season 1",
-        seriesId = UUID.randomUUID(),
+        seriesId = randomItemId(),
         seriesName = "Attack on Titan",
         originalTitle = null,
         overview = "",
@@ -20,5 +19,5 @@ val dummySeason =
         canPlay = true,
         canDownload = false,
         unplayedItemCount = null,
-        images = FindroidImages(),
+        images = ItemImages(),
     )

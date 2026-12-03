@@ -19,17 +19,29 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.components.BaseDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.presentation.utils.VideoQualities
+import dev.jdtech.jellyfin.presentation.utils.LocalNotificationPermissionRequest
+import dev.jdtech.jellyfin.settings.domain.VideoQualities
 
 /**
- * Quality picker shown when starting a download. Tapping an option starts the
- * download immediately: [onSelect] receives the bitrate cap in bits/sec, or null
- * for original quality. Files under the cap still download as the original;
- * files over it are transcoded down to it by the server.
+ * Quality picker shown when starting a download. Tapping an option starts the download immediately:
+ * [onSelect] receives the bitrate cap in bits/sec, or null for original quality. Files under the
+ * cap still download as the original; files over it are transcoded down to it by the server.
+ *
+ * CE (#372): every download the user starts passes here, so this is where the notification
+ * permission is asked for, right after the download has started. The download never waits for the
+ * answer.
+ *
+ * #769: [capped] is whether the server can transcode a download down to a cap; without it the only
+ * choice is the original.
  */
 @Composable
-fun DownloadQualityDialog(onSelect: (maxBitrate: Int?) -> Unit, onDismiss: () -> Unit) {
+fun DownloadQualityDialog(
+    capped: Boolean,
+    onSelect: (maxBitrate: Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val lazyListState = rememberLazyListState()
+    val requestNotificationPermission = LocalNotificationPermissionRequest.current
 
     BaseDialog(title = stringResource(CoreR.string.download_quality), onDismiss = onDismiss) {
         if (lazyListState.canScrollBackward) {
@@ -39,14 +51,17 @@ fun DownloadQualityDialog(onSelect: (maxBitrate: Int?) -> Unit, onDismiss: () ->
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
             state = lazyListState,
         ) {
-            items(items = VideoQualities.bitrates, key = { it }) { bitrate ->
+            items(items = VideoQualities.downloadChoices(capped), key = { it }) { bitrate ->
                 Text(
                     text =
                         VideoQualities.label(bitrate)
                             ?: stringResource(CoreR.string.download_quality_original),
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clickable { onSelect(bitrate.takeIf { it > 0 }) }
+                            .clickable {
+                                onSelect(bitrate.takeIf { it > 0 })
+                                requestNotificationPermission()
+                            }
                             .padding(
                                 horizontal = MaterialTheme.spacings.default,
                                 vertical = MaterialTheme.spacings.medium,
@@ -65,5 +80,5 @@ fun DownloadQualityDialog(onSelect: (maxBitrate: Int?) -> Unit, onDismiss: () ->
 @Preview
 @Composable
 private fun DownloadQualityDialogPreview() {
-    FindroidTheme { DownloadQualityDialog(onSelect = {}, onDismiss = {}) }
+    FindroidTheme { DownloadQualityDialog(capped = true, onSelect = {}, onDismiss = {}) }
 }

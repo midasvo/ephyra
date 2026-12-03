@@ -9,40 +9,40 @@ import androidx.room3.migration.AutoMigrationSpec
 import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
-import dev.jdtech.jellyfin.models.FindroidEpisodeDto
-import dev.jdtech.jellyfin.models.FindroidMediaStreamDto
-import dev.jdtech.jellyfin.models.FindroidMovieDto
-import dev.jdtech.jellyfin.models.FindroidSeasonDto
-import dev.jdtech.jellyfin.models.FindroidSegmentDto
-import dev.jdtech.jellyfin.models.FindroidShowDto
-import dev.jdtech.jellyfin.models.FindroidSourceDto
-import dev.jdtech.jellyfin.models.FindroidTrickplayInfoDto
-import dev.jdtech.jellyfin.models.FindroidUserDataDto
+import dev.jdtech.jellyfin.models.EpisodeEntity
+import dev.jdtech.jellyfin.models.ItemSourceEntity
+import dev.jdtech.jellyfin.models.ItemTrickplayInfoEntity
+import dev.jdtech.jellyfin.models.MediaStreamEntity
+import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.PendingDownloadDto
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerAddress
+import dev.jdtech.jellyfin.models.SeasonEntity
+import dev.jdtech.jellyfin.models.SegmentEntity
 import dev.jdtech.jellyfin.models.SeriesTrackPreferenceDto
-import dev.jdtech.jellyfin.models.User
+import dev.jdtech.jellyfin.models.ServerAddressEntity
+import dev.jdtech.jellyfin.models.ServerEntity
+import dev.jdtech.jellyfin.models.ShowEntity
+import dev.jdtech.jellyfin.models.UserDataEntity
+import dev.jdtech.jellyfin.models.UserEntity
 
 @Database(
     entities =
         [
-            Server::class,
-            ServerAddress::class,
-            User::class,
-            FindroidMovieDto::class,
-            FindroidShowDto::class,
-            FindroidSeasonDto::class,
-            FindroidEpisodeDto::class,
-            FindroidSourceDto::class,
-            FindroidMediaStreamDto::class,
-            FindroidUserDataDto::class,
-            FindroidTrickplayInfoDto::class,
-            FindroidSegmentDto::class,
+            ServerEntity::class,
+            ServerAddressEntity::class,
+            UserEntity::class,
+            MovieEntity::class,
+            ShowEntity::class,
+            SeasonEntity::class,
+            EpisodeEntity::class,
+            ItemSourceEntity::class,
+            MediaStreamEntity::class,
+            UserDataEntity::class,
+            ItemTrickplayInfoEntity::class,
+            SegmentEntity::class,
             PendingDownloadDto::class,
             SeriesTrackPreferenceDto::class,
         ],
-    version = 14,
+    version = 23,
     autoMigrations =
         [
             AutoMigration(from = 2, to = 3),
@@ -56,6 +56,16 @@ import dev.jdtech.jellyfin.models.User
             AutoMigration(from = 11, to = 12),
             AutoMigration(from = 12, to = 13),
             AutoMigration(from = 13, to = 14),
+            AutoMigration(from = 14, to = 15),
+            AutoMigration(from = 15, to = 16),
+            AutoMigration(from = 16, to = 17),
+            AutoMigration(from = 17, to = 18),
+            AutoMigration(from = 18, to = 19, spec = ServerDatabase.LastPlayedDateMigration::class),
+            AutoMigration(from = 19, to = 20, spec = ServerDatabase.SegmentsKeyMigration::class),
+            AutoMigration(from = 20, to = 21),
+            // CE (#1076): movies.kind, "Movie" for the rows there are.
+            AutoMigration(from = 21, to = 22),
+            AutoMigration(from = 22, to = 23),
         ],
 )
 @ColumnTypeConverters(Converters::class)
@@ -65,6 +75,32 @@ abstract class ServerDatabase : RoomDatabase() {
     @DeleteTable(tableName = "trickPlayManifests") class TrickplayMigration : AutoMigrationSpec
 
     @DeleteTable(tableName = "intros") class IntrosMigration : AutoMigrationSpec
+
+    /**
+     * CE (#633): rows with playback waiting to be sent from before `lastPlayedDate` existed get the
+     * time of the upgrade, so their sync still moves the item up in Continue Watching. Close
+     * enough: the playback happened before the upgrade, and usually shortly before.
+     */
+    class LastPlayedDateMigration : AutoMigrationSpec {
+        override suspend fun onPostMigrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                "UPDATE userdata SET lastPlayedDate = CAST(strftime('%s', 'now') AS INTEGER) * 1000 " +
+                    "WHERE toBeSynced = 1 AND (playbackPositionTicks > 0 OR played = 1)"
+            )
+        }
+    }
+
+    /**
+     * CE (#693): segments of items that are no longer downloaded go. Deleting a download left them
+     * behind, and `getSegments` prefers stored rows over the server's, also online.
+     */
+    class SegmentsKeyMigration : AutoMigrationSpec {
+        override suspend fun onPostMigrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                "DELETE FROM segments WHERE itemId NOT IN (SELECT itemId FROM sources)"
+            )
+        }
+    }
 }
 
 val MIGRATION_6_7 =

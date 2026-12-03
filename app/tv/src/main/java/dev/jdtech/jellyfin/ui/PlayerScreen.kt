@@ -1,5 +1,8 @@
 package dev.jdtech.jellyfin.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -48,6 +48,8 @@ import androidx.tv.material3.MaterialTheme
 import dagger.hilt.android.EntryPointAccessors
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.di.SubtitleStyleEntryPoint
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
@@ -64,16 +66,15 @@ import dev.jdtech.jellyfin.ui.components.player.rememberVideoPlayerState
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import dev.jdtech.jellyfin.utils.applySubtitleStyle
 import dev.jdtech.jellyfin.utils.handleDPadKeyEvents
-import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 @Composable
 fun PlayerScreen(
-    itemId: UUID,
+    itemId: ItemId,
     itemKind: String,
     startFromBeginning: Boolean,
-    mediaSourceId: String? = null,
+    mediaSourceId: MediaSourceId? = null,
     navigateBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<PlayerViewModel>()
@@ -88,6 +89,7 @@ fun PlayerScreen(
             is PlayerEvents.PlayerError -> Unit
             // The screen is kept on for as long as the player is shown (see below).
             is PlayerEvents.IsPlayingChanged -> Unit
+            is PlayerEvents.SleepTimerFired -> Unit
         }
     }
 
@@ -105,9 +107,7 @@ fun PlayerScreen(
         if (window != null) {
             viewModel.attachWindow(window)
         }
-        onDispose {
-            viewModel.detachWindow()
-        }
+        onDispose { viewModel.detachWindow() }
     }
 
     // The media session is owned by PlayerViewModel; building a second one here would crash,

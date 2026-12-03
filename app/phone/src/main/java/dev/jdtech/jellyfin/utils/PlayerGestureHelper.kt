@@ -29,7 +29,6 @@ import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.isControlsLocked
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
-import dev.jdtech.jellyfin.player.local.mpv.MPVPlayer
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +62,12 @@ class PlayerGestureHelper(
     private var swipeGestureVolumeOpen = false
     private var swipeGestureBrightnessOpen = false
     private var swipeGestureProgressOpen = false
+
+    /**
+     * CE (R6): set when a vertical swipe started between the edge zones of a wide player, so the
+     * rest of that swipe is ignored and cannot turn into a seek. Cleared on release.
+     */
+    private var swipeGestureInDeadZone = false
 
     private var lastScaleEvent: Long = 0
 
@@ -102,7 +107,7 @@ class PlayerGestureHelper(
                     when (appPreferences.getValue(appPreferences.playerGesturesHold)) {
                         "chapter" -> handleChapterSkip(e)
                         "speed" -> enableSpeedIncrease()
-                        // "disabled" -> do nothing
+                    // "disabled" -> do nothing
                     }
                 }
 
@@ -258,6 +263,8 @@ class PlayerGestureHelper(
                     if (inExclusionArea(firstEvent)) return false
                     // Disables seek gestures if view is locked
                     if (isControlsLocked) return false
+                    // A vertical swipe between the edge zones stays a no-op (R6)
+                    if (swipeGestureInDeadZone) return true
 
                     // Check whether swipe was oriented vertically
                     if (abs(distanceY / distanceX) < 2) {
@@ -323,6 +330,16 @@ class PlayerGestureHelper(
 
                     if (swipeGestureValueTrackerProgress > -1 || swipeGestureProgressOpen) {
                         return false
+                    }
+
+                    if (swipeGestureInDeadZone) return true
+                    if (
+                        !swipeGestureVolumeOpen &&
+                            !swipeGestureBrightnessOpen &&
+                            outsideVerticalGestureEdgeZones(firstEvent)
+                    ) {
+                        swipeGestureInDeadZone = true
+                        return true
                     }
 
                     val viewCenterX = playerView.measuredWidth / 2
@@ -457,9 +474,8 @@ class PlayerGestureHelper(
             .apply { isQuickScaleEnabled = false }
 
     fun updateZoomMode(enabled: Boolean) {
-        if (playerView.player is MPVPlayer) {
-            (playerView.player as MPVPlayer).updateZoomMode(enabled)
-        } else {
+        // mpv zooms the picture itself; ExoPlayer leaves it to the view (#764).
+        if (!activity.viewModel.setZoomMode(enabled)) {
             playerView.resizeMode =
                 if (enabled) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 else AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -496,6 +512,7 @@ class PlayerGestureHelper(
                 }
             }
             currentNumberOfPointers = 0
+            swipeGestureInDeadZone = false
         }
         if (
             lastPlaybackSpeed > 0 &&
@@ -521,13 +538,39 @@ class PlayerGestureHelper(
     }
 
     /**
+     * CE (R6, T6, upstream #1144): whether [firstEvent] is too far from both side edges for a
+     * brightness or volume swipe. Only on a player at least
+     * [Constants.GESTURE_EDGE_ZONE_MIN_PLAYER_WIDTH] by
+     * [Constants.GESTURE_EDGE_ZONE_MIN_PLAYER_HEIGHT] dp (a tablet or an unfolded foldable);
+     * anything smaller keeps the left and right halves. Reads the view's size at gesture time for
+     * the same reason as [inExclusionArea].
+     */
+    private fun outsideVerticalGestureEdgeZones(firstEvent: MotionEvent): Boolean {
+        val density = playerView.resources.displayMetrics.density
+        val widthDp = playerView.width / density
+        val heightDp = playerView.height / density
+        if (
+            widthDp < Constants.GESTURE_EDGE_ZONE_MIN_PLAYER_WIDTH ||
+                heightDp < Constants.GESTURE_EDGE_ZONE_MIN_PLAYER_HEIGHT
+        ) {
+            return false
+        }
+        val zonePx =
+            (widthDp * Constants.GESTURE_EDGE_ZONE_FRACTION).coerceIn(
+                Constants.GESTURE_EDGE_ZONE_MIN,
+                Constants.GESTURE_EDGE_ZONE_MAX,
+            ) * density
+        return firstEvent.x > zonePx && firstEvent.x < playerView.width - zonePx
+    }
+
+    /**
      * Check if [firstEvent] is in the gesture exclusion area.
      *
      * Bounds come from [playerView], not from the display: [firstEvent] is delivered by a touch
-     * listener on that view, so its coordinates are view-local. Measuring them against the
-     * physical display only agrees when the player happens to fill the screen, which stops being
-     * true in split-screen and in freeform/desktop windows. Reading the view every time also keeps
-     * this correct across resizes — PlayerActivity swallows screenSize/screenLayout/orientation in
+     * listener on that view, so its coordinates are view-local. Measuring them against the physical
+     * display only agrees when the player happens to fill the screen, which stops being true in
+     * split-screen and in freeform/desktop windows. Reading the view every time also keeps this
+     * correct across resizes — PlayerActivity swallows screenSize/screenLayout/orientation in
      * configChanges, so this helper is never rebuilt.
      */
     private fun inExclusionArea(firstEvent: MotionEvent): Boolean {
@@ -587,7 +630,17 @@ class PlayerGestureHelper(
                         } catch (e: Exception) {
                             Timber.d(e, "Trickplay tile load failed (gesture)")
                             null
-                        } ?: return@launch
+                        } catch (e: OutOfMemoryError) {
+                            // CE (#860): costs the preview, not the player.
+                            Timber.e(e, "No memory for a trickplay tile (gesture)")
+                            null
+                        }
+                    if (bitmap == null) {
+                        // CE (#860): let a later gesture ask for this tile again; the loader
+                        // holds back a sheet that failed, so this costs no extra requests.
+                        if (lastTrickplayTileKey == tileKey) lastTrickplayTileKey = Int.MIN_VALUE
+                        return@launch
+                    }
                     if (currentTrickplayBitmap != bitmap) {
                         activity.binding.progressScrubberTrickplay.load(bitmap) {
                             coroutineContext(Dispatchers.Main.immediate)

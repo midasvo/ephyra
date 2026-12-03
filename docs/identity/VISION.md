@@ -7,8 +7,8 @@ the way of the artwork.
 This document is the agreed direction. It is written so that someone with no taste of their own
 can apply it consistently. Where it says "must", a code review can quote it.
 
-Parent issue: midasvo/ephyra#210. Mood board with the three candidate directions and the chosen one:
-https://claude.ai/artifact/Unf8mfmL674Ybb2EFj963F
+Parent issue: midasvo/ephyra#210. Mood board with the three candidate directions and the chosen one
+(a private page, ask the maintainer for access): https://claude.ai/artifact/Unf8mfmL674Ybb2EFj963F
 
 ## 1. Principles
 
@@ -113,9 +113,18 @@ Defined in a CE-owned `EphyraColors` object next to `ColorDark`/`ColorLight` (sa
   `onSurfaceVariant`; failed `error`.
 - **Watched tick, favourite heart, star rating**: `tertiary`. Unfilled versions use
   `onSurfaceVariant`.
-- **Storage summary segments**: Movies `primary`, TV `tertiary`, Other `secondary`, Free
-  `surfaceContainerHighest`. These four differ in lightness as well as hue, so they still read for
-  deuteranopia and protanopia.
+- **Storage summary segments**: Movies `primary`, TV `tertiary`, Videos `inversePrimary`, Other
+  `onSurfaceVariant`, Free `surfaceContainerHighest`. Other is a neutral on purpose: `secondary`
+  sat too close to the violet of TV. These five differ in lightness as well as hue, so they still
+  read for deuteranopia and protanopia. Videos (#1076) is one segment for music videos and home
+  videos: the same hue as Movies, a clearly other lightness in both schemes; a colour per kind
+  left two near-black (light) or two near-white (dark) segments.
+- **Media segments on the seek bar** (phone, TV and Cast): Intro `secondary`, Recap
+  `onSecondaryContainer`, Outro `onSurfaceVariant`, Preview `outline`, Commercial `error`; segments
+  of unknown type are not drawn. They tint the part of the track that hasn't played; the played part
+  stays `primary`, because progress wins. The phone and TV players are dark-only and use the dark
+  scheme; the Cast player follows the app's scheme. The skip button names the segment, so colour is
+  not the only carrier. Source: `core/.../presentation/ephyra/SeekBarSegments.kt`.
 - **Destructive actions** ("Remove all downloads", delete): `error`.
 - **Text on artwork** (hero titles, player overlay): white `#FFFFFF` and white at 70 % over a
   `scrimOverArt` gradient. Never `onSurface` (it is pale cyan and tints the image).
@@ -151,9 +160,9 @@ Rules:
 - Never set text in all caps.
 - Episode codes are written `S03E01`, no spaces.
 
-Phone currently has no `Type.kt`; add `app/phone/.../theme/Type.kt` (CE-owned) and pass
-`typography = Typography` in `FindroidTheme` (one line in an upstream file). TV already has
-`Type.kt`; update it.
+The Outfit roles are in `app/phone/.../theme/Type.kt` (CE-owned, passed as
+`typography = Typography` in `FindroidTheme`, one line in an upstream file) and in the TV app's
+`Type.kt`.
 
 ## 5. Shape
 
@@ -269,19 +278,19 @@ artwork in upstream files) is left alone: it is already what §3.4 asks for.
 
 ## 10. Open questions
 
+The identity shipped in v2.2.0. These were not settled by then:
+
 1. **Status and navigation bars on phone.** Transparent over `surface` (edge-to-edge) is the
    assumption. Confirm on a device with a three-button nav bar that `#070B16` doesn't look like a
    dead strip.
 2. **Light theme glow.** §6 disables it. If the seek thumb looks dead in light theme, consider a
    2 dp `primaryContainer` ring instead.
-3. **Empty-state specks.** Allowed by §9 but not designed. Decide whether `EmptyState` gets a
-   small speck field or stays plain.
-4. **README and store screenshots** need retaking once the theme lands; the feature graphic and
-   icon are already on-brand.
-5. **Welcome screen** (`WelcomeScreen.kt`, CE-owned) is the one place where a larger brand moment
-   is acceptable: the mark with its glow on `surface`. Not specced here.
-6. **TV `darkSchemeTv`** lacks `outline*` and `surfaceContainer*` roles; the TV screens use the
+3. **TV `darkSchemeTv`** lacks `outline*` and `surfaceContainer*` roles; the TV screens use the
    phone `MaterialTheme` for those. Check nothing on TV still reads the old `#001721` gradient.
-7. **Jellyfin's own purple-blue.** The secondary (`#A3B0FF`) sits close to Jellyfin's brand
-   gradient. It is rarely visible (nav indicator, storage "Other"); if it ever reads as "Jellyfin",
+4. **Jellyfin's own purple-blue.** The secondary (`#A3B0FF`) sits close to Jellyfin's brand
+   gradient. It is rarely visible (nav indicator, count badges); if it ever reads as "Jellyfin",
    shift it toward the cyan.
+
+Settled since: empty states and the TV screensaver have a speck field and the welcome screen has
+the swimming jellyfish (#227, #235); the README, website and store screenshots were retaken with
+the theme (#311, #315).

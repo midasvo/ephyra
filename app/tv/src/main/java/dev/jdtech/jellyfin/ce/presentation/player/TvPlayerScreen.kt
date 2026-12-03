@@ -3,12 +3,12 @@ package dev.jdtech.jellyfin.ce.presentation.player
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.SystemClock
 import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -66,16 +69,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
-import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.ClickableSurfaceScale
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
@@ -83,16 +84,26 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import dagger.hilt.android.EntryPointAccessors
+import dev.jdtech.jellyfin.ce.ui.focus.EphyraFocusScale
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.ephyra.SeekBarSegment
+import dev.jdtech.jellyfin.core.presentation.ephyra.seekBarSegments
+import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.di.SubtitleStyleEntryPoint
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
+import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
+import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.player.local.R as PlayerR
-import dev.jdtech.jellyfin.player.local.domain.getTrackNames
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
+import dev.jdtech.jellyfin.player.local.presentation.label
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemPoster
@@ -102,13 +113,13 @@ import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import dev.jdtech.jellyfin.utils.applySubtitleStyle
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import kotlinx.coroutines.delay
 
 private enum class PlayerDialog {
     AUDIO,
     SUBTITLES,
     SPEED,
+    SLEEP_TIMER,
     CHAPTERS,
 }
 
@@ -122,27 +133,62 @@ private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 @OptIn(UnstableApi::class)
 @Composable
 fun TvPlayerScreen(
-    itemId: UUID,
+    itemId: ItemId,
     itemKind: String,
     startFromBeginning: Boolean,
-    mediaSourceId: String? = null,
+    mediaSourceId: MediaSourceId? = null,
     shuffle: Boolean = false,
     navigateBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<PlayerViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val progress by viewModel.progress.collectAsStateWithLifecycle()
+    // #257: the position ticks every PROGRESS_TICK_MS while playing. The root keeps the State
+    // without reading it, so only the time labels and the seek bar follow the ticks; the root
+    // reads play state and duration through derivedStateOf, which only change now and then.
+    // The flow stays collected while the controls are hidden: each tick also refreshes the
+    // ViewModel's playing snapshot, which the stop report at an item change uses.
+    val progress = viewModel.progress.collectAsStateWithLifecycle()
+    val isPlaying by remember { derivedStateOf { progress.value.isPlaying } }
+    val durationMs by remember { derivedStateOf { progress.value.durationMs } }
+    val positionMs = remember { { progress.value.positionMs } }
     val queue by viewModel.queue.collectAsStateWithLifecycle()
+    // CE (#272): the "Up next" card at the end of an episode.
+    val upNext by viewModel.upNext.collectAsStateWithLifecycle()
+    // CE (#298): ticks once a second while a timer runs; only the overlay's label reads the time.
+    val sleepTimer = viewModel.sleepTimerState.collectAsStateWithLifecycle()
+    val sleepTimerActive by remember {
+        derivedStateOf { sleepTimer.value.option != SleepTimerOption.Off }
+    }
+    val sleepTimerRemainingMs = remember { { sleepTimer.value.remainingMs } }
     val player = viewModel.player
-    var playbackError by remember { mutableStateOf<PlaybackException?>(null) }
+    // CE (#463): the last error that was not the start of a wait for the network, until playback
+    // resumes or is tried again. The wait itself is in uiState.
+    var playbackError by remember { mutableStateOf<PlayerEvents.PlayerError?>(null) }
+    val problem =
+        playbackProblem(
+            waitingForNetwork = uiState.waitingForNetwork,
+            hasError = playbackError != null,
+            nothingLoaded = playbackError?.nothingLoaded == true,
+        )
+    var controlsVisible by remember { mutableStateOf(true) }
+    var interactions by remember { mutableIntStateOf(0) }
+    // CE (#462): play again after Home or standby if it was playing, or show the controls.
+    val resumeOnReturn = remember { TvResumeOnReturn() }
 
     ObserveAsEvents(viewModel.eventsChannelFlow) { event ->
         when (event) {
             // Sent when the queue ends, or when an episode ends with autoplay off.
             is PlayerEvents.NavigateBack -> navigateBack()
             // CE (#131): shown as a message with a way out, instead of a black screen.
-            is PlayerEvents.PlayerError -> playbackError = event.error
+            is PlayerEvents.PlayerError -> if (!event.waitingForNetwork) playbackError = event
             is PlayerEvents.IsPlayingChanged -> Unit
+            // CE (#298): paused by the sleep timer; the controls come up with focus on Play.
+            is PlayerEvents.SleepTimerFired -> {
+                controlsVisible = true
+                interactions++
+                // #462: fired while the app was away: the return must not undo its pause.
+                resumeOnReturn.cancel()
+            }
         }
     }
 
@@ -156,8 +202,9 @@ fun TvPlayerScreen(
     }
     val seekSettings = remember {
         TvSeekSettings(
-            backMs = appPreferences.getValue(appPreferences.playerTvSeekBackInc).toLongOrNull()
-                ?: 10_000L,
+            backMs =
+                appPreferences.getValue(appPreferences.playerTvSeekBackInc).toLongOrNull()
+                    ?: 10_000L,
             forwardMs =
                 appPreferences.getValue(appPreferences.playerTvSeekForwardInc).toLongOrNull()
                     ?: 30_000L,
@@ -177,19 +224,68 @@ fun TvPlayerScreen(
         if (window != null) {
             viewModel.attachWindow(window)
         }
-        onDispose {
-            viewModel.detachWindow()
-        }
+        onDispose { viewModel.detachWindow() }
     }
 
     // The media session is owned by PlayerViewModel; building a second one here would crash,
     // as Media3 requires session IDs to be unique.
     var lifecycle by remember { mutableStateOf(Lifecycle.Event.ON_CREATE) }
+    val currentShowStillWatching by rememberUpdatedState(uiState.showStillWatching)
+    val currentPlaybackError by rememberUpdatedState(playbackError)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event -> lifecycle = event }
+        val observer = LifecycleEventObserver { _, event ->
+            // #462: the PlayerView's update below pauses on ON_PAUSE; this decides what the
+            // return does. Before the update runs, so playWhenReady is still the user's.
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> resumeOnReturn.onPause(player.playWhenReady)
+                Lifecycle.Event.ON_RESUME -> {
+                    val blocked = currentShowStillWatching || currentPlaybackError != null
+                    when (resumeOnReturn.onResume(blocked)) {
+                        TvResumeOnReturn.Action.PLAY -> player.play()
+                        TvResumeOnReturn.Action.SHOW_CONTROLS ->
+                            if (!player.isPlaying) {
+                                controlsVisible = true
+                                interactions++
+                            }
+                        TvResumeOnReturn.Action.NONE -> Unit
+                    }
+                }
+                else -> Unit
+            }
+            lifecycle = event
+        }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        val playerListener =
+            object : Player.Listener {
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    resumeOnReturn.onPlayWhenReadyChanged(playWhenReady)
+                }
+            }
+        player.addListener(playerListener)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            player.removeListener(playerListener)
+        }
+    }
+
+    // #458: progress reports to the server, as the phone player sends them: every
+    // TvProgressReports.INTERVAL_MS while the screen is shown and started, and on ON_PAUSE (in the
+    // PlayerView's update below). A pause or a resume is reported at once by PlayerViewModel
+    // itself (#674). Nothing posts after Home or after the screen is left.
+    val progressReports = remember {
+        TvProgressReports(
+            send = viewModel::updatePlaybackProgress,
+            isPlaying = { player.isPlaying },
+        )
+    }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                progressReports.report()
+                delay(TvProgressReports.INTERVAL_MS)
+            }
+        }
     }
 
     // Drives the skip button and auto-skip for media segments, as PlayerActivity does on phone.
@@ -201,9 +297,10 @@ fun TvPlayerScreen(
         }
     }
 
-    var controlsVisible by remember { mutableStateOf(true) }
-    var interactions by remember { mutableIntStateOf(0) }
     var seekIndicator by remember { mutableStateOf<SeekIndicator?>(null) }
+    // CE (#486): the player's state, for the buffering indicator and the play/pause button.
+    var playerState by remember { mutableIntStateOf(player.playbackState) }
+    var playerPlayWhenReady by remember { mutableStateOf(player.playWhenReady) }
     var pendingSeekMs by remember { mutableStateOf<Long?>(null) }
     var dialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var queueOpen by remember { mutableStateOf(false) }
@@ -212,15 +309,21 @@ fun TvPlayerScreen(
     val playPauseFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
     val dialogOpenerFocus = remember { PlayerDialog.entries.associateWith { FocusRequester() } }
+    val upNextFocus = remember { FocusRequester() }
 
+    // CE (#271): the skip button shows on its own, with focus, in its first seconds in a segment,
+    // and above the overlay whenever the overlay is shown, as on phone.
     val segment = uiState.currentSegment
-    val skipButtonShown = segment != null && !controlsVisible
+    // The "Up next" card (#272) takes its place: it has its own Play now.
+    val upNextShown = upNext != null
+    val skipButtonShown =
+        segment != null && uiState.skipButtonInWindow && !controlsVisible && !upNextShown
     val currentSkipButtonShown by rememberUpdatedState(skipButtonShown)
-    val currentProgress by rememberUpdatedState(progress)
+    val currentUpNextShown by rememberUpdatedState(upNextShown)
 
     // Hide the controls after a few seconds without a key, unless paused or a dialog is open.
-    LaunchedEffect(controlsVisible, interactions, progress.isPlaying, dialog, pendingSeekMs) {
-        if (controlsVisible && progress.isPlaying && dialog == null && pendingSeekMs == null) {
+    LaunchedEffect(controlsVisible, interactions, isPlaying, dialog, pendingSeekMs) {
+        if (controlsVisible && isPlaying && dialog == null && pendingSeekMs == null) {
             delay(CONTROLS_HIDE_MS)
             controlsVisible = false
         }
@@ -233,12 +336,14 @@ fun TvPlayerScreen(
     }
     // Focus follows the controls: the play button when they show, the screen (or the skip
     // button) when they hide, so the key handler always gets the keys.
-    LaunchedEffect(controlsVisible, skipButtonShown) {
+    LaunchedEffect(controlsVisible, skipButtonShown, upNextShown) {
         if (controlsVisible) {
             focusWhenReady(playPauseFocus)
         } else {
             queueOpen = false
-            if (!skipButtonShown) focusWhenReady(rootFocus)
+            // CE (#272): the "Up next" card takes focus without opening the overlay.
+            if (upNextShown) focusWhenReady(upNextFocus)
+            else if (!skipButtonShown) focusWhenReady(rootFocus)
         }
     }
     // The queue opens with Down from the buttons, with focus on the next episode.
@@ -259,11 +364,14 @@ fun TvPlayerScreen(
             override val skipButtonShown: Boolean
                 get() = currentSkipButtonShown
 
+            override val upNextShown: Boolean
+                get() = currentUpNextShown
+
             override val positionMs: Long
                 get() = player.currentPosition.coerceAtLeast(0L)
 
             override val durationMs: Long
-                get() = player.duration.takeIf { it != C.TIME_UNSET } ?: currentProgress.durationMs
+                get() = player.duration.takeIf { it != C.TIME_UNSET } ?: progress.value.durationMs
 
             override fun showControls() {
                 controlsVisible = true
@@ -293,8 +401,14 @@ fun TvPlayerScreen(
                 player.seekTo(positionMs)
             }
 
+            // #486: on what the player means to do, so a press during buffering pauses.
+            // #463: Play on a player that stopped on an error loads again.
             override fun togglePlayPause() {
-                if (player.isPlaying) player.pause() else player.play()
+                if (showsPlayButton(player.playWhenReady, player.playbackState)) {
+                    retryPlayback(player)
+                } else {
+                    player.pause()
+                }
                 showControls()
             }
 
@@ -317,9 +431,31 @@ fun TvPlayerScreen(
             override fun openSubtitleDialog() {
                 dialog = PlayerDialog.SUBTITLES
             }
+
+            override fun cancelUpNext() = viewModel.cancelUpNext()
         }
     }
     val keyHandler = remember { TvPlayerKeyHandler(controls, { seekSettings }) }
+    // #459: an OK-up after a dialog or the queue opened or closed is not the handler's.
+    LaunchedEffect(dialog, queueOpen) { keyHandler.forgetOkPress() }
+    // #257: built once, so PlayerControls gets the same callbacks on every recomposition.
+    val callbacks = remember {
+        PlayerControlsCallbacks(
+            onOpenQueue = { queueOpen = true },
+            onQueueClosed = { queueOpen = false },
+            onPlayQueueItem = { id ->
+                viewModel.playQueueItem(id)
+                controlsVisible = false
+            },
+            onPrevious = controls::previous,
+            onNext = controls::next,
+            onPendingSeekChange = { pendingSeekMs = it },
+            onSeek = { player.seekTo(it) },
+            onPlayPause = controls::togglePlayPause,
+            onOpenDialog = { dialog = it },
+            onInteraction = { interactions++ },
+        )
+    }
 
     Box(
         modifier =
@@ -327,7 +463,14 @@ fun TvPlayerScreen(
                 .background(Color.Black)
                 .onPreviewKeyEvent { event ->
                     val native = event.nativeKeyEvent
-                    keyHandler.onKeyEvent(event.key.nativeKeyCode, native.action, native.repeatCount)
+                    // Any key means someone is watching, as a touch does on phone: it resets the
+                    // still-watching counters.
+                    if (event.type == KeyEventType.KeyDown) viewModel.markUserInteraction()
+                    keyHandler.onKeyEvent(
+                        event.key.nativeKeyCode,
+                        native.action,
+                        native.repeatCount,
+                    )
                 }
                 .focusRequester(rootFocus)
                 .focusable()
@@ -356,12 +499,25 @@ fun TvPlayerScreen(
                     Lifecycle.Event.ON_PAUSE -> {
                         it.onPause()
                         it.player?.pause()
+                        progressReports.report()
                     }
                     Lifecycle.Event.ON_RESUME -> it.onResume()
                     else -> Unit
                 }
             },
             modifier = Modifier.fillMaxSize(),
+        )
+
+        TvBufferingIndicator(
+            shown =
+                bufferingShown(
+                    playbackState = playerState,
+                    fileLoaded = uiState.fileLoaded,
+                    hasError = problem != null,
+                    pendingSeek = pendingSeekMs != null,
+                    stillWatching = uiState.showStillWatching,
+                ),
+            modifier = Modifier.align(Alignment.Center),
         )
 
         // CE (#134): with the controls hidden, the thumbnail sits above the seek indicator.
@@ -375,7 +531,8 @@ fun TvPlayerScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
-                        Modifier.align(Alignment.TopCenter).padding(top = MaterialTheme.spacings.large),
+                        Modifier.align(Alignment.TopCenter)
+                            .padding(top = MaterialTheme.spacings.large),
                 ) {
                     indicatorFrame?.let {
                         TrickplayThumbnail(
@@ -386,21 +543,45 @@ fun TvPlayerScreen(
                     }
                     SeekIndicatorView(
                         indicator = indicator,
-                        durationMs = progress.durationMs,
+                        durationMs = durationMs,
                         modifier = Modifier,
                     )
                 }
             }
         }
 
-        if (segment != null && !controlsVisible) {
+        if (skipButtonShown && segment != null) {
             val skipFocus = remember { FocusRequester() }
-            SkipButton(
-                stringRes = uiState.currentSkipButtonStringRes,
-                onClick = { viewModel.skipSegment(segment) },
-                focusRequester = skipFocus,
-            )
+            Box(
+                modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacings.large).zIndex(1f),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                SkipButton(
+                    stringRes = uiState.currentSkipButtonStringRes,
+                    onClick = { viewModel.skipSegment(segment) },
+                    modifier = Modifier.focusRequester(skipFocus),
+                )
+            }
             LaunchedEffect(segment) { focusWhenReady(skipFocus) }
+        }
+
+        // CE (#272): with the overlay hidden, the "Up next" card sits bottom right with focus.
+        upNext?.let { state ->
+            if (!controlsVisible) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxSize().padding(MaterialTheme.spacings.large).zIndex(1f),
+                    contentAlignment = Alignment.BottomEnd,
+                ) {
+                    TvUpNextCard(
+                        state = state,
+                        queue = queue,
+                        playNowFocus = upNextFocus,
+                        onPlayNow = viewModel::playUpNextNow,
+                        onCancel = viewModel::cancelUpNext,
+                    )
+                }
+            }
         }
 
         AnimatedVisibility(
@@ -412,61 +593,172 @@ fun TvPlayerScreen(
             Clock()
         }
 
+        // CE (#464): while the seek bar's thumbnail shows, what it can cover gives way.
+        val seekPreview = rememberTrickplayFrame(uiState.currentTrickplay, pendingSeekMs)
+        val giveWayAlpha =
+            rememberGiveWayAlpha(seekPreviewShown(pendingSeekMs != null, seekPreview != null))
+
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            val item = uiState.currentItem
-            PlayerControls(
-                seriesName = item?.seriesName,
-                title = item?.let { episodeLine(it.parentIndexNumber, it.indexNumber, it.indexNumberEnd, it.name) }
-                    ?: uiState.currentItemTitle,
-                playbackSpeed = viewModel.playbackSpeed,
-                queue = queue,
-                queueOpen = queueOpen,
-                onOpenQueue = { queueOpen = true },
-                onQueueClosed = { queueOpen = false },
-                queueFocus = queueFocus,
-                onPlayQueueItem = { id ->
-                    viewModel.playQueueItem(id)
-                    controlsVisible = false
-                },
-                onPrevious = { controls.previous() },
-                onNext = { controls.next() },
-                positionMs = progress.positionMs,
-                durationMs = progress.durationMs,
-                isPlaying = progress.isPlaying,
-                pendingSeekMs = pendingSeekMs,
-                onPendingSeekChange = { pendingSeekMs = it },
-                trickplay = uiState.currentTrickplay,
-                seekSettings = seekSettings,
-                chapterMarkers =
-                    remember(uiState.currentChapters, progress.durationMs) {
-                        val duration = progress.durationMs
-                        if (duration > 0) {
-                            uiState.currentChapters.map { it.startPosition.toFloat() / duration }
-                        } else {
-                            emptyList()
-                        }
-                    },
-                hasChapters = uiState.currentChapters.isNotEmpty(),
-                playPauseFocus = playPauseFocus,
-                dialogOpenerFocus = dialogOpenerFocus,
-                onSeek = { player.seekTo(it) },
-                onPlayPause = { controls.togglePlayPause() },
-                onOpenDialog = { dialog = it },
-                onInteraction = { interactions++ },
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                // CE (#272): with the overlay shown the "Up next" card sits above it, reachable
+                // with Up; focus stays on Play/Pause.
+                upNext?.let { state ->
+                    TvUpNextCard(
+                        state = state,
+                        queue = queue,
+                        playNowFocus = upNextFocus,
+                        onPlayNow = viewModel::playUpNextNow,
+                        onCancel = {
+                            viewModel.cancelUpNext()
+                            playPauseFocus.requestFocus()
+                        },
+                        modifier =
+                            Modifier.givesWayToSeekPreview(giveWayAlpha)
+                                .padding(
+                                    end = MaterialTheme.spacings.default * 2,
+                                    bottom = MaterialTheme.spacings.medium,
+                                )
+                                .onFocusChanged { if (it.hasFocus) interactions++ },
+                    )
+                }
+                // With the overlay shown the button sits above it, reachable with Up from the seek
+                // bar; focus stays on Play/Pause.
+                if (segment != null && !upNextShown) {
+                    SkipButton(
+                        stringRes = uiState.currentSkipButtonStringRes,
+                        onClick = {
+                            viewModel.skipSegment(segment)
+                            playPauseFocus.requestFocus()
+                        },
+                        modifier =
+                            Modifier.givesWayToSeekPreview(giveWayAlpha)
+                                .padding(
+                                    end = MaterialTheme.spacings.default * 2,
+                                    bottom = MaterialTheme.spacings.medium,
+                                )
+                                .onFocusChanged { if (it.isFocused) interactions++ },
+                    )
+                }
+                val item = uiState.currentItem
+                PlayerControls(
+                    seriesName = item?.seriesName,
+                    title =
+                        item?.let {
+                            episodeLine(
+                                it.parentIndexNumber,
+                                it.indexNumber,
+                                it.indexNumberEnd,
+                                it.name,
+                            )
+                        } ?: uiState.currentItemTitle,
+                    playbackSpeed = viewModel.playbackSpeed,
+                    queue = queue,
+                    queueOpen = queueOpen,
+                    queueFocus = queueFocus,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    showPause = !showsPlayButton(playerPlayWhenReady, playerState),
+                    pendingSeekMs = pendingSeekMs,
+                    seekPreview = seekPreview,
+                    giveWayAlpha = giveWayAlpha,
+                    seekSettings = seekSettings,
+                    chapterMarkers =
+                        remember(uiState.currentChapters, durationMs) {
+                            val duration = durationMs
+                            if (duration > 0) {
+                                uiState.currentChapters.map {
+                                    it.startPosition.toFloat() / duration
+                                }
+                            } else {
+                                emptyList()
+                            }
+                        },
+                    segmentMarkers =
+                        remember(uiState.currentSegments, durationMs) {
+                            seekBarSegments(uiState.currentSegments, durationMs)
+                        },
+                    hasChapters = uiState.currentChapters.isNotEmpty(),
+                    sleepTimerActive = sleepTimerActive,
+                    sleepTimerRemainingMs = sleepTimerRemainingMs,
+                    playPauseFocus = playPauseFocus,
+                    dialogOpenerFocus = dialogOpenerFocus,
+                    callbacks = callbacks,
+                )
+            }
         }
     }
 
-    playbackError?.let { error ->
-        PlaybackErrorDialog(
-            message = error.message?.takeIf { it.isNotBlank() } ?: error.errorCodeName,
+    // CE (#450): after a lost connection the player loads again by itself; the error goes with
+    // it once playback is back.
+    DisposableEffect(player) {
+        val recoveryListener =
+            object : androidx.media3.common.Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    playerState = playbackState
+                    if (playbackState == androidx.media3.common.Player.STATE_READY) {
+                        playbackError = null
+                    }
+                }
+
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    playerPlayWhenReady = playWhenReady
+                }
+            }
+        player.addListener(recoveryListener)
+        playerState = player.playbackState
+        playerPlayWhenReady = player.playWhenReady
+        onDispose { player.removeListener(recoveryListener) }
+    }
+
+    problem?.let {
+        TvPlaybackProblemDialog(
+            problem = it,
+            retrying = playerState == androidx.media3.common.Player.STATE_BUFFERING,
+            onRetry = {
+                playbackError = null
+                if (it == PlaybackProblem.START_FAILED) {
+                    viewModel.initializePlayer(
+                        itemId = itemId,
+                        itemKind = itemKind,
+                        startFromBeginning = startFromBeginning,
+                        mediaSourceId = mediaSourceId,
+                        shuffle = shuffle,
+                    )
+                } else {
+                    retryPlayback(player)
+                }
+            },
             onExit = navigateBack,
         )
+    }
+
+    // #238: at the end of an item the ViewModel pauses on its last frame and waits for this
+    // prompt (by default after three episodes in a row) instead of advancing. Without it the TV
+    // player sat paused with nothing on screen.
+    if (uiState.showStillWatching) {
+        StillWatchingDialog(
+            endsAtMs = uiState.stillWatchingEndsAtMs,
+            onContinue = viewModel::acknowledgeStillWatching,
+            onStop = viewModel::dismissStillWatching,
+        )
+    }
+    // Stopped, or timed out: the player stays paused on the finished item, so show the controls.
+    var stillWatchingShown by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.showStillWatching) {
+        if (uiState.showStillWatching) {
+            stillWatchingShown = true
+        } else if (stillWatchingShown) {
+            stillWatchingShown = false
+            if (player.playWhenReady) return@LaunchedEffect
+            controlsVisible = true
+            interactions++
+            focusWhenReady(playPauseFocus)
+        }
     }
 
     dialog?.let { open ->
@@ -475,31 +767,28 @@ fun TvPlayerScreen(
             interactions++
         }
         when (open) {
-            PlayerDialog.AUDIO,
-            PlayerDialog.SUBTITLES -> {
-                val trackType =
-                    if (open == PlayerDialog.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
-                // Read once when the dialog opens; the tracks don't change while it's shown.
-                val groups = remember {
-                    player.currentTracks.groups.filter { it.type == trackType && it.isSupported }
-                }
-                val names = remember { groups.getTrackNames().toList() }
-                val selected = groups.indexOfFirst { it.isSelected }
-                // Subtitles can be turned off. Audio can't: silence is never what's wanted.
-                val withNone = open == PlayerDialog.SUBTITLES
+            PlayerDialog.AUDIO -> {
+                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_AUDIO) }
                 TvSelectionDialog(
-                    title =
-                        stringResource(
-                            if (withNone) PlayerR.string.select_subtitle_track
-                            else PlayerR.string.select_audio_track
-                        ),
-                    options =
-                        if (withNone) listOf(stringResource(PlayerR.string.none)) + names
-                        else names,
-                    selectedIndex = if (withNone) selected + 1 else selected.coerceAtLeast(0),
-                    onSelect = { index ->
-                        viewModel.switchToTrack(trackType, if (withNone) index - 1 else index)
+                    title = stringResource(PlayerR.string.select_audio_track),
+                    options = choices.names,
+                    selectedIndex = choices.selected.coerceAtLeast(0),
+                    onSelect = { index -> viewModel.switchToTrack(C.TRACK_TYPE_AUDIO, index) },
+                    onDismiss = close,
+                )
+            }
+            PlayerDialog.SUBTITLES -> {
+                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
+                // Observed: the next item starts at 0 also while the dialog is open.
+                val delayMs by viewModel.subtitleDelay.collectAsStateWithLifecycle()
+                TvSubtitleDialog(
+                    options = listOf(stringResource(PlayerR.string.none)) + choices.names,
+                    selectedIndex = choices.selected + 1,
+                    subtitleDelayMs = delayMs,
+                    onSelectTrack = { index ->
+                        viewModel.switchToTrack(C.TRACK_TYPE_TEXT, index - 1)
                     },
+                    onDelayChanged = { newDelay -> viewModel.setSubtitleDelay(newDelay) },
                     onDismiss = close,
                 )
             }
@@ -511,6 +800,16 @@ fun TvPlayerScreen(
                     onSelect = { viewModel.selectSpeed(SPEEDS[it]) },
                     onDismiss = close,
                 )
+            PlayerDialog.SLEEP_TIMER -> {
+                val choices = viewModel.sleepTimerChoices
+                TvSelectionDialog(
+                    title = stringResource(PlayerR.string.sleep_timer),
+                    options = choices.map { it.label(context) },
+                    selectedIndex = choices.indexOf(sleepTimer.value.option).coerceAtLeast(0),
+                    onSelect = { viewModel.setSleepTimer(choices[it]) },
+                    onDismiss = close,
+                )
+            }
             PlayerDialog.CHAPTERS ->
                 ChapterListDialog(
                     chapters = uiState.currentChapters,
@@ -537,38 +836,31 @@ private fun PlayerControls(
     seriesName: String?,
     title: String,
     playbackSpeed: Float,
-    queue: List<FindroidItem>,
+    queue: List<Item>,
     queueOpen: Boolean,
-    onOpenQueue: () -> Unit,
-    onQueueClosed: () -> Unit,
     queueFocus: FocusRequester,
-    onPlayQueueItem: (UUID) -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    positionMs: Long,
+    positionMs: () -> Long,
     durationMs: Long,
-    isPlaying: Boolean,
+    showPause: Boolean,
     pendingSeekMs: Long?,
-    onPendingSeekChange: (Long?) -> Unit,
-    trickplay: Trickplay?,
+    seekPreview: ImageBitmap?,
+    giveWayAlpha: () -> Float,
     seekSettings: TvSeekSettings,
     chapterMarkers: List<Float>,
+    segmentMarkers: List<SeekBarSegment>,
     hasChapters: Boolean,
+    sleepTimerActive: Boolean,
+    sleepTimerRemainingMs: () -> Long?,
     playPauseFocus: FocusRequester,
     dialogOpenerFocus: Map<PlayerDialog, FocusRequester>,
-    onSeek: (Long) -> Unit,
-    onPlayPause: () -> Unit,
-    onOpenDialog: (PlayerDialog) -> Unit,
-    onInteraction: () -> Unit,
+    callbacks: PlayerControlsCallbacks,
 ) {
+    val onInteraction = callbacks.onInteraction
+    val onOpenDialog = callbacks.onOpenDialog
     Box(
         modifier =
             Modifier.fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
-                    )
-                )
+                .background(ControlsScrim)
                 .padding(
                     horizontal = MaterialTheme.spacings.default * 2,
                     vertical = MaterialTheme.spacings.large,
@@ -582,6 +874,7 @@ private fun PlayerControls(
                     color = Color.White.copy(alpha = 0.8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.givesWayToSeekPreview(giveWayAlpha),
                 )
             }
             Text(
@@ -590,43 +883,34 @@ private fun PlayerControls(
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.givesWayToSeekPreview(giveWayAlpha),
             )
             // A pending seek shows where it lands: the remaining time and end time follow it.
-            val shownPositionMs = pendingSeekMs ?: positionMs
-            val remainingMs = (durationMs - shownPositionMs).coerceAtLeast(0L)
-            // CE (#134): the thumbnail sits above the time row, over where the pending position lands.
+            val shownPositionMs =
+                remember(pendingSeekMs, positionMs) { { pendingSeekMs ?: positionMs() } }
+            val remainingMs =
+                remember(shownPositionMs, durationMs) {
+                    { (durationMs - shownPositionMs()).coerceAtLeast(0L) }
+                }
+            // CE (#134): the thumbnail sits above the time row, over where the pending position
+            // lands.
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = formatTime(shownPositionMs),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (pendingSeekMs != null) MaterialTheme.colorScheme.primary else Color.White,
+                        TimeText(
+                            timeMs = shownPositionMs,
+                            prefix = "",
+                            color =
+                                if (pendingSeekMs != null) MaterialTheme.colorScheme.primary
+                                else Color.White,
                         )
                         Spacer(modifier = Modifier.weight(1f))
+                        if (sleepTimerActive) SleepTimerText(remainingMs = sleepTimerRemainingMs)
                         if (durationMs > 0) {
-                            // Recomposes with the position while playing, and on the minute while paused.
-                            rememberNow()
-                            val timeFormat = rememberTimeFormat()
-                            val endsAt =
-                                System.currentTimeMillis() +
-                                    (remainingMs / playbackSpeed.coerceAtLeast(0.1f)).toLong()
-                            Text(
-                                text =
-                                    stringResource(
-                                        PlayerR.string.player_ends_at,
-                                        timeFormat.format(Date(endsAt)),
-                                    ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.8f),
-                            )
+                            EndsAtText(remainingMs = remainingMs, playbackSpeed = playbackSpeed)
                             Spacer(modifier = Modifier.width(MaterialTheme.spacings.medium))
                         }
-                        Text(
-                            text = "-${formatTime(remainingMs)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
-                        )
+                        TimeText(timeMs = remainingMs, prefix = "-", color = Color.White)
                     }
                     TvSeekBar(
                         positionMs = positionMs,
@@ -634,16 +918,16 @@ private fun PlayerControls(
                         backStepMs = seekSettings.backMs,
                         forwardStepMs = seekSettings.forwardMs,
                         pendingMs = pendingSeekMs,
-                        onPendingChange = onPendingSeekChange,
-                        onSeek = onSeek,
+                        onPendingChange = callbacks.onPendingSeekChange,
+                        onSeek = callbacks.onSeek,
                         onInteraction = onInteraction,
                         chapterMarkers = chapterMarkers,
+                        segmentMarkers = segmentMarkers,
                     )
                 }
-                val frame = rememberTrickplayFrame(trickplay, pendingSeekMs)
-                if (frame != null && pendingSeekMs != null) {
+                if (seekPreview != null && pendingSeekMs != null) {
                     TrickplayThumbnail(
-                        frame = frame,
+                        frame = seekPreview,
                         timeText = formatTime(pendingSeekMs),
                         modifier =
                             Modifier.aboveAt(
@@ -659,42 +943,40 @@ private fun PlayerControls(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
                 modifier =
-                    Modifier.focusRestorer(playPauseFocus)
-                        .focusGroup()
-                        .onPreviewKeyEvent { event ->
-                            // Down from the buttons opens the queue below them.
-                            val down =
-                                event.key == Key.DirectionDown &&
-                                    event.type == KeyEventType.KeyDown
-                            if (down && queue.isNotEmpty() && !queueOpen) {
-                                onOpenQueue()
-                                true
-                            } else {
-                                false
-                            }
-                        },
+                    Modifier.focusRestorer(playPauseFocus).focusGroup().onPreviewKeyEvent { event ->
+                        // Down from the buttons opens the queue below them.
+                        val down =
+                            event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown
+                        if (down && queue.isNotEmpty() && !queueOpen) {
+                            callbacks.onOpenQueue()
+                            true
+                        } else {
+                            false
+                        }
+                    },
             ) {
                 ControlButton(
                     icon = CoreR.drawable.ic_skip_back,
                     contentDescription = stringResource(PlayerR.string.player_controls_previous),
                     focusRequester = remember { FocusRequester() },
-                    onClick = onPrevious,
+                    onClick = callbacks.onPrevious,
                     onFocus = onInteraction,
                 )
                 ControlButton(
-                    icon = if (isPlaying) CoreR.drawable.ic_pause else CoreR.drawable.ic_play,
+                    icon = if (showPause) CoreR.drawable.ic_pause else CoreR.drawable.ic_play,
                     contentDescription = null,
                     focusRequester = playPauseFocus,
-                    onClick = onPlayPause,
+                    onClick = callbacks.onPlayPause,
                     onFocus = onInteraction,
                 )
                 ControlButton(
                     icon = CoreR.drawable.ic_skip_forward,
-                    contentDescription = stringResource(PlayerR.string.player_controls_next_episode),
+                    contentDescription =
+                        stringResource(PlayerR.string.player_controls_next_episode),
                     focusRequester = remember { FocusRequester() },
                     // Stays enabled on the last episode (and does nothing there): turning it off
                     // while it has focus, as the last episode starts, would lose focus.
-                    onClick = onNext,
+                    onClick = callbacks.onNext,
                     onFocus = onInteraction,
                 )
                 ControlButton(
@@ -718,6 +1000,15 @@ private fun PlayerControls(
                     onClick = { onOpenDialog(PlayerDialog.SPEED) },
                     onFocus = onInteraction,
                 )
+                ControlButton(
+                    icon =
+                        if (sleepTimerActive) CoreR.drawable.ic_moon_star
+                        else CoreR.drawable.ic_moon,
+                    contentDescription = stringResource(PlayerR.string.sleep_timer),
+                    focusRequester = dialogOpenerFocus.getValue(PlayerDialog.SLEEP_TIMER),
+                    onClick = { onOpenDialog(PlayerDialog.SLEEP_TIMER) },
+                    onFocus = onInteraction,
+                )
                 if (hasChapters) {
                     ControlButton(
                         icon = CoreR.drawable.ic_list,
@@ -733,13 +1024,85 @@ private fun PlayerControls(
                     queue = queue,
                     open = queueOpen,
                     focusRequester = queueFocus,
-                    onClosed = onQueueClosed,
-                    onPlay = onPlayQueueItem,
+                    onClosed = callbacks.onQueueClosed,
+                    onPlay = callbacks.onPlayQueueItem,
                     onFocus = onInteraction,
                 )
             }
         }
     }
+}
+
+/** #257: the controls' callbacks, built once by [TvPlayerScreen] so they stay the same objects. */
+private class PlayerControlsCallbacks(
+    val onOpenQueue: () -> Unit,
+    val onQueueClosed: () -> Unit,
+    val onPlayQueueItem: (ItemId) -> Unit,
+    val onPrevious: () -> Unit,
+    val onNext: () -> Unit,
+    val onPendingSeekChange: (Long?) -> Unit,
+    val onSeek: (Long) -> Unit,
+    val onPlayPause: () -> Unit,
+    val onOpenDialog: (PlayerDialog) -> Unit,
+    val onInteraction: () -> Unit,
+)
+
+private val ControlsScrim =
+    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))
+
+/**
+ * A time label that follows the playback position. It reads [timeMs] itself and only recomposes
+ * when the shown text changes, once a second, rather than on every progress tick (#257).
+ */
+@Composable
+private fun TimeText(timeMs: () -> Long, prefix: String, color: Color) {
+    val text by remember(timeMs, prefix) { derivedStateOf { prefix + formatTime(timeMs()) } }
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = color)
+}
+
+/**
+ * CE (#298): "Pauses in 12:34" while the sleep timer runs. It reads [remainingMs] itself, so only
+ * this label recomposes on the timer's ticks.
+ */
+@Composable
+private fun SleepTimerText(remainingMs: () -> Long?) {
+    val remaining = remainingMs() ?: return
+    Text(
+        // Rounded up, so it reads 0:00 only as it pauses.
+        text = stringResource(PlayerR.string.sleep_timer_pauses_in, formatTime(remaining + 999)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.8f),
+    )
+    Spacer(modifier = Modifier.width(MaterialTheme.spacings.medium))
+}
+
+/**
+ * "Ends at": the wall-clock time the item ends at. It changes on the minute, so it only recomposes
+ * then (#257): with the position while playing at a speed other than 1x, and on the minute while
+ * paused.
+ */
+@Composable
+private fun EndsAtText(remainingMs: () -> Long, playbackSpeed: Float) {
+    val now = rememberNow()
+    val timeFormat = rememberTimeFormat()
+    val endsAtMinute by
+        remember(remainingMs, playbackSpeed, now) {
+            derivedStateOf {
+                val endsAt =
+                    System.currentTimeMillis() +
+                        (remainingMs() / playbackSpeed.coerceAtLeast(0.1f)).toLong()
+                endsAt / 60_000L
+            }
+        }
+    Text(
+        text =
+            stringResource(
+                PlayerR.string.player_ends_at,
+                timeFormat.format(Date(endsAtMinute * 60_000L)),
+            ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.8f),
+    )
 }
 
 /**
@@ -749,11 +1112,11 @@ private fun PlayerControls(
  */
 @Composable
 private fun QueueRow(
-    queue: List<FindroidItem>,
+    queue: List<Item>,
     open: Boolean,
     focusRequester: FocusRequester,
     onClosed: () -> Unit,
-    onPlay: (UUID) -> Unit,
+    onPlay: (ItemId) -> Unit,
     onFocus: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
@@ -777,15 +1140,23 @@ private fun QueueRow(
             var hadFocus by remember { mutableStateOf(false) }
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
-                contentPadding = PaddingValues(vertical = MaterialTheme.spacings.extraSmall),
+                // The row clips at its edges: room for the focused card's ring and halo, offset so
+                // the cards stay where they were.
+                contentPadding =
+                    PaddingValues(
+                        horizontal = QUEUE_FOCUS_ROOM,
+                        vertical = MaterialTheme.spacings.extraSmall,
+                    ),
                 modifier =
-                    Modifier.focusRestorer(focusRequester).onFocusChanged {
-                        if (it.hasFocus) {
-                            hadFocus = true
-                        } else if (hadFocus) {
-                            onClosed()
-                        }
-                    },
+                    Modifier.offset(x = -QUEUE_FOCUS_ROOM)
+                        .focusRestorer(focusRequester)
+                        .onFocusChanged {
+                            if (it.hasFocus) {
+                                hadFocus = true
+                            } else if (hadFocus) {
+                                onClosed()
+                            }
+                        },
             ) {
                 itemsIndexed(queue, key = { _, item -> item.id }) { index, item ->
                     QueueCard(
@@ -803,7 +1174,7 @@ private fun QueueRow(
 
 @Composable
 private fun QueueCard(
-    item: FindroidItem,
+    item: Item,
     onClick: () -> Unit,
     onFocus: () -> Unit,
     modifier: Modifier = Modifier,
@@ -816,12 +1187,9 @@ private fun QueueCard(
                 containerColor = Color.Transparent,
                 focusedContainerColor = Color.Transparent,
             ),
-        border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    Border(BorderStroke(3.dp, Color.White), shape = MaterialTheme.shapes.small)
-            ),
-        scale = ClickableSurfaceScale.None,
+        border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = EphyraFocusScale),
         modifier = modifier.width(QUEUE_CARD_WIDTH).onFocusChanged { if (it.isFocused) onFocus() },
     ) {
         Column(modifier = Modifier.padding(MaterialTheme.spacings.extraSmall)) {
@@ -833,17 +1201,14 @@ private fun QueueCard(
                 )
                 ProgressBadge(
                     item = item,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacings.extraSmall),
+                    modifier =
+                        Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacings.extraSmall),
                 )
             }
             Spacer(modifier = Modifier.height(MaterialTheme.spacings.extraSmall))
             Text(
-                text =
-                    if (item is FindroidEpisode) {
-                        episodeLine(item.parentIndexNumber, item.indexNumber, item.indexNumberEnd, item.name)
-                    } else {
-                        item.name
-                    },
+                // CE (#865): the tile hides an unwatched episode's name, so the caption does too.
+                text = queueCaption(item, hidden = LocalSpoilers.current.hides(item)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White,
                 maxLines = 1,
@@ -880,9 +1245,30 @@ private fun Clock() {
     }
 }
 
+/** The seconds the still-watching prompt has left before [endsAtMs], never below 1. */
+private fun stillWatchingSecondsLeft(endsAtMs: Long): Int =
+    StillWatchingTracker.secondsLeft(endsAtMs, SystemClock.elapsedRealtime()).coerceAtLeast(1)
+
+/**
+ * "Are you still watching?", with the phone dialog's strings. The ViewModel owns the timeout and
+ * closes the prompt itself; the countdown here only shows it. Back counts as Stop.
+ */
 @Composable
-private fun PlaybackErrorDialog(message: String, onExit: () -> Unit) {
-    Dialog(onDismissRequest = onExit) {
+private fun StillWatchingDialog(endsAtMs: Long, onContinue: () -> Unit, onStop: () -> Unit) {
+    // CE (#477): counts to the ViewModel's deadline, as the phone dialog does (#367). A count of
+    // its own started at the full timeout when the prompt had fired while the app was away. It
+    // stops at 1: the ViewModel closes the prompt at the deadline.
+    val remaining by
+        produceState(stillWatchingSecondsLeft(endsAtMs), endsAtMs) {
+            while (true) {
+                value = stillWatchingSecondsLeft(endsAtMs)
+                val leftMs = endsAtMs - SystemClock.elapsedRealtime()
+                if (leftMs <= 1_000L) break
+                // To the next whole second before the deadline.
+                delay((leftMs - 1L) % 1_000L + 1L)
+            }
+        }
+    Dialog(onDismissRequest = onStop) {
         Surface(
             modifier = Modifier.width(560.dp),
             shape = RoundedCornerShape(12.dp),
@@ -893,19 +1279,27 @@ private fun PlaybackErrorDialog(message: String, onExit: () -> Unit) {
                 modifier = Modifier.padding(MaterialTheme.spacings.large),
             ) {
                 Text(
-                    text = stringResource(PlayerR.string.player_error_title),
+                    text = stringResource(PlayerR.string.still_watching_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = message,
+                    text = stringResource(PlayerR.string.still_watching_message, remaining),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val focusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focusWhenReady(focusRequester) }
-                Button(onClick = onExit, modifier = Modifier.focusRequester(focusRequester)) {
-                    Text(text = stringResource(PlayerR.string.player_controls_exit))
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium)) {
+                    Button(
+                        onClick = onContinue,
+                        modifier = Modifier.focusRequester(focusRequester),
+                    ) {
+                        Text(text = stringResource(PlayerR.string.still_watching_continue))
+                    }
+                    Button(onClick = onStop) {
+                        Text(text = stringResource(PlayerR.string.still_watching_pause))
+                    }
                 }
             }
         }
@@ -935,11 +1329,25 @@ private fun rememberTimeFormat(): java.text.DateFormat {
 /** `S01E06 – Title`, or `S01E06–E07 – Title` for a double episode; just the name for a movie. */
 internal fun episodeLine(season: Int?, episode: Int?, episodeEnd: Int?, name: String): String {
     if (season == null || episode == null) return name
-    val number =
-        if (episodeEnd == null) "S%02dE%02d".format(Locale.ROOT, season, episode)
-        else "S%02dE%02d–E%02d".format(Locale.ROOT, season, episode, episodeEnd)
-    return "$number – $name"
+    return "${episodeNumber(season, episode, episodeEnd)} – $name"
 }
+
+/** `S01E06`, or `S01E06–E07` for a double episode. */
+private fun episodeNumber(season: Int, episode: Int, episodeEnd: Int?): String =
+    if (episodeEnd == null) "S%02dE%02d".format(Locale.ROOT, season, episode)
+    else "S%02dE%02d–E%02d".format(Locale.ROOT, season, episode, episodeEnd)
+
+/**
+ * The caption under a tile of the queue: [episodeLine], or only the episode's number while [hidden]
+ * (Hide spoilers, #865), as the episode list shows a hidden episode.
+ */
+internal fun queueCaption(item: Item, hidden: Boolean): String =
+    when {
+        item !is Episode -> item.name
+        hidden -> episodeNumber(item.parentIndexNumber, item.indexNumber, item.indexNumberEnd)
+        else ->
+            episodeLine(item.parentIndexNumber, item.indexNumber, item.indexNumberEnd, item.name)
+    }
 
 @Composable
 private fun ControlButton(
@@ -952,9 +1360,7 @@ private fun ControlButton(
     IconButton(
         onClick = onClick,
         modifier =
-            Modifier.focusRequester(focusRequester).onFocusChanged {
-                if (it.isFocused) onFocus()
-            },
+            Modifier.focusRequester(focusRequester).onFocusChanged { if (it.isFocused) onFocus() },
     ) {
         Icon(painter = painterResource(id = icon), contentDescription = contentDescription)
     }
@@ -969,7 +1375,10 @@ private fun SeekIndicatorView(indicator: SeekIndicator, durationMs: Long, modifi
         modifier =
             modifier
                 .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                .padding(horizontal = MaterialTheme.spacings.medium, vertical = MaterialTheme.spacings.small),
+                .padding(
+                    horizontal = MaterialTheme.spacings.medium,
+                    vertical = MaterialTheme.spacings.small,
+                ),
     ) {
         Icon(
             painter =
@@ -991,26 +1400,15 @@ private fun SeekIndicatorView(indicator: SeekIndicator, durationMs: Long, modifi
 }
 
 @Composable
-private fun SkipButton(stringRes: Int, onClick: () -> Unit, focusRequester: FocusRequester) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacings.large).zIndex(1f),
-        contentAlignment = Alignment.BottomEnd,
-    ) {
-        Button(
-            onClick = onClick,
-            modifier = Modifier.focusRequester(focusRequester),
-            glow =
-                ButtonDefaults.glow(
-                    focusedGlow = Glow(elevationColor = Color.Gray, elevation = 20.dp)
-                ),
-        ) {
-            Icon(
-                painter = painterResource(id = CoreR.drawable.ic_skip_forward),
-                contentDescription = null,
-            )
-            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-            Text(text = stringResource(stringRes), color = Color.Black)
-        }
+private fun SkipButton(stringRes: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // CE (#271): a pill with the Ephyra focus ring (VISION §5), like the other player buttons.
+    Button(onClick = onClick, modifier = modifier, border = ephyraButtonBorder()) {
+        Icon(
+            painter = painterResource(id = CoreR.drawable.ic_skip_forward),
+            contentDescription = null,
+        )
+        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        Text(text = stringResource(stringRes))
     }
 }
 
@@ -1038,6 +1436,7 @@ private suspend fun focusWhenReady(requester: FocusRequester) {
 private const val CONTROLS_HIDE_MS = 5_000L
 private const val SEEK_INDICATOR_MS = 1_000L
 private val QUEUE_CARD_WIDTH = 200.dp
+private val QUEUE_FOCUS_ROOM = 24.dp
 
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {

@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,28 +26,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraMotion
+import dev.jdtech.jellyfin.models.User
+import dev.jdtech.jellyfin.presentation.cast.CastHeaderButton
+import dev.jdtech.jellyfin.presentation.components.UserAvatar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 
 @Composable
 fun HomeHeader(
     serverName: String,
-    isLoading: Boolean,
-    isError: Boolean,
     onServerClick: () -> Unit,
-    onErrorClick: () -> Unit,
-    onRetryClick: () -> Unit,
     onSearchClick: () -> Unit,
     onUserClick: () -> Unit,
     modifier: Modifier = Modifier,
+    user: User? = null,
+    serverIndicator: Boolean = false,
 ) {
-    val isOfflineMode = LocalOfflineMode.current
-
     Row(
         modifier = modifier.fillMaxWidth().height(56.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -75,106 +75,23 @@ fun HomeHeader(
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.animateContentSize(),
                 )
             }
         }
 
-        Spacer(Modifier.width(MaterialTheme.spacings.medium))
+        // CE (#775): the unreachable banner put away. Bare, not a filled circle like the buttons
+        // beside it: it is a state, not one more thing to do. It takes the place of the gap: the
+        // button's own padding keeps 12 dp to the pill and to search, so a short server name
+        // keeps its room.
+        if (serverIndicator) {
+            ServerOffIndicator(modifier = Modifier.align(Alignment.CenterVertically))
+        } else {
+            Spacer(Modifier.width(MaterialTheme.spacings.medium))
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium)) {
-            if (isOfflineMode) {
-                Surface(
-                    modifier = Modifier.fillMaxHeight(),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = MaterialTheme.spacings.medium),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(CoreR.drawable.ic_server_off),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = stringResource(CoreR.string.offline),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(visible = isError, enter = fadeIn(), exit = fadeOut()) {
-                Surface(
-                    onClick = onErrorClick,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.errorContainer,
-                ) {
-                    Box {
-                        Icon(
-                            painter = painterResource(CoreR.drawable.ic_alert_circle),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-                }
-            }
-
-            AnimatedVisibility(visible = isLoading || isError, enter = fadeIn(), exit = fadeOut()) {
-                Surface(
-                    onClick = onRetryClick,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    enabled = !isLoading,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Box {
-                        when {
-                            isError -> {
-                                Icon(
-                                    painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                    contentDescription = null,
-                                    modifier = Modifier.align(Alignment.Center),
-                                )
-                            }
-                            isLoading -> {
-                                Box(modifier = Modifier.size(32.dp).align(Alignment.Center)) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!isOfflineMode) {
-                Surface(
-                    onClick = onSearchClick,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(CoreR.drawable.ic_search),
-                            contentDescription = null,
-                        )
-                    }
-                }
-            }
-
             Surface(
-                onClick = onUserClick,
+                onClick = onSearchClick,
                 modifier = Modifier.fillMaxHeight().aspectRatio(1f),
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -185,9 +102,51 @@ fun HomeHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        painter = painterResource(CoreR.drawable.ic_user),
-                        contentDescription = null,
+                        painter = painterResource(CoreR.drawable.ic_search),
+                        contentDescription = stringResource(CoreR.string.search),
                     )
+                }
+            }
+
+            // CE (#626): Cast, beside search and the profile. Nothing in a build without it.
+            CastHeaderButton()
+
+            Surface(
+                onClick = onUserClick,
+                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                // #441: a screen reader says what the button does, not the avatar's initial.
+                val profile = stringResource(CoreR.string.ce_home_profile)
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().clearAndSetSemantics {
+                            contentDescription = profile
+                        },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val fade =
+                        tween<Float>(
+                            EphyraMotion.DURATION_MEDIUM,
+                            easing = EphyraMotion.EasingEnter,
+                        )
+                    AnimatedContent(
+                        targetState = user,
+                        transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+                        contentKey = { it?.id },
+                        label = "header-avatar",
+                    ) { shown ->
+                        if (shown != null) {
+                            UserAvatar(user = shown, size = 32.dp)
+                        } else {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_user),
+                                contentDescription = null,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -196,15 +155,11 @@ fun HomeHeader(
 
 @Composable
 @Preview(showBackground = true)
-private fun HomeHeaderLoadingPreview() {
+private fun HomeHeaderPreview() {
     FindroidTheme {
         HomeHeader(
             serverName = "Jellyfin",
-            isLoading = true,
-            isError = false,
             onServerClick = {},
-            onErrorClick = {},
-            onRetryClick = {},
             onSearchClick = {},
             onUserClick = {},
         )
@@ -212,18 +167,16 @@ private fun HomeHeaderLoadingPreview() {
 }
 
 @Composable
-@Preview(showBackground = true)
-private fun HomeHeaderErrorPreview() {
+@Preview(showBackground = true, widthDp = 411)
+@Preview(showBackground = true, widthDp = 840)
+private fun HomeHeaderServerOffPreview() {
     FindroidTheme {
         HomeHeader(
-            serverName = "Jellyfin",
-            isLoading = false,
-            isError = true,
+            serverName = "Ephyra Test",
             onServerClick = {},
-            onErrorClick = {},
-            onRetryClick = {},
             onSearchClick = {},
             onUserClick = {},
+            serverIndicator = true,
         )
     }
 }

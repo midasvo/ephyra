@@ -1,23 +1,30 @@
 package dev.jdtech.jellyfin.film.domain.homerows
 
 import android.content.SharedPreferences
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.CONTINUE_WATCHING
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.LATEST
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.NEXT_UP
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType.SUGGESTIONS
+import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.Server
+import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.models.toServerId
+import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import java.lang.reflect.Proxy
+import dev.jdtech.jellyfin.testing.fakeRole
+import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class HomeRowsTest {
-    private val movies = UUID.randomUUID()
-    private val shows = UUID.randomUUID()
+    private val movies = UUID.randomUUID().toString().toItemId()
+    private val shows = UUID.randomUUID().toString().toItemId()
     private val legacy = LegacyHomeSwitches()
 
     private fun keys(rows: List<HomeRowConfig>) = rows.map { it.key }
@@ -43,7 +50,13 @@ class HomeRowsTest {
 
     @Test
     fun `the old switches carry over`() {
-        val old = LegacyHomeSwitches(suggestions = false, continueWatching = true, nextUp = false, latest = false)
+        val old =
+            LegacyHomeSwitches(
+                suggestions = false,
+                continueWatching = true,
+                nextUp = false,
+                latest = false,
+            )
 
         val rows = HomeRows.resolve(null, listOf(movies), old)
 
@@ -76,10 +89,7 @@ class HomeRowsTest {
             listOf("latest:$movies", "suggestions", "next_up", "continue_watching"),
             keys(rows),
         )
-        assertEquals(
-            listOf("latest:$movies", "continue_watching"),
-            visibleKeys(rows),
-        )
+        assertEquals(listOf("latest:$movies", "continue_watching"), visibleKeys(rows))
         // The first row can't move up, the last can't move down.
         assertEquals(rows, HomeRows.move(rows, "latest:$movies", -1))
         assertEquals(rows, HomeRows.move(rows, "continue_watching", 1))
@@ -94,18 +104,12 @@ class HomeRowsTest {
                 HomeRowConfig(SUGGESTIONS, visible = false),
                 HomeRowConfig(CONTINUE_WATCHING),
             )
-        val anime = UUID.randomUUID()
+        val anime = UUID.randomUUID().toString().toItemId()
 
         val rows = HomeRows.resolve(stored, listOf(shows, anime), legacy)
 
         assertEquals(
-            listOf(
-                "next_up",
-                "suggestions",
-                "continue_watching",
-                "latest:$shows",
-                "latest:$anime",
-            ),
+            listOf("next_up", "suggestions", "continue_watching", "latest:$shows", "latest:$anime"),
             keys(rows),
         )
         assertEquals(true, rows.last().visible)
@@ -129,25 +133,28 @@ class HomeRowsTest {
 
     @Test
     fun `encoding round-trips and skips what it can't read`() {
-        val rows = HomeRows.setVisible(HomeRows.defaults(legacy, listOf(movies, shows)), "next_up", false)
+        val rows =
+            HomeRows.setVisible(HomeRows.defaults(legacy, listOf(movies, shows)), "next_up", false)
 
         assertEquals(rows, HomeRows.decode(HomeRows.encode(rows)))
         assertNull(HomeRows.decode(null))
         assertEquals(
             listOf(HomeRowConfig(NEXT_UP, visible = false)),
-            HomeRows.decode("next_up,,0;favorites,,1;genres,,1;latest,,1;latest,not-a-uuid,1;broken"),
+            HomeRows.decode(
+                "next_up,,0;favorites,,1;genres,,1;latest,,1;latest,not-a-uuid,1;broken"
+            ),
         )
     }
 
     @Test
     fun `each user on each server has their own layout`() = runBlocking {
         val prefs = AppPreferences(MemorySharedPreferences())
-        val alice = UUID.randomUUID()
-        val bob = UUID.randomUUID()
+        val alice = UUID.randomUUID().toString().toUserId()
+        val bob = UUID.randomUUID().toString().toUserId()
         val servers =
             mutableMapOf(
-                "server1" to Server("server1", "One", null, alice),
-                "server2" to Server("server2", "Two", null, alice),
+                "server1" to Server("server1".toServerId(), "One", null, alice),
+                "server2" to Server("server2".toServerId(), "Two", null, alice),
             )
         val store = HomeRowsStore(prefs, dao(servers))
 
@@ -159,13 +166,13 @@ class HomeRowsTest {
         assertEquals(layout, store.read(store.currentProfile()))
 
         // Bob on the same server, and Alice on another server, start from the defaults.
-        servers["server1"] = Server("server1", "One", null, bob)
+        servers["server1"] = Server("server1".toServerId(), "One", null, bob)
         assertNull(store.read(store.currentProfile()))
         prefs.setValue(prefs.currentServer, "server2")
         assertNull(store.read(store.currentProfile()))
 
         // Back to Alice on server 1.
-        servers["server1"] = Server("server1", "One", null, alice)
+        servers["server1"] = Server("server1".toServerId(), "One", null, alice)
         prefs.setValue(prefs.currentServer, "server1")
         assertEquals(layout, store.read(store.currentProfile()))
     }
@@ -173,7 +180,11 @@ class HomeRowsTest {
     @Test
     fun `no server or user means no profile`() = runBlocking {
         val prefs = AppPreferences(MemorySharedPreferences())
-        val store = HomeRowsStore(prefs, dao(mutableMapOf("s" to Server("s", "S", null, null))))
+        val store =
+            HomeRowsStore(
+                prefs,
+                dao(mutableMapOf("s" to Server("s".toServerId(), "S", null, null))),
+            )
 
         assertNull(store.currentProfile())
         prefs.setValue(prefs.currentServer, "s")
@@ -192,20 +203,19 @@ class HomeRowsTest {
         assertEquals(LegacyHomeSwitches(false, true, true, false), old)
     }
 
-    private fun dao(servers: Map<String, Server>): ServerDatabaseDao =
-        Proxy.newProxyInstance(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, args ->
-            when (method.name) {
-                "getServer" -> servers[args!![0]]
-                else -> throw NotImplementedError("ServerDatabaseDao.${method.name}")
-            }
-        } as ServerDatabaseDao
+    private fun dao(servers: Map<String, Server>): StoredServers = fakeRole { _, method, args ->
+        when (method.kotlinName) {
+            "server" -> servers[args!![0]]
+            else ->
+                throw NotImplementedError(
+                    "${method.declaringClass.simpleName}.${method.kotlinName}"
+                )
+        }
+    }
 }
 
 /** Just enough SharedPreferences for AppPreferences. */
-private class MemorySharedPreferences : SharedPreferences {
+internal class MemorySharedPreferences : SharedPreferences {
     private val values = mutableMapOf<String, Any?>()
 
     override fun getAll(): Map<String, *> = values
@@ -240,8 +250,9 @@ private class MemorySharedPreferences : SharedPreferences {
     private inner class Editor : SharedPreferences.Editor {
         override fun putString(key: String, value: String?) = apply { values[key] = value }
 
-        override fun putStringSet(key: String, values: Set<String>?) =
-            apply { this@MemorySharedPreferences.values[key] = values }
+        override fun putStringSet(key: String, values: Set<String>?) = apply {
+            this@MemorySharedPreferences.values[key] = values
+        }
 
         override fun putInt(key: String, value: Int) = apply { values[key] = value }
 
@@ -258,5 +269,32 @@ private class MemorySharedPreferences : SharedPreferences {
         override fun commit() = true
 
         override fun apply() = Unit
+    }
+
+    @Test
+    fun `the Latest rows of the downloads follow the old switch while nothing is stored`() {
+        // CE (#1054)
+        assertTrue(HomeRows.showsStoredLatest(null, LegacyHomeSwitches()))
+        assertFalse(HomeRows.showsStoredLatest(null, LegacyHomeSwitches(latest = false)))
+    }
+
+    @Test
+    fun `the Latest rows of the downloads are hidden when every Latest row is`() {
+        val library = "11111111-1111-1111-1111-111111111111".toItemId()
+        val other = "22222222-2222-2222-2222-222222222222".toItemId()
+        val rest =
+            listOf(HomeRowConfig(HomeRowType.SUGGESTIONS), HomeRowConfig(HomeRowType.NEXT_UP))
+        fun latest(id: ItemId, visible: Boolean) = HomeRowConfig(HomeRowType.LATEST, id, visible)
+        // The stored switch no longer counts once a layout is stored.
+        val legacy = LegacyHomeSwitches(latest = false)
+
+        assertTrue(
+            HomeRows.showsStoredLatest(rest + latest(library, false) + latest(other, true), legacy)
+        )
+        assertFalse(
+            HomeRows.showsStoredLatest(rest + latest(library, false) + latest(other, false), legacy)
+        )
+        // A layout stored before any library was known hid none.
+        assertTrue(HomeRows.showsStoredLatest(rest, legacy))
     }
 }

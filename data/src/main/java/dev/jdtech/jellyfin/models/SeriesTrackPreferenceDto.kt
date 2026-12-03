@@ -1,7 +1,6 @@
 package dev.jdtech.jellyfin.models
 
 import androidx.room3.Entity
-import java.util.UUID
 
 /**
  * The audio or subtitle track a user last picked by hand in a series, so the next episodes start
@@ -10,8 +9,8 @@ import java.util.UUID
  */
 @Entity(tableName = "seriesTrackPreferences", primaryKeys = ["userId", "seriesId", "trackType"])
 data class SeriesTrackPreferenceDto(
-    val userId: UUID,
-    val seriesId: UUID,
+    val userId: UserId,
+    val seriesId: ItemId,
     /** The media3 track type, `C.TRACK_TYPE_AUDIO` or `C.TRACK_TYPE_TEXT`. */
     val trackType: Int,
     /** True when the user switched the track type off (subtitles off). */
@@ -21,3 +20,27 @@ data class SeriesTrackPreferenceDto(
     /** Zero-based position among the tracks with the same language. */
     val positionInLanguage: Int? = null,
 )
+
+/** CE (#896): the stored row as the repository hands it out. */
+fun SeriesTrackPreferenceDto.toSeriesTrackPreference(): SeriesTrackPreference =
+    SeriesTrackPreference(
+        userId = userId,
+        seriesId = seriesId,
+        trackType = trackType,
+        disabled = disabled,
+        language = language,
+        title = title,
+        positionInLanguage = positionInLanguage,
+    )
+
+/** CE (#896): the row that stores [SeriesTrackPreference]. */
+fun SeriesTrackPreference.toSeriesTrackPreferenceDto(): SeriesTrackPreferenceDto =
+    SeriesTrackPreferenceDto(
+        userId = userId,
+        seriesId = seriesId,
+        trackType = trackType,
+        disabled = disabled,
+        language = language,
+        title = title,
+        positionInLanguage = positionInLanguage,
+    )

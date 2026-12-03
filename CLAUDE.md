@@ -1,100 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+@AGENTS.md
 
-The app is **Ephyra**, a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid). It was called Findroid CE until #172. The repo is `midasvo/ephyra` (renamed from `midasvo/findroid-ce` in #174; GitHub redirects the old URL). The application ID, the Kotlin packages and internal names (`FindroidItem`, `FindroidTheme`, `Theme.Findroid`) keep the old names on purpose.
+## Only for Claude Code
 
-## Build Commands
-
-```bash
-# Debug APK (most common during development)
-./gradlew :app:phone:assembleLibreDebug
-
-# Release APK
-./gradlew :app:phone:assembleLibreRelease
-
-# Compile only (faster feedback, no APK)
-./gradlew :app:phone:compileLibreDebugKotlin
-./gradlew :modes:film:compileDebugSources
-
-# Full build (all modules)
-./gradlew build
-
-# Clean
-./gradlew clean
-```
-
-```bash
-# Formatting check (runs in CI)
-./gradlew ktfmtCheck
-
-# Format the tree
-./gradlew ktfmtFormat
-
-# Unit tests (coverage is limited to a few modules)
-./gradlew testDebugUnitTest
-```
-
-## Module Structure
-
-```
-app/phone        — Phone UI: screens, navigation, Compose layouts
-app/tv           — TV UI: separate screen implementations for Android TV
-core             — Shared DI modules, DownloaderViewModel, MainViewModel, common Composables
-data             — JellyfinRepository interface + Room database + online/offline implementations
-modes/film       — Feature ViewModels and State/Action classes for home, library, search, episode, movie, show, season
-player/local     — ExoPlayer + mpv PlayerViewModel and playback logic
-setup            — Server discovery and login onboarding flow
-settings         — AppPreferences (DataStore) and settings screen
-```
-
-The `app/phone` module depends on all other modules. ViewModels live in `modes/film`, `setup`, `settings`, and `player/local` — NOT in `app/phone`. Screens in `app/phone` consume state from those ViewModels.
-
-## Architecture
-
-**MVI-style MVVM with Unidirectional Data Flow:**
-
-Each screen follows this pattern:
-- `FooState` — immutable data class holding all UI state
-- `FooAction` — sealed interface of user intents
-- `FooViewModel` — `@HiltViewModel`, exposes `StateFlow<FooState>`, handles `onAction()`
-- `FooScreen` — stateful Composable that wires ViewModel to layout
-- `FooScreenLayout` — stateless Composable that takes state + callbacks (used for previews)
-
-Events that fire once (navigation, toasts) use a `Channel<FooEvent>` exposed as `Flow`, observed via `ObserveAsEvents()`.
-
-**Dependency Injection:** Hilt throughout. DI modules are in `core/src/main/java/dev/jdtech/jellyfin/di/`.
-
-**Navigation:** Navigation 3 with `@Serializable` route objects. `NavigationRoot.kt` in `app/phone` is the single source of truth for the nav graph.
-
-**Offline mode:** A `LocalOfflineMode` CompositionLocal toggles the app between online (`JellyfinRepositoryImpl`) and offline (`OfflineJellyfinRepositoryImpl`) data sources. The repository is switched at the DI level.
-
-## Key Patterns
-
-**Identity:** the visual identity (palette, type, shape, motion, glow rules) is specified in `docs/identity/VISION.md`. Quote its principles in reviews; don't invent colours outside its token tables.
-
-**Downloading:** `Downloader` interface (in `core`) is injected into ViewModels that need it. `DownloaderViewModel` (also in `core`) handles progress polling via `Handler` and exposes `DownloaderState`. Storage index is read from `AppPreferences.downloadStorageIndex`, so downloads don't ask for a storage location. Each download does ask for a quality, through `DownloadQualityDialog`.
-
-**ItemButtonsBar:** The shared download/play/favorite buttons component. Accepts `canDownload` and `isDownloaded` overrides so aggregate items (seasons, shows) can pass computed values instead of deriving from the item directly.
-
-**Build variants:** Only one flavor (`libre`). Build types are `debug`, `release`, `staging`. Always use `Libre` variants (e.g. `assembleLibreDebug`, `compileLibreDebugKotlin`).
-
-**App ID:** `nl.midasvo.findroid.ce` (this is a fork — do not revert to the upstream `dev.jdtech.jellyfin` ID, and do not change it to match the Ephyra name: existing installs update over it).
-
-**Version:** `EphyraVersion.NAME` in `buildSrc/src/main/kotlin/EphyraVersion.kt` (semver, from 2.0.0); the versionCode is derived from it. Upstream's `Versions.APP_NAME` / `APP_CODE` are unused. Releases (`vX.Y.Z`) go through the `release` skill; merging Findroid's changes is the separate `upstream-sync` skill and never releases anything.
-
-**App name:** `app_name` in `core/src/{main,debug,staging}/res/values/strings.xml` (`Ephyra`, `Ephyra Debug`, `Ephyra Beta`). The Jellyfin client name follows the app label. Where an upstream string names the app (the welcome screen, the local network rationale), CE uses its own `ce_` key instead of editing upstream's translations. The launcher icons and the TV banner are generated by `images/branding/ephyra/make-ephyra.sh`.
-
-**AppVariant:** An `AppVariant` enum (`PHONE`, `TV`) is provided by Hilt modules in `app/phone` and `app/tv`, allowing shared ViewModels (e.g. `SettingsViewModel`) to tailor behavior per variant instead of inspecting device hardware.
-
-## Translations & Localization
-
-All user-visible strings and plurals that CE adds must be translated into all 36 supported languages.
-- Upstream translations are managed on Weblate in `values-<lang>/strings.xml`.
-- CE-only translations live in separate `<module>/src/main/res/values-<lang>/strings_ce.xml` files per module to prevent merge conflicts on upstream syncs.
-- Never edit upstream's `values-<lang>/strings.xml`. To change the text of an upstream string, add a CE key (`ce_<name>`) and use that instead.
-- When adding or changing a user-visible string:
-  1. Add or edit the English string in default `<module>/src/main/res/values/strings.xml`.
-  2. Add or update translations across all 36 languages in `<module>/src/main/res/values-<lang>/strings_ce.xml`.
-  3. Run `python3 .claude/skills/translate-strings/scripts/check-translations.py` to verify all keys, format placeholders, and plural quantities.
-  CI will fail on any PR that adds or changes a CE-only string without complete translations.
+- **Skills** in `.claude/skills/` (loaded by name): `start-work` before reading code for a task (the steps under "Where to start" in `AGENTS.md`, plus the brief for a side session); `humanizer` on everything written for people (see "Writing" in `AGENTS.md`); `translate-strings` for every string change; `release` and `fdroid-update` for releases; `upstream-sync` for Findroid's changes; `test-server` and `test-devices` for a server or an emulator to test on; `player-verify` for the player checklist on both backends before a player PR merges; `pr-review` for the review bots' comments and every merge; `overseer` when coordinating sessions and merging.
+- A side session asks its questions to the session that started it, not in a dialog in its own session, and opens no browser preview (see the `overseer` skill).
+- Facts about one machine or one owner (devices, paths, hosts, preferences) are in your memory notes, not in the repository.
+- A session gets a short reminder of the steps above when it starts (`.claude/hooks/start-reminder.txt`, wired in `.claude/settings.json`).

@@ -13,6 +13,11 @@ interface Preference {
     val supportedDeviceTypes: List<DeviceType>
     val supportedVariants: List<AppVariant>
         get() = supportedDeviceTypes
+
     val minSdk: Int?
+        get() = null
+
+    /** #769: the server feature this is about; hidden while the server lacks it. */
+    val serverFeature: ServerFeature?
         get() = null
 }

@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.ce.presentation.screensaver
 
-import android.os.Bundle
 import android.service.dreams.DreamService
 import android.view.KeyEvent
 import androidx.compose.ui.platform.ComposeView
@@ -16,17 +15,17 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.api.JellyfinApi
+import dev.jdtech.jellyfin.domain.ports.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
-import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.repository.ItemLists
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface ScreensaverEntryPoint {
-    fun jellyfinApi(): JellyfinApi
+    fun serverSession(): ServerSession
 
-    fun repository(): JellyfinRepository
+    fun itemLists(): ItemLists
 
     fun appPreferences(): AppPreferences
 }
@@ -72,8 +71,8 @@ class ScreensaverService : DreamService(), LifecycleOwner, SavedStateRegistryOwn
                 setContent {
                     FindroidTheme {
                         ScreensaverScreen(
-                            jellyfinApi = entryPoint.jellyfinApi(),
-                            repository = entryPoint.repository(),
+                            serverSession = entryPoint.serverSession(),
+                            lists = entryPoint.itemLists(),
                             appPreferences = entryPoint.appPreferences(),
                         )
                     }

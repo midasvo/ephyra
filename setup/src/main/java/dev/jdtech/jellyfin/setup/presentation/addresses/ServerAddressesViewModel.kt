@@ -1,54 +1,96 @@
 package dev.jdtech.jellyfin.setup.presentation.addresses
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.models.ServerAddress
+import dev.jdtech.jellyfin.models.ServerAddressId
+import dev.jdtech.jellyfin.models.ServerId
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.setup.R as SetupR
-import java.util.UUID
+import dev.jdtech.jellyfin.setup.domain.AddressRejected
+import dev.jdtech.jellyfin.setup.domain.LocalNetworkAccess
+import dev.jdtech.jellyfin.setup.domain.SetupRepository
+import dev.jdtech.jellyfin.setup.domain.blocks
+import dev.jdtech.jellyfin.utils.LoadErrorText
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
 @HiltViewModel
 class ServerAddressesViewModel
 @Inject
-constructor(val application: Application, private val database: ServerDatabaseDao) : ViewModel() {
+constructor(
+    private val repository: SetupRepository,
+    private val localNetworkAccess: LocalNetworkAccess,
+) : ViewModel() {
     private val _state = MutableStateFlow(ServerAddressesState())
     val state = _state.asStateFlow()
 
-    private var currentServerId: String = ""
+    private var currentServerId: ServerId = "".toServerId()
 
-    fun loadAddresses(serverId: String) {
+    /**
+     * CE (#984): selecting, removing and reading the list run one at a time, so a removal checks
+     * the address in use after any selection before it, and a list read before a selection cannot
+     * show its old mark after it.
+     */
+    private val addressWork = Mutex()
+
+    fun loadAddresses(serverId: ServerId) {
         currentServerId = serverId
-        viewModelScope.launch {
-            try {
-                val serverWithAddresses = database.getServerWithAddresses(serverId)
-                _state.emit(ServerAddressesState(addresses = serverWithAddresses.addresses))
-            } catch (e: Exception) {
-                Timber.e(e)
+        viewModelScope.launch { addressWork.withLock { reload(serverId) } }
+    }
+
+    private suspend fun reload(serverId: ServerId) {
+        try {
+            _state.emit(
+                ServerAddressesState(
+                    addresses = repository.getAddresses(serverId),
+                    currentAddressId = repository.getCurrentAddress(serverId)?.id,
+                )
+            )
+        } catch (e: Exception) {
+            Timber.e(e)
+        }
+    }
+
+    /**
+     * CE (#984): a tap makes the address the server's current one, as it did before upstream's
+     * Compose screen (#1012) left the tap empty. For the server in use the app moves there too.
+     */
+    fun selectAddress(addressId: ServerAddressId) {
+        viewModelScope.launch(Dispatchers.IO) {
+            addressWork.withLock {
+                _state.emit(_state.value.copy(error = null))
+                try {
+                    repository.setCurrentAddress(addressId)
+                    reload(currentServerId)
+                } catch (e: Exception) {
+                    Timber.e(e)
+                    _state.emit(_state.value.copy(error = listOf(LoadErrorText.reason(e))))
+                }
             }
         }
     }
 
-    fun deleteAddress(addressId: UUID) {
+    fun deleteAddress(addressId: ServerAddressId) {
         viewModelScope.launch(Dispatchers.IO) {
-            val currentAddress = database.getServerCurrentAddress(currentServerId)
-            if (addressId == currentAddress?.id) {
-                Timber.e("You cannot delete the current address")
-                return@launch
+            addressWork.withLock {
+                _state.emit(_state.value.copy(error = null))
+                val currentAddress = repository.getCurrentAddress(currentServerId)
+                if (addressId == currentAddress?.id) {
+                    // CE (#390): say why instead of dropping the removal without a word.
+                    setError(SetupR.string.ce_server_address_in_use)
+                    return@withLock
+                }
+                repository.deleteAddress(addressId)
+                reload(currentServerId)
             }
-            database.deleteServerAddress(addressId)
-            loadAddresses(currentServerId)
         }
     }
 
@@ -56,48 +98,28 @@ constructor(val application: Application, private val database: ServerDatabaseDa
         viewModelScope.launch(Dispatchers.IO) {
             _state.emit(_state.value.copy(error = null))
             try {
-                val jellyfinApi = JellyfinApi(application.applicationContext)
-
-                // Normalise the input the same way SetupRepositoryImpl.addServer does, so a bare
-                // host or a missing scheme resolves to a usable address instead of failing.
-                val candidates = jellyfinApi.jellyfin.discovery.getAddressCandidates(address)
-                val recommended =
-                    jellyfinApi.jellyfin.discovery.getRecommendedServers(
-                        candidates,
-                        RecommendedServerInfoScore.OK,
-                    )
-
-                // Only accept an address that actually points at the server we're editing.
-                val match =
-                    recommended.firstOrNull {
-                        it.systemInfo.getOrNull()?.id == currentServerId
-                    }
-                if (match == null) {
-                    setError(SetupR.string.add_server_error_not_found)
-                    return@launch
-                }
-
-                // Dedupe against the addresses already stored for this server.
-                val existingAddresses =
-                    database.getServerWithAddresses(currentServerId).addresses
-                if (existingAddresses.any { it.address == match.address }) {
-                    return@launch
-                }
-
-                val serverAddress = ServerAddress(UUID.randomUUID(), currentServerId, match.address)
-                database.insertServerAddress(serverAddress)
+                repository.addAddress(currentServerId, address)
                 loadAddresses(currentServerId)
+            } catch (e: AddressRejected) {
+                when (e.reason) {
+                    AddressRejected.Reason.NOT_FOUND ->
+                        // CE (#376): an address on the local network, while access to it is
+                        // denied, names the permission.
+                        setError(
+                            if (localNetworkAccess.blocks(address)) {
+                                SetupR.string.ce_add_server_error_local_network
+                            } else {
+                                SetupR.string.add_server_error_not_found
+                            }
+                        )
+                    // CE (#390): the dialog has closed, so say why nothing was added.
+                    AddressRejected.Reason.ALREADY_SAVED ->
+                        setError(SetupR.string.ce_server_address_already_added)
+                }
             } catch (e: Exception) {
                 Timber.e(e)
-                _state.emit(
-                    _state.value.copy(
-                        error =
-                            listOf(
-                                if (e.message != null) UiText.DynamicString(e.message!!)
-                                else UiText.StringResource(CoreR.string.unknown_error)
-                            )
-                    )
-                )
+                // CE (#606): plain words, never the exception's own text (#377).
+                _state.emit(_state.value.copy(error = listOf(LoadErrorText.reason(e))))
             }
         }
     }
@@ -108,6 +130,9 @@ constructor(val application: Application, private val database: ServerDatabaseDa
 
     fun onAction(action: ServerAddressesAction) {
         when (action) {
+            is ServerAddressesAction.OnServerClick -> {
+                selectAddress(action.addressId)
+            }
             is ServerAddressesAction.AddAddress -> {
                 addAddress(action.address)
             }

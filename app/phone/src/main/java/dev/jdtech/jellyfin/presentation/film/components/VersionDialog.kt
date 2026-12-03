@@ -16,16 +16,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.models.FindroidSource
-import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.presentation.components.BaseDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 @Composable
 fun VersionDialog(
-    versions: List<FindroidSource>,
-    onSelect: (mediaSourceId: String) -> Unit,
+    versions: List<ItemSource>,
+    onSelect: (mediaSourceId: MediaSourceId) -> Unit,
     onDismiss: () -> Unit,
 ) {
     BaseDialog(
@@ -64,18 +66,18 @@ private fun VersionDialogPreview() {
         VersionDialog(
             versions =
                 listOf(
-                    FindroidSource(
-                        id = "1",
+                    ItemSource(
+                        id = "1".toMediaSourceId(),
                         name = "2160p - HEVC",
-                        type = FindroidSourceType.REMOTE,
+                        type = ItemSourceType.REMOTE,
                         path = "",
                         size = 0L,
                         mediaStreams = emptyList(),
                     ),
-                    FindroidSource(
-                        id = "2",
+                    ItemSource(
+                        id = "2".toMediaSourceId(),
                         name = "1080p - H264",
-                        type = FindroidSourceType.REMOTE,
+                        type = ItemSourceType.REMOTE,
                         path = "",
                         size = 0L,
                         mediaStreams = emptyList(),

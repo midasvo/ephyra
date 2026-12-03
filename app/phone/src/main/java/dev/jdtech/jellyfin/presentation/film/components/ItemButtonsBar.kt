@@ -3,13 +3,18 @@ package dev.jdtech.jellyfin.presentation.film.components
 import android.os.Environment
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,24 +32,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidShow
-import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.models.DownloadState
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.models.Ticks
+import dev.jdtech.jellyfin.models.Trailer
+import dev.jdtech.jellyfin.models.downloadState
 import dev.jdtech.jellyfin.models.getVersions
 import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
-import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.LocalServerStatus
 
 @Composable
 fun ItemButtonsBar(
-    item: FindroidItem,
+    item: Item,
     onPlayClick: (startFromBeginning: Boolean) -> Unit,
     onMarkAsPlayedClick: () -> Unit,
     onMarkAsFavoriteClick: () -> Unit,
@@ -54,26 +62,43 @@ fun ItemButtonsBar(
     onTrailerClick: (uri: String) -> Unit,
     modifier: Modifier = Modifier,
     downloaderState: DownloaderState? = null,
+    downloaderStateProvider: (() -> DownloaderState)? = null,
     canPlay: Boolean = true,
     canDownload: Boolean = item.canDownload,
     isDownloaded: Boolean = item.isDownloaded(),
-    onPlayVersionClick: ((startFromBeginning: Boolean, mediaSourceId: String) -> Unit)? = null,
+    onPlayVersionClick: ((startFromBeginning: Boolean, mediaSourceId: MediaSourceId) -> Unit)? =
+        null,
     hasMoreToDownload: Boolean = false,
+    /** CE (#638): when set, a Shuffle button next to Play (shows and seasons). */
+    onShuffleClick: (() -> Unit)? = null,
 ) {
+    // Read inside this composable so a progress tick only recomposes the buttons bar, not the
+    // screen that hosts it.
+    val currentDownloaderState = downloaderStateProvider?.invoke() ?: downloaderState
     val context = LocalContext.current
-    val isOfflineMode = LocalOfflineMode.current
+    // CE (#281): what needs the server is also left out while it is known not to answer. Not on
+    // one failed probe alone, so a slow server does not make the buttons flash.
+    val serverAway = LocalServerStatus.current.confirmedUnreachable
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
 
-    val trailerUri =
-        when (item) {
-            is FindroidMovie -> {
-                item.trailer
-            }
-            is FindroidShow -> {
-                item.trailer
-            }
-            else -> null
+    // CE (#332): every remote trailer; a menu picks one when there are several.
+    val trailers =
+        remember(item) {
+            val all =
+                when (item) {
+                    is Movie -> item.trailers
+                    is Show -> item.trailers
+                    else -> emptyList()
+                }
+            val first =
+                when (item) {
+                    is Movie -> item.trailer
+                    is Show -> item.trailer
+                    else -> null
+                }
+            all.ifEmpty { listOfNotNull(first?.let { Trailer(name = null, url = it) }) }
         }
+    var trailerMenuOpen by remember { mutableStateOf(false) }
 
     var cancelDownloadDialogOpen by remember { mutableStateOf(false) }
     var deleteDownloadDialogOpen by remember { mutableStateOf(false) }
@@ -107,17 +132,33 @@ fun ItemButtonsBar(
                         modifier = Modifier.weight(weight = 1f, fill = true),
                         enabled = item.canPlay && canPlay,
                     )
-                    if (item.playbackPositionTicks.div(Constants.TICKS_PER_MINUTE) > 0) {
+                    if (Ticks.toMinutes(item.playbackPositionTicks) > 0) {
                         FilledTonalIconButton(onClick = { onPlay(true) }) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                contentDescription = stringResource(CoreR.string.play_from_beginning),
+                                contentDescription =
+                                    stringResource(CoreR.string.play_from_beginning),
+                            )
+                        }
+                    }
+                    if (onShuffleClick != null) {
+                        FilledTonalIconButton(
+                            onClick = onShuffleClick,
+                            enabled = item.canPlay && canPlay,
+                        ) {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_shuffle),
+                                contentDescription = stringResource(CoreR.string.shuffle),
                             )
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
+            // Wraps instead of clipping when the buttons don't fit beside each other (#429).
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+            ) {
                 if (
                     windowSizeClass.isWidthAtLeastBreakpoint(
                         WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
@@ -128,28 +169,80 @@ fun ItemButtonsBar(
                         onClick = { onPlay(false) },
                         enabled = item.canPlay && canPlay,
                     )
-                    if (item.playbackPositionTicks.div(Constants.TICKS_PER_MINUTE) > 0) {
+                    if (Ticks.toMinutes(item.playbackPositionTicks) > 0) {
                         FilledTonalIconButton(onClick = { onPlay(true) }) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                contentDescription = stringResource(CoreR.string.play_from_beginning),
+                                contentDescription =
+                                    stringResource(CoreR.string.play_from_beginning),
+                            )
+                        }
+                    }
+                    if (onShuffleClick != null) {
+                        FilledTonalIconButton(
+                            onClick = onShuffleClick,
+                            enabled = item.canPlay && canPlay,
+                        ) {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_shuffle),
+                                contentDescription = stringResource(CoreR.string.shuffle),
                             )
                         }
                     }
                 }
-                trailerUri?.takeIf { !isOfflineMode }?.let { uri ->
-                    FilledTonalIconButton(onClick = { onTrailerClick(uri) }) {
-                        Icon(
-                            painter = painterResource(CoreR.drawable.ic_film),
-                            contentDescription = stringResource(CoreR.string.trailer_button_description),
-                        )
+                if (trailers.isNotEmpty() && !serverAway) {
+                    Box {
+                        FilledTonalIconButton(
+                            onClick = {
+                                if (trailers.size == 1) onTrailerClick(trailers.first().url)
+                                else trailerMenuOpen = true
+                            }
+                        ) {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_film),
+                                contentDescription =
+                                    stringResource(CoreR.string.trailer_button_description),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = trailerMenuOpen,
+                            onDismissRequest = { trailerMenuOpen = false },
+                        ) {
+                            trailers.forEachIndexed { index, trailer ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text =
+                                                trailer.name
+                                                    ?: stringResource(
+                                                        CoreR.string.item_trailer_number,
+                                                        index + 1,
+                                                    )
+                                        )
+                                    },
+                                    onClick = {
+                                        trailerMenuOpen = false
+                                        onTrailerClick(trailer.url)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
-                FilledTonalIconButton(onClick = onMarkAsPlayedClick) {
+                // CE (#397): watched fills the button, so the state reads without telling two
+                // tints apart; TalkBack hears it as checked or not.
+                FilledTonalIconToggleButton(
+                    checked = item.played,
+                    onCheckedChange = { onMarkAsPlayedClick() },
+                    colors =
+                        IconButtonDefaults.filledTonalIconToggleButtonColors(
+                            checkedContainerColor = MaterialTheme.colorScheme.tertiary,
+                            checkedContentColor = MaterialTheme.colorScheme.onTertiary,
+                        ),
+                ) {
                     Icon(
                         painter = painterResource(CoreR.drawable.ic_check),
                         contentDescription = stringResource(CoreR.string.check_button_description),
-                        tint = if (item.played) MaterialTheme.colorScheme.tertiary else LocalContentColor.current,
                     )
                 }
                 FilledTonalIconButton(onClick = onMarkAsFavoriteClick) {
@@ -157,24 +250,27 @@ fun ItemButtonsBar(
                         true -> {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_heart_filled),
-                                contentDescription = stringResource(CoreR.string.favorite_button_description),
+                                contentDescription =
+                                    stringResource(CoreR.string.favorite_button_description),
                                 tint = MaterialTheme.colorScheme.tertiary,
                             )
                         }
                         false -> {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_heart),
-                                contentDescription = stringResource(CoreR.string.favorite_button_description),
+                                contentDescription =
+                                    stringResource(CoreR.string.favorite_button_description),
                             )
                         }
                     }
                 }
-                if (downloaderState != null && !downloaderState.isDownloading) {
-                    if (canDownload && !isOfflineMode && (!isDownloaded || hasMoreToDownload)) {
+                if (currentDownloaderState != null && !currentDownloaderState.isDownloading) {
+                    if (canDownload && !serverAway && (!isDownloaded || hasMoreToDownload)) {
                         FilledTonalIconButton(onClick = onDownloadClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_download),
-                                contentDescription = stringResource(CoreR.string.download_button_description),
+                                contentDescription =
+                                    stringResource(CoreR.string.download_button_description),
                             )
                         }
                     }
@@ -188,11 +284,11 @@ fun ItemButtonsBar(
                     }
                 }
             }
-            if (downloaderState != null) {
-                AnimatedVisibility(downloaderState.isDownloading) {
+            if (currentDownloaderState != null) {
+                AnimatedVisibility(currentDownloaderState.isDownloading) {
                     Column {
                         DownloaderCard(
-                            state = downloaderState,
+                            state = currentDownloaderState,
                             onCancelClick = { cancelDownloadDialogOpen = true },
                             onRetryClick = onDownloadClick,
                         )
@@ -200,18 +296,19 @@ fun ItemButtonsBar(
                     }
                 }
             }
-            if (downloaderState != null && !downloaderState.isDownloading && isDownloaded) {
+            if (
+                currentDownloaderState != null &&
+                    !currentDownloaderState.isDownloading &&
+                    isDownloaded
+            ) {
                 val localSource =
-                    item.sources.firstOrNull {
-                        it.type == FindroidSourceType.LOCAL && !it.path.endsWith(".download")
-                    }
+                    item.sources.firstOrNull { it.downloadState == DownloadState.FINISHED }
                 if (localSource != null) {
                     val label =
                         remember(localSource.path) {
-                            val dir =
-                                storageLocations.firstOrNull { dir ->
-                                    dir != null && localSource.path.startsWith(dir.path)
-                                }
+                            val dir = storageLocations.firstOrNull { dir ->
+                                dir != null && localSource.path.startsWith(dir.path)
+                            }
                             val isExternal =
                                 dir != null && Environment.isExternalStorageRemovable(dir)
                             context.getString(
@@ -282,8 +379,7 @@ private fun ItemButtonsBarDownloadingPreview() {
     FindroidTheme {
         ItemButtonsBar(
             item = dummyEpisode,
-            downloaderState =
-                DownloaderState(status = DownloadStatus.RUNNING, progress = 0.3f),
+            downloaderState = DownloaderState(stage = DownloadStageView.RUNNING, progress = 0.3f),
             onPlayClick = {},
             onMarkAsPlayedClick = {},
             onMarkAsFavoriteClick = {},

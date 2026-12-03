@@ -1,356 +1,184 @@
 package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
-import androidx.media3.common.MimeTypes
-import dev.jdtech.jellyfin.models.FindroidChapter
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidSourceType
-import dev.jdtech.jellyfin.models.FindroidSources
+import dev.jdtech.jellyfin.application.playback.service.PlayQueue
+import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.TranscodeAudio
+import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
+import dev.jdtech.jellyfin.models.Chapter
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.MediaStreamType
+import dev.jdtech.jellyfin.models.Playable
 import dev.jdtech.jellyfin.player.core.domain.models.ExternalSubtitle
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
-import dev.jdtech.jellyfin.repository.JellyfinRepository
-import java.util.UUID
+import dev.jdtech.jellyfin.player.local.mapping.subtitleFiles
+import dev.jdtech.jellyfin.repository.ItemCatalog
+import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
+import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Inject
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.MediaStreamType
+import kotlin.random.Random
 import timber.log.Timber
 
-class PlaylistManager @Inject internal constructor(private val repository: JellyfinRepository) {
-    private var startItem: FindroidItem? = null
-    private var items: List<FindroidItem> = emptyList()
-    private val playerItems: MutableList<PlayerItem> = mutableListOf()
-    var currentItemIndex: Int = 0
+/**
+ * The play queue of the local player and Cast as the player's items: [PlayQueue] (in `application`
+ * since step 17 of #970) decides what is queued and handed out, and this class resolves each item's
+ * stream and makes the [PlayerItem] of it.
+ */
+class PlaylistManager
+@Inject
+internal constructor(
+    private val catalog: ItemCatalog,
+    private val trackPreferences: SeriesTrackPreferences,
+    private val resolvePlayback: ResolvePlayback,
+) {
+    /**
+     * CE (#580, #596, #834): the audio track a transcode carries; it keeps the track each item was
+     * last requested with (#970, step 16).
+     */
+    private val transcodeAudio =
+        TranscodeAudio(resolvePlayback, trackPreferences, TimberAppLog("PlaylistManager"))
 
+    /** #970 (step 17): the queue itself; this class turns its items into the player's. */
+    private val queue = PlayQueue(catalog, resolvePlayback, TimberAppLog("PlaylistManager"))
+
+    /** CE (#638): the order of a shuffle; tests set a seeded one. */
+    internal var random: Random
+        get() = queue.random
+        set(value) {
+            queue.random = value
+        }
+
+    /**
+     * Resolves the item to start playing ([PlayQueue.start]). For a movie or episode, the episode
+     * list for the queue is not fetched: call [loadQueue] after the player is prepared.
+     */
     suspend fun getInitialItem(
-        itemId: UUID,
-        itemKind: BaseItemKind,
-        mediaSourceId: String? = null,
+        itemId: ItemId,
+        itemKind: ItemKind,
+        mediaSourceId: MediaSourceId? = null,
         startFromBeginning: Boolean = false,
         shuffle: Boolean = false,
-    ): PlayerItem? {
-        Timber.d("Retrieving initial player item")
-
-        val initialItem =
-            when (itemKind) {
-                BaseItemKind.MOVIE -> {
-                    val movie = repository.getMovie(itemId)
-
-                    items = listOf(movie)
-                    movie
-                }
-                BaseItemKind.SERIES -> {
-                    if (shuffle) {
-                        val allSeasons = repository.getSeasons(itemId)
-                        val seasons = allSeasons.filter { it.indexNumber != 0 }.ifEmpty { allSeasons }
-                        val episodes =
-                            seasons
-                                .flatMap { season ->
-                                    repository
-                                        .getEpisodes(
-                                            seriesId = itemId,
-                                            seasonId = season.id,
-                                            fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
-                                        )
-                                        .filter { !it.missing }
-                                }
-                                .shuffled()
-
-                        if (episodes.isEmpty()) {
-                            return null
-                        }
-
-                        val episode = episodes.first()
-                        items = episodes
-                        episode
-                    } else {
-                        val nextUpEpisode = repository.getNextUp(itemId).firstOrNull()
-
-                    val season =
-                        if (nextUpEpisode != null) {
-                            repository.getSeason(nextUpEpisode.seasonId)
-                        } else {
-                            val seasons = repository.getSeasons(itemId)
-                            if (seasons.isEmpty()) {
-                                return null
-                            }
-                            seasons.first()
-                        }
-
-                    val episodes =
-                        repository
-                            .getEpisodes(
-                                seriesId = itemId,
-                                seasonId = season.id,
-                                fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
-                            )
-                            .filter { !it.missing }
-
-                    if (episodes.isEmpty()) {
-                        return null
-                    }
-
-                    val episode = nextUpEpisode ?: episodes.first()
-
-                    items = episodes
-                    episode
-                    }
-                }
-                BaseItemKind.SEASON -> {
-                    val season = repository.getSeason(itemId)
-                    val episodes =
-                        repository
-                            .getEpisodes(
-                                seriesId = season.seriesId,
-                                seasonId = season.id,
-                                fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
-                            )
-                            .filter { !it.missing }
-
-                    if (episodes.isEmpty()) {
-                        return null
-                    }
-
-                    val episode = episodes.first()
-
-                    items = episodes
-                    episode
-                }
-                BaseItemKind.EPISODE -> {
-                    val episode = repository.getEpisode(itemId)
-
-                    val episodes =
-                        repository
-                            .getEpisodes(
-                                seriesId = episode.seriesId,
-                                seasonId = episode.seasonId,
-                                fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
-                            )
-                            .filter { !it.missing }
-
-                    items = episodes
-                    episode
-                }
-                else -> null
-            }
-
-        if (initialItem == null) {
-            return null
+    ): PlayerItem? =
+        queue.start(itemId, itemKind, mediaSourceId, startFromBeginning, shuffle) {
+            it.item.toPlayerItem(
+                mediaSourceId,
+                it.positionMs,
+                it.sources,
+                maxBitrate = it.maxBitrate,
+            )
         }
 
-        startItem = initialItem
-
-        currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
-
-        val playbackPosition =
-            if (shuffle || startFromBeginning) 0L else initialItem.playbackPositionTicks.div(10000)
-        val playerItem = initialItem.toPlayerItem(mediaSourceId, playbackPosition)
-        playerItems.add(playerItem)
-
-        return playerItem
-    }
-
-    suspend fun getPreviousPlayerItem(): PlayerItem? {
-        Timber.d("Retrieving previous player item")
-
-        val itemIndex = currentItemIndex - 1
-        val playerItem =
-            when (startItem) {
-                is FindroidMovie -> null
-                is FindroidEpisode -> {
-                    if (currentItemIndex == 0) {
-                        null
-                    } else {
-                        val item = items[itemIndex]
-                        if (playerItems.firstOrNull { it.itemId == item.id } == null) {
-                            try {
-                                item.toPlayerItem(null, 0L)
-                            } catch (e: Exception) {
-                                Timber.e("Failed to retrieve previous player item: $e")
-                                null
-                            }
-                        } else {
-                            null
-                        }
-                    }
-                }
-                else -> null
-            }
-
-        if (playerItem != null) {
-            playerItems.add(playerItem)
-        }
-
-        return playerItem
-    }
-
-    suspend fun getNextPlayerItem(): PlayerItem? {
-        Timber.d("Retrieving next player item")
-
-        val itemIndex = currentItemIndex + 1
-        val playerItem =
-            when (startItem) {
-                is FindroidMovie -> null
-                is FindroidEpisode -> {
-                    if (currentItemIndex == items.lastIndex) {
-                        appendNextSeason()
-                    }
-
-                    if (currentItemIndex == items.lastIndex) {
-                        null
-                    } else {
-                        val item = items[itemIndex]
-                        if (playerItems.firstOrNull { it.itemId == item.id } == null) {
-                            try {
-                                item.toPlayerItem(null, 0L)
-                            } catch (e: Exception) {
-                                Timber.e("Failed to retrieve next player item: $e")
-                                null
-                            }
-                        } else {
-                            null
-                        }
-                    }
-                }
-                else -> null
-            }
-
-        if (playerItem != null) {
-            playerItems.add(playerItem)
-        }
-
-        return playerItem
-    }
+    /** See [PlayQueue.loadQueue]. */
+    suspend fun loadQueue() = queue.loadQueue()
 
     /**
-     * Queue the episodes of the next season, so playback continues into it. Seasons are fetched
-     * only when the current one runs out. Specials (season 0) do not roll over into season 1.
+     * The item before [itemId] in the queue, the current item by default, or `null` when it has
+     * none or the player already has it ([PlayQueue.previous]).
      */
-    private suspend fun appendNextSeason() {
-        val queuedEpisodes = items.filterIsInstance<FindroidEpisode>()
-        val seriesId = queuedEpisodes.lastOrNull()?.seriesId ?: return
+    suspend fun getPreviousPlayerItem(itemId: ItemId? = null): PlayerItem? =
+        queue.previous(itemId) { it.toPlayerItem(null, 0L) }
 
-        try {
-            val seasons = repository.getSeasons(seriesId).sortedBy { it.indexNumber }
-            // The highest queued season, not the last episode's: the server can end a season's
-            // list with a special that airs after it, and that episode belongs to season 0.
-            val queuedSeasonIds = queuedEpisodes.map { it.seasonId }
-            val seasonNumber =
-                seasons.lastOrNull { it.id in queuedSeasonIds }?.indexNumber ?: return
-            if (seasonNumber == 0) {
-                return
-            }
+    /** The item after [itemId], as [getPreviousPlayerItem] is the item before it. */
+    suspend fun getNextPlayerItem(itemId: ItemId? = null): PlayerItem? =
+        queue.next(itemId) { it.toPlayerItem(null, 0L) }
 
-            val nextEpisodes =
-                seasons
-                    .filter { it.indexNumber > seasonNumber }
-                    .firstNotNullOfOrNull { season ->
-                        repository
-                            .getEpisodes(
-                                seriesId = seriesId,
-                                seasonId = season.id,
-                                fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
-                            )
-                            .filter { !it.missing }
-                            .ifEmpty { null }
-                    } ?: return
+    /** See [PlayQueue.forget]. */
+    fun forget(itemId: ItemId) = queue.forget(itemId)
 
-            items = items + nextEpisodes
-        } catch (e: Exception) {
-            Timber.e("Failed to retrieve next season: $e")
-        }
-    }
-
-    fun setCurrentMediaItemIndex(itemId: UUID) {
-        currentItemIndex = items.indexOfFirst { it.id == itemId }
-    }
+    fun setCurrentMediaItemIndex(itemId: ItemId) = queue.setCurrent(itemId)
 
     /** CE (#131): the queued items after the current one, for the TV player's queue row. */
-    fun upcomingItems(): List<FindroidItem> =
-        if (currentItemIndex < 0) emptyList() else items.drop(currentItemIndex + 1)
+    fun upcomingItems(): List<Item> = queue.upcomingItems()
 
     /**
-     * CE (#131): start over at [itemId], a queued item, from its beginning. Forgets which items the
-     * player already has, as the caller replaces the player's playlist with the returned item.
+     * CE (#131): start over at [itemId], a queued item, from its beginning ([PlayQueue.jumpTo]).
      */
-    suspend fun jumpTo(itemId: UUID): PlayerItem? {
-        val index = items.indexOfFirst { it.id == itemId }
-        if (index < 0) return null
-        val playerItem = items[index].toPlayerItem(null, 0L)
-        playerItems.clear()
-        playerItems.add(playerItem)
-        currentItemIndex = index
-        return playerItem
-    }
+    suspend fun jumpTo(itemId: ItemId): PlayerItem? =
+        queue.jumpTo(itemId) { it.toPlayerItem(null, 0L) }
 
     /**
-     * Re-resolve an already-queued item's media sources — used when the user
-     * changes the max streaming bitrate mid-playback, which invalidates every
-     * queued stream URL. The cached entry is replaced (not just added) so the
-     * duplicate check in [getPreviousPlayerItem]/[getNextPlayerItem] keeps
-     * treating the item as already queued.
+     * Re-resolve an already-queued item's media sources — used when the user changes the max
+     * streaming bitrate mid-playback, which invalidates every queued stream URL. The item stays
+     * handed out ([PlayQueue.again]), so [getPreviousPlayerItem]/[getNextPlayerItem] keep treating
+     * it as already queued.
+     *
+     * CE (#580): [selectedAudio] is the audio track playing now, when the stream names it (a
+     * transcode's single track does not). It goes to the server with the request, so a transcode
+     * the switch leads to carries the same track.
+     *
+     * CE (#596): [audioStreamIndex] is the track the user picked in the audio dialog of a
+     * transcode, by the server's index ([ServerAudioTrack.index]). It wins over everything else.
      */
-    suspend fun recreatePlayerItem(playerItem: PlayerItem): PlayerItem {
-        val item = items.firstOrNull { it.id == playerItem.itemId } ?: return playerItem
-        val recreated = item.toPlayerItem(playerItem.mediaSourceId, playerItem.playbackPosition)
-        playerItems.removeAll { it.itemId == playerItem.itemId }
-        playerItems.add(recreated)
-        return recreated
-    }
+    suspend fun recreatePlayerItem(
+        playerItem: PlayerItem,
+        selectedAudio: StoredChoice? = null,
+        audioStreamIndex: Int? = null,
+        maxBitrate: Int = resolvePlayback.maxBitrateSetting(),
+    ): PlayerItem =
+        queue.again(playerItem.itemId) {
+            it.toPlayerItem(
+                playerItem.mediaSourceId,
+                playerItem.playbackPosition,
+                selectedAudio = selectedAudio,
+                audioStreamIndex = audioStreamIndex,
+                maxBitrate = maxBitrate,
+            )
+        } ?: playerItem
 
-    private suspend fun FindroidItem.toPlayerItem(
-        mediaSourceId: String?,
+    private suspend fun Item.toPlayerItem(
+        mediaSourceId: MediaSourceId?,
         playbackPosition: Long,
+        prefetchedSources: List<ItemSource>? = null,
+        selectedAudio: StoredChoice? = null,
+        audioStreamIndex: Int? = null,
+        // CE (#837): the cap the sources are asked for with, the one of the network in use now.
+        maxBitrate: Int = resolvePlayback.maxBitrateSetting(),
     ): PlayerItem {
-        Timber.d("Converting FindroidItem ${this.id} to PlayerItem")
+        Timber.d("Converting Item ${this.id} to PlayerItem")
 
-        // A downloaded copy shares its id with the server version, so it wins for that version too.
-        val mediaSources =
-            repository.getPlaybackSources(id).let { sources ->
-                sources.filter { it.id == mediaSourceId }.ifEmpty { sources }
+        // CE (#766): the pick is ResolvePlayback's; it only returns a local source that is a
+        // finished download. With no source (offline) there is nothing to play: the exception
+        // carries no message, so the player shows its own error instead of a raw one.
+        val resolved =
+            if (prefetchedSources != null) {
+                resolvePlayback.resolved(prefetchedSources, mediaSourceId, maxBitrate)
+            } else {
+                resolvePlayback.resolve(id, mediaSourceId, maxBitrate)
             }
-        val mediaSource =
-            mediaSources.firstOrNull { it.type == FindroidSourceType.LOCAL } ?: mediaSources[0]
+        val local = resolved?.takeIf { it.downloaded }
+        val remote =
+            if (local != null) {
+                null
+            } else {
+                resolved?.let {
+                    transcodeAudio.choose(this, it, selectedAudio, audioStreamIndex, maxBitrate)
+                }
+            }
+        val stream = local ?: remote?.stream ?: throw NoSuchElementException()
+        val mediaSource = stream.source
         val externalSubtitles =
-            mediaSource.mediaStreams
-                .filter { mediaStream ->
-                    // isExternal reflects the *server's* original file layout, which only
-                    // matters for a REMOTE source riding along in the same stream ExoPlayer
-                    // is already playing. A LOCAL (downloaded) source only ever has a
-                    // mediastreams row for a subtitle that was saved as its own sidecar file
-                    // — downloadExternalMediaStreams never writes a row for a track that
-                    // stays muxed inside the downloaded video — so every row on a LOCAL
-                    // source is a real external file on disk, regardless of isExternal.
-                    (mediaSource.type == FindroidSourceType.LOCAL || mediaStream.isExternal) &&
-                        mediaStream.type == MediaStreamType.SUBTITLE &&
-                        !mediaStream.path.isNullOrBlank()
-                }
-                .map { mediaStream ->
-                    ExternalSubtitle(
-                        mediaStream.title,
-                        mediaStream.language,
-                        mediaStream.path!!.toUri(),
-                        when (mediaStream.codec) {
-                            "subrip" -> MimeTypes.APPLICATION_SUBRIP
-                            "webvtt" -> MimeTypes.TEXT_VTT
-                            "ass" -> MimeTypes.TEXT_SSA
-                            // Image-based subtitle sidecars. media3 ships native parsers
-                            // for these, so advertising the correct MIME lets the renderer
-                            // actually draw the bitmaps instead of dropping the track.
-                            "pgssub" -> MimeTypes.APPLICATION_PGS
-                            "dvdsub", "idx" -> MimeTypes.APPLICATION_VOBSUB
-                            "dvbsub" -> MimeTypes.APPLICATION_DVBSUBS
-                            else -> MimeTypes.TEXT_UNKNOWN
-                        },
-                    )
-                }
+            subtitleFiles(mediaSource).map {
+                ExternalSubtitle(
+                    title = it.title,
+                    language = it.language,
+                    uri = it.path.toUri(),
+                    mimeType = it.mimeType,
+                    embedded = it.embedded,
+                    forced = it.forced,
+                    default = it.default,
+                )
+            }
         val trickplayInfo =
             when (this) {
-                is FindroidSources -> {
+                is Playable -> {
                     this.trickplayInfo?.get(mediaSource.id)?.let {
                         TrickplayInfo(
                             width = it.width,
@@ -369,22 +197,52 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
             name = name,
             itemId = id,
             mediaSourceId = mediaSource.id,
-            mediaSourceUri = mediaSource.path,
-            isTranscoded = mediaSource.transcoded,
+            mediaSourceUri = stream.url,
+            isTranscoded = stream.transcoded,
+            playSessionId = stream.playSessionId,
+            streamCap = stream.cap,
+            sourceBitrate =
+                if (local != null) {
+                    null
+                } else {
+                    mediaSource.bitrate?.takeIf { it > 0 }
+                        ?: mediaSource.mediaStreams
+                            .firstOrNull { it.type == MediaStreamType.VIDEO }
+                            ?.bitRate
+                            ?.takeIf { it > 0 }
+                },
+            transcodeBitrate = mediaSource.transcodeBitrate.takeIf { mediaSource.transcoded },
+            videoFrameRate =
+                if (mediaSource.transcoded) {
+                    null
+                } else {
+                    mediaSource.mediaStreams
+                        .firstOrNull { it.type == MediaStreamType.VIDEO }
+                        ?.frameRate
+                        ?.takeIf { it > 0f && !it.isNaN() }
+                },
+            audioTracks =
+                if (remote != null && mediaSource.transcoded) {
+                    serverAudioTracks(mediaSource.mediaStreams)
+                } else {
+                    emptyList()
+                },
+            audioStreamIndex = remote?.audioStreamIndex,
             playbackPosition = playbackPosition,
-            parentIndexNumber = if (this is FindroidEpisode) parentIndexNumber else null,
-            indexNumber = if (this is FindroidEpisode) indexNumber else null,
-            indexNumberEnd = if (this is FindroidEpisode) indexNumberEnd else null,
+            parentIndexNumber = if (this is Episode) parentIndexNumber else null,
+            indexNumber = if (this is Episode) indexNumber else null,
+            indexNumberEnd = if (this is Episode) indexNumberEnd else null,
             externalSubtitles = externalSubtitles,
             chapters = chapters.toPlayerChapters(),
             trickplayInfo = trickplayInfo,
-            seriesName = if (this is FindroidEpisode) seriesName else null,
-            seriesId = if (this is FindroidEpisode) seriesId else null,
-            artworkUri = images.primary ?: images.showPrimary,
+            seriesName = if (this is Episode) seriesName else null,
+            seriesId = if (this is Episode) seriesId else null,
+            seasonId = if (this is Episode) seasonId else null,
+            artworkUri = (images.primary ?: images.showPrimary)?.toUri(),
         )
     }
 
-    private fun List<FindroidChapter>.toPlayerChapters(): List<PlayerChapter> {
+    private fun List<Chapter>.toPlayerChapters(): List<PlayerChapter> {
         return this.map { chapter ->
             PlayerChapter(
                 startPosition = chapter.startPosition,

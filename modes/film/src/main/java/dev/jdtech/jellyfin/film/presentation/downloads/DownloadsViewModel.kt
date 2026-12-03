@@ -1,37 +1,49 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
-import android.content.Context
-import android.os.Environment
-import android.os.StatFs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueue
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.device.StorageVolumes
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.model.isWork
+import dev.jdtech.jellyfin.film.presentation.movieSection
+import dev.jdtech.jellyfin.models.AccountKey
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidShow
-import dev.jdtech.jellyfin.models.toFindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.models.DownloadFiles
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.repository.JellyfinRepository
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.utils.Downloader
+import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.CurrentServerId
+import dev.jdtech.jellyfin.repository.DownloadDeleter
+import dev.jdtech.jellyfin.repository.DownloadEntry
+import dev.jdtech.jellyfin.repository.DownloadList
+import dev.jdtech.jellyfin.repository.DownloadQueuePort
+import dev.jdtech.jellyfin.repository.DownloadSettings
+import dev.jdtech.jellyfin.repository.DownloadSources
+import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.utils.toUiText
 import java.io.File
-import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,47 +55,113 @@ internal val downloadDeletionScope = CoroutineScope(SupervisorJob() + Dispatcher
 
 @HiltViewModel
 class DownloadsViewModel
-@Inject
-constructor(
-    @ApplicationContext private val context: Context,
-    private val repository: JellyfinRepository,
-    private val appPreferences: AppPreferences,
-    private val downloadQueue: DownloadQueue,
-    private val downloader: Downloader,
-    private val database: ServerDatabaseDao,
+internal constructor(
+    private val storage: StorageVolumes,
+    private val lists: ItemLists,
+    private val account: CurrentAccount,
+    private val currentServer: CurrentServerId,
+    private val downloadSettings: DownloadSettings,
+    private val downloadQueue: DownloadQueuePort,
+    private val downloadDeleter: DownloadDeleter,
+    private val downloadList: DownloadList,
+    private val downloadSources: DownloadSources,
+    /**
+     * CE (#921): where the reads, the sorting and the storage walk run; the tests run them on their
+     * own dispatcher, so no load outlives its test.
+     */
+    private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+    @Inject
+    constructor(
+        storage: StorageVolumes,
+        lists: ItemLists,
+        account: CurrentAccount,
+        currentServer: CurrentServerId,
+        downloadSettings: DownloadSettings,
+        downloadQueue: DownloadQueuePort,
+        downloadDeleter: DownloadDeleter,
+        downloadList: DownloadList,
+        downloadSources: DownloadSources,
+    ) : this(
+        storage,
+        lists,
+        account,
+        currentServer,
+        downloadSettings,
+        downloadQueue,
+        downloadDeleter,
+        downloadList,
+        downloadSources,
+        Dispatchers.IO,
+    )
+
     private val _state = MutableStateFlow(DownloadsState())
     val state = _state.asStateFlow()
 
     private var wasBusy = false
 
+    /** The load in flight; a new load cancels it so two never run side by side. */
+    private var loadJob: Job? = null
+
+    /** Pending debounced reload requested by the queue. */
+    private var reloadJob: Job? = null
+
+    /** What the last load read, kept so a sort change can re-sort without reading again. */
+    private var loaded: LoadedLibrary? = null
+
+    /** Result of the last directory walk, reused until downloads change. */
+    private var cachedWalk: StorageWalk? = null
+
+    /** Set when a download finished or was deleted, so the next load walks the directories. */
+    @Volatile private var storageDirty = true
+
     /** Completed queue entries already scheduled to move into the library. */
-    private val handledCompletions = mutableSetOf<UUID>()
+    private val handledCompletions = mutableSetOf<ItemId>()
 
     /** Exponential moving average of each active download's transfer rate. */
-    private val speedAverages = mutableMapOf<UUID, Double>()
+    private val speedAverages = mutableMapOf<ItemId, Double>()
+
+    /** CE (#866): the user the last load started for. */
+    private var loadingFor: UserId? = null
+
+    /** CE (#866): the user the client acts for now. */
+    private fun sessionUser(): UserId? = runCatching { account.getUserId() }.getOrNull()
+
+    /** The screen's first ON_RESUME comes right after [init]'s load, so it doesn't load again. */
+    private var skipNextResume = true
+
+    /** Called on each ON_RESUME of the screen: refreshes the list when the user returns to it. */
+    fun onScreenResumed() {
+        if (skipNextResume) {
+            skipNextResume = false
+            return
+        }
+        loadItems()
+    }
 
     init {
-        // Load library sections on first open.
+        // Load at once rather than on the screen's first ON_RESUME, which only comes after the
+        // navigation transition (#256: ~200 ms later on a phone).
         loadItems()
 
         // Observe queue entries -> queueItems
         viewModelScope.launch {
-            downloadQueue.entries.collect { entries ->
+            downloadQueue.queueEntries.collect { entries ->
                 val items = entries.map { it.toActiveDownload() }
-                _state.emit(_state.value.copy(queueItems = items))
+                // Rows only change when something they show changes, so an unchanged
+                // list does not need to reach the screen.
+                _state.update { if (it.queueItems == items) it else it.copy(queueItems = items) }
 
                 // Finished downloads move into the library on their own: reload so they
                 // show up there, and drop the queue entry once its row has had a moment
                 // to show the check mark.
                 handledCompletions.retainAll(entries.map { it.id }.toSet())
-                val newlyCompleted =
-                    entries.filter {
-                        it.state is DownloadQueue.EntryState.Completed &&
-                            handledCompletions.add(it.id)
-                    }
+                val newlyCompleted = entries.filter {
+                    it.stage == DownloadStageView.FINISHED && handledCompletions.add(it.id)
+                }
                 if (newlyCompleted.isNotEmpty()) {
-                    loadItems()
+                    storageDirty = true
+                    scheduleReload()
                     viewModelScope.launch {
                         delay(COMPLETED_LINGER_MS)
                         newlyCompleted.forEach { downloadQueue.remove(it.id) }
@@ -93,73 +171,110 @@ constructor(
                 // completed items appear and removed shows disappear. The pump now
                 // finalizes downloads (rename + DB update) before flipping to
                 // Completed, so a single reload is enough — no race window.
-                val isBusy =
-                    entries.any {
-                        it.state is DownloadQueue.EntryState.Downloading ||
-                            it.state is DownloadQueue.EntryState.Pending ||
-                            it.state is DownloadQueue.EntryState.Paused
-                    }
+                val isBusy = entries.any { it.stage.isWork }
                 if (isBusy) {
                     wasBusy = true
                 } else if (wasBusy) {
                     wasBusy = false
-                    loadItems()
+                    storageDirty = true
+                    scheduleReload()
                 }
             }
         }
     }
 
+    /**
+     * Reload requested by the queue. A completion and the busy-to-idle transition arrive together,
+     * so wait a moment and run one load for both.
+     */
+    private fun scheduleReload() {
+        reloadJob?.cancel()
+        reloadJob = viewModelScope.launch {
+            delay(RELOAD_DEBOUNCE_MS)
+            loadItems()
+        }
+    }
+
     fun loadItems() {
-        viewModelScope.launch {
-            _state.emit(_state.value.copy(isLoading = true, error = null))
+        loadJob?.cancel()
+        // CE (#866): the screen stays on its stack across a user switch. The items it shows carry
+        // the previous user's played state and progress, so they go at once, and the new user's
+        // load shows that it runs. What was read for the previous user is not sorted again.
+        val user = sessionUser()
+        if (user != null && loadingFor != null && user != loadingFor) {
+            loaded = null
+            _state.update {
+                it.copy(sections = emptyList(), isLoading = true, error = null, userId = user)
+            }
+        }
+        // A load while no one is signed in keeps the last user, or the next switch goes unseen.
+        if (user != null) loadingFor = user
+        loadJob = viewModelScope.launch {
+            // Only the very first load shows the spinner; later ones refresh in place.
+            _state.update { it.copy(isLoading = loaded == null, error = null) }
             try {
                 reconcileStuckDownloads()
-                val items = repository.getDownloads()
-                val itemSizes = computeItemSizes(items)
-                val library = buildCompletedSections(items, itemSizes)
-                val storageInfo = calculateStorageInfo()
-                fun sectionBytes(id: Int) =
-                    library.sections
-                        .firstOrNull { it.id == id }
-                        ?.items
-                        ?.sumOf { itemSizes[it.id] ?: 0L } ?: 0L
-                _state.emit(
-                    _state.value.copy(
-                        isLoading = false,
-                        sections = library.sections,
-                        itemSizes = itemSizes,
-                        episodeCounts = library.episodeCounts,
-                        moviesBytes = sectionBytes(Constants.FAVORITE_TYPE_MOVIES),
-                        showsBytes = sectionBytes(Constants.FAVORITE_TYPE_SHOWS),
+                val library = readLibrary()
+                loaded = library
+                val sections =
+                    withContext(ioDispatcher) { buildSections(library, _state.value.sortOrder) }
+                _state.update { it.withLibrary(library, sections).copy(userId = user) }
+
+                // The directory walk is the slow part, so the list goes out first.
+                val storageInfo = calculateStorageInfo(library.sizeSignature)
+                _state.update {
+                    it.copy(
                         storageUsedBytes = storageInfo.usedBytes,
                         storageFreeBytes = storageInfo.freeBytes,
                         storageTotalBytes = storageInfo.totalBytes,
                         storageIsExternal = storageInfo.isExternal,
                     )
-                )
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.emit(_state.value.copy(isLoading = false, error = e))
+                _state.update { it.copy(isLoading = false, error = e) }
             }
         }
     }
 
+    private fun DownloadsState.withLibrary(
+        library: LoadedLibrary,
+        sections: List<CollectionSection>,
+    ): DownloadsState {
+        fun sectionBytes(id: Int) =
+            sections.firstOrNull { it.id == id }?.items?.sumOf { library.itemSizes[it.id] ?: 0L }
+                ?: 0L
+        return copy(
+            isLoading = false,
+            sections = sections,
+            itemSizes = library.itemSizes,
+            episodeCounts = library.episodeCounts,
+            sectionBytes = sections.associate { it.id to sectionBytes(it.id) },
+        )
+    }
+
     /**
-     * Self-heal pass: any source still tagged `.download` in the DB whose final
-     * file is already on disk gets fixed up. This rescues items left stuck by
-     * older buggy builds, missed broadcasts, or process death between rename
-     * and DB write — without it, those items would never appear in the Library
-     * tab again, even after restart.
+     * Self-heal pass: any source still tagged `.download` in the DB whose final file is already on
+     * disk gets fixed up. This rescues items left stuck by older buggy builds, missed broadcasts,
+     * or process death between rename and DB write — without it, those items would never appear in
+     * the Library tab again, even after restart.
      */
-    private suspend fun reconcileStuckDownloads() = withContext(Dispatchers.IO) {
-        for (src in database.getActiveDownloadSources()) {
-            val finalPath = src.path.removeSuffix(".download")
-            val finalFile = File(finalPath)
-            if (finalFile.exists() && finalFile.length() > 0) {
-                database.setSourceDownloaded(src.id, finalPath, System.currentTimeMillis())
-                File(src.path).takeIf { it.exists() }?.delete()
+    private suspend fun reconcileStuckDownloads() =
+        withContext(ioDispatcher) {
+            for (src in downloadSources.activeDownloadSources()) {
+                val finalPath = DownloadFiles.finalPath(src.path)
+                val finalFile = File(finalPath)
+                if (finalFile.exists() && finalFile.length() > 0) {
+                    downloadSources.setSourceDownloaded(
+                        src.id,
+                        finalPath,
+                        System.currentTimeMillis(),
+                    )
+                    File(src.path).takeIf { it.exists() }?.delete()
+                }
             }
         }
-    }
 
     fun cancelDownload(activeDownload: ActiveDownload) {
         downloadQueue.remove(activeDownload.item.id)
@@ -176,48 +291,54 @@ constructor(
         downloadQueue.retry(activeDownload.item.id)
     }
 
-
     fun setSortOrder(order: DownloadSortOrder) {
+        _state.update { it.copy(sortOrder = order) }
+        val library = loaded
+        if (library == null) {
+            // Nothing read yet; the load in progress or the first one picks up the order.
+            return
+        }
         viewModelScope.launch {
-            _state.emit(_state.value.copy(sortOrder = order))
-            loadItems()
+            val sections = withContext(ioDispatcher) { buildSections(library, order) }
+            // CE (#866): not when a switch or a newer load replaced what was sorted.
+            _state.update { if (loaded === library) it.withLibrary(library, sections) else it }
         }
     }
 
-    fun deleteDownloadedItem(item: FindroidItem) = deleteDownloadedItems(listOf(item))
+    fun deleteDownloadedItem(item: Item) = deleteDownloadedItems(listOf(item))
 
-    fun deleteDownloadedItems(items: List<FindroidItem>) {
+    fun deleteDownloadedItems(items: List<Item>) {
         downloadDeletionScope.launch {
             for (item in items) {
-                if (item is FindroidShow) {
-                    val userId = repository.getUserId()
-                    for (epDto in database.getEpisodesByShowId(item.id)) {
-                        deleteLocalCopy(epDto.toFindroidEpisode(database, userId))
+                if (item is Show) {
+                    val userId = account.getUserId()
+                    // CE (#718): this server's episodes; another server's of the same show stay.
+                    val serverId = currentServer.get() ?: continue
+                    downloadList.episodesOfShow(AccountKey(serverId, userId), item.id).collect {
+                        deleteLocalCopy(it)
                     }
                 } else {
                     deleteLocalCopy(item)
                 }
             }
+            storageDirty = true
             loadItems()
         }
     }
 
-    private suspend fun deleteLocalCopy(item: FindroidItem) {
-        downloadQueue.remove(item.id)
-        val source = item.sources.firstOrNull { it.type == FindroidSourceType.LOCAL } ?: return
-        downloader.deleteItem(item, source)
+    /** CE (#718): the stored episodes of [showId] that the current server downloaded. */
+    private suspend fun storedEpisodes(showId: ItemId): List<ItemId> {
+        val serverId = currentServer.get() ?: return emptyList()
+        return downloadList.episodeIdsOfShow(showId, serverId)
     }
 
-    private fun DownloadQueue.Entry.toActiveDownload(): ActiveDownload {
-        val downloadStatus =
-            when (state) {
-                is DownloadQueue.EntryState.Pending -> DownloadStatus.QUEUED
-                is DownloadQueue.EntryState.Downloading -> DownloadStatus.DOWNLOADING
-                is DownloadQueue.EntryState.Paused -> DownloadStatus.PAUSED
-                is DownloadQueue.EntryState.Completed -> DownloadStatus.COMPLETED
-                is DownloadQueue.EntryState.Failed -> DownloadStatus.FAILED
-            }
-        val failureText = (state as? DownloadQueue.EntryState.Failed)?.error
+    private suspend fun deleteLocalCopy(item: Item) {
+        downloadQueue.remove(item.id)
+        val source = item.sources.firstOrNull { it.type == ItemSourceType.LOCAL } ?: return
+        downloadDeleter.deleteItem(item, source)
+    }
+
+    private fun DownloadEntry.toActiveDownload(): ActiveDownload {
         // Smooth the measured rate so the time-left estimate settles instead of jumping
         // around with every poll.
         val smoothedBytesPerSecond =
@@ -232,24 +353,24 @@ constructor(
                 speedAverages.remove(id)
                 0L
             }
-        return ActiveDownload(
-            item = item,
-            progress =
-                DownloadProgress(status = downloadStatus, progress = progress / 100f),
-            downloadId = downloadId,
-            bytesDownloaded = bytesDownloaded,
-            totalBytes = totalBytes,
-            totalBytesEstimated = totalBytesEstimated,
-            isTranscode = isTranscode,
-            bytesPerSecond = smoothedBytesPerSecond,
-            errorText = failureText,
-        )
+        return toActiveDownload(smoothedBytesPerSecond)
     }
 
-    private class CompletedLibrary(
-        val sections: List<CollectionSection>,
-        val episodeCounts: Map<UUID, Int>,
-    )
+    /** Everything one load read, enough to build the sections for any sort order. */
+    private class LoadedLibrary(
+        val movies: List<Movie>,
+        val shows: List<Show>,
+        val episodesByShow: Map<ItemId, List<ItemId>>,
+        val sourcesByItem: Map<ItemId, List<ItemSource>>,
+        val itemSizes: Map<ItemId, Long>,
+        val episodeCounts: Map<ItemId, Int>,
+    ) {
+        /** Changes when files were added or removed, whoever did it. */
+        val sizeSignature: Long = itemSizes.values.sum() * 31 + itemSizes.size
+
+        /** Newest file modification time per item, filled in when sorting by date. */
+        val mtimes = java.util.concurrent.ConcurrentHashMap<ItemId, Long>()
+    }
 
     private class StorageInfo(
         val usedBytes: Long,
@@ -258,120 +379,132 @@ constructor(
         val isExternal: Boolean,
     )
 
-    private suspend fun buildCompletedSections(
-        items: List<FindroidItem>,
-        itemSizes: Map<java.util.UUID, Long>,
-    ): CompletedLibrary =
-        withContext(Dispatchers.IO) {
-            val sortOrder = _state.value.sortOrder
-            // A movie/show with ONLY a .download source is still being downloaded
-            // and belongs in the Queue tab, not the Library tab. Filter by
-            // completed-source presence before sorting.
-            val filteredMovies = items
-                .filterIsInstance<FindroidMovie>()
-                .filter { hasCompletedSource(it.id) }
-            val sortedMovies = when (sortOrder) {
-                DownloadSortOrder.NAME -> filteredMovies.sortedBy { it.name.lowercase() }
-                DownloadSortOrder.DATE -> {
-                    val mtimes = filteredMovies.associate { it.id to maxSourceMtime(it.id) }
-                    filteredMovies.sortedByDescending { mtimes.getValue(it.id) }
+    private class StorageWalk(val signature: Long, val usedBytes: Long)
+
+    private suspend fun readLibrary(): LoadedLibrary =
+        withContext(ioDispatcher) {
+            val items = lists.getDownloads()
+            val shows = items.filterIsInstance<Show>()
+            val episodesByShow = shows.associate { it.id to storedEpisodes(it.id) }
+            // One batched read for every movie and episode instead of a query per item
+            // (and per pass).
+            val sourcesByItem =
+                downloadSources.localSourcesOfItems(
+                    items.filter { it !is Show }.map { it.id } + episodesByShow.values.flatten()
+                )
+
+            fun sizeOf(id: ItemId): Long =
+                sourcesByItem[id].orEmpty().sumOf { src ->
+                    val f = File(src.path)
+                    if (f.exists()) f.length() else 0L
                 }
-                DownloadSortOrder.SIZE -> filteredMovies.sortedByDescending { itemSizes[it.id] ?: 0L }
-            }
-            val shows = items.filterIsInstance<FindroidShow>()
-            // Fetch each show's episode list once and reuse it for both the
-            // filter and sort passes below, instead of re-querying the DB.
-            val episodesByShow = shows.associateWith { database.getEpisodesByShowId(it.id) }
-            val episodeCounts =
-                shows.associate { show ->
-                    show.id to episodesByShow.getValue(show).count { hasCompletedSource(it.id) }
-                }
-            val filteredShows = shows.filter { show -> episodeCounts.getValue(show.id) > 0 }
-            val sortedShows = when (sortOrder) {
-                DownloadSortOrder.NAME -> filteredShows.sortedBy { it.name.lowercase() }
-                DownloadSortOrder.DATE -> {
-                    val mtimes = filteredShows.associateWith { show ->
-                        episodesByShow.getValue(show).maxOfOrNull { maxSourceMtime(it.id) } ?: 0L
+            val itemSizes = mutableMapOf<ItemId, Long>()
+            for (item in items) {
+                val bytes =
+                    if (item is Show) {
+                        episodesByShow.getValue(item.id).sumOf { sizeOf(it) }
+                    } else {
+                        sizeOf(item.id)
                     }
-                    filteredShows.sortedByDescending { mtimes.getValue(it) }
-                }
-                DownloadSortOrder.SIZE -> filteredShows.sortedByDescending { show ->
-                    episodesByShow.getValue(show)
-                        .sumOf { ep -> itemSizes[ep.id] ?: 0L }
+                if (bytes > 0) itemSizes[item.id] = bytes
+            }
+            for (episodes in episodesByShow.values) {
+                for (episodeId in episodes) {
+                    val bytes = sizeOf(episodeId)
+                    if (bytes > 0) itemSizes[episodeId] = bytes
                 }
             }
-            val sections = mutableListOf<CollectionSection>()
-            CollectionSection(
-                Constants.FAVORITE_TYPE_MOVIES,
-                UiText.StringResource(CoreR.string.movies_label),
-                sortedMovies,
+
+            fun hasCompletedSource(id: ItemId) =
+                sourcesByItem[id].orEmpty().any { !DownloadFiles.isPartial(it.path) }
+            // A movie/show with ONLY a .download source is still being downloaded
+            // and belongs in the Queue tab, not the Library tab.
+            val movies = items.filterIsInstance<Movie>().filter { hasCompletedSource(it.id) }
+            val episodeCounts = shows.associate { show ->
+                show.id to episodesByShow.getValue(show.id).count { hasCompletedSource(it) }
+            }
+            LoadedLibrary(
+                movies = movies,
+                shows = shows.filter { episodeCounts.getValue(it.id) > 0 },
+                episodesByShow = episodesByShow,
+                sourcesByItem = sourcesByItem,
+                itemSizes = itemSizes,
+                episodeCounts = episodeCounts,
             )
-                .let { if (it.items.isNotEmpty()) sections.add(it) }
-            CollectionSection(
+        }
+
+    private fun buildSections(
+        library: LoadedLibrary,
+        sortOrder: DownloadSortOrder,
+    ): List<CollectionSection> {
+        val itemSizes = library.itemSizes
+
+        fun mtimeOf(id: ItemId): Long =
+            library.mtimes.getOrPut(id) {
+                library.sourcesByItem[id].orEmpty().maxOfOrNull { File(it.path).lastModified() }
+                    ?: 0L
+            }
+        val sortedMovies =
+            when (sortOrder) {
+                DownloadSortOrder.NAME -> library.movies.sortedBy { it.name.lowercase() }
+                DownloadSortOrder.DATE -> library.movies.sortedByDescending { mtimeOf(it.id) }
+                DownloadSortOrder.SIZE ->
+                    library.movies.sortedByDescending { itemSizes[it.id] ?: 0L }
+            }
+        val sortedShows =
+            when (sortOrder) {
+                DownloadSortOrder.NAME -> library.shows.sortedBy { it.name.lowercase() }
+                DownloadSortOrder.DATE ->
+                    library.shows.sortedByDescending { show ->
+                        library.episodesByShow.getValue(show.id).maxOfOrNull { mtimeOf(it) } ?: 0L
+                    }
+                DownloadSortOrder.SIZE ->
+                    library.shows.sortedByDescending { show ->
+                        library.episodesByShow.getValue(show.id).sumOf { itemSizes[it] ?: 0L }
+                    }
+            }
+        val sections = mutableListOf<CollectionSection>()
+        movieSection(ItemKind.MOVIE, sortedMovies)?.let(sections::add)
+        CollectionSection(
                 Constants.FAVORITE_TYPE_SHOWS,
                 UiText.StringResource(CoreR.string.shows_label),
                 sortedShows,
             )
-                .let { if (it.items.isNotEmpty()) sections.add(it) }
-            CompletedLibrary(sections, episodeCounts)
-        }
-
-    private suspend fun maxSourceMtime(itemId: java.util.UUID): Long =
-        database.getSources(itemId).maxOfOrNull { File(it.path).lastModified() } ?: 0L
-
-    private suspend fun hasCompletedSource(itemId: java.util.UUID): Boolean =
-        database.getSources(itemId).any { !it.path.endsWith(".download") }
-
-    private suspend fun computeItemSizes(
-        items: List<FindroidItem>,
-    ): Map<java.util.UUID, Long> = withContext(Dispatchers.IO) {
-        val sizes = mutableMapOf<java.util.UUID, Long>()
-        for (item in items) {
-            if (item is FindroidShow) {
-                val episodes = database.getEpisodesByShowId(item.id)
-                val totalBytes = episodes.sumOf { ep ->
-                    database.getSources(ep.id).sumOf { src ->
-                        val f = File(src.path)
-                        if (f.exists()) f.length() else 0L
-                    }
-                }
-                if (totalBytes > 0) sizes[item.id] = totalBytes
-            } else {
-                val sources = database.getSources(item.id)
-                val totalBytes = sources.sumOf { src ->
-                    val f = File(src.path)
-                    if (f.exists()) f.length() else 0L
-                }
-                if (totalBytes > 0) sizes[item.id] = totalBytes
-            }
-        }
-        sizes
+            .let { if (it.items.isNotEmpty()) sections.add(it) }
+        // CE (#1076): music videos and home videos after the shows.
+        movieSection(ItemKind.MUSIC_VIDEO, sortedMovies)?.let(sections::add)
+        movieSection(ItemKind.VIDEO, sortedMovies)?.let(sections::add)
+        return sections
     }
 
-    private suspend fun calculateStorageInfo(): StorageInfo =
-        withContext(Dispatchers.IO) {
-            val storageIndex =
-                appPreferences.getValue(appPreferences.downloadStorageIndex)?.toIntOrNull() ?: 0
-            val dirs = context.getExternalFilesDirs(null)
-            val storageDir =
-                dirs.getOrNull(storageIndex)?.takeIf {
-                    Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED
-                } ?: dirs.getOrNull(0)
+    private suspend fun calculateStorageInfo(signature: Long): StorageInfo =
+        withContext(ioDispatcher) {
+            val storageIndex = downloadSettings.downloadStorageIndex?.toIntOrNull() ?: 0
+            val volume =
+                storage.downloadVolume(storageIndex)
+                    ?: return@withContext StorageInfo(0L, 0L, 0L, false)
+            val storageDir = volume.folder
+            // Walking the directories (trickplay can be thousands of files) is only worth
+            // repeating when a download finished, was deleted, or the files on disk changed.
+            val walk = cachedWalk
+            val usedBytes =
+                if (!storageDirty && walk != null && walk.signature == signature) {
+                    walk.usedBytes
+                } else {
+                    storageDirty = false
+                    // Media files live in external storage, but trickplay tiles and
+                    // cached images live under the app's internal filesDir. Count both
+                    // so the reported usage matches what the user is actually storing.
+                    val videoBytes = File(storageDir, "downloads").sizeBytesRecursive()
+                    val trickplayBytes =
+                        File(storage.internalFiles, "trickplay").sizeBytesRecursive()
+                    val imagesBytes = File(storage.internalFiles, "images").sizeBytesRecursive()
+                    (videoBytes + trickplayBytes + imagesBytes).also {
+                        cachedWalk = StorageWalk(signature, it)
+                    }
+                }
 
-            if (storageDir == null) return@withContext StorageInfo(0L, 0L, 0L, false)
-
-            val isExternal = Environment.isExternalStorageRemovable(storageDir)
-            // Media files live in external storage, but trickplay tiles and
-            // cached images live under the app's internal filesDir. Count both
-            // so the reported usage matches what the user is actually storing.
-            val videoBytes = File(storageDir, "downloads").sizeBytesRecursive()
-            val trickplayBytes = File(context.filesDir, "trickplay").sizeBytesRecursive()
-            val imagesBytes = File(context.filesDir, "images").sizeBytesRecursive()
-            val usedBytes = videoBytes + trickplayBytes + imagesBytes
-
-            val stats = StatFs(storageDir.path)
-
-            StorageInfo(usedBytes, stats.availableBytes, stats.totalBytes, isExternal)
+            StorageInfo(usedBytes, volume.availableBytes, volume.totalBytes, volume.removable)
         }
 
     private fun File.sizeBytesRecursive(): Long {
@@ -394,7 +527,28 @@ constructor(
         /** How long a finished download stays in the queue showing its check mark. */
         const val COMPLETED_LINGER_MS = 1_500L
 
+        /** Quiet time before a queue-triggered reload, so one completion loads once. */
+        const val RELOAD_DEBOUNCE_MS = 300L
+
         /** Weight of the newest speed sample; lower is steadier but slower to react. */
         const val SPEED_SMOOTHING = 0.2
     }
 }
+
+/**
+ * A row of the Downloads screen's queue for [this] entry (#970, ADR 0003 step 7), with the speed
+ * the view model smoothed. The row decides what each stage looks like: a download waiting for the
+ * network says so, as one the engine paused for it (#530).
+ */
+internal fun DownloadEntry.toActiveDownload(bytesPerSecond: Long): ActiveDownload =
+    ActiveDownload(
+        item = item,
+        progress = DownloadProgress(stage = stage, progress = progress / 100f),
+        downloadId = downloadId,
+        bytesDownloaded = bytesDownloaded,
+        totalBytes = totalBytes,
+        totalBytesEstimated = totalBytesEstimated,
+        isTranscode = isTranscode,
+        bytesPerSecond = bytesPerSecond,
+        errorText = failure?.toUiText(),
+    )

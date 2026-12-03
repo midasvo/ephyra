@@ -109,6 +109,8 @@
     <string name="subtitle_font_family">Font</string>
     <string name="subtitle_font_scale">Text size</string>
     <string name="subtitle_font_scale_suffix">%</string>
+    <string name="subtitle_override_embedded_styles">Override embedded styles</string>
+    <string name="subtitle_override_embedded_styles_summary">Use this style for subtitles that bring their own, such as ASS. Their colors, fonts and sizes are replaced; positions stay.</string>
     <string name="subtitle_edge_type_none">None</string>
     <string name="subtitle_edge_type_outline">Outline</string>
     <string name="subtitle_edge_type_drop_shadow">Drop shadow</string>
@@ -172,6 +174,7 @@
     <string name="player_autoplay_next_on">Always</string>
     <string name="player_autoplay_next_off">Never</string>
     <string name="pref_player_still_watching">Still watching prompt</string>
+    <string name="pref_player_still_watching_summary">Ask if you are still watching after a run of auto-played episodes or a long time without input</string>
     <string name="pref_player_still_watching_after_episodes">Auto-played episodes before prompt</string>
     <string name="pref_player_still_watching_after_episodes_summary">Show a confirmation after this many episodes auto-play in a row. Set to 0 to disable.</string>
     <string name="pref_player_still_watching_after_minutes">Inactivity minutes before prompt</string>
@@ -180,10 +183,6 @@
     <string name="pref_player_still_watching_prompt_timeout_summary">Seconds to wait for confirmation before pausing playback.</string>
     <string name="minutes">min</string>
     <string name="episodes">episodes</string>
-    <string name="settings_category_developer">Developer options</string>
-    <string name="settings_category_developer_experimental">Experimental</string>
-    <string name="pref_developer_enable_trickplay">Lazy trickplay loader (experimental)</string>
-    <string name="pref_developer_enable_trickplay_summary">Decode scrubber preview thumbnails on demand instead of pre-loading every tile up-front. Reduces memory use on long videos but may briefly miss the first frame when scrubbing into a new sprite-sheet. Off by default.</string>
     <string name="edit_file_title">Edit %1$s</string>
     <string name="pref_player_backend">Player backend</string>
     <string name="pref_player_direct_play_dovi">Direct play Dolby Vision</string>
@@ -197,8 +196,15 @@
     <string name="home_next_up_max_days_suffix">days</string>
     <string name="settings_image_display_size_title">Load artwork at display size</string>
     <string name="settings_image_display_size_summary">Ask the server for images at the size they are shown. Uses less data, but the server has to resize each image the first time.</string>
+    <string name="settings_home_cache_title">Remember Home rows</string>
+    <string name="settings_home_cache_summary">Show the rows from your last visit while the server answers. Off, Home waits for the server on every start.</string>
+    <string name="settings_clear_cache_title">Clear cache</string>
+    <string name="settings_clear_cache_summary">Removes the cached images and the remembered Home rows.</string>
+    <string name="settings_cache_cleared">Cache cleared</string>
     <string name="pref_player_tv_ok_pauses">OK pauses playback</string>
     <string name="pref_player_tv_ok_pauses_summary">Pressing OK during playback pauses it and shows the controls. When this is off, OK only shows the controls.</string>
+    <string name="pref_player_media_segments_on_seek_bar">Segments on the seek bar</string>
+    <string name="pref_player_media_segments_on_seek_bar_summary">Show the intro, recap, outro, preview and commercials as coloured parts of the seek bar</string>
     <string name="pref_player_tv_match_refresh_rate">Match display refresh rate</string>
     <string name="pref_player_tv_match_refresh_rate_summary">Switch the display mode to match the video frame rate during playback</string>
     <string name="pref_tv_watch_next">Continue watching on the home screen</string>
@@ -266,4 +272,85 @@
     <string name="about_source_code">Source code</string>
     <string name="about_hdr" translatable="false">HDR</string>
     <string name="about_dolby_vision" translatable="false">Dolby Vision</string>
+    <string name="pref_ask_user_on_start">Ask who is watching at start</string>
+    <string name="pref_ask_user_on_start_summary">When this server has more than one user, the app opens on the user list instead of Home</string>
+    <string name="ce_settings_profile_pin">Profile PIN</string>
+    <string name="ce_settings_profile_pin_summary">Lock this profile on this device</string>
+    <string name="ce_settings_profile_lock">Profile lock</string>
+    <!-- CE (#332): what the movie, show and episode pages show -->
+    <string name="ce_settings_detail_pages">Detail pages</string>
+    <string name="ce_settings_detail_pages_summary">Choose what the movie, show and episode pages show</string>
+    <string name="ce_pref_detail_critic_rating">Rotten Tomatoes score</string>
+    <string name="ce_pref_detail_critic_rating_summary">The score from critics, when your server has one</string>
+    <string name="ce_pref_detail_tagline">Tagline</string>
+    <string name="ce_pref_detail_tagline_summary">The short line above the overview</string>
+    <string name="ce_pref_detail_studios">Studios and networks</string>
+    <string name="ce_pref_detail_studios_summary">The studios behind a movie, the networks of a show</string>
+    <string name="ce_pref_detail_air_schedule">Air schedule</string>
+    <string name="ce_pref_detail_air_schedule_summary">The days and time a running show airs</string>
+    <string name="ce_pref_detail_watch_history">Watch history</string>
+    <string name="ce_pref_detail_watch_history_summary">How often you watched it, and when you last did</string>
+    <string name="ce_pref_detail_external_links">External links</string>
+    <string name="ce_pref_detail_external_links_summary">Links to IMDb, TMDB and TheTVDB</string>
+    <string name="ce_pref_detail_extras">Extras</string>
+    <string name="ce_pref_detail_extras_summary">Trailers and special features stored on your server</string>
+    <string name="ce_pref_detail_collections">Collections</string>
+    <string name="ce_pref_detail_collections_summary">The collections a movie is part of</string>
+    <string name="ce_pref_detail_similar">More like this</string>
+    <string name="ce_pref_detail_similar_summary">Similar titles from your library</string>
+    <string name="ce_pref_detail_credits">Director and writers</string>
+    <string name="ce_pref_detail_credits_summary">Under the overview on movie and show pages</string>
+    <!-- CE (#331): ratings from MDBList on the movie and show pages -->
+    <string name="ce_pref_external_ratings">External ratings (MDBList)</string>
+    <string name="ce_pref_external_ratings_summary">Scores from IMDb, Rotten Tomatoes, Metacritic and Letterboxd, with your own MDBList key</string>
+    <string name="ce_external_ratings_switch">Show external ratings</string>
+    <string name="ce_external_ratings_privacy">While this is on, opening a movie or show page sends its IMDb, TMDB or TVDB ID and your key to mdblist.com. Nothing is sent while it is off.</string>
+    <string name="ce_external_ratings_api_key">MDBList API key</string>
+    <string name="ce_external_ratings_get_key">Get a free key at mdblist.com: sign in, then Preferences → API</string>
+    <string name="ce_external_ratings_test">Test key</string>
+    <string name="ce_external_ratings_testing">Testing…</string>
+    <string name="ce_external_ratings_test_valid">The key works</string>
+    <string name="ce_external_ratings_test_invalid">MDBList does not accept this key</string>
+    <string name="ce_external_ratings_test_rate_limited">This key has reached its request limit. Try again later</string>
+    <string name="ce_external_ratings_test_unreachable">Could not reach MDBList</string>
+    <string name="ce_media_segments_auto_skip_pip">Only in picture-in-picture</string>
+    <string name="ce_media_segments_auto_skip_always">Always</string>
+    <string name="ce_player_backend_exoplayer" translatable="false">ExoPlayer</string>
+    <string name="ce_player_backend_mpv" translatable="false">mpv</string>
+    <plurals name="ce_episodes_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <plurals name="ce_days_count">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="ce_number_no_limit">No limit</string>
+    <string name="ce_number_off">Off</string>
+    <string name="ce_pref_player_keep_landscape">Keep the player in landscape</string>
+    <string name="ce_pref_player_keep_landscape_summary">Play videos in landscape, even when you turn the tablet upright. Some tablets do not allow this; the player then turns with the tablet.</string>
+    <string name="ce_pref_home_episode_images">Use episode images</string>
+    <string name="ce_pref_home_episode_images_summary">Show the episode\'s image instead of the show\'s artwork in Continue Watching and Next Up</string>
+
+    <string name="ce_pref_cast_group">Chromecast</string>
+    <string name="ce_pref_cast_enabled">Cast to a TV</string>
+    <string name="ce_pref_cast_enabled_summary">Show the Cast button and look for Chromecast devices on your network</string>
+    <string name="ce_pref_cast_max_bitrate">Maximum bitrate</string>
+    <string name="ce_pref_cast_max_bitrate_summary">The server lowers the quality of anything above it while casting</string>
+    <string name="ce_pref_cast_max_bitrate_suffix">Mbps</string>
+    <!-- CE (#837): a default streaming quality per kind of network, phone app only. -->
+    <string name="ce_pref_player_quality_group">Streaming quality</string>
+    <string name="ce_pref_player_quality_wifi">On Wi-Fi</string>
+    <string name="ce_pref_player_quality_wifi_summary">Wi-Fi, Ethernet and other networks that are not metered. Files below the limit play unchanged when your device supports them. A quality picked in the player is saved for the kind of network you are on</string>
+    <string name="ce_pref_player_quality_mobile">On mobile data</string>
+    <string name="ce_pref_player_quality_mobile_summary">Mobile data and other metered networks, such as a phone\'s hotspot or a network marked as metered. Files below the limit play unchanged when your device supports them</string>
+    <string name="ce_pref_player_quality_original">Original quality</string>
+    <string name="ce_pref_cast_hevc">The TV plays HEVC</string>
+    <string name="ce_pref_cast_hevc_summary">Send HEVC (H.265) video as it is instead of converting it to H.264. A 4K Chromecast gets this by itself; turn it on for another TV or box that plays HEVC</string>
+    <string name="ce_pref_side_backdrop">Backdrop beside the text</string>
+    <string name="ce_pref_side_backdrop_summary">On a tablet in landscape, show an item\'s backdrop in its own shape next to the title instead of across the full width</string>
+    <string name="ce_pref_home_episode_images_summary_phone">Show the episode\'s image instead of the show\'s artwork in Continue Watching, in Next Up and at the top of an episode\'s page</string>
+    <!-- CE (#618) -->
+    <string name="ce_pref_hide_spoilers">Hide spoilers</string>
+    <string name="ce_pref_hide_spoilers_summary">Blur the image and hide the title and overview of episodes you haven\'t watched. Press and hold one to reveal it</string>
 </resources>

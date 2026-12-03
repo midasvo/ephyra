@@ -1,40 +1,29 @@
 package dev.jdtech.jellyfin.database
 
 import androidx.room3.ColumnTypeConverter
-import dev.jdtech.jellyfin.models.FindroidChapter
+import dev.jdtech.jellyfin.models.Chapter
+import java.time.LocalDateTime
 import java.time.ZoneOffset
-import java.util.UUID
 import kotlinx.serialization.json.Json
-import org.jellyfin.sdk.model.DateTime
 
 class Converters {
     @ColumnTypeConverter
-    fun fromStringToUUID(value: String?): UUID? {
-        return value?.let { UUID.fromString(it) }
-    }
-
-    @ColumnTypeConverter
-    fun fromUUIDToString(value: UUID?): String? {
-        return value?.toString()
-    }
-
-    @ColumnTypeConverter
-    fun fromDateTimeToLong(value: DateTime?): Long? {
+    fun fromDateTimeToLong(value: LocalDateTime?): Long? {
         return value?.toEpochSecond(ZoneOffset.UTC)
     }
 
     @ColumnTypeConverter
-    fun fromLongToDatetime(value: Long?): DateTime? {
-        return value?.let { DateTime.ofEpochSecond(it, 0, ZoneOffset.UTC) }
+    fun fromLongToDatetime(value: Long?): LocalDateTime? {
+        return value?.let { LocalDateTime.ofEpochSecond(it, 0, ZoneOffset.UTC) }
     }
 
     @ColumnTypeConverter
-    fun fromFindroidChaptersToString(value: List<FindroidChapter>?): String? {
+    fun fromChaptersToString(value: List<Chapter>?): String? {
         return value?.let { Json.encodeToString(value) }
     }
 
     @ColumnTypeConverter
-    fun fromStringToFindroidChapters(value: String?): List<FindroidChapter>? {
+    fun fromStringToChapters(value: String?): List<Chapter>? {
         return value?.let { Json.decodeFromString(value) }
     }
 

@@ -8,6 +8,7 @@ java { toolchain { languageVersion = Versions.JAVA } }
 android {
     namespace = "dev.jdtech.jellyfin.film"
     compileSdk = Versions.COMPILE_SDK
+    compileSdkMinor = Versions.COMPILE_SDK_MINOR
     buildToolsVersion = Versions.BUILD_TOOLS
 
     defaultConfig { minSdk = Versions.MIN_SDK }
@@ -20,7 +21,8 @@ android {
 
 dependencies {
     implementation(projects.core)
-    implementation(projects.data)
+    implementation(projects.application)
+    implementation(projects.domain)
     implementation(projects.settings)
     implementation(libs.timber)
 
@@ -34,9 +36,13 @@ dependencies {
     implementation(libs.androidx.paging)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.jellyfin.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.paging.testing)
+    // #771: FakeMediaServer.
+    // #899 (R9): the tests build the real stores over Room; the production code cannot see data.
+    testImplementation(projects.data)
+    testImplementation(projects.testing)
     implementation(libs.kotlinx.coroutines.android)
 }

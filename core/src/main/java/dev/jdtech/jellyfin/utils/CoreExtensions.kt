@@ -5,28 +5,19 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.res.Resources
 import android.util.Base64
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.Library
 import dev.jdtech.jellyfin.models.View
 import java.nio.charset.StandardCharsets
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.text.DateFormat
-import java.time.ZoneOffset
-import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.jellyfin.sdk.model.DateTime
-import org.jellyfin.sdk.model.api.BaseItemDto
 
-fun BaseItemDto.toView(items: List<FindroidItem>): View {
-    return View(
-        id = id,
-        name = name ?: "",
-        items = items,
-        type = CollectionType.fromString(collectionType?.serialName),
-    )
+fun Library.toView(items: List<Item>): View {
+    return View(id = id, name = name, items = items, type = type)
 }
 
 fun Resources.dip(px: Int) = (px * displayMetrics.density).toInt()
@@ -45,8 +36,8 @@ fun ByteArray.toBase64Str(): String {
     return Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_WRAP)
 }
 
-fun DateTime.format(locale: Locale = Locale.getDefault()): String {
-    return DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+fun LocalDateTime.format(locale: Locale = Locale.getDefault()): String {
+    return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         .withLocale(locale)
         .format(this.toLocalDate())
 }

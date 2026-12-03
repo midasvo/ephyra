@@ -3,7 +3,10 @@ package dev.jdtech.jellyfin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -16,18 +19,31 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.jdtech.jellyfin.ce.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.ce.presentation.film.LibraryScreen
+import dev.jdtech.jellyfin.ce.presentation.film.MovieScreen
+import dev.jdtech.jellyfin.ce.presentation.film.PersonScreen
 import dev.jdtech.jellyfin.ce.presentation.film.SeasonScreen
 import dev.jdtech.jellyfin.ce.presentation.film.ShowScreen
+import dev.jdtech.jellyfin.ce.presentation.main.MainScreen
+import dev.jdtech.jellyfin.ce.presentation.pin.TvProfilePinGateScreen
+import dev.jdtech.jellyfin.ce.presentation.pin.TvProfilePinScreen
 import dev.jdtech.jellyfin.ce.presentation.player.TvPlayerScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.HomeRowsScreen
+import dev.jdtech.jellyfin.ce.presentation.settings.TvExternalRatingsScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.AboutScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.DeviceProfileScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.LicenseScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.LicensesScreen
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextItemType
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextLink
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.FindroidSeason
+import dev.jdtech.jellyfin.models.BoxSet
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Season
+import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
 import dev.jdtech.jellyfin.presentation.settings.SettingsScreen
@@ -40,17 +56,14 @@ import dev.jdtech.jellyfin.presentation.setup.users.UsersScreen
 import dev.jdtech.jellyfin.presentation.setup.welcome.WelcomeScreen
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionViewModel
-import dev.jdtech.jellyfin.ce.presentation.main.MainScreen
-import dev.jdtech.jellyfin.ce.presentation.film.MovieScreen
-import dev.jdtech.jellyfin.ce.presentation.film.PersonScreen
-import java.util.UUID
-import org.jellyfin.sdk.model.api.BaseItemKind
 
 @Composable
 fun NavigationRoot(
     hasServers: Boolean,
     hasCurrentServer: Boolean,
     hasCurrentUser: Boolean,
+    askUserOnStart: Boolean = false,
+    profileLocked: Boolean = false,
     watchNextLink: WatchNextLink? = null,
     onWatchNextLinkOpened: () -> Unit = {},
 ) {
@@ -96,6 +109,18 @@ fun NavigationRoot(
         }
     }
 
+    // "Ask who is watching" (#245): once per app start, push the Users screen on top of Main. A
+    // Watch Next link wins. Saved so a rotation does not ask again.
+    var askedUserOnStart by rememberSaveable { mutableStateOf(false) }
+    // Keyed on setupComplete only: the preference is read once the main mode is entered, so
+    // flipping the switch in Settings does not push the screen there and then.
+    LaunchedEffect(setupComplete) {
+        if (setupComplete && !askedUserOnStart) {
+            askedUserOnStart = true
+            if (askUserOnStart && watchNextLink == null) backStack.add(UsersRoute)
+        }
+    }
+
     val navigate: (NavKey) -> Unit = backStack::add
     val navigateToMain: () -> Unit = {
         backStack.clear()
@@ -115,7 +140,11 @@ fun NavigationRoot(
 
     // Upgrader interstitial: shown before the home screen until the user decides or
     // dismisses it for this session.
-    if (setupComplete && permissionState.showInterstitial) {
+    if (setupComplete && profileLocked) {
+        // CE (#299): the profile's PIN comes before Home, and before a Watch Next program plays
+        // (its routes wait on the stack underneath).
+        TvProfilePinGateScreen()
+    } else if (setupComplete && permissionState.showInterstitial) {
         PermissionScreen(
             viewModel = permissionViewModel,
             onDecided = {},
@@ -147,18 +176,26 @@ fun NavigationRoot(
 @Composable
 private fun episodePlayerAction(
     navigate: (NavKey) -> Unit
-): (itemId: UUID, mediaSourceId: String?, startFromBeginning: Boolean) -> Unit = resumedAction {
-    itemId,
-    mediaSourceId,
-    startFromBeginning ->
-    navigate(
-        PlayerRoute(
-            itemId = itemId.toString(),
-            itemKind = BaseItemKind.EPISODE.serialName,
-            mediaSourceId = mediaSourceId,
-            startFromBeginning = startFromBeginning,
+): (itemId: ItemId, mediaSourceId: MediaSourceId?, startFromBeginning: Boolean) -> Unit =
+    resumedAction { itemId, mediaSourceId, startFromBeginning ->
+        navigate(
+            PlayerRoute(
+                itemId = itemId,
+                itemKind = ItemKind.EPISODE.serialName,
+                mediaSourceId = mediaSourceId,
+                startFromBeginning = startFromBeginning,
+            )
         )
-    )
+    }
+
+/** CE (#332): the page of a movie, show or collection picked from a row on a detail page. */
+private fun navigateToDetail(navigate: (NavKey) -> Unit, item: Item) {
+    when (item) {
+        is Movie -> navigate(MovieRoute(item.id))
+        is Show -> navigate(ShowRoute(item.id))
+        is BoxSet -> navigate(CollectionRoute(collectionId = item.id, collectionName = item.name))
+        else -> Unit
+    }
 }
 
 /** The item page and the player, resuming, for a Watch Next program (#138). */
@@ -166,13 +203,13 @@ private fun watchNextRoutes(link: WatchNextLink): List<NavKey> =
     when (link.itemType) {
         WatchNextItemType.MOVIE ->
             listOf(
-                MovieRoute(link.itemId),
-                PlayerRoute(itemId = link.itemId, itemKind = BaseItemKind.MOVIE.serialName),
+                MovieRoute(link.itemId.toItemId()),
+                PlayerRoute(itemId = link.itemId.toItemId(), itemKind = ItemKind.MOVIE.serialName),
             )
         WatchNextItemType.EPISODE ->
             listOf(
-                EpisodeRoute(episodeId = link.itemId),
-                PlayerRoute(itemId = link.itemId, itemKind = BaseItemKind.EPISODE.serialName),
+                EpisodeRoute(episodeId = link.itemId.toItemId()),
+                PlayerRoute(itemId = link.itemId.toItemId(), itemKind = ItemKind.EPISODE.serialName),
             )
     }
 
@@ -213,12 +250,12 @@ private fun EntryProviderScope<NavKey>.tvEntries(
     }
     entry<ServersRoute> {
         ServersScreen(
-            navigateToUsers = dropUnlessResumed { navigate(UsersRoute) },
+            navigateToUsers = dropUnlessResumed { navigateOrReuse(UsersRoute) },
             onAddClick = dropUnlessResumed { navigate(AddServerRoute) },
         )
     }
     entry<AddServerRoute> {
-        AddServerScreen(onSuccess = dropUnlessResumed { navigate(UsersRoute) })
+        AddServerScreen(onSuccess = dropUnlessResumed { navigateOrReuse(UsersRoute) })
     }
     entry<UsersRoute> {
         UsersScreen(
@@ -257,21 +294,21 @@ private fun EntryProviderScope<NavKey>.tvEntries(
                 resumedAction { libraryId, libraryName, libraryType ->
                     navigate(
                         LibraryRoute(
-                            libraryId = libraryId.toString(),
+                            libraryId = libraryId,
                             libraryName = libraryName,
                             libraryType = libraryType,
                         )
                     )
                 },
-            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId.toString())) },
-            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId.toString())) },
+            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId)) },
+            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId)) },
             navigateToEpisode =
-                resumedAction { episodeId -> navigate(EpisodeRoute(episodeId = episodeId.toString())) },
+                resumedAction { episodeId -> navigate(EpisodeRoute(episodeId = episodeId)) },
             navigateToCollection =
                 resumedAction { collectionId, collectionName ->
                     navigate(
                         CollectionRoute(
-                            collectionId = collectionId.toString(),
+                            collectionId = collectionId,
                             collectionName = collectionName,
                         )
                     )
@@ -281,26 +318,26 @@ private fun EntryProviderScope<NavKey>.tvEntries(
     // CE screens (ADR 0001): library, show and season use the versions in ce/presentation/film.
     entry<LibraryRoute> { key ->
         LibraryScreen(
-            libraryId = UUID.fromString(key.libraryId),
+            libraryId = key.libraryId,
             libraryName = key.libraryName,
             libraryType = key.libraryType,
             navigateToLibrary =
                 resumedAction { libraryId, libraryName, libraryType ->
                     navigate(
                         LibraryRoute(
-                            libraryId = libraryId.toString(),
+                            libraryId = libraryId,
                             libraryName = libraryName,
                             libraryType = libraryType,
                         )
                     )
                 },
-            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId.toString())) },
-            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId.toString())) },
+            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId)) },
+            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId)) },
             navigateToCollection =
                 resumedAction { collectionId, collectionName ->
                     navigate(
                         CollectionRoute(
-                            collectionId = collectionId.toString(),
+                            collectionId = collectionId,
                             collectionName = collectionName,
                         )
                     )
@@ -309,72 +346,79 @@ private fun EntryProviderScope<NavKey>.tvEntries(
     }
     entry<CollectionRoute> { key ->
         CollectionScreen(
-            collectionId = UUID.fromString(key.collectionId),
+            collectionId = key.collectionId,
             collectionName = key.collectionName,
-            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId.toString())) },
-            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId.toString())) },
+            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId)) },
+            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId)) },
             navigateToEpisode =
-                resumedAction { episodeId -> navigate(EpisodeRoute(episodeId = episodeId.toString())) },
+                resumedAction { episodeId -> navigate(EpisodeRoute(episodeId = episodeId)) },
         )
     }
     entry<MovieRoute> { key ->
         MovieScreen(
-            movieId = UUID.fromString(key.itemId),
+            movieId = key.itemId,
             navigateToPlayer =
-                resumedAction { itemId, mediaSourceId ->
+                resumedAction { itemId, mediaSourceId, startFromBeginning ->
                     navigate(
                         PlayerRoute(
-                            itemId = itemId.toString(),
-                            itemKind = BaseItemKind.MOVIE.serialName,
+                            itemId = itemId,
+                            itemKind = ItemKind.MOVIE.serialName,
                             mediaSourceId = mediaSourceId,
+                            // CE (#412): Restart on the movie page.
+                            startFromBeginning = startFromBeginning,
                         )
                     )
                 },
             navigateToPerson =
-                resumedAction { personId ->
-                    navigate(PersonRoute(personId = personId.toString()))
-                },
+                resumedAction { personId -> navigate(PersonRoute(personId = personId)) },
+            // CE (#332): a collection the movie is in, or one of "More like this".
+            navigateToItem = resumedAction { item -> navigateToDetail(navigate, item) },
         )
     }
     entry<ShowRoute> { key ->
         ShowScreen(
-            showId = UUID.fromString(key.itemId),
+            showId = key.itemId,
             navigateToItem =
                 resumedAction { item ->
                     when (item) {
-                        is FindroidSeason -> navigate(SeasonRoute(seasonId = item.id.toString()))
-                        else -> Unit
+                        is Season ->
+                            navigate(SeasonRoute(seasonId = item.id, seriesId = item.seriesId))
+                        else -> navigateToDetail(navigate, item)
                     }
+                },
+            // CE (#332): an extra plays as a single video, the way a movie does.
+            navigateToExtra =
+                resumedAction { extraId ->
+                    navigate(PlayerRoute(itemId = extraId, itemKind = ItemKind.MOVIE.serialName))
                 },
             navigateToPlayer =
                 resumedAction { itemId, shuffle ->
                     navigate(
                         PlayerRoute(
-                            itemId = itemId.toString(),
-                            itemKind = BaseItemKind.SERIES.serialName,
+                            itemId = itemId,
+                            itemKind = ItemKind.SERIES.serialName,
                             shuffle = shuffle,
                         )
                     )
                 },
             navigateToPerson =
-                resumedAction { personId ->
-                    navigate(PersonRoute(personId = personId.toString()))
-                },
+                resumedAction { personId -> navigate(PersonRoute(personId = personId)) },
         )
     }
     entry<PersonRoute> { key ->
         PersonScreen(
-            personId = UUID.fromString(key.personId),
-            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId.toString())) },
-            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId.toString())) },
+            personId = key.personId,
+            navigateToMovie = resumedAction { itemId -> navigate(MovieRoute(itemId)) },
+            navigateToShow = resumedAction { itemId -> navigate(ShowRoute(itemId)) },
             navigateToEpisode =
-                resumedAction { episodeId -> navigate(EpisodeRoute(episodeId = episodeId.toString())) },
+                resumedAction { episodeId -> navigate(EpisodeRoute(episodeId = episodeId)) },
         )
     }
 
     entry<SeasonRoute> { key ->
         SeasonScreen(
-            seasonId = UUID.fromString(key.seasonId),
+            seasonId = key.seasonId,
+            seriesId = key.seriesId,
             episodeId = null,
             navigateToPlayer = episodePlayerAction(navigate),
         )
@@ -382,14 +426,14 @@ private fun EntryProviderScope<NavKey>.tvEntries(
     entry<EpisodeRoute> { key ->
         SeasonScreen(
             seasonId = null,
-            episodeId = UUID.fromString(key.episodeId),
+            episodeId = key.episodeId,
             navigateToPlayer = episodePlayerAction(navigate),
         )
     }
     entry<PlayerRoute> { key ->
         // CE player (ADR 0004): remote seeking, media keys and track dialogs.
         TvPlayerScreen(
-            itemId = UUID.fromString(key.itemId),
+            itemId = key.itemId,
             itemKind = key.itemKind,
             startFromBeginning = key.startFromBeginning,
             mediaSourceId = key.mediaSourceId,
@@ -402,6 +446,8 @@ private fun EntryProviderScope<NavKey>.tvEntries(
             navigateToUsers = dropUnlessResumed { navigate(UsersRoute) },
             navigateToServers = dropUnlessResumed { navigate(ServersRoute) },
             navigateToHomeRows = dropUnlessResumed { navigate(HomeRowsRoute) },
+            navigateToProfilePin = dropUnlessResumed { navigate(ProfilePinRoute) },
+            navigateToExternalRatings = dropUnlessResumed { navigate(ExternalRatingsRoute) },
             navigateToAbout = dropUnlessResumed { navigate(AboutRoute) },
             navigateToSubSettings =
                 resumedAction { indexes -> navigate(SettingsSubRoute(indexes = indexes)) },
@@ -413,12 +459,16 @@ private fun EntryProviderScope<NavKey>.tvEntries(
             navigateToUsers = dropUnlessResumed { navigate(UsersRoute) },
             navigateToServers = dropUnlessResumed { navigate(ServersRoute) },
             navigateToHomeRows = dropUnlessResumed { navigate(HomeRowsRoute) },
+            navigateToProfilePin = dropUnlessResumed { navigate(ProfilePinRoute) },
+            navigateToExternalRatings = dropUnlessResumed { navigate(ExternalRatingsRoute) },
             navigateToAbout = dropUnlessResumed { navigate(AboutRoute) },
             navigateToSubSettings =
                 resumedAction { indexes -> navigate(SettingsSubRoute(indexes = indexes)) },
         )
     }
     entry<HomeRowsRoute> { HomeRowsScreen() }
+    entry<ProfilePinRoute> { TvProfilePinScreen() }
+    entry<ExternalRatingsRoute> { TvExternalRatingsScreen() }
     entry<AboutRoute> {
         AboutScreen(
             navigateToLicenses = dropUnlessResumed { navigate(LicensesRoute) },

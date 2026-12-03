@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.ce.presentation.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,7 +29,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
@@ -42,6 +39,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowConfig
@@ -54,12 +53,13 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
+import dev.jdtech.jellyfin.utils.LoadErrorText
 
 /**
  * CE (#142): Settings → Interface → Home rows on TV. Each row is a switch (OK shows or hides it)
  * with an up and a down button next to it. Moving a row keeps focus on the button that moved it, so
- * pressing OK again moves it further. The buttons stay focusable at the ends of the list, where they
- * do nothing, so focus never has to go somewhere else.
+ * pressing OK again moves it further. The buttons stay focusable at the ends of the list, where
+ * they do nothing, so focus never has to go somewhere else.
  */
 @Composable
 fun HomeRowsScreen(viewModel: HomeRowsViewModel = hiltViewModel()) {
@@ -102,7 +102,8 @@ private fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsAction
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
                     ) {
-                        Text(text = error.localizedMessage.orEmpty())
+                        // CE (#756): the reason in plain words (#377), not the exception's text.
+                        Text(text = LoadErrorText.reason(error).asString())
                         Button(
                             onClick = { onAction(HomeRowsAction.OnRetryClick) },
                             modifier = Modifier.focusRequester(retry),
@@ -164,11 +165,8 @@ private fun HomeRowItem(
                     containerColor = MaterialTheme.colorScheme.surface,
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                 ),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(BorderStroke(4.dp, Color.White), shape = MaterialTheme.shapes.small)
-                ),
+            border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
+            glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
             scale = ClickableSurfaceScale.None,
             modifier = toggleModifier.weight(1f),
         ) {
@@ -218,7 +216,7 @@ private fun HomeRowsScreenLayoutPreview() {
                         listOf(
                             HomeRowEntry(
                                 HomeRowConfig(HomeRowType.CONTINUE_WATCHING),
-                                UiText.StringResource(FilmR.string.continue_watching),
+                                UiText.StringResource(FilmR.string.ce_continue_watching),
                             ),
                             HomeRowEntry(
                                 HomeRowConfig(HomeRowType.NEXT_UP, visible = false),

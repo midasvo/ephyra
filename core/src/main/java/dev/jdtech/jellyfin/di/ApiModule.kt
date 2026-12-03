@@ -1,52 +1,34 @@
 package dev.jdtech.jellyfin.di
 
-import android.content.Context
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
+import dev.jdtech.jellyfin.repository.StoredServers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Singleton
-import kotlinx.coroutines.runBlocking
 
+/**
+ * What the server adapter takes from `core`. The adapter builds its client and the ports itself
+ * (`JellyfinServerModule` in `server/jellyfin`, #758).
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object ApiModule {
+    /**
+     * #899: the one [ActiveServerHolder], with the saved server, user and token already on it (from
+     * preferences, or else from Room once, [SavedSessionRestorer]). Whatever injects it, the
+     * adapter's client and the selector included, gets it signed in (#250, #763), so nothing reads
+     * it before the saved session is there.
+     */
     @Singleton
     @Provides
-    fun provideJellyfinApi(
-        @ApplicationContext application: Context,
+    fun provideActiveServerHolder(
         appPreferences: AppPreferences,
-        database: ServerDatabaseDao,
-    ): JellyfinApi {
-        val jellyfinApi =
-            JellyfinApi.getInstance(
-                context = application,
-                requestTimeout = appPreferences.getValue(appPreferences.requestTimeout),
-                connectTimeout = appPreferences.getValue(appPreferences.connectTimeout),
-                socketTimeout = appPreferences.getValue(appPreferences.socketTimeout),
-            )
-
-        val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return jellyfinApi
-
-        // Temporary wrapped in runBlocking to support `database.getServerWithAddressAndUser`
-        // suspend function.
-        // TODO: move this logic somewhere else.
-        runBlocking {
-            val serverWithAddressAndUser =
-                database.getServerWithAddressAndUser(serverId) ?: return@runBlocking jellyfinApi
-            val serverAddress = serverWithAddressAndUser.address ?: return@runBlocking jellyfinApi
-            val user = serverWithAddressAndUser.user
-
-            jellyfinApi.apply {
-                api.update(baseUrl = serverAddress.address, accessToken = user?.accessToken)
-                userId = user?.id
-            }
+        storedServers: StoredServers,
+    ): ActiveServerHolder =
+        ActiveServerHolder().also {
+            SavedSessionRestorer(appPreferences, storedServers).restore(it)
         }
-
-        return jellyfinApi
-    }
 }

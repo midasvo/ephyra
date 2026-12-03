@@ -1,37 +1,39 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.FindroidImages
-import dev.jdtech.jellyfin.models.FindroidMediaStream
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidSource
-import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.models.ExternalLink
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.MediaStream
+import dev.jdtech.jellyfin.models.MediaStreamType
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.toMediaSourceId
 import java.time.LocalDateTime
-import java.util.UUID
-import org.jellyfin.sdk.model.api.MediaStreamType
 
 val dummyMovie =
-    FindroidMovie(
-        id = UUID.randomUUID(),
+    Movie(
+        id = randomItemId(),
         name = "Alita: Battle Angel",
         originalTitle = null,
         overview =
             "When Alita awakens with no memory of who she is in a future world she does not recognize, she is taken in by Ido, a compassionate doctor who realizes that somewhere in this abandoned cyborg shell is the heart and soul of a young woman with an extraordinary past.",
         sources =
             listOf(
-                FindroidSource(
-                    id = "",
+                ItemSource(
+                    id = "".toMediaSourceId(),
                     name = "",
-                    type = FindroidSourceType.REMOTE,
+                    type = ItemSourceType.REMOTE,
                     path = "",
                     size = 0L,
                     mediaStreams =
                         listOf(
-                            FindroidMediaStream(
+                            MediaStream(
                                 title = "",
                                 displayTitle = "",
                                 language = "en",
                                 type = MediaStreamType.VIDEO,
                                 codec = "hevc",
+                                profile = null,
                                 isExternal = false,
                                 path = "",
                                 channelLayout = null,
@@ -58,7 +60,16 @@ val dummyMovie =
         productionYear = 2019,
         endDate = null,
         trailer = "https://www.youtube.com/watch?v=puKWa8hrvA8",
-        images = FindroidImages(),
+        tagline = "An angel falls. A warrior rises.",
+        criticRating = 61f,
+        studios = listOf("20th Century Fox", "Lightstorm Entertainment"),
+        externalLinks =
+            listOf(
+                ExternalLink("IMDb", "https://www.imdb.com/title/tt0437086"),
+                ExternalLink("TheMovieDb", "https://www.themoviedb.org/movie/399579"),
+            ),
+        playCount = 2,
+        images = ItemImages(),
         chapters = emptyList(),
         trickplayInfo = null,
     )

@@ -11,6 +11,7 @@ plugins {
     // CE (#211): the open-source licenses screen, the same list as the phone app.
     alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.aboutlibraries.android)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -24,11 +25,26 @@ val keystoreProps: Properties? =
 // run number, which marks the staging build as a beta and keeps its versionCode increasing.
 val betaBuild: Int? = System.getenv("BETA_BUILD")?.toIntOrNull()
 
+// CE-owned: the licence list is built from config/aboutlibraries, without the network. The plugin
+// otherwise downloads each licence text during the build and leaves it out when that fails, which
+// made the v2.3.0 APK differ from F-Droid's rebuild of it.
+aboutLibraries {
+    offlineMode = true
+    collect { configPath = rootProject.layout.projectDirectory.dir("config/aboutlibraries") }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("compose_stability.conf")
+    )
+}
+
 java { toolchain { languageVersion = Versions.JAVA } }
 
 android {
     namespace = "dev.jdtech.jellyfin"
     compileSdk = Versions.COMPILE_SDK
+    compileSdkMinor = Versions.COMPILE_SDK_MINOR
     buildToolsVersion = Versions.BUILD_TOOLS
 
     if (envKeystoreFile != null || keystoreProps != null) {
@@ -146,13 +162,27 @@ androidComponents {
     }
 }
 
+// CE-owned (#286): the profile is generated on demand (see baselineprofile-tv/README.md) and
+// committed under src/libreRelease/generated/baselineProfiles; it never runs as part of a build.
+baselineProfile { automaticGenerationDuringBuild = false }
+
 dependencies {
+    baselineProfile(projects.baselineprofileTv)
+    implementation(libs.androidx.profileinstaller)
     implementation(projects.core)
+    implementation(projects.application)
     implementation(projects.data)
+    // CE (#965): the adapters over the device (codec probe, connectivity).
+    implementation(projects.device)
+    implementation(projects.domain)
+    implementation(projects.http)
     implementation(projects.setup)
     implementation(projects.modes.film)
     implementation(projects.player.core)
     implementation(projects.player.local)
+    implementation(projects.server.jellyfin)
+    // CE (#331): the MDBList adapter of the external ratings.
+    implementation(projects.ratings.mdblist)
     implementation(projects.settings)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
@@ -182,7 +212,6 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.jellyfin.core)
     ksp(libs.kotlin.metadata.jvm)
     implementation(libs.media3.ffmpeg.decoder)
     implementation(libs.kotlinx.coroutines.android)
@@ -195,6 +224,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(projects.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

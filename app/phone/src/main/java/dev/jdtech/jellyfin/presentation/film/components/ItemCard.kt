@@ -22,37 +22,55 @@ import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidSeason
+import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
+import dev.jdtech.jellyfin.core.presentation.spoiler.revealOnLongClick
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.Season
 import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.Layout
+import dev.jdtech.jellyfin.presentation.utils.currentWidthClass
+import dev.jdtech.jellyfin.presentation.utils.keyboardFocusRing
 import dev.jdtech.jellyfin.utils.copyOnLongClick
 
 @Composable
 fun ItemCard(
-    item: FindroidItem,
+    item: Item,
     direction: Direction,
-    onClick: (FindroidItem) -> Unit,
+    onClick: (Item) -> Unit,
     modifier: Modifier = Modifier,
     showSeriesName: Boolean = false,
+    // CE (#608): see ItemPoster.
+    preferThumb: Boolean = false,
 ) {
+    val widthClass = currentWidthClass()
     val width =
         when (direction) {
-            Direction.HORIZONTAL -> 260
-            Direction.VERTICAL -> 150
+            Direction.HORIZONTAL -> Layout.cardHorizontal(widthClass)
+            Direction.VERTICAL -> Layout.cardVertical(widthClass)
         }
+    // CE (#618): a hidden episode's press and hold reveals it, instead of copying its name.
+    val spoilers = LocalSpoilers.current
+    val hidden = spoilers.hides(item)
     Column(
         modifier =
             modifier
-                .width(width.dp)
+                .width(width)
+                .keyboardFocusRing(MaterialTheme.shapes.small)
                 .clip(MaterialTheme.shapes.small)
-                .copyOnLongClick(item.name, onClick = { onClick(item) })
+                .then(
+                    if (hidden) {
+                        Modifier.revealOnLongClick(item, onClick = { onClick(item) })
+                    } else {
+                        Modifier.copyOnLongClick(item.name, onClick = { onClick(item) })
+                    }
+                )
     ) {
         Surface(shape = MaterialTheme.shapes.small) {
             Box {
-                ItemPoster(item = item, direction = direction)
+                ItemPoster(item = item, direction = direction, preferThumb = preferThumb)
                 Row(
                     modifier =
                         Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacings.small),
@@ -76,25 +94,32 @@ fun ItemCard(
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.extraSmall))
         val title =
             when (item) {
-                is FindroidEpisode -> item.seriesName
-                is FindroidSeason -> if (showSeriesName) item.seriesName else item.name
+                is Episode -> item.seriesName
+                is Season -> if (showSeriesName) item.seriesName else item.name
                 else -> item.name
             }
         val subtitle =
             when (item) {
-                is FindroidEpisode ->
-                    stringResource(
-                        id = R.string.episode_name_extended,
-                        item.parentIndexNumber,
-                        item.indexNumber,
-                        item.name,
-                    )
-                is FindroidSeason -> if (showSeriesName) item.name else null
+                is Episode ->
+                    if (hidden) {
+                        stringResource(
+                            id = R.string.season_episode_number,
+                            item.parentIndexNumber,
+                            item.indexNumber,
+                        )
+                    } else {
+                        stringResource(
+                            id = R.string.episode_name_extended,
+                            item.parentIndexNumber,
+                            item.indexNumber,
+                            item.name,
+                        )
+                    }
+                is Season -> if (showSeriesName) item.name else null
                 else -> null
             }
         Text(
             text = title,
-            modifier = Modifier.copyOnLongClick(title),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = if (subtitle == null) 2 else 1,
             overflow = TextOverflow.Ellipsis,
@@ -102,7 +127,6 @@ fun ItemCard(
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                modifier = Modifier.copyOnLongClick(subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                 maxLines = 1,

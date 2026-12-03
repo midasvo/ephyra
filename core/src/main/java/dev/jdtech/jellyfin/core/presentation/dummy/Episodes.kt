@@ -1,17 +1,17 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidImages
-import dev.jdtech.jellyfin.models.FindroidMediaStream
-import dev.jdtech.jellyfin.models.FindroidSource
-import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.models.MediaStream
+import dev.jdtech.jellyfin.models.MediaStreamType
+import dev.jdtech.jellyfin.models.toMediaSourceId
 import java.time.LocalDateTime
-import java.util.UUID
-import org.jellyfin.sdk.model.api.MediaStreamType
 
 val dummyEpisode =
-    FindroidEpisode(
-        id = UUID.randomUUID(),
+    Episode(
+        id = randomItemId(),
         name = "Mother and Children",
         originalTitle = null,
         overview =
@@ -21,20 +21,21 @@ val dummyEpisode =
         parentIndexNumber = 1,
         sources =
             listOf(
-                FindroidSource(
-                    id = "",
+                ItemSource(
+                    id = "".toMediaSourceId(),
                     name = "",
-                    type = FindroidSourceType.REMOTE,
+                    type = ItemSourceType.REMOTE,
                     path = "",
                     size = 0L,
                     mediaStreams =
                         listOf(
-                            FindroidMediaStream(
+                            MediaStream(
                                 title = "",
                                 displayTitle = "",
                                 language = "en",
                                 type = MediaStreamType.VIDEO,
                                 codec = "hevc",
+                                profile = null,
                                 isExternal = false,
                                 path = "",
                                 channelLayout = null,
@@ -53,13 +54,13 @@ val dummyEpisode =
         runtimeTicks = 2000000000L,
         playbackPositionTicks = 1200000000L,
         premiereDate = LocalDateTime.parse("2019-02-14T00:00:00"),
-        seriesId = UUID.randomUUID(),
+        seriesId = randomItemId(),
         seriesName = "Oshi no Ko",
-        seasonId = UUID.randomUUID(),
+        seasonId = randomItemId(),
         seasonName = "Season 1",
         communityRating = 9.2f,
         people = emptyList(),
-        images = FindroidImages(),
+        images = ItemImages(),
         chapters = emptyList(),
         trickplayInfo = null,
     )

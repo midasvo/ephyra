@@ -98,7 +98,8 @@
     <string name="download_error_network">Network error — check your connection</string>
     <string name="download_error_server_unreachable">Can\'t reach the Jellyfin server</string>
     <string name="download_error_timeout">Connection timed out</string>
-    <string name="download_error_no_sources">No playable sources available for this item</string>
+    <!-- CE (#377): a screen failed to load because the server answered with an HTTP error. %1$d is the status, such as 503. -->
+    <string name="ce_error_server_status">The server answered with an error (HTTP %1$d). Try again later.</string>
     <string name="not_enough_storage">This item requires %1$s of free storage but only %2$s is available</string>
     <string name="no_server_connection">No connection to the Jellyfin server, to watch offline enable Offline Mode</string>
     <string name="select_storage_location">Select storage location</string>
@@ -185,11 +186,94 @@
     <string name="download_failed_indicator">Download failed</string>
     <string name="downloading_indicator">Downloading</string>
     <string name="person_image_description">Photo of %1$s</string>
-    <string name="downloads_channel_name">Downloads</string>
-    <string name="downloads_channel_description">Ongoing download activity</string>
-    <string name="download_failures_channel_name">Download failures</string>
-    <plurals name="downloads_in_progress_title">
-        <item quantity="one">Downloading %d item</item>
-        <item quantity="other">Downloading %d items</item>
+    <!-- CE (#334): the server revoked the login. %1$s is the server name. -->
+    <string name="ce_session_revoked">%1$s signed you out. Sign in again to continue.</string>
+    <!-- CE (#332): metadata the server already sends, on the detail pages -->
+    <string name="item_critic_rating">Rotten Tomatoes score</string>
+    <string name="item_studios">Studios</string>
+    <string name="item_networks">Networks</string>
+    <string name="item_airs">Airs %1$s</string>
+    <string name="item_airs_daily">daily</string>
+    <string name="item_watch_count">Watched %1$d×</string>
+    <string name="item_watch_count_last">Watched %1$d× · last on %2$s</string>
+    <string name="item_open_on">Open on %1$s</string>
+    <string name="item_trailer_number">Trailer %1$d</string>
+    <string name="item_extras">Extras</string>
+    <string name="item_included_in">Included in</string>
+    <string name="item_more_like_this">More like this</string>
+    <string name="ce_media_info">Media info</string>
+    <!-- CE (#441): what a screen reader says for the Home profile button, the watched tick and
+         the unwatched count on a card. -->
+    <string name="ce_home_profile">Profile</string>
+    <string name="ce_watched">Watched</string>
+    <plurals name="ce_unwatched_count">
+        <item quantity="one">%d unwatched</item>
+        <item quantity="other">%d unwatched</item>
     </plurals>
+    <string name="ce_delete_download_message">Are you sure you want to delete this download from your device?</string>
+    <!-- CE (#546): the failed downloads in the Downloads header, "Downloading · 2 · 3 failed" -->
+    <plurals name="ce_downloads_failed_count">
+        <item quantity="one">%d failed</item>
+        <item quantity="other">%d failed</item>
+    </plurals>
+
+    <!-- CE: Google Cast (proprietary variant) -->
+    <string name="ce_cast_sheet_title">Cast to a device</string>
+    <string name="ce_cast_searching">Looking for devices…</string>
+    <string name="ce_cast_wifi_hint">Make sure the TV is on and on the same Wi-Fi network as this device.</string>
+    <string name="ce_cast_none_found">No devices found</string>
+    <string name="ce_cast_search_again">Search again</string>
+    <string name="ce_cast_connecting">Connecting…</string>
+    <string name="ce_cast_connecting_to">Connecting to %1$s</string>
+    <string name="ce_cast_connect_failed">Couldn\'t connect to %1$s</string>
+    <string name="ce_cast_connected">Connected</string>
+    <string name="ce_cast_connected_to">Connected to %1$s</string>
+    <string name="ce_cast_reconnecting">Reconnecting…</string>
+    <string name="ce_cast_reconnecting_to">Reconnecting to %1$s…</string>
+    <string name="ce_cast_disconnect">Disconnect</string>
+    <string name="ce_cast_disconnected_from">Disconnected from %1$s</string>
+    <string name="ce_cast_starting_on">Starting on %1$s…</string>
+    <string name="ce_cast_pick_something">Pick something to play</string>
+    <string name="ce_cast_nothing_playing_hint">Nothing is playing. Press Play on a movie or an episode to watch it on %1$s.</string>
+    <string name="ce_cast_playback_failed">Couldn\'t play this on %1$s</string>
+    <string name="ce_cast_finished">Finished</string>
+    <string name="ce_cast_play_again">Play again</string>
+    <string name="ce_cast_pause">Pause</string>
+    <string name="ce_cast_volume">Volume</string>
+    <string name="ce_cast_unavailable_title">Casting isn\'t available</string>
+    <string name="ce_cast_unavailable_play_services">Casting needs Google Play services, which this device doesn\'t have or which is out of date.</string>
+    <string name="ce_cast_unavailable_offline">Casting needs a connection to the server.</string>
+    <!-- CE: Google Cast, labels of a track in the audio and subtitle lists -->
+    <string name="ce_track_default">Default</string>
+    <string name="ce_track_original">Original</string>
+    <string name="ce_track_sdh">SDH</string>
+    <string name="ce_track_number">Track %1$d</string>
+    <!-- CE (#281): under "Can't reach the Jellyfin server", when something is downloaded -->
+    <string name="ce_server_unreachable_downloads">Your downloads still play.</string>
+    <!-- CE (#775): the "server off" icon that stands in for the dismissed banner; a tap shows it -->
+    <string name="ce_server_banner_show">Can\'t reach the server. Show details</string>
+    <!-- CE (#775): over Favorites, Media, a library and search while the server is away -->
+    <string name="ce_downloads_only">Showing downloads only</string>
+    <!-- CE (#775): Favorites while the server is away, when none of the favourites are downloaded -->
+    <string name="ce_favorites_none_downloaded">No downloaded favorites</string>
+    <string name="ce_favorites_none_downloaded_body">Your other favorites come back with the server.</string>
+
+    <!-- CE (#636): a season or show download asks this when some of its episodes are watched.
+         %1$d is the number of episodes that choice downloads. -->
+    <string name="ce_download_choice_title">Download which episodes?</string>
+    <string name="ce_download_choice_message">You\'ve already watched some of these episodes.</string>
+    <string name="ce_download_choice_unwatched">Unwatched only (%1$d)</string>
+    <string name="ce_download_choice_all">All episodes (%1$d)</string>
+
+    <!-- CE (#618): "Hide spoilers" is on. The first two take the place of an unwatched episode's
+         title on its page and of its overview; the last is what a screen reader says a press and
+         hold does. -->
+    <string name="ce_spoiler_title_hidden">Title hidden</string>
+    <string name="ce_spoiler_overview_hidden">Hidden until you watch this episode. Press and hold to reveal it.</string>
+    <string name="ce_spoiler_reveal">Reveal</string>
+    <string name="ce_cast_amp_crew">Cast &amp; Crew</string>
+    <string name="ce_music_videos_label">Music Videos</string>
+    <string name="ce_home_videos_label">Home Videos</string>
+    <string name="ce_videos_label">Videos</string>
+    <string name="ce_database_open_error">Ephyra could not open your saved data. If you installed an older version, update Ephyra.</string>
 </resources>

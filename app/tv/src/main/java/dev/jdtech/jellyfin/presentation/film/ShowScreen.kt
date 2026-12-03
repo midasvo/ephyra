@@ -62,19 +62,20 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyShow
 import dev.jdtech.jellyfin.film.presentation.show.ShowAction
 import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard
 import dev.jdtech.jellyfin.utils.getShowDateString
-import java.util.UUID
 
 @Composable
 fun ShowScreen(
-    showId: UUID,
-    navigateToItem: (item: FindroidItem) -> Unit,
-    navigateToPlayer: (itemId: UUID) -> Unit,
+    showId: ItemId,
+    navigateToItem: (item: Item) -> Unit,
+    navigateToPlayer: (itemId: ItemId) -> Unit,
     viewModel: ShowViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -82,7 +83,7 @@ fun ShowScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) { viewModel.loadShow(showId) }
+    LaunchedEffect(true) { if (viewModel.shouldReload(showId)) viewModel.loadShow(showId) }
 
     ShowScreenLayout(
         state = state,
@@ -202,7 +203,7 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                     text =
                                         stringResource(
                                             CoreR.string.runtime_minutes,
-                                            show.runtimeTicks.div(600000000),
+                                            Ticks.toMinutes(show.runtimeTicks),
                                         ),
                                     style = MaterialTheme.typography.labelMedium,
                                 )

@@ -17,15 +17,15 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyCollections
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,7 +66,11 @@ class MainScreenTest {
                         Box(Modifier.fillMaxSize().testTag("placeholder_favorites").focusable())
                     },
                     libraryContent = {
-                        Box(Modifier.fillMaxSize().testTag("library_screen_content_${it.id}").focusable())
+                        Box(
+                            Modifier.fillMaxSize()
+                                .testTag("library_screen_content_${it.id.asString()}")
+                                .focusable()
+                        )
                     },
                 )
             }
@@ -116,9 +120,9 @@ class MainScreenTest {
         rule.waitForIdle()
 
         val library = dummyCollections.first()
-        selectDrawerItem("drawer_item_library_${library.id}")
+        selectDrawerItem("drawer_item_library_${library.id.asString()}")
 
-        rule.onNodeWithTag("library_screen_content_${library.id}").assertIsDisplayed()
+        rule.onNodeWithTag("library_screen_content_${library.id.asString()}").assertIsDisplayed()
     }
 
     @Test
@@ -204,6 +208,38 @@ class MainScreenTest {
         assertTrue(finishing)
     }
 
+    // #411: Back from a library goes Home without passing the drawer. Entering the drawer then
+    // still lands on Home, not on the library that was opened from it.
+    @Test
+    fun backOnHomeAfterALibraryOpensTheDrawerOnHome() {
+        setUpMainScreen()
+        rule.waitForIdle()
+        val library = dummyCollections.first()
+        selectDrawerItem("drawer_item_library_${library.id.asString()}")
+        rule.onNodeWithTag("library_screen_content_${library.id.asString()}").assertIsFocused()
+
+        pressBack()
+        rule.onNodeWithTag("home_screen_content").assertIsFocused()
+
+        pressBack()
+        rule.onNodeWithTag("drawer_item_home").assertIsFocused()
+    }
+
+    @Test
+    fun leftFromHomeAfterALibraryFocusesHomeInTheDrawer() {
+        setUpMainScreen()
+        rule.waitForIdle()
+        val library = dummyCollections.first()
+        selectDrawerItem("drawer_item_library_${library.id.asString()}")
+
+        pressBack()
+        rule.onNodeWithTag("home_screen_content").assertIsFocused()
+
+        rule.onNodeWithTag("home_screen_content").performKeyInput { pressKey(Key.DirectionLeft) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("drawer_item_home").assertIsFocused()
+    }
+
     @Test
     fun drawerFavoritesHiddenWhenDisabled() {
         setUpMainScreen(showFavorites = false)
@@ -234,7 +270,11 @@ class MainScreenTest {
                         Box(Modifier.fillMaxSize().testTag("placeholder_favorites").focusable())
                     },
                     libraryContent = {
-                        Box(Modifier.fillMaxSize().testTag("library_screen_content_${it.id}").focusable())
+                        Box(
+                            Modifier.fillMaxSize()
+                                .testTag("library_screen_content_${it.id.asString()}")
+                                .focusable()
+                        )
                     },
                 )
             }
@@ -252,9 +292,7 @@ class MainScreenTest {
     }
 
     private fun pressDpadLeft() {
-        rule.runOnIdle {
-            focusManager?.moveFocus(androidx.compose.ui.focus.FocusDirection.Left)
-        }
+        rule.runOnIdle { focusManager?.moveFocus(androidx.compose.ui.focus.FocusDirection.Left) }
         rule.waitForIdle()
     }
 

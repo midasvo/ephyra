@@ -1,8 +1,11 @@
 package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -55,8 +57,15 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.jdtech.jellyfin.ce.ui.PersonCard
+import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
+import dev.jdtech.jellyfin.ce.ui.components.TvOverviewText
+import dev.jdtech.jellyfin.ce.ui.focus.HandOffFocusWhenGone
+import dev.jdtech.jellyfin.ce.ui.focus.NoBringIntoView
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
+import dev.jdtech.jellyfin.ce.ui.focus.handsOffFocus
+import dev.jdtech.jellyfin.ce.ui.focus.rememberFocusHandOff
 import dev.jdtech.jellyfin.ce.ui.focus.rememberFocusPosition
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
@@ -64,24 +73,33 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyVideoMetadata
 import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Ticks
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.getVersions
 import dev.jdtech.jellyfin.presentation.film.components.VersionDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.ui.components.Direction
+import dev.jdtech.jellyfin.utils.AfterFirstFrame
+import dev.jdtech.jellyfin.utils.ReloadOnResume
 import dev.jdtech.jellyfin.utils.format
-import java.util.UUID
 import kotlinx.coroutines.launch
 
 /**
- * CE replacement of the upstream TV movie page (ADR 0001).
- * Shows metadata, buttons, genres/crew and a cast row. Back from a person restores focus to that
- * card (ADR 0003).
+ * CE replacement of the upstream TV movie page (ADR 0001). Shows metadata, buttons, genres/crew and
+ * a cast row. Back from a person restores focus to that card (ADR 0003).
  */
 @Composable
 fun MovieScreen(
-    movieId: UUID,
-    navigateToPlayer: (itemId: UUID, mediaSourceId: String?) -> Unit,
-    navigateToPerson: (personId: UUID) -> Unit,
+    movieId: ItemId,
+    navigateToPlayer:
+        (itemId: ItemId, mediaSourceId: MediaSourceId?, startFromBeginning: Boolean) -> Unit,
+    navigateToPerson: (personId: ItemId) -> Unit,
+    navigateToItem: (item: Item) -> Unit = {},
     viewModel: MovieViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -89,14 +107,22 @@ fun MovieScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(movieId) { viewModel.loadMovie(movieId = movieId) }
+    // On entry, on each return to the page and (CE #660) when the TV wakes from standby or the
+    // screensaver with the page still open, so progress made on another device shows. Each time
+    // only when the page is out of date (ReloadPolicy).
+    ReloadOnResume(shouldReload = { viewModel.shouldReload(movieId) }) {
+        viewModel.loadMovie(movieId = movieId)
+    }
+
+    // CE (#332): the rows below the page only once the movie is on screen.
+    AfterFirstFrame(state.movie?.id) { id -> viewModel.loadRelated(id) }
 
     MovieScreenLayout(
         state = state,
         onAction = { action ->
             when (action) {
                 is MovieAction.Play -> {
-                    navigateToPlayer(movieId, action.mediaSourceId)
+                    navigateToPlayer(movieId, action.mediaSourceId, action.startFromBeginning)
                 }
                 is MovieAction.PlayTrailer -> {
                     try {
@@ -108,6 +134,8 @@ fun MovieScreen(
                 is MovieAction.NavigateToPerson -> {
                     navigateToPerson(action.personId)
                 }
+                is MovieAction.PlayExtra -> navigateToPlayer(action.extraId, null, false)
+                is MovieAction.NavigateToItem -> navigateToItem(action.item)
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -115,8 +143,24 @@ fun MovieScreen(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit) {
+internal fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit) {
+    // CE (#514): the page scrolls itself when a row gets focus, so moving along the buttons leaves
+    // the title on screen. The rows and the version dialog keep the default.
+    val rowSpec = LocalBringIntoViewSpec.current
+    CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoView) {
+        MovieScreenContent(state = state, onAction = onAction, rowSpec = rowSpec)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MovieScreenContent(
+    state: MovieState,
+    onAction: (MovieAction) -> Unit,
+    rowSpec: BringIntoViewSpec,
+) {
     val configuration = LocalConfiguration.current
     val locale = configuration.locales.get(0)
 
@@ -130,11 +174,45 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
         }
     }
 
-    var versionDialogOpen by remember { mutableStateOf(false) }
+    // Null while closed; otherwise whether the chosen version starts from the beginning.
+    var versionDialogStartFromBeginning by remember { mutableStateOf<Boolean?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        state.movie?.let { movie ->
+        // CE (#544): an if, not movie?.let { } ?: run { }. That let ended with the version
+        // dialog's ?.let, null while the dialog is closed, so the spinner showed over the page.
+        val movie = state.movie
+        if (movie != null) {
             val versions = remember(movie.sources) { movie.getVersions() }
+            val inProgress = movie.playbackPositionTicks > 0 && !movie.played
+            val relatedRows =
+                remember(state.related) {
+                    listOf(
+                            RelatedRow(
+                                ROW_EXTRAS,
+                                CoreR.string.item_extras,
+                                Direction.HORIZONTAL,
+                                state.related.extras,
+                            ),
+                            RelatedRow(
+                                ROW_COLLECTIONS,
+                                CoreR.string.item_included_in,
+                                Direction.VERTICAL,
+                                state.related.collections,
+                            ),
+                            RelatedRow(
+                                ROW_SIMILAR,
+                                CoreR.string.item_more_like_this,
+                                Direction.VERTICAL,
+                                state.related.similar,
+                            ),
+                        )
+                        .filter { it.items.isNotEmpty() }
+                }
+            // The list holds the header, the cast row when there is a cast, then the related rows.
+            val firstRelatedIndex = if (state.actors.isNotEmpty()) 2 else 1
+            val lazyIndexOf: (Int) -> Int = { row ->
+                relatedRows.relatedLazyIndex(row, firstRelatedIndex) ?: row
+            }
             var size by remember { mutableStateOf(Size.Zero) }
             Box(
                 modifier =
@@ -143,7 +221,7 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                     }
             ) {
                 AsyncImage(
-                    model = movie.images.backdrop,
+                    model = rememberDetailBackdrop(movie.images.backdrop),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -154,7 +232,10 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                             Modifier.fillMaxSize()
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(Color.Black.copy(alpha = .2f), Color.Black),
+                                        listOf(
+                                            Color.Black.copy(alpha = .2f),
+                                            MaterialTheme.colorScheme.surface,
+                                        ),
                                         center = Offset(size.width, 0f),
                                         radius = size.width * .8f,
                                     )
@@ -166,7 +247,8 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                     contentPadding =
                         PaddingValues(top = 112.dp, bottom = MaterialTheme.spacings.large),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
-                    userScrollEnabled = false,
+                    // CE (#514): no userScrollEnabled = false. Without user scrolling, Down from
+                    // the buttons can't reach the cast row while that row is below the screen.
                 ) {
                     item {
                         Column(
@@ -201,10 +283,21 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                     text =
                                         stringResource(
                                             CoreR.string.runtime_minutes,
-                                            movie.runtimeTicks.div(600000000),
+                                            Ticks.toMinutes(movie.runtimeTicks),
                                         ),
                                     style = MaterialTheme.typography.labelMedium,
                                 )
+                                // CE (#412): how much is left of a movie that is partly watched.
+                                if (inProgress) {
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                CoreR.string.runtime_minutes_left,
+                                                minutesLeft(movie),
+                                            ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
                                 movie.officialRating?.let {
                                     Text(text = it, style = MaterialTheme.typography.labelMedium)
                                 }
@@ -226,13 +319,29 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                         )
                                     }
                                 }
+                                TvCriticRating(movie.criticRating)
+                                if (movie.is3D) {
+                                    Text(text = "3D", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
+                            if (movie.playCount > 0) {
+                                Spacer(
+                                    modifier = Modifier.height(MaterialTheme.spacings.extraSmall)
+                                )
+                                TvWatchHistory(movie.playCount, movie.lastPlayedDate)
+                            }
+                            // CE (#331)
+                            TvExternalRatings(
+                                state.externalRatings,
+                                Modifier.padding(top = MaterialTheme.spacings.small),
+                            )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-                            Text(
+                            TvTagline(movie.tagline)
+                            // CE (#545): a cut overview takes focus and opens in full on OK.
+                            TvOverviewText(
+                                title = movie.name,
                                 text = movie.overview,
-                                style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.width(640.dp),
                             )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
@@ -241,34 +350,66 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                     Arrangement.spacedBy(MaterialTheme.spacings.medium),
                                 modifier = Modifier.focusRestorer().focusGroup(),
                             ) {
-                                val hasTrailer = movie.trailer != null
-                                val trailerCol = if (hasTrailer) 1 else -1
-                                val playedCol = if (hasTrailer) 2 else 1
-                                val favoriteCol = if (hasTrailer) 3 else 2
+                                // CE (#412): fixed columns, as on the season page. A button that
+                                // is gone on return (Restart after the end) falls back to Play.
+                                val trailerCol = 2
+                                val playedCol = 3
+                                val favoriteCol = 4
+                                // A version dialog remembers whether it was opened to restart.
+                                val play = { startFromBeginning: Boolean ->
+                                    if (versions.size > 1) {
+                                        versionDialogStartFromBeginning = startFromBeginning
+                                    } else {
+                                        onAction(MovieAction.Play(startFromBeginning))
+                                    }
+                                }
 
                                 Button(
-                                    onClick = {
-                                        if (versions.size > 1) {
-                                            versionDialogOpen = true
-                                        } else {
-                                            onAction(MovieAction.Play(startFromBeginning = false))
-                                        }
-                                    },
-                                    modifier =
-                                        Modifier.focusPosition(focusPosition, ROW_BUTTONS, 0),
+                                    border = ephyraButtonBorder(),
+                                    onClick = { play(false) },
+                                    modifier = Modifier.focusPosition(focusPosition, ROW_BUTTONS, 0),
                                 ) {
                                     Icon(
                                         painter = painterResource(id = CoreR.drawable.ic_play),
                                         contentDescription = null,
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(text = stringResource(id = CoreR.string.play))
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                id =
+                                                    if (inProgress) CoreR.string.resume
+                                                    else CoreR.string.play
+                                            )
+                                    )
+                                }
+                                // CE (#660): a reload on wake can end the progress under Restart.
+                                val restartFocus = rememberFocusHandOff()
+                                HandOffFocusWhenGone(restartFocus, shown = inProgress) {
+                                    focusPosition.save(ROW_BUTTONS, 0)
+                                    focusPosition.requestFocus()
+                                }
+                                if (inProgress) {
+                                    Button(
+                                        border = ephyraButtonBorder(),
+                                        onClick = { play(true) },
+                                        modifier =
+                                            Modifier.focusPosition(focusPosition, ROW_BUTTONS, 1)
+                                                .handsOffFocus(restartFocus),
+                                    ) {
+                                        Icon(
+                                            painter =
+                                                painterResource(id = CoreR.drawable.ic_rotate_ccw),
+                                            contentDescription = null,
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(text = stringResource(id = CoreR.string.restart))
+                                    }
                                 }
                                 movie.trailer?.let { trailerUri ->
                                     Button(
-                                        onClick = {
-                                            onAction(MovieAction.PlayTrailer(trailerUri))
-                                        },
+                                        border = ephyraButtonBorder(),
+                                        onClick = { onAction(MovieAction.PlayTrailer(trailerUri)) },
                                         modifier =
                                             Modifier.focusPosition(
                                                 focusPosition,
@@ -285,6 +426,7 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                     }
                                 }
                                 Button(
+                                    border = ephyraButtonBorder(),
                                     onClick = {
                                         when (movie.played) {
                                             true -> onAction(MovieAction.UnmarkAsPlayed)
@@ -316,6 +458,7 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                     )
                                 }
                                 Button(
+                                    border = ephyraButtonBorder(),
                                     onClick = {
                                         when (movie.favorite) {
                                             true -> onAction(MovieAction.UnmarkAsFavorite)
@@ -355,52 +498,22 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                 }
                             }
                             Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
-                            Row(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(MaterialTheme.spacings.large)
-                            ) {
-                                Column {
-                                    Text(
-                                        text = stringResource(id = CoreR.string.genres),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = .5f),
-                                    )
-                                    Text(
-                                        text = movie.genres.joinToString(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                state.director?.let { director ->
-                                    Column {
-                                        Text(
-                                            text = stringResource(id = CoreR.string.director),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White.copy(alpha = .5f),
-                                        )
-                                        Text(
-                                            text = director.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                    }
-                                }
-                                if (state.writers.isNotEmpty()) {
-                                    Column {
-                                        Text(
-                                            text = stringResource(id = CoreR.string.writers),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White.copy(alpha = .5f),
-                                        )
-                                        Text(
-                                            text = state.writers.joinToString { it.name },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                    }
-                                }
-                            }
+                            TvCredits(
+                                listOf(
+                                    stringResource(CoreR.string.genres) to
+                                        movie.genres.joinToString(),
+                                    stringResource(CoreR.string.director) to
+                                        state.director?.name.orEmpty(),
+                                    stringResource(CoreR.string.writers) to
+                                        state.writers.joinToString { it.name },
+                                    stringResource(CoreR.string.item_studios) to
+                                        movie.studios.joinToString(),
+                                )
+                            )
                             if (state.actors.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.large))
                                 Text(
-                                    text = stringResource(id = CoreR.string.cast_amp_crew),
+                                    text = stringResource(id = CoreR.string.ce_cast_amp_crew),
                                     style = MaterialTheme.typography.headlineMedium,
                                 )
                             }
@@ -409,34 +522,60 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
 
                     if (state.actors.isNotEmpty()) {
                         item {
-                            LazyRow(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(MaterialTheme.spacings.default),
-                                contentPadding =
-                                    PaddingValues(horizontal = MaterialTheme.spacings.default * 2),
-                                modifier =
-                                    Modifier.focusRestorer().onFocusChanged {
-                                        if (it.hasFocus) scrollToRow(ROW_CAST)
-                                    },
-                            ) {
-                                itemsIndexed(state.actors, key = { _, actor -> actor.id }) {
-                                    index,
-                                    actor ->
-                                    PersonCard(
-                                        person = actor,
-                                        onClick = {
-                                            onAction(MovieAction.NavigateToPerson(actor.id))
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                                LazyRow(
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(MaterialTheme.spacings.default),
+                                    contentPadding =
+                                        PaddingValues(
+                                            horizontal = MaterialTheme.spacings.default * 2
+                                        ),
+                                    modifier =
+                                        Modifier.focusRestorer().onFocusChanged {
+                                            if (it.hasFocus) scrollToRow(ROW_CAST)
                                         },
-                                        modifier =
-                                            Modifier.focusPosition(
-                                                focusPosition,
-                                                ROW_CAST,
-                                                index,
-                                                actor.id.toString(),
-                                            ),
-                                    )
+                                ) {
+                                    itemsIndexed(state.actors, key = { _, actor -> actor.id }) {
+                                        index,
+                                        actor ->
+                                        PersonCard(
+                                            person = actor,
+                                            onClick = {
+                                                onAction(MovieAction.NavigateToPerson(actor.id))
+                                            },
+                                            modifier =
+                                                Modifier.focusPosition(
+                                                    focusPosition,
+                                                    ROW_CAST,
+                                                    index,
+                                                    actor.id.asString(),
+                                                ),
+                                        )
+                                    }
                                 }
                             }
+                        }
+                    }
+
+                    // CE (#332): loaded after the page is shown, below everything else.
+                    relatedRows.forEach { related ->
+                        item(key = related.row) {
+                            TvItemsRow(
+                                title = stringResource(related.title),
+                                items = related.items,
+                                direction = related.direction,
+                                focusPosition = focusPosition,
+                                row = related.row,
+                                rowSpec = rowSpec,
+                                onFocused = { scrollToRow(lazyIndexOf(related.row)) },
+                                onClick = { item ->
+                                    onAction(
+                                        if (related.row == ROW_EXTRAS)
+                                            MovieAction.PlayExtra(item.id)
+                                        else MovieAction.NavigateToItem(item)
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -444,30 +583,63 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
 
             RestoreFocus(
                 position = focusPosition,
-                ready = state.actors.isNotEmpty() || focusPosition.row == ROW_BUTTONS,
+                ready =
+                    when (focusPosition.row) {
+                        ROW_BUTTONS -> true
+                        ROW_CAST -> state.actors.isNotEmpty()
+                        else -> relatedRows.any { it.row == focusPosition.row }
+                    },
             ) { position ->
-                position.resolve(ROW_CAST, state.actors.size) { i ->
-                    state.actors[i].id.toString()
+                position.resolve(ROW_CAST, state.actors.size) { i -> state.actors[i].id.asString() }
+                relatedRows.forEach { related ->
+                    position.resolve(related.row, related.items.size) { i ->
+                        related.items[i].id.asString()
+                    }
                 }
-                listState.scrollToItem(position.row)
+                listState.scrollToItem(lazyIndexOf(position.row))
             }
 
-            if (versionDialogOpen) {
-                VersionDialog(
-                    versions = versions,
-                    onSelect = { mediaSourceId ->
-                        versionDialogOpen = false
-                        onAction(MovieAction.Play(mediaSourceId = mediaSourceId))
-                    },
-                    onDismiss = { versionDialogOpen = false },
-                )
+            versionDialogStartFromBeginning?.let { startFromBeginning ->
+                CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                    VersionDialog(
+                        versions = versions,
+                        onSelect = { mediaSourceId ->
+                            versionDialogStartFromBeginning = null
+                            onAction(
+                                MovieAction.Play(
+                                    startFromBeginning = startFromBeginning,
+                                    mediaSourceId = mediaSourceId,
+                                )
+                            )
+                        },
+                        onDismiss = { versionDialogStartFromBeginning = null },
+                    )
+                }
             }
-        } ?: run { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
+        } else {
+            val error = state.error
+            if (error != null) {
+                TvLoadError(
+                    error = error,
+                    onRetry = { onAction(MovieAction.OnRetryClick) },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
+        }
     }
 }
 
+/** Whole minutes left of a partly watched movie, at least 1, as the season page counts them. */
+private fun minutesLeft(movie: Movie): Long =
+    Ticks.toMinutes(movie.runtimeTicks - movie.playbackPositionTicks).coerceAtLeast(1)
+
 private const val ROW_BUTTONS = 0
 private const val ROW_CAST = 1
+private const val ROW_EXTRAS = 2
+private const val ROW_COLLECTIONS = 3
+private const val ROW_SIMILAR = 4
 
 @Preview(device = "id:tv_1080p")
 @Composable

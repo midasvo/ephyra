@@ -15,19 +15,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
-import dev.jdtech.jellyfin.models.FindroidEpisode
+import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
+import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeName
+import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeOverview
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlin.math.roundToInt
 
 /** One episode of a season, in the row style of the Downloads screen. */
 @Composable
 fun EpisodeCard(
-    episode: FindroidEpisode,
+    episode: Episode,
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -45,16 +48,19 @@ fun EpisodeCard(
                     add(
                         stringResource(
                             CoreR.string.runtime_minutes,
-                            (episode.runtimeTicks / Constants.TICKS_PER_MINUTE).toInt(),
+                            Ticks.toMinutes(episode.runtimeTicks).toInt(),
                         )
                     )
                 }
             }
             .joinToString(" · ")
 
+    // CE (#618): a hidden episode is "Episode 5" without its overview, until held.
+    val spoilers = LocalSpoilers.current
+    val hidden = spoilers.hides(episode)
     DownloadRow(
         item = episode,
-        title = episode.name,
+        title = spoilerFreeName(episode, hidden),
         // The download control leaves little width; a smaller title keeps long words whole.
         titleStyle = MaterialTheme.typography.titleSmall,
         meta = meta,
@@ -63,7 +69,9 @@ fun EpisodeCard(
         showPlayedBadge = true,
         onPlayClick = onPlayClick,
         onClick = onClick,
-        footer = episode.overview.takeIf { it.isNotBlank() },
+        onLongClick = if (hidden) ({ spoilers.reveal(episode) }) else null,
+        onLongClickLabel = if (hidden) stringResource(CoreR.string.ce_spoiler_reveal) else null,
+        footer = spoilerFreeOverview(episode.overview, hidden).takeIf { it.isNotBlank() },
         trailing = {
             EpisodeDownloadControl(
                 downloadProgress = downloadProgress,
@@ -77,16 +85,28 @@ fun EpisodeCard(
     )
 }
 
+/**
+ * The Download action of an episode row, or null for no Download button: when the server does not
+ * allow the episode to be downloaded (#373), or while a removal of it waits on its Undo snackbar (a
+ * download started then would be stopped by it). Cancel, Retry and Remove don't depend on it.
+ */
+fun episodeRowDownloadClick(
+    episode: Episode,
+    removalPending: Boolean,
+    onDownloadClick: () -> Unit,
+): (() -> Unit)? = if (!episode.canDownload || removalPending) null else onDownloadClick
+
+/** The download control at the end of an episode row, also used by the Season list-detail. */
 @Composable
-private fun EpisodeDownloadControl(
+fun EpisodeDownloadControl(
     downloadProgress: DownloadProgress?,
     onDownloadClick: (() -> Unit)?,
     onCancelClick: (() -> Unit)?,
     onRetryClick: (() -> Unit)?,
     onRemoveClick: (() -> Unit)?,
 ) {
-    val status = downloadProgress?.status ?: DownloadStatus.NONE
-    if (status == DownloadStatus.NONE) {
+    val status = downloadProgress?.stage
+    if (status == null) {
         if (onDownloadClick != null) {
             IconButton(onClick = onDownloadClick, modifier = Modifier.size(48.dp)) {
                 Icon(
@@ -110,12 +130,13 @@ private fun EpisodeDownloadControl(
         )
     val controlState =
         when (status) {
-            DownloadStatus.QUEUED -> DownloadControlState.WAITING
-            DownloadStatus.DOWNLOADING -> DownloadControlState.DOWNLOADING
-            DownloadStatus.PAUSED -> DownloadControlState.PAUSED
-            DownloadStatus.FAILED -> DownloadControlState.FAILED
-            DownloadStatus.COMPLETED -> DownloadControlState.COMPLETED
-            else -> DownloadControlState.PREPARING
+            // A season's list shows a download waiting for the network as queued.
+            DownloadStageView.QUEUED,
+            DownloadStageView.WAITING_FOR_NETWORK -> DownloadControlState.WAITING
+            DownloadStageView.RUNNING -> DownloadControlState.DOWNLOADING
+            DownloadStageView.PAUSED -> DownloadControlState.PAUSED
+            DownloadStageView.FAILED -> DownloadControlState.FAILED
+            DownloadStageView.FINISHED -> DownloadControlState.COMPLETED
         }
     DownloadProgressButton(
         state = controlState,
@@ -127,8 +148,9 @@ private fun EpisodeDownloadControl(
                 else -> stringResource(CoreR.string.cancel_download)
             },
         stateDescription =
+            // The target, not the animated value: reading that here recomposes every frame.
             if (controlState == DownloadControlState.DOWNLOADING) {
-                "${(animatedProgress * 100).roundToInt()}%"
+                "${((downloadProgress?.progress ?: 0f) * 100).roundToInt()}%"
             } else null,
         onClick =
             when (controlState) {
@@ -160,8 +182,7 @@ private fun EpisodeCardDownloadingPreview() {
             episode = dummyEpisode,
             shape = groupedItemShape(0, 1),
             onClick = {},
-            downloadProgress =
-                DownloadProgress(status = DownloadStatus.DOWNLOADING, progress = 0.4f),
+            downloadProgress = DownloadProgress(stage = DownloadStageView.RUNNING, progress = 0.4f),
         )
     }
 }
@@ -174,7 +195,7 @@ private fun EpisodeCardDownloadedPreview() {
             episode = dummyEpisode,
             shape = groupedItemShape(0, 1),
             onClick = {},
-            downloadProgress = DownloadProgress(status = DownloadStatus.COMPLETED, progress = 1f),
+            downloadProgress = DownloadProgress(stage = DownloadStageView.FINISHED, progress = 1f),
             onDownloadRemoveClick = {},
         )
     }

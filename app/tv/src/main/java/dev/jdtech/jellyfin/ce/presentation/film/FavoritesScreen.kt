@@ -37,11 +37,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
 import dev.jdtech.jellyfin.ce.ui.focus.FocusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
@@ -50,33 +50,34 @@ import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisodes
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovies
+import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
 import dev.jdtech.jellyfin.film.presentation.favorites.FavoritesViewModel
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard
-import java.util.UUID
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * CE Favorites screen (#137, ADR 0001, ADR 0003):
  *
- * Displays favorite movies, shows, and episodes in rows by type.
- * When empty, explains how to add favorites using the heart icon on detail pages.
- * Restores focus to the last-viewed card on return.
+ * Displays favorite movies, shows, and episodes in rows by type. When empty, explains how to add
+ * favorites using the heart icon on detail pages. Restores focus to the last-viewed card on return.
  */
 @Composable
 fun FavoritesScreen(
-    navigateToMovie: (itemId: UUID) -> Unit,
-    navigateToShow: (itemId: UUID) -> Unit,
-    navigateToEpisode: (episodeId: UUID) -> Unit,
+    navigateToMovie: (itemId: ItemId) -> Unit,
+    navigateToShow: (itemId: ItemId) -> Unit,
+    navigateToEpisode: (episodeId: ItemId) -> Unit,
     viewModel: FavoritesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,13 +97,14 @@ fun FavoritesScreen(
     }
 
     FavoritesScreenLayout(
-        state = state,
+        // CE (#866): never a frame of the previous user's favourites after a switch.
+        state = state.shownTo(LocalServerSession.current.userId),
         loaded = loaded,
         onItemClick = { item ->
             when (item) {
-                is FindroidMovie -> navigateToMovie(item.id)
-                is FindroidShow -> navigateToShow(item.id)
-                is FindroidEpisode -> navigateToEpisode(item.id)
+                is Movie -> navigateToMovie(item.id)
+                is Show -> navigateToShow(item.id)
+                is Episode -> navigateToEpisode(item.id)
             }
         },
         onRetry = { viewModel.loadItems() },
@@ -112,13 +114,13 @@ fun FavoritesScreen(
 internal const val FAVORITES_SCREEN_TAG = "ce_favorites_screen"
 internal const val FAVORITES_EMPTY_TAG = "ce_favorites_empty"
 
-internal fun favoritesCardTag(id: UUID) = "ce_favorites_card_$id"
+internal fun favoritesCardTag(id: ItemId) = "ce_favorites_card_${id.asString()}"
 
 @Composable
 internal fun FavoritesScreenLayout(
     state: CollectionState,
     loaded: Boolean = true,
-    onItemClick: (FindroidItem) -> Unit,
+    onItemClick: (Item) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -132,26 +134,12 @@ internal fun FavoritesScreenLayout(
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
             state.error != null && state.sections.isEmpty() -> {
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(TvSafeArea.horizontal),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
-                ) {
-                    Text(
-                        text =
-                            state.error?.localizedMessage.orEmpty().ifBlank {
-                                stringResource(CoreR.string.error_loading_data_body)
-                            },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                state.error?.let { error ->
+                    TvLoadError(
+                        error = error,
+                        onRetry = onRetry,
+                        modifier = Modifier.align(Alignment.Center),
                     )
-                    Button(
-                        onClick = onRetry,
-                        modifier = Modifier.focusPosition(focusPosition, 0, 0),
-                    ) {
-                        Text(text = stringResource(CoreR.string.retry))
-                    }
                 }
             }
             state.sections.isEmpty() -> {
@@ -221,7 +209,11 @@ internal fun FavoritesScreenLayout(
     val left = remember { Triple(focusPosition.row, focusPosition.column, focusPosition.key) }
     RestoreFocus(
         position = focusPosition,
-        ready = loaded && (!state.isLoading || state.sections.isNotEmpty()),
+        // Not while the error shows: TvLoadError focuses Retry, and the cards after a Retry.
+        ready =
+            loaded &&
+                (!state.isLoading || state.sections.isNotEmpty()) &&
+                (state.error == null || state.sections.isNotEmpty()),
     ) { position ->
         if (state.sections.isEmpty()) return@RestoreFocus
 
@@ -229,7 +221,7 @@ internal fun FavoritesScreenLayout(
         val found =
             state.sections.withIndex().firstNotNullOfOrNull { (r, section) ->
                 section.items
-                    .indexOfFirst { it.id.toString() == key }
+                    .indexOfFirst { it.id.asString() == key }
                     .takeIf { it >= 0 }
                     ?.let { c -> r to c }
             }
@@ -258,7 +250,7 @@ private fun FavoritesRowContent(
     rowIndex: Int,
     focusPosition: FocusPosition,
     rowStates: MutableMap<Int, LazyListState>,
-    onItemClick: (FindroidItem) -> Unit,
+    onItemClick: (Item) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val rowState = rememberLazyListState()
@@ -297,12 +289,7 @@ private fun FavoritesRowContent(
                     showSeriesName = direction == Direction.HORIZONTAL,
                     onClick = { onItemClick(item) },
                     modifier =
-                        Modifier.focusPosition(
-                                focusPosition,
-                                rowIndex,
-                                column,
-                                item.id.toString(),
-                            )
+                        Modifier.focusPosition(focusPosition, rowIndex, column, item.id.asString())
                             .testTag(favoritesCardTag(item.id)),
                 )
             }

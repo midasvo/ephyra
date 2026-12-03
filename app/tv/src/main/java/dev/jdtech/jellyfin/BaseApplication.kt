@@ -11,17 +11,26 @@ import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
-import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
+import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
+import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.utils.JellyfinImageCacheStrategy
 import dev.jdtech.jellyfin.utils.JellyfinImageSizeInterceptor
 import javax.inject.Inject
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
 
@@ -31,7 +40,14 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject lateinit var serverSessionKeeper: Lazy<ServerSessionKeeper>
+
     @Inject lateinit var watchNextSync: WatchNextSync
+
+    @Inject lateinit var databaseStartup: ServerDatabaseStartup
+
+    internal lateinit var databaseReady: Deferred<Boolean>
+        private set
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -45,10 +61,23 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
         // Issue #52: correct an "aaudio" value left in preferences by the old default.
         appPreferences.migrateMpvAudioOutput()
+        // CE (#271): the old media segment switches become one action per segment type.
+        appPreferences.migrateMediaSegmentActions()
+        // CE (#281): the Offline Mode setting is gone; its stored value goes too.
+        appPreferences.removeOfflineMode()
         appPreferences.useTvImageCacheSize()
 
-        // CE (#138): Continue Watching and Next Up on the launcher's Watch Next row.
-        watchNextSync.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        databaseReady = scope.async {
+            databaseStartup.canOpen().also { ready ->
+                if (ready) {
+                    watchNextSync.start()
+                    serverSessionKeeper.get().start()
+                } else {
+                    scope.launch(Dispatchers.IO) { watchNextSync.requestRecoveryCleanup() }
+                }
+            }
+        }
     }
 
     @OptIn(ExperimentalCoilApi::class, ExperimentalTime::class)
@@ -60,7 +89,7 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
                         appPreferences.getValue(appPreferences.imageDisplaySize)
                     }
                 )
-                add(OkHttpNetworkFetcherFactory(cacheStrategy = { CacheControlCacheStrategy() }))
+                add(OkHttpNetworkFetcherFactory(cacheStrategy = { JellyfinImageCacheStrategy() }))
                 add(SvgDecoder.Factory())
             }
             .memoryCache {
@@ -87,8 +116,8 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 /**
  * The TV image memory cache: [MEMORY_CACHE_PERCENT] of the app's memory, at most
  * [MEMORY_CACHE_MAX_MB]. More than Coil's default, so the Home hero's prefetched backdrops (#155),
- * about 4 MB each at 1080p, fit next to the posters on screen without pushing them out. The cap keeps
- * a box with a large heap from holding on to more than it needs.
+ * about 4 MB each at 1080p, fit next to the posters on screen without pushing them out. The cap
+ * keeps a box with a large heap from holding on to more than it needs.
  */
 internal fun imageMemoryCacheBytes(memoryClassMb: Int): Long =
     minOf(memoryClassMb * MEMORY_CACHE_PERCENT / 100, MEMORY_CACHE_MAX_MB) * 1024L * 1024
@@ -96,8 +125,8 @@ internal fun imageMemoryCacheBytes(memoryClassMb: Int): Long =
 /**
  * Sets the image disk cache to [TV_IMAGE_CACHE_SIZE_MB] while the user hasn't picked a size. The
  * Home hero prefetches screen-sized backdrops (#155), which fill the phone's 20 MB default within
- * minutes and push the posters out, so they come over the network again after a restart. Written
- * to the preference, not only used, so Settings shows the size in use.
+ * minutes and push the posters out, so they come over the network again after a restart. Written to
+ * the preference, not only used, so Settings shows the size in use.
  */
 internal fun AppPreferences.useTvImageCacheSize() {
     if (!sharedPreferences.contains(imageCacheSize.backendName)) {

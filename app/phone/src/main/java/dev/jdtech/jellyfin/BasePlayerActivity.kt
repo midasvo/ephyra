@@ -49,16 +49,33 @@ abstract class BasePlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        sessionStore.onUiStarted()
+    }
+
     override fun onResume() {
         super.onResume()
 
         if (wasPip) {
             wasPip = false
         } else {
-            viewModel.player.playWhenReady = viewModel.playWhenReady
+            // CE (#477): only undo the pause onPause made; a player that played on in the
+            // background may have been paused since (still-watching prompt, sleep timer).
+            playWhenReadyToRestore(pausesOnLeave, viewModel.playWhenReady)?.let {
+                viewModel.player.playWhenReady = it
+            }
         }
         hideSystemUI()
     }
+
+    /**
+     * Leaving the player screen pauses the player, unless it plays on in the background. Fixed for
+     * the session ([PlayerViewModel.isBackgroundAudioEnabled] is read once), so onPause and
+     * onResume always agree, also across a recreated activity.
+     */
+    private val pausesOnLeave: Boolean
+        get() = !viewModel.isBackgroundAudioEnabled
 
     override fun onPause() {
         super.onPause()
@@ -67,15 +84,20 @@ abstract class BasePlayerActivity : AppCompatActivity() {
             wasPip = true
         } else {
             viewModel.playWhenReady = viewModel.player.playWhenReady
-            if (!viewModel.isBackgroundAudioEnabled) {
+            if (pausesOnLeave && viewModel.player.playWhenReady) {
+                // CE (#674): the view model reports this pause itself.
                 viewModel.player.playWhenReady = false
+            } else {
+                viewModel.updatePlaybackProgress()
             }
-            viewModel.updatePlaybackProgress()
         }
     }
 
     override fun onStop() {
         super.onStop()
+        // CE (#677): the player's own progress loop stops with the activity, so the view model's
+        // background loop takes over, also while the activity is kept (after Home).
+        sessionStore.onUiStopped()
 
         if (wasPip) {
             if (viewModel.isBackgroundAudioEnabled && viewModel.player.isPlaying) {
@@ -100,12 +122,16 @@ abstract class BasePlayerActivity : AppCompatActivity() {
 
     protected fun configureInsets(playerControls: View) {
         playerControls.setOnApplyWindowInsetsListener { _, windowInsets ->
-            val cutout = windowInsets.displayCutout
+            // CE (#455): the visible system bars too, not only the cutout.
+            val insets =
+                playerControlsInsets(
+                    WindowInsetsCompat.toWindowInsetsCompat(windowInsets, playerControls)
+                )
             playerControls.updatePadding(
-                left = cutout?.safeInsetLeft ?: 0,
-                top = cutout?.safeInsetTop ?: 0,
-                right = cutout?.safeInsetRight ?: 0,
-                bottom = cutout?.safeInsetBottom ?: 0,
+                left = insets.left,
+                top = insets.top,
+                right = insets.right,
+                bottom = insets.bottom,
             )
             return@setOnApplyWindowInsetsListener windowInsets
         }

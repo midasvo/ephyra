@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.ce.presentation.screensaver
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,11 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.MaterialTheme
@@ -33,6 +31,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.player.TvSelectionDialog
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.ce.ui.tvSafeAreaPadding
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
@@ -97,22 +97,18 @@ fun ScreensaverSettingsScreen(
         intervalOptions.firstOrNull { it.first == intervalStr }?.second
             ?: stringResource(SettingsR.string.pref_tv_screensaver_interval_20s)
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .tvSafeAreaPadding()
-    ) {
+    Column(modifier = modifier.fillMaxSize().tvSafeAreaPadding()) {
         Text(
             text = stringResource(SettingsR.string.pref_tv_screensaver_title),
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
 
-        Spacer(modifier = Modifier.height(MaterialTheme.spacings.large))
-
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
+            // Padding inside the list instead of a spacer above it, so the list doesn't clip the
+            // focus ring and its halo.
+            contentPadding = PaddingValues(vertical = MaterialTheme.spacings.large),
             modifier = Modifier.fillMaxWidth(0.7f),
         ) {
             item {
@@ -136,7 +132,8 @@ fun ScreensaverSettingsScreen(
             item {
                 ScreensaverSwitchCard(
                     title = stringResource(SettingsR.string.pref_tv_screensaver_show_clock),
-                    summary = stringResource(SettingsR.string.pref_tv_screensaver_show_clock_summary),
+                    summary =
+                        stringResource(SettingsR.string.pref_tv_screensaver_show_clock_summary),
                     checked = showClock,
                     onClick = {
                         appPreferences.setValue(appPreferences.tvScreensaverShowClock, !showClock)
@@ -168,7 +165,8 @@ fun ScreensaverSettingsScreen(
     }
 
     if (showIntervalDialog) {
-        val selectedIndex = intervalOptions.indexOfFirst { it.first == intervalStr }.coerceAtLeast(0)
+        val selectedIndex =
+            intervalOptions.indexOfFirst { it.first == intervalStr }.coerceAtLeast(0)
         TvSelectionDialog(
             title = stringResource(SettingsR.string.pref_tv_screensaver_interval),
             options = intervalOptions.map { it.second },
@@ -204,16 +202,14 @@ private fun ScreensaverActionCard(
                 containerColor = MaterialTheme.colorScheme.surface,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
             ),
-        border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    Border(BorderStroke(4.dp, Color.White), shape = MaterialTheme.shapes.small)
-            ),
+        border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
         modifier = modifier.fillMaxWidth(),
     ) {
+        // Full width, or SpaceBetween has no room and the value runs into the title (#422).
         Row(
-            modifier = Modifier.padding(MaterialTheme.spacings.default),
+            modifier = Modifier.fillMaxWidth().padding(MaterialTheme.spacings.default),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -247,11 +243,8 @@ private fun ScreensaverSwitchCard(
                 containerColor = MaterialTheme.colorScheme.surface,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
             ),
-        border =
-            ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    Border(BorderStroke(4.dp, Color.White), shape = MaterialTheme.shapes.small)
-            ),
+        border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -273,10 +266,7 @@ private fun ScreensaverSwitchCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-            )
+            Switch(checked = checked, onCheckedChange = null)
         }
     }
 }

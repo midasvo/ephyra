@@ -20,12 +20,14 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAction
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceMultiSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferencePermission
@@ -51,9 +53,7 @@ fun SettingsGroupCard(
         Card(
             modifier = modifier,
             colors =
-                CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
+                CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         ) {
             group.preferences.fastForEachIndexed { index, preference ->
                 when (preference) {
@@ -93,6 +93,14 @@ fun SettingsGroupCard(
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    is PreferenceIntSelect ->
+                        SettingsIntSelectCard(
+                            preference = preference,
+                            onUpdate = { value ->
+                                onAction(SettingsAction.OnUpdate(preference.copy(value = value)))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     is PreferenceMultiSelect ->
                         SettingsMultiSelectCard(
                             preference = preference,
@@ -125,6 +133,11 @@ fun SettingsGroupCard(
                         )
                     is PreferencePermission ->
                         SettingsPermissionCard(
+                            preference = preference,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    is PreferenceAction ->
+                        SettingsActionCard(
                             preference = preference,
                             modifier = Modifier.fillMaxWidth(),
                         )

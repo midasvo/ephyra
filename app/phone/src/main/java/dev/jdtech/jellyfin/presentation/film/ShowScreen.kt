@@ -40,54 +40,81 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
-import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyShow
+import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
+import dev.jdtech.jellyfin.core.presentation.spoiler.revealOnLongClick
+import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeEpisodeLine
+import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
 import dev.jdtech.jellyfin.film.presentation.show.ShowAction
 import dev.jdtech.jellyfin.film.presentation.show.ShowEvent
 import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
-import dev.jdtech.jellyfin.utils.ObserveAsEvents
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.models.Ticks
+import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.presentation.cast.LocalCastPlayback
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.AirScheduleText
+import dev.jdtech.jellyfin.presentation.film.components.ArtworkPlacement
+import dev.jdtech.jellyfin.presentation.film.components.CriticRating
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.DownloadQualityDialog
+import dev.jdtech.jellyfin.presentation.film.components.DownloadUnwatchedDialog
+import dev.jdtech.jellyfin.presentation.film.components.ExternalLinksRow
+import dev.jdtech.jellyfin.presentation.film.components.ExternalRatingsRow
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemCard
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemPoster
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
+import dev.jdtech.jellyfin.presentation.film.components.ItemsRow
 import dev.jdtech.jellyfin.presentation.film.components.LoadingOrError
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
 import dev.jdtech.jellyfin.presentation.film.components.SeasonSelectionDialog
+import dev.jdtech.jellyfin.presentation.film.components.TaglineText
+import dev.jdtech.jellyfin.presentation.film.components.rememberArtworkState
 import dev.jdtech.jellyfin.presentation.film.components.rememberTopBarBackgroundAlpha
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.presentation.utils.ReloadOnResume
+import dev.jdtech.jellyfin.presentation.utils.LightStatusBarOverArtwork
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.presentation.utils.useWideItemLayout
+import dev.jdtech.jellyfin.utils.AfterFirstFrame
+import dev.jdtech.jellyfin.utils.ObserveAsEvents
+import dev.jdtech.jellyfin.utils.ReloadOnResume
 import dev.jdtech.jellyfin.utils.copyOnLongClick
 import dev.jdtech.jellyfin.utils.getShowDateString
-import java.util.UUID
-import org.jellyfin.sdk.model.api.BaseItemKind
 
 @Composable
 fun ShowScreen(
-    showId: UUID,
+    showId: ItemId,
     navigateBack: () -> Unit,
     navigateHome: () -> Unit,
-    navigateToItem: (item: FindroidItem) -> Unit,
-    navigateToPerson: (personId: UUID) -> Unit,
+    navigateToItem: (item: Item) -> Unit,
+    navigateToPerson: (personId: ItemId) -> Unit,
     downloadsOnly: Boolean = false,
     viewModel: ShowViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val castPlayback = LocalCastPlayback.current
     val uriHandler = LocalUriHandler.current
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    ReloadOnResume { viewModel.loadShow(showId = showId, downloadsOnly = downloadsOnly) }
+    ReloadOnResume(
+        shouldReload = { viewModel.shouldReload(showId, downloadsOnly, stopEventFollows = true) }
+    ) {
+        viewModel.loadShow(showId = showId, downloadsOnly = downloadsOnly)
+    }
+
+    // CE (#332): the rows below the page only once the show is on screen.
+    AfterFirstFrame(state.show?.id) { id -> viewModel.loadRelated(id) }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -108,15 +135,30 @@ fun ShowScreen(
                                 event.started,
                                 event.skipped,
                             )
-                        else ->
-                            context.getString(
-                                CoreR.string.download_started,
-                                event.started,
-                            )
+                        else -> context.getString(CoreR.string.download_started, event.started)
                     }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    // CE (#636): the questions of a season download, shared by the phone and wide layouts: which
+    // episodes (only when some are watched), then the quality.
+    val downloadPrompt by viewModel.downloadPrompt.collectAsStateWithLifecycle()
+    when (val prompt = downloadPrompt) {
+        is DownloadPrompt.Episodes ->
+            DownloadUnwatchedDialog(
+                choice = prompt.choice,
+                onSelect = { unwatchedOnly -> viewModel.chooseEpisodes(unwatchedOnly) },
+                onDismiss = { viewModel.dismissDownloadPrompt() },
+            )
+        DownloadPrompt.Quality ->
+            DownloadQualityDialog(
+                capped = state.cappedDownloads,
+                onSelect = { maxBitrate -> viewModel.chooseQuality(maxBitrate) },
+                onDismiss = { viewModel.dismissDownloadPrompt() },
+            )
+        null -> Unit
     }
 
     ShowScreenLayout(
@@ -124,10 +166,24 @@ fun ShowScreen(
         onAction = { action ->
             when (action) {
                 is ShowAction.Play -> {
-                    val intent = Intent(context, PlayerActivity::class.java)
-                    intent.putExtra("itemId", showId.toString())
-                    intent.putExtra("itemKind", BaseItemKind.SERIES.serialName)
-                    context.startActivity(intent)
+                    // CE (#626): on the Cast receiver when one is connected.
+                    if (!castPlayback.play(showId, ItemKind.SERIES, false, null, shuffle = false)) {
+                        val intent = Intent(context, PlayerActivity::class.java)
+                        intent.putExtra("itemId", showId.asString())
+                        intent.putExtra("itemKind", ItemKind.SERIES.serialName)
+                        context.startActivity(intent)
+                    }
+                }
+                // CE (#638): every season's episodes, Specials left out, in random order.
+                is ShowAction.Shuffle -> {
+                    // On the Cast receiver when one is connected, as Play does (#626).
+                    if (!castPlayback.play(showId, ItemKind.SERIES, false, null, shuffle = true)) {
+                        val intent = Intent(context, PlayerActivity::class.java)
+                        intent.putExtra("itemId", showId.asString())
+                        intent.putExtra("itemKind", ItemKind.SERIES.serialName)
+                        intent.putExtra("shuffle", true)
+                        context.startActivity(intent)
+                    }
                 }
                 is ShowAction.PlayTrailer -> {
                     try {
@@ -136,6 +192,8 @@ fun ShowScreen(
                         Toast.makeText(context, e.localizedMessage, Toast.LENGTH_SHORT).show()
                     }
                 }
+                is ShowAction.PlayExtra -> playExtra(context, action.extraId)
+                is ShowAction.OpenExternalLink -> openExternalLink(context, uriHandler, action.url)
                 is ShowAction.OnBackClick -> navigateBack()
                 is ShowAction.OnHomeClick -> navigateHome()
                 is ShowAction.NavigateToItem -> navigateToItem(action.item)
@@ -144,9 +202,7 @@ fun ShowScreen(
             }
             viewModel.onAction(action)
         },
-        onDownloadSeasons = { seasonIds, maxBitrate ->
-            viewModel.downloadSeasons(seasonIds, maxBitrate)
-        },
+        onDownloadSeasons = { seasonIds -> viewModel.downloadSeasons(seasonIds) },
         onDeleteShowDownloads = { viewModel.deleteShowDownloads() },
     )
 }
@@ -155,9 +211,15 @@ fun ShowScreen(
 private fun ShowScreenLayout(
     state: ShowState,
     onAction: (ShowAction) -> Unit,
-    onDownloadSeasons: (seasonIds: Set<UUID>, maxBitrate: Int?) -> Unit,
+    onDownloadSeasons: (seasonIds: Set<ItemId>) -> Unit,
     onDeleteShowDownloads: () -> Unit,
 ) {
+    // CE: medium and expanded windows get the hero layout (docs/tablet/4-design.md §6).
+    if (useWideItemLayout()) {
+        ShowWideLayout(state, onAction, onDownloadSeasons, onDeleteShowDownloads)
+        return
+    }
+
     val safePadding = rememberSafePadding()
 
     val paddingStart = safePadding.start + MaterialTheme.spacings.default
@@ -165,10 +227,10 @@ private fun ShowScreenLayout(
     val paddingBottom = safePadding.bottom + MaterialTheme.spacings.default
 
     val scrollState = rememberScrollState()
+    // CE (#437): the artwork under the top bar, if any; shared by the header and the bar.
+    val artwork = rememberArtworkState(state.show, ArtworkPlacement.Header)
 
     var seasonSelectionDialogOpen by remember { mutableStateOf(false) }
-    // Seasons picked in the selection dialog, awaiting a quality choice.
-    var pendingDownloadSeasonIds by remember { mutableStateOf<Set<UUID>?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         state.show?.let { show ->
@@ -176,6 +238,7 @@ private fun ShowScreenLayout(
                 ItemHeader(
                     item = show,
                     scrollState = scrollState,
+                    artwork = artwork,
                     content = {
                         Column(
                             modifier =
@@ -216,10 +279,11 @@ private fun ShowScreenLayout(
                             modifier = Modifier.copyOnLongClick(dateText),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        val runtimeText = stringResource(
-                            CoreR.string.runtime_minutes,
-                            show.runtimeTicks.div(Constants.TICKS_PER_MINUTE),
-                        )
+                        val runtimeText =
+                            stringResource(
+                                CoreR.string.runtime_minutes,
+                                Ticks.toMinutes(show.runtimeTicks),
+                            )
                         Text(
                             text = runtimeText,
                             modifier = Modifier.copyOnLongClick(runtimeText),
@@ -229,14 +293,14 @@ private fun ShowScreenLayout(
                             Text(
                                 text = officialRating,
                                 modifier = Modifier.copyOnLongClick(officialRating),
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                         show.communityRating?.let { communityRating ->
                             val ratingText = "%.1f".format(communityRating)
                             Row(
                                 modifier = Modifier.copyOnLongClick(ratingText),
-                                verticalAlignment = Alignment.Bottom
+                                verticalAlignment = Alignment.Bottom,
                             ) {
                                 Icon(
                                     painter = painterResource(CoreR.drawable.ic_star),
@@ -250,8 +314,15 @@ private fun ShowScreenLayout(
                                 )
                             }
                         }
+                        CriticRating(show.criticRating)
                     }
+                    AirScheduleText(show)
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    // CE (#331)
+                    ExternalRatingsRow(
+                        state.externalRatings,
+                        Modifier.padding(bottom = MaterialTheme.spacings.small),
+                    )
                     ItemButtonsBar(
                         item = show,
                         downloaderState =
@@ -259,6 +330,7 @@ private fun ShowScreenLayout(
                         onPlayClick = { startFromBeginning ->
                             onAction(ShowAction.Play(startFromBeginning = startFromBeginning))
                         },
+                        onShuffleClick = { onAction(ShowAction.Shuffle) },
                         onMarkAsPlayedClick = {
                             when (show.played) {
                                 true -> onAction(ShowAction.UnmarkAsPlayed)
@@ -273,7 +345,7 @@ private fun ShowScreenLayout(
                         },
                         onTrailerClick = { uri -> onAction(ShowAction.PlayTrailer(uri)) },
                         onDownloadClick = {
-                            if (state.seasons.isNotEmpty()) {
+                            if (state.downloadableSeasons.isNotEmpty()) {
                                 seasonSelectionDialogOpen = true
                             }
                         },
@@ -281,23 +353,32 @@ private fun ShowScreenLayout(
                         onDownloadDeleteClick = onDeleteShowDownloads,
                         modifier = Modifier.fillMaxWidth(),
                         canPlay = state.seasons.isNotEmpty(),
-                        canDownload = state.seasons.isNotEmpty(),
+                        canDownload = state.canDownload,
                         isDownloaded = state.hasDownloads,
                         hasMoreToDownload =
                             state.seasonDownloadInfo.values.any {
-                                it.downloadedCount < it.totalCount
+                                it.canDownload && it.downloadedCount < it.totalCount
                             },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    show.tagline?.let { tagline ->
+                        TaglineText(tagline)
+                        Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    }
                     OverviewText(text = show.overview, maxCollapsedLines = 3)
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(
                         genres = show.genres,
                         director = state.director,
                         writers = state.writers,
+                        studios = show.studios,
+                        studiosAreNetworks = true,
                     )
+                    ShowLinks(show, onAction)
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     state.nextUp?.let { nextUp ->
+                        // CE (#618): a hidden Next Up is only its number, until held.
+                        val hidden = LocalSpoilers.current.hides(nextUp)
                         Text(
                             text = stringResource(CoreR.string.next_up),
                             style = MaterialTheme.typography.titleMedium,
@@ -307,7 +388,17 @@ private fun ShowScreenLayout(
                             modifier =
                                 Modifier.widthIn(max = 420.dp)
                                     .clip(MaterialTheme.shapes.small)
-                                    .clickable { onAction(ShowAction.NavigateToItem(nextUp)) }
+                                    .then(
+                                        if (hidden) {
+                                            Modifier.revealOnLongClick(nextUp) {
+                                                onAction(ShowAction.NavigateToItem(nextUp))
+                                            }
+                                        } else {
+                                            Modifier.clickable {
+                                                onAction(ShowAction.NavigateToItem(nextUp))
+                                            }
+                                        }
+                                    )
                         ) {
                             ItemPoster(
                                 item = nextUp,
@@ -316,13 +407,7 @@ private fun ShowScreenLayout(
                             )
                             Spacer(Modifier.height(MaterialTheme.spacings.extraSmall))
                             Text(
-                                text =
-                                    stringResource(
-                                        id = CoreR.string.episode_name_extended,
-                                        nextUp.parentIndexNumber,
-                                        nextUp.indexNumber,
-                                        nextUp.name,
-                                    ),
+                                text = spoilerFreeEpisodeLine(nextUp, hidden),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -340,8 +425,7 @@ private fun ShowScreenLayout(
                     }
                     LazyRow(
                         contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
-                        horizontalArrangement =
-                            Arrangement.spacedBy(MaterialTheme.spacings.default),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
                     ) {
                         items(items = state.seasons, key = { item -> item.id }) { season ->
                             ItemCard(
@@ -362,45 +446,76 @@ private fun ShowScreenLayout(
                         },
                         contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
                     )
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
+                ShowRelatedRows(
+                    state = state,
+                    onAction = onAction,
+                    contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
+                )
                 Spacer(Modifier.height(paddingBottom))
             }
-        } ?: run {
-            LoadingOrError(
-                error = state.error,
-                onRetryClick = { onAction(ShowAction.OnRetryClick) },
-            )
         }
+            ?: run {
+                LoadingOrError(
+                    error = state.error,
+                    onRetryClick = { onAction(ShowAction.OnRetryClick) },
+                )
+            }
 
+        LightStatusBarOverArtwork(artwork.hasArtwork, rememberTopBarBackgroundAlpha(scrollState))
         ItemTopBar(
             hasBackButton = true,
             hasHomeButton = true,
             backgroundAlpha = rememberTopBarBackgroundAlpha(scrollState),
+            overArtwork = artwork.hasArtwork,
             onBackClick = { onAction(ShowAction.OnBackClick) },
             onHomeClick = { onAction(ShowAction.OnHomeClick) },
         )
 
-        if (seasonSelectionDialogOpen && state.seasons.isNotEmpty()) {
+        if (seasonSelectionDialogOpen && state.downloadableSeasons.isNotEmpty()) {
             SeasonSelectionDialog(
-                seasons = state.seasons,
+                seasons = state.downloadableSeasons,
                 onConfirm = { selectedSeasonIds ->
-                    pendingDownloadSeasonIds = selectedSeasonIds
+                    onDownloadSeasons(selectedSeasonIds)
                     seasonSelectionDialogOpen = false
                 },
                 onDismiss = { seasonSelectionDialogOpen = false },
                 seasonDownloadInfo = state.seasonDownloadInfo,
             )
         }
-        pendingDownloadSeasonIds?.let { seasonIds ->
-            DownloadQualityDialog(
-                onSelect = { maxBitrate ->
-                    onDownloadSeasons(seasonIds, maxBitrate)
-                    pendingDownloadSeasonIds = null
-                },
-                onDismiss = { pendingDownloadSeasonIds = null },
-            )
-        }
     }
+}
+
+/** CE (#332): the show's outside links, below the info text. */
+@Composable
+internal fun ShowLinks(show: Show, onAction: (ShowAction) -> Unit) {
+    if (show.externalLinks.isEmpty()) return
+    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+    ExternalLinksRow(show.externalLinks) { url -> onAction(ShowAction.OpenExternalLink(url)) }
+}
+
+/** CE (#332): extras and "More like this", loaded after the page. */
+@Composable
+internal fun ShowRelatedRows(
+    state: ShowState,
+    onAction: (ShowAction) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    ItemsRow(
+        title = stringResource(CoreR.string.item_extras),
+        items = state.related.extras,
+        direction = Direction.HORIZONTAL,
+        onItemClick = { onAction(ShowAction.PlayExtra(it.id)) },
+        contentPadding = contentPadding,
+    )
+    ItemsRow(
+        title = stringResource(CoreR.string.item_more_like_this),
+        items = state.related.similar,
+        direction = Direction.VERTICAL,
+        onItemClick = { onAction(ShowAction.NavigateToItem(it)) },
+        contentPadding = contentPadding,
+    )
 }
 
 @PreviewScreenSizes
@@ -410,7 +525,7 @@ private fun EpisodeScreenLayoutPreview() {
         ShowScreenLayout(
             state = ShowState(show = dummyShow),
             onAction = {},
-            onDownloadSeasons = { _, _ -> },
+            onDownloadSeasons = {},
             onDeleteShowDownloads = {},
         )
     }

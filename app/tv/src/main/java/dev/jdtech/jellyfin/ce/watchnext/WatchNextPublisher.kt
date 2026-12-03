@@ -66,13 +66,7 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
                 .filter { it.programId !in plan.deletes && it.itemId != null }
                 .associate { it.itemId!! to it.programId }
                 .toMutableMap()
-        for (programId in plan.deletes) {
-            context.contentResolver.delete(
-                TvContractCompat.buildWatchNextProgramUri(programId),
-                null,
-                null,
-            )
-        }
+        for (programId in plan.deletes) deleteProgram(programId)
         for ((programId, entry) in plan.updates) {
             helper.updateWatchNextProgram(entry.toProgram(userId), programId)
         }
@@ -83,10 +77,37 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
         return programs
     }
 
+    /** Removes visible programs and leaves hidden rows for dismissal reconciliation. */
+    fun clearVisible(): Boolean {
+        val programs = readPublished() ?: return false
+        var cleared = true
+        for (program in programs) {
+            if (!program.browsable) continue
+            try {
+                if (deleteProgram(program.programId) < 0) cleared = false
+            } catch (e: Exception) {
+                Timber.w(e, "Watch Next: could not delete program %d", program.programId)
+                cleared = false
+            }
+        }
+        return cleared
+    }
+
+    private fun deleteProgram(programId: Long): Int =
+        context.contentResolver.delete(
+            TvContractCompat.buildWatchNextProgramUri(programId),
+            null,
+            null,
+        )
+
     /** Removes all of this app's programs. */
     fun clear() {
         try {
-            context.contentResolver.delete(TvContractCompat.WatchNextPrograms.CONTENT_URI, null, null)
+            context.contentResolver.delete(
+                TvContractCompat.WatchNextPrograms.CONTENT_URI,
+                null,
+                null,
+            )
         } catch (e: Exception) {
             Timber.w(e, "Watch Next: could not clear the programs")
         }
@@ -110,8 +131,10 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
             WatchNextProgram.Builder()
                 .setWatchNextType(
                     when (kind) {
-                        WatchNextKind.CONTINUE -> TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE
-                        WatchNextKind.NEXT -> TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_NEXT
+                        WatchNextKind.CONTINUE ->
+                            TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE
+                        WatchNextKind.NEXT ->
+                            TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_NEXT
                     }
                 )
                 .setLastEngagementTimeUtcMillis(lastEngagementMs ?: System.currentTimeMillis())
@@ -126,7 +149,9 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
                     )
                 )
                 .setInternalProviderId(itemId)
-        builder.setInternalProviderData(json.encodeToString(WatchNextEntry.serializer(), this).toByteArray())
+        builder.setInternalProviderData(
+            json.encodeToString(WatchNextEntry.serializer(), this).toByteArray()
+        )
         if (kind == WatchNextKind.CONTINUE) {
             builder.setLastPlaybackPositionMillis(positionMs.toIntMillis())
         }
@@ -139,7 +164,8 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
                 )
         }
         when (itemType) {
-            WatchNextItemType.MOVIE -> builder.setType(TvContractCompat.PreviewProgramColumns.TYPE_MOVIE)
+            WatchNextItemType.MOVIE ->
+                builder.setType(TvContractCompat.PreviewProgramColumns.TYPE_MOVIE)
             WatchNextItemType.EPISODE -> {
                 builder.setType(TvContractCompat.PreviewProgramColumns.TYPE_TV_EPISODE)
                 episodeTitle?.let { builder.setEpisodeTitle(it) }
@@ -150,14 +176,13 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
         return builder.build()
     }
 
-    private fun decode(data: ByteArray?): WatchNextEntry? =
-        data?.let {
-            try {
-                json.decodeFromString(WatchNextEntry.serializer(), it.decodeToString())
-            } catch (e: Exception) {
-                null
-            }
+    private fun decode(data: ByteArray?): WatchNextEntry? = data?.let {
+        try {
+            json.decodeFromString(WatchNextEntry.serializer(), it.decodeToString())
+        } catch (e: Exception) {
+            null
         }
+    }
 
     private fun Long.toIntMillis(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 }

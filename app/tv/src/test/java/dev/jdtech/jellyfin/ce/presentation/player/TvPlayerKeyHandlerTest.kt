@@ -8,25 +8,34 @@ import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+import android.view.KeyEvent.KEYCODE_DPAD_UP
+import android.view.KeyEvent.KEYCODE_ENTER
 import android.view.KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK
 import android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
 import android.view.KeyEvent.KEYCODE_MEDIA_NEXT
 import android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
 import android.view.KeyEvent.KEYCODE_MEDIA_STOP
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
 
 class TvPlayerKeyHandlerTest {
     private class FakeControls : TvPlayerControls {
         override var controlsVisible = false
         override var skipButtonShown = false
+        override var upNextShown = false
         override var positionMs = 600_000L
         override var durationMs = 1_500_000L
         val calls = mutableListOf<String>()
         val seeks = mutableListOf<Long>()
         var indicator: Long? = null
+
+        override fun cancelUpNext() {
+            upNextShown = false
+            calls += "cancelUpNext"
+        }
 
         override fun showControls() {
             controlsVisible = true
@@ -122,22 +131,27 @@ class TvPlayerKeyHandlerTest {
             time += 50
             handler.onKeyEvent(KEYCODE_DPAD_RIGHT, ACTION_DOWN, repeat)
         }
-        assertEquals("only the first press seeks while held", 1, controls.seeks.size)
+        assertEquals(1, controls.seeks.size, message = "only the first press seeks while held")
 
         handler.onKeyEvent(KEYCODE_DPAD_RIGHT, ACTION_UP, 0)
         val moved = controls.seeks.last() - 600_000L
         // Faster than one 30 s step per second, and the indicator showed the same target.
-        assertTrue("moved $moved", moved > 3 * 30_000L)
+        assertTrue(moved > 3 * 30_000L, message = "moved $moved")
         assertEquals(controls.seeks.last(), controls.indicator)
     }
 
     @Test
     fun holdSpeedScalesWithTheVideoLength() {
-        val episode = TvPlayerKeyHandler.holdSeekMs(30_000L, 1_500_000L, heldMs = 3_000, sinceLastMs = 50)
-        val film = TvPlayerKeyHandler.holdSeekMs(30_000L, 7_200_000L, heldMs = 3_000, sinceLastMs = 50)
+        val episode =
+            TvPlayerKeyHandler.holdSeekMs(30_000L, 1_500_000L, heldMs = 3_000, sinceLastMs = 50)
+        val film =
+            TvPlayerKeyHandler.holdSeekMs(30_000L, 7_200_000L, heldMs = 3_000, sinceLastMs = 50)
         assertTrue(film > episode)
         // Before the speed-up, a step-based floor applies: two steps a second.
-        assertEquals(3_000L, TvPlayerKeyHandler.holdSeekMs(30_000L, 0L, heldMs = 0, sinceLastMs = 50))
+        assertEquals(
+            3_000L,
+            TvPlayerKeyHandler.holdSeekMs(30_000L, 0L, heldMs = 0, sinceLastMs = 50),
+        )
     }
 
     @Test
@@ -157,6 +171,36 @@ class TvPlayerKeyHandlerTest {
         controls.skipButtonShown = true
         assertFalse(handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0))
         assertFalse(controls.controlsVisible)
+    }
+
+    @Test
+    fun theUpNextCardTakesOkAndLeftRight() {
+        controls.upNextShown = true
+        assertFalse(handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0))
+        assertFalse(handler.onKeyEvent(KEYCODE_DPAD_LEFT, ACTION_DOWN, 0))
+        assertFalse(handler.onKeyEvent(KEYCODE_DPAD_RIGHT, ACTION_DOWN, 0))
+        assertFalse(controls.controlsVisible)
+        assertTrue(controls.seeks.isEmpty())
+    }
+
+    @Test
+    fun backCancelsTheUpNextCard() {
+        controls.upNextShown = true
+        assertTrue(handler.onKeyEvent(KEYCODE_BACK, ACTION_DOWN, 0))
+        assertTrue(handler.onKeyEvent(KEYCODE_BACK, ACTION_UP, 0))
+        assertEquals(listOf("cancelUpNext"), controls.calls)
+        // Once it is gone, Back is left to the screen again.
+        assertFalse(handler.onKeyEvent(KEYCODE_BACK, ACTION_DOWN, 0))
+    }
+
+    @Test
+    fun backHidesTheControlsBeforeCancellingTheUpNextCard() {
+        controls.upNextShown = true
+        controls.controlsVisible = true
+        assertTrue(handler.onKeyEvent(KEYCODE_BACK, ACTION_DOWN, 0))
+        assertTrue(handler.onKeyEvent(KEYCODE_BACK, ACTION_UP, 0))
+        assertEquals(listOf("hide"), controls.calls)
+        assertTrue(controls.upNextShown)
     }
 
     @Test
@@ -208,5 +252,89 @@ class TvPlayerKeyHandlerTest {
         handler.onKeyEvent(KEYCODE_MEDIA_PLAY_PAUSE, ACTION_DOWN, 1)
         handler.onKeyEvent(KEYCODE_MEDIA_PLAY_PAUSE, ACTION_UP, 0)
         assertEquals(listOf("toggle"), controls.calls)
+    }
+
+    // #459: the OK-up after an OK-down that showed the controls reached Play/Pause, which by then
+    // had focus: OK paused with "OK pauses" off, and paused-then-played with it on.
+
+    private fun up(keyCode: Int) = handler.onKeyEvent(keyCode, ACTION_UP, 0)
+
+    @Test
+    fun okThatShowsTheControlsAlsoTakesItsKeyUp() {
+        for (ok in listOf(KEYCODE_DPAD_CENTER, KEYCODE_ENTER, KEYCODE_NUMPAD_ENTER)) {
+            controls.controlsVisible = false
+            controls.calls.clear()
+
+            assertTrue(handler.onKeyEvent(ok, ACTION_DOWN, 0))
+            assertTrue(up(ok), message = "the up of $ok must not reach Play/Pause")
+            assertEquals(listOf("show"), controls.calls)
+        }
+    }
+
+    @Test
+    fun okPausesOnceWhenSetAndNothingTogglesOnRelease() {
+        settings = settings.copy(okPauses = true)
+
+        assertTrue(handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0))
+        assertTrue(up(KEYCODE_DPAD_CENTER))
+
+        assertEquals(listOf("pause", "show"), controls.calls)
+    }
+
+    @Test
+    fun aLongOkPressShowsTheControlsOnceAndTakesTheRelease() {
+        handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0)
+        for (repeat in 1..20) handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, repeat)
+
+        assertTrue(up(KEYCODE_DPAD_CENTER))
+        assertEquals(listOf("show"), controls.calls.filter { it == "show" || it == "toggle" })
+    }
+
+    @Test
+    fun anOkUpWithoutItsDownIsNotTaken() {
+        // The down went elsewhere (a dialog, the skip button): the up is not the handler's.
+        assertFalse(up(KEYCODE_DPAD_CENTER))
+    }
+
+    @Test
+    fun anotherKeyDownForgetsTheOkPress() {
+        handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0)
+        // The up was lost; the next key goes to the shown controls.
+        handler.onKeyEvent(KEYCODE_DPAD_UP, ACTION_DOWN, 0)
+
+        assertFalse(up(KEYCODE_DPAD_CENTER), message = "a later OK-up must not be swallowed")
+    }
+
+    @Test
+    fun theControlsHiddenByOtherMeansLetTheOkUpThrough() {
+        handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0)
+        controls.controlsVisible = false
+
+        assertFalse(up(KEYCODE_DPAD_CENTER))
+    }
+
+    @Test
+    fun aDialogOrTheQueueForgetsTheOkPress() {
+        handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0)
+        handler.forgetOkPress()
+
+        assertFalse(up(KEYCODE_DPAD_CENTER))
+    }
+
+    @Test
+    fun theSkipButtonStillTakesOkDownAndUp() {
+        controls.skipButtonShown = true
+
+        assertFalse(handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0))
+        assertFalse(up(KEYCODE_DPAD_CENTER))
+        assertTrue(controls.calls.isEmpty())
+    }
+
+    @Test
+    fun okOnTheShownControlsGoesToTheFocusedButton() {
+        controls.controlsVisible = true
+
+        assertFalse(handler.onKeyEvent(KEYCODE_DPAD_CENTER, ACTION_DOWN, 0))
+        assertFalse(up(KEYCODE_DPAD_CENTER))
     }
 }

@@ -1,31 +1,17 @@
 package dev.jdtech.jellyfin.presentation.settings
 
 import android.app.Activity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
-import dev.jdtech.jellyfin.ce.ui.TvSafeArea
-import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
-import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
-import dev.jdtech.jellyfin.ce.ui.focus.rememberFocusPosition
-import dev.jdtech.jellyfin.presentation.settings.components.SettingsGroupCard
+import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
-import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
@@ -43,6 +29,8 @@ fun SettingsScreen(
     navigateToServers: () -> Unit,
     navigateToUsers: () -> Unit,
     navigateToHomeRows: () -> Unit,
+    navigateToProfilePin: () -> Unit,
+    navigateToExternalRatings: () -> Unit,
     navigateToAbout: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -50,7 +38,7 @@ fun SettingsScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) { viewModel.loadPreferences(emptyList()) }
+    LaunchedEffect(true) { viewModel.loadPreferences() }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -60,10 +48,12 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToServers -> navigateToServers()
             is SettingsEvent.NavigateToAbout -> navigateToAbout()
             is SettingsEvent.NavigateToHomeRows -> navigateToHomeRows()
+            is SettingsEvent.NavigateToProfilePin -> navigateToProfilePin()
+            is SettingsEvent.NavigateToExternalRatings -> navigateToExternalRatings()
             // TV has no custom subtitle-style screen; route through the standard sub-settings
             // list, which renders the subtitle_style category's nestedPreferenceGroups. The
             // subtitle_style category is nested under the player category, so the full path
-            // is needed for SettingsViewModel.loadPreferences to walk down to it.
+            // is needed for SettingsPage.of to find it.
             is SettingsEvent.NavigateToSubtitleStyle ->
                 navigateToSubSettings(
                     listOf(
@@ -72,6 +62,9 @@ fun SettingsScreen(
                     )
                 )
             is SettingsEvent.UpdateTheme -> Unit
+            is SettingsEvent.CacheCleared ->
+                Toast.makeText(context, SettingsR.string.settings_cache_cleared, Toast.LENGTH_SHORT)
+                    .show()
             is SettingsEvent.LaunchIntent -> {
                 try {
                     context.startActivity(event.intent)
@@ -95,7 +88,7 @@ fun SettingsScreen(
             when (action) {
                 is SettingsAction.OnUpdate -> {
                     viewModel.onAction(action)
-                    viewModel.loadPreferences(emptyList())
+                    viewModel.loadPreferences()
                 }
                 else -> Unit
             }
@@ -105,35 +98,12 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsScreenLayout(state: SettingsState, onAction: (SettingsAction) -> Unit) {
-    // CE (#211): Back from a category (About, Interface, ...) returns focus to that category.
-    val focusPosition = rememberFocusPosition()
-
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
-        contentPadding =
-            PaddingValues(
-                horizontal = TvSafeArea.horizontal,
-                vertical = TvSafeArea.vertical,
-            ),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item(span = { GridItemSpan(this.maxLineSpan) }) {
-            Text(
-                text = stringResource(id = SettingsR.string.title_settings),
-                style = MaterialTheme.typography.displayMedium,
-            )
-        }
-        itemsIndexed(state.preferenceGroups) { index, group ->
-            SettingsGroupCard(
-                group = group,
-                onAction = onAction,
-                modifier = Modifier.focusPosition(focusPosition, row = 0, column = index),
-            )
-        }
-    }
-    RestoreFocus(position = focusPosition, ready = state.preferenceGroups.isNotEmpty())
+    // CE: the first page uses the same list as every category, see TvSettingsLayout.
+    TvSettingsLayout(
+        title = stringResource(id = SettingsR.string.title_settings),
+        groups = state.preferenceGroups,
+        onAction = onAction,
+    )
 }
 
 @Preview(device = "id:tv_1080p")

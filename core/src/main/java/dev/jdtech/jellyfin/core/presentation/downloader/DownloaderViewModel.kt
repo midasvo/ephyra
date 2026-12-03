@@ -3,12 +3,15 @@ package dev.jdtech.jellyfin.core.presentation.downloader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.models.isDownloading
-import dev.jdtech.jellyfin.utils.Downloader
-import dev.jdtech.jellyfin.utils.download.DownloadStatus
-import java.util.UUID
+import dev.jdtech.jellyfin.repository.DownloadDeleter
+import dev.jdtech.jellyfin.repository.DownloadEntry
+import dev.jdtech.jellyfin.repository.DownloadQueuePort
+import dev.jdtech.jellyfin.utils.toUiText
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -21,8 +24,8 @@ import kotlinx.coroutines.launch
 class DownloaderViewModel
 @Inject
 constructor(
-    private val downloader: Downloader,
-    private val downloadQueue: DownloadQueue,
+    private val downloadDeleter: DownloadDeleter,
+    private val downloadQueue: DownloadQueuePort,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DownloaderState())
     val state = _state.asStateFlow()
@@ -30,12 +33,12 @@ constructor(
     private val eventsChannel = Channel<DownloaderEvent>()
     val events = eventsChannel.receiveAsFlow()
 
-    private var trackedItemId: UUID? = null
+    private var trackedItemId: ItemId? = null
     private var observerJob: Job? = null
     private var wasCompleted = false
     private var wasFailed = false
 
-    fun update(item: FindroidItem) {
+    fun update(item: Item) {
         if (trackedItemId == item.id && observerJob?.isActive == true) return
         trackedItemId = item.id
         wasCompleted = false
@@ -43,7 +46,7 @@ constructor(
 
         // Restore if in-flight from a previous session
         if (item.isDownloading()) {
-            val localSource = item.sources.firstOrNull { it.type == FindroidSourceType.LOCAL }
+            val localSource = item.sources.firstOrNull { it.type == ItemSourceType.LOCAL }
             val dlId = localSource?.downloadId
             if (dlId != null) {
                 viewModelScope.launch { downloadQueue.restore(item, dlId) }
@@ -53,65 +56,32 @@ constructor(
         startObserving(item.id)
     }
 
-    private fun startObserving(itemId: UUID) {
+    private fun startObserving(itemId: ItemId) {
         observerJob?.cancel()
-        observerJob =
-            viewModelScope.launch {
-                downloadQueue.entries.collect { entries ->
-                    val entry = entries.firstOrNull { it.id == itemId }
-                    val newState =
-                        when (val s = entry?.state) {
-                            is DownloadQueue.EntryState.Pending ->
-                                DownloaderState(status = DownloadStatus.PENDING)
-                            is DownloadQueue.EntryState.Downloading ->
-                                DownloaderState(
-                                    status = DownloadStatus.RUNNING,
-                                    progress = entry.progress / 100f,
-                                )
-                            is DownloadQueue.EntryState.Paused ->
-                                DownloaderState(
-                                    status = DownloadStatus.PAUSED,
-                                    progress = entry.progress / 100f,
-                                )
-                            is DownloadQueue.EntryState.Completed ->
-                                DownloaderState(
-                                    status = DownloadStatus.SUCCESSFUL,
-                                    progress = 1f,
-                                )
-                            is DownloadQueue.EntryState.Failed ->
-                                DownloaderState(
-                                    status = DownloadStatus.FAILED,
-                                    errorText = s.error,
-                                )
-                            null -> DownloaderState()
-                        }
-                    if (
-                        newState.status == DownloadStatus.SUCCESSFUL && !wasCompleted
-                    ) {
-                        wasCompleted = true
-                        eventsChannel.trySend(DownloaderEvent.Successful)
-                    }
-                    // Only fire the Failed event on an actual transition — otherwise
-                    // revisiting a screen with an already-failed item would re-toast
-                    // every time.
-                    val prevStatus = _state.value.status
-                    val wasInFlight =
-                        prevStatus == DownloadStatus.RUNNING ||
-                            prevStatus == DownloadStatus.PENDING
-                    if (
-                        newState.status == DownloadStatus.FAILED &&
-                            !wasFailed &&
-                            wasInFlight
-                    ) {
-                        wasFailed = true
-                        eventsChannel.trySend(DownloaderEvent.Failed(newState.errorText))
-                    }
-                    _state.emit(newState)
+        observerJob = viewModelScope.launch {
+            downloadQueue.queueEntries.collect { entries ->
+                val newState = entries.firstOrNull { it.id == itemId }.toDownloaderState()
+                if (newState.stage == DownloadStageView.FINISHED && !wasCompleted) {
+                    wasCompleted = true
+                    eventsChannel.trySend(DownloaderEvent.Successful)
                 }
+                // Only fire the Failed event on an actual transition — otherwise
+                // revisiting a screen with an already-failed item would re-toast
+                // every time.
+                // Running or queued, as before step 7: not a download waiting for the network.
+                val previous = _state.value.stage
+                val wasInFlight =
+                    previous == DownloadStageView.RUNNING || previous == DownloadStageView.QUEUED
+                if (newState.stage == DownloadStageView.FAILED && !wasFailed && wasInFlight) {
+                    wasFailed = true
+                    eventsChannel.trySend(DownloaderEvent.Failed(newState.errorText))
+                }
+                _state.emit(newState)
             }
+        }
     }
 
-    private fun download(item: FindroidItem, maxBitrate: Int?) {
+    private fun download(item: Item, maxBitrate: Int?) {
         trackedItemId = item.id
         wasCompleted = false
         wasFailed = false
@@ -119,17 +89,17 @@ constructor(
         startObserving(item.id)
     }
 
-    private fun cancelDownload(item: FindroidItem) {
+    private fun cancelDownload(item: Item) {
         downloadQueue.remove(item.id)
     }
 
-    private fun deleteDownload(item: FindroidItem) {
+    private fun deleteDownload(item: Item) {
         viewModelScope.launch {
             // Ensure it's not tracked as an active download anymore
             downloadQueue.remove(item.id)
             val source =
-                item.sources.firstOrNull { it.type == FindroidSourceType.LOCAL } ?: return@launch
-            downloader.deleteItem(item = item, source = source)
+                item.sources.firstOrNull { it.type == ItemSourceType.LOCAL } ?: return@launch
+            downloadDeleter.deleteItem(item = item, source = source)
             eventsChannel.send(DownloaderEvent.Deleted)
         }
     }
@@ -148,3 +118,19 @@ constructor(
         eventsChannel.close()
     }
 }
+
+/**
+ * What the item page shows of the queue's [DownloadEntry] for its item, or of none (#970, ADR 0003
+ * step 7). A queued or waiting download shows no progress, a failed one its words but no progress,
+ * a finished one all of it.
+ */
+internal fun DownloadEntry?.toDownloaderState(): DownloaderState =
+    when (this?.stage) {
+        null -> DownloaderState()
+        DownloadStageView.QUEUED,
+        DownloadStageView.WAITING_FOR_NETWORK -> DownloaderState(stage = stage)
+        DownloadStageView.RUNNING,
+        DownloadStageView.PAUSED -> DownloaderState(stage = stage, progress = progress / 100f)
+        DownloadStageView.FINISHED -> DownloaderState(stage = stage, progress = 1f)
+        DownloadStageView.FAILED -> DownloaderState(stage = stage, errorText = failure?.toUiText())
+    }

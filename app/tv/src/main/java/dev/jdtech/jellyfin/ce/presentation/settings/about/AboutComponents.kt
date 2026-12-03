@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.ce.presentation.settings.about
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,20 +8,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 /** A heading above a group of [InfoRow]s. */
 @Composable
-internal fun InfoSection(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun InfoSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
@@ -34,7 +37,10 @@ internal fun InfoSection(title: String, modifier: Modifier = Modifier, content: 
     }
 }
 
-/** A read-only label (none when empty) and value. It isn't focusable: the About screen fits without scrolling. */
+/**
+ * A read-only label (none when empty) and value. It isn't focusable: the About screen fits without
+ * scrolling.
+ */
 @Composable
 internal fun InfoRow(label: String, value: String, labelWidth: Dp = 136.dp) {
     Row {
@@ -55,8 +61,8 @@ internal fun InfoRow(label: String, value: String, labelWidth: Dp = 136.dp) {
 }
 
 /**
- * A focusable row for the lists that do scroll (licenses, device profile): moving focus down is what
- * scrolls a list on a TV.
+ * A focusable row for the lists that do scroll (licenses, device profile): moving focus down is
+ * what scrolls a list on a TV.
  */
 @Composable
 internal fun FocusableCard(
@@ -74,9 +80,9 @@ internal fun FocusableCard(
             ),
         border =
             ClickableSurfaceDefaults.border(
-                focusedBorder =
-                    Border(BorderStroke(4.dp, Color.White), shape = RoundedCornerShape(10.dp))
+                focusedBorder = ephyraFocusedBorder(RoundedCornerShape(10.dp))
             ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
         modifier = modifier,
     ) {

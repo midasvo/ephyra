@@ -1,182 +1,212 @@
 <p align="center">
-  <img src="images/branding/ephyra/ephyra-banner.png" alt="Ephyra: a Jellyfin client for your phone and your TV" width="720">
+  <img src="images/branding/ephyra/ephyra-banner.png" alt="Ephyra: a Jellyfin client for your phone, tablet and TV" width="720">
 </p>
 
 <p align="center">
   <a href="https://github.com/midasvo/ephyra/releases/latest"><img src="https://img.shields.io/github/v/release/midasvo/ephyra?label=release&color=4FD8F0" alt="Latest release"></a>
+  <a href="https://github.com/midasvo/ephyra/releases"><img src="https://img.shields.io/github/downloads/midasvo/ephyra/total?label=downloads&color=4FD8F0" alt="Total downloads"></a>
+  <a href="https://jellyfin.org/"><img src="https://img.shields.io/badge/Jellyfin-12.0%2B-B9A3FF" alt="Jellyfin 12.0 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-B9A3FF" alt="License: GPLv3"></a>
+  <a href="https://github.com/midasvo/ephyra/actions/workflows/build.yaml?query=branch%3Amain"><img src="https://github.com/midasvo/ephyra/actions/workflows/build.yaml/badge.svg?branch=main" alt="Build and tests on main"></a>
 </p>
+<p align="center">
+  <a href="https://midasvo.nl/ephyra/">Website</a> ·
+  <a href="https://midasvo.nl/ephyra/guide/">Guide</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#what-you-get">What you get</a> ·
+  <a href="#what-runs-where">What runs where</a> ·
+  <a href="#under-the-hood">Under the hood</a> ·
+  <a href="https://midasvo.nl/ephyra/dev/">Developing</a>
+</p>
+
+Ephyra plays the movies and series of your own [Jellyfin](https://jellyfin.org/) server on
+Android phones, tablets and Android TV.
+
+- Downloads that resume, in a quality you choose, a whole series at once, and they play when the
+  server can't be reached.
+- Dolby Vision, Atmos, image subtitles and films with more than one version, without the server
+  converting what your device can play itself.
+- One phone app that lays itself out for a tablet or a foldable, and a separate TV app built for
+  the remote.
+
+Free, GPLv3, and it collects nothing. It is a fork of
+[Findroid](https://github.com/jarnedemeulemeester/findroid) and needs Jellyfin 12.0 or newer and
+Android 10 or newer (Android 9 on TV).
 
 <p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#what-ephyra-adds-to-findroid">What Ephyra adds</a> ·
-  <a href="#android-tv">Android TV</a> ·
-  <a href="#bugs-and-contributions">Bugs and contributions</a> ·
-  <a href="#privacy">Privacy</a>
+  <a href="https://midasvo.nl/ephyra/guide/"><img src="images/readme/hero.webp" alt="Ephyra's Home on an Android TV, a tablet and a phone: a backdrop for the focused movie on TV, a navigation rail and carousel on the tablet, Continue Watching and Next Up on the phone" width="860"></a>
 </p>
-
-Ephyra is a Jellyfin client for Android phones, tablets and Android TV, forked from
-[Findroid](https://github.com/jarnedemeulemeester/findroid). It needs a
-[Jellyfin](https://jellyfin.org/) server and Android 10 or newer.
-
-<table>
-  <tr>
-    <td width="33%" align="center"><img src="images/screenshots/downloads.webp" alt="Downloads screen with a storage bar, two active downloads with progress rings, and a downloaded movie"><br><sub>Downloads, with a storage breakdown</sub></td>
-    <td width="33%" align="center"><img src="images/screenshots/season.webp" alt="Season episode list showing downloaded, downloading and not yet downloaded episodes"><br><sub>Download progress per episode</sub></td>
-    <td width="33%" align="center"><img src="images/screenshots/download-quality.webp" alt="Download quality dialog listing original quality and bitrates from 4K down"><br><sub>Every download asks for a quality</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="images/screenshots/downloaded-show.webp" alt="Downloaded show page listing episodes by season with their sizes"><br><sub>A page per downloaded show</sub></td>
-    <td align="center"><img src="images/screenshots/subtitle-style.webp" alt="Subtitle style screen with a live preview of yellow subtitles"><br><sub>Subtitle styling, with a live preview</sub></td>
-    <td align="center"><img src="images/screenshots/home-rows.webp" alt="Home rows setting listing the Home rows with arrows to reorder them and switches to hide them"><br><sub>Choose and order the Home rows</sub></td>
-  </tr>
-  <tr>
-    <td colspan="3" align="center"><img src="images/screenshots/player-quality.webp" alt="Video quality dialog open over the player"><br><sub>Change the video quality during playback</sub></td>
-  </tr>
-</table>
-
-<sub>All artwork shown belongs to its respective owners.</sub>
 
 ## Install
 
-### Obtainium
+| | How | Updates |
+|---|---|---|
+| **Obtainium** | Add `https://github.com/midasvo/ephyra` and set the APK filter for your device | Obtainium finds them; you confirm the install |
+| **Releases** | Download the APK from [Releases](https://github.com/midasvo/ephyra/releases/latest) | By hand |
+| **F-Droid** | Not yet: [submitted](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56048), waiting for review | |
 
-Add `https://github.com/midasvo/ephyra` in [Obtainium](https://github.com/ImranR98/Obtainium).
-Leave **Include prereleases** off and set **Filter APKs by regular expression**:
+Phones and tablets take a `-libre-` file, or `-proprietary-` for Google Cast; Android TV takes a
+`-libre-tv-` file. The [install guide](https://midasvo.nl/ephyra/guide/install/) has the
+Obtainium filter per device, the two variants and the stores. Every change is also published as
+a [beta](https://midasvo.nl/ephyra/guide/beta/) that installs next to the stable app. Coming
+from Findroid CE, the update installs over it and
+[keeps everything](https://midasvo.nl/ephyra/guide/findroid/#moving-over).
 
-| Device | Filter |
-|---|---|
-| Phone or tablet | `-libre-arm64-v8a\.apk$` |
-| Android TV, 64-bit | `.*-tv-arm64-v8a\.apk` |
-| Android TV, 32-bit (Xiaomi Mi Box and similar) | `.*-tv-armeabi-v7a\.apk` |
+## What you get
 
-### Releases page
+### [Downloads](https://midasvo.nl/ephyra/guide/downloads/)
 
-Download from [Releases](https://github.com/midasvo/ephyra/releases):
-`ephyra-v<version>-libre-<abi>.apk` for phones and tablets, `ephyra-v<version>-libre-tv-<abi>.apk`
-for Android TV. Nearly everything is `arm64-v8a`; 32-bit TV boxes need `armeabi-v7a`.
-
-### F-Droid
-
-[Submitted](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56048), waiting for review. The
-build is reproducible and verified against the GitHub APKs, so once listed you can switch sources
-without reinstalling.
-
-### Coming from Findroid CE or Findroid
-
-- Ephyra was Findroid CE until 2.0.0. The update installs over it and keeps your login, settings and
-  downloads. An Obtainium entry for `midasvo/findroid-ce` keeps working; GitHub redirects it.
-- Ephyra has its own application ID (`nl.midasvo.findroid.ce`), so it installs next to Findroid.
-  Phone and TV share that ID.
-
-### Beta
-
-Every push to `main` publishes a prerelease, `v<next version>-beta.<n>`. It installs as a separate
-app, **Ephyra Beta**, with its own data. Untested; expect bugs.
-
-Obtainium: add the repository URL again with **Include prereleases** on, **Filter release titles by
-regular expression** `^Beta`, and **Filter APKs by regular expression**
-`-beta\.\d+-libre-arm64-v8a\.apk$` (TV, 32-bit: `-beta\.\d+-libre-tv-armeabi-v7a\.apk$`). The title
-filter stops the entry from switching to stable right after a release.
-
-## What Ephyra adds to Findroid
-
-**Downloads**
-
-- Resumable, with SD card support. Built on OkHttp, not Android's DownloadManager.
-- A quality per download: the original, or a server conversion from 4K down to 360p.
-- Whole seasons or series at once, with a limit on concurrent downloads.
-- Downloads screen with progress per episode and per show, a storage breakdown, multi-select and undo.
-- Smart Downloads (opt-in): keeps the next episodes of what you're watching, removes them once watched.
-
-**Playback**
-
-- Dolby Vision direct play where the device supports it, transcoding where it doesn't. Dolby Vision
-  downloads can be converted to a device-compatible copy.
-- Platform decoder first (Atmos), ffmpeg if a decoder fails.
-- PGS, VobSub and DVB subtitles without transcoding. Subtitle colour, outline, font and size.
-- Version picker before playing, quality switch during playback.
-- Audio and subtitle choice remembered per series and per user, on ExoPlayer, mpv and downloads.
-- Plays on into the next season. Chapter list. Skip, ask or ignore per media segment type.
-  "Still watching?" prompt after a run of autoplayed episodes.
-- Background audio with lock screen controls (opt-in, Settings → Player → Background playback).
-
-**Library**
-
-- Favorites tab.
-- Home rows you choose and reorder (Settings → Interface → Home rows).
-- Hide-watched filter, kept across libraries.
-- Offline mode switches on by itself without a connection.
-- Error screens with Retry, and real empty states.
-- Long-press to copy text on detail screens. Option to hide cast and crew.
-
-**Android TV**: a separate app built for the remote, [below](#android-tv).
-
-The rest is Findroid's, and Findroid's changes are merged in regularly. Release-by-release detail
-is in the [changelog](CHANGELOG.md).
-
-## Android TV
+A quality per download, from the original down to 360p. Whole seasons or only the unwatched
+episodes, to internal storage or an SD card, and home videos and music videos too. Smart
+Downloads keeps the next episodes ready. There is no offline mode to switch on: downloads just
+play, Home shows them while the server is away, and what you watched is sent to the server when
+it is back.
 
 <table>
   <tr>
-    <td colspan="2" align="center"><img src="images/screenshots/tv-home.webp" alt="TV Home with a large artwork hero for the focused item, a Suggestions row below it and a collapsed side drawer"><br><sub>Home, with a hero for the focused item</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="images/screenshots/tv-library.webp" alt="TV shows library grid with Hide watched and Sort by buttons, an A to Z bar on the right and a 4 of 44 counter"><br><sub>Library grid with an A to Z jump bar</sub></td>
-    <td width="50%" align="center"><img src="images/screenshots/tv-season.webp" alt="Bluey season 3 with season tabs, the details of the focused episode and a row of episodes"><br><sub>Episodes open in their season</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="images/screenshots/tv-player.webp" alt="Player overlay with the series name, episode title, ends-at time, previous and next buttons and an Up next header"><br><sub>Player overlay with the next episodes</sub></td>
-    <td align="center"><img src="images/screenshots/tv-trickplay.webp" alt="A trickplay thumbnail above the seek time while skipping forward"><br><sub>Trickplay thumbnails while seeking</sub></td>
+    <td width="33%" align="center"><img src="images/screenshots/downloads.webp" alt="Downloads screen with a storage bar, two downloads with progress rings, one waiting, and a downloaded show"><br><sub>Downloads, with a storage breakdown</sub></td>
+    <td width="33%" align="center"><img src="images/screenshots/season.webp" alt="Season episode list showing downloaded, downloading and not yet downloaded episodes"><br><sub>Progress per episode</sub></td>
+    <td width="33%" align="center"><img src="images/screenshots/download-quality.webp" alt="Download quality dialog listing original quality and bitrates from 4K down"><br><sub>Every download asks for a quality</sub></td>
   </tr>
 </table>
 
-Same login and server as the phone app, same releases (the `-tv-` APKs). Built for the remote:
+### [Playback](https://midasvo.nl/ephyra/guide/playback/)
 
-- Side drawer: Search, Home, Favorites, your libraries, Settings.
-- Home with a hero for the focused item. Rows stay put; you choose and order them.
-- Library grid with an A to Z jump bar, a counter and the hide-watched filter.
-- Episodes open in their season, details first. Cast rows and person pages.
-- Player: D-pad seeking, media keys, trickplay thumbnails, an overlay with the series, end time,
-  previous, next and the queue.
-- Refresh rate switching to match the video.
-- Continue Watching and Next Up in the Android TV home screen's Watch Next row.
-- Screensaver with your library's artwork. Optional theme music on show pages.
-- Collections, trailers and settings all reachable with the remote. Phone-only settings are hidden.
+Dolby Vision played directly where the device can, converted where it can't. A version picker
+before playing, a quality switch during it, and a default quality for Wi-Fi and one for mobile
+data. Intros and credits skipped, asked or left alone, per kind. An "Up next" card, a sleep
+timer, and [subtitles](https://midasvo.nl/ephyra/guide/subtitles-and-audio/) you can style and
+put back in sync, with your audio and subtitle choice remembered per series.
 
-Background and roadmap: [docs/tv-research/](docs/tv-research/).
+<p align="center">
+  <img src="images/screenshots/player-quality.webp" alt="Video quality dialog open over the player" width="49%">
+  <img src="images/screenshots/up-next.webp" alt="Up next card in the corner of the player with the next episode, a countdown, Cancel and Play now" width="49%">
+</p>
+
+### [Cast](https://midasvo.nl/ephyra/guide/cast/)
+
+Pick a Chromecast from the top bar and the phone becomes the remote, with a mini player while
+you browse. In the proprietary variant, on phones and tablets.
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="images/screenshots/cast-devices.webp" alt="The Cast to a device sheet over Home, listing Living room TV and Bedroom"><br><sub>Pick a device from the top bar</sub></td>
+    <td width="33%" align="center"><img src="images/screenshots/cast-player.webp" alt="The Cast player with the poster, seek bar, transport controls, audio, subtitle and chapter buttons and volume"><br><sub>The phone becomes the remote</sub></td>
+    <td width="33%" align="center"><img src="images/screenshots/cast-mini.webp" alt="Home with the Cast button lit and a mini player above the bottom bar"><br><sub>A mini player while you browse</sub></td>
+  </tr>
+</table>
+
+### [Tablet and foldable](https://midasvo.nl/ephyra/guide/tablet/)
+
+The phone app, laid out for the window: a navigation rail, item pages in two columns, seasons as
+list and detail, an episode panel in the player, keyboard and mouse, and tabletop mode on a
+foldable.
+
+<p align="center">
+  <img src="images/screenshots/tablet-season.webp" alt="A season on a tablet as list and detail: the episode list on the left with an episode highlighted, that episode's details on the right" width="49%">
+  <img src="images/screenshots/tablet-player.webp" alt="The player on a tablet with its controls and an episode panel open on the right" width="49%">
+</p>
+
+### [Android TV](https://midasvo.nl/ephyra/guide/tv/)
+
+A separate app for the remote: a Home with a hero for the focused item, a library grid with a
+jump bar, trickplay thumbnails while seeking, refresh rate switching, Watch Next on the Android
+TV home screen and a screensaver with your library's artwork.
+
+<p align="center">
+  <img src="images/screenshots/tv-season.webp" alt="A season on TV with the details of the focused episode, Resume and Restart buttons, and a row of episodes" width="49%">
+  <img src="images/screenshots/tv-trickplay.webp" alt="A trickplay thumbnail above the seek time while skipping forward on TV" width="49%">
+</p>
+
+And more: [profiles](https://midasvo.nl/ephyra/guide/profiles/) with a PIN and Quick Connect approval from the phone, [Home rows](https://midasvo.nl/ephyra/guide/library/) you choose, hide watched,
+hide spoilers, fuller movie and show pages, ratings from IMDb, Rotten Tomatoes, Metacritic and
+Letterboxd (opt-in, with your own MDBList key), and [a look of its own](https://midasvo.nl/ephyra/guide/look/).
+
+<sub>Screenshots use the public-domain library of the Jellyfin demo server, except the download screens: the demo account can't download, so those come from the maintainer's server. All artwork shown belongs to its respective owners.</sub>
+
+## What runs where
+
+The number of things Ephyra adds to Findroid, per area, in the phone and tablet app and in the
+TV app. The TV app has no downloads and no Cast, and more that is made for its own screen than
+the phone app has for a tablet.
+
+<p align="center">
+  <a href="https://midasvo.nl/ephyra/guide/devices/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/readme/radar-dark.svg">
+      <img src="images/readme/radar-light.svg" alt="Radar chart of what Ephyra adds per area. Phone and tablet against Android TV: downloads 9 and 0, playback 13 and 10, subtitles and audio 4 and 4, Cast 1 and 0, library and Home 8 and 7, item pages 5 and 4, profiles 4 and 2, look 2 and 1, made for the device 7 and 12" width="640">
+    </picture>
+  </a>
+</p>
+
+The chart is drawn from [docs/features.yaml](docs/features.yaml), one entry per feature.
+The guide has [every feature per device](https://midasvo.nl/ephyra/guide/devices/).
+
+## Ephyra and Findroid
+
+Ephyra is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) by
+[Jarne Demeulemeester](https://github.com/jarnedemeulemeester) and its
+[contributors](https://github.com/jarnedemeulemeester/findroid/graphs/contributors), and was
+called Findroid CE until 2.0.0. It stays 0 commits behind Findroid: translations are merged in,
+and each code change is judged and, where it is worth having, built again in Ephyra's own
+structure. The [upstream ledger](docs/upstream-ledger.md) lists every Findroid commit with what
+Ephyra did with it and why, and the [changelog](CHANGELOG.md) has every release. The guide says
+[how to move over](https://midasvo.nl/ephyra/guide/findroid/#moving-over) from Findroid or Findroid CE.
+
+## Under the hood
+
+```mermaid
+flowchart LR
+  apps["app/phone · app/tv"] --> features["modes/film · player · downloads<br/>setup · settings · core"]
+  features --> pure["application · domain<br/>pure Kotlin, no Android"]
+  apps --> adapters["data (Room)<br/>server/jellyfin (the only module with the Jellyfin SDK)<br/>ratings/mdblist · device"]
+  adapters --> pure
+```
+
+Kotlin and Jetpack Compose, with Hilt, Room, Navigation 3, Coil, Media3 (ExoPlayer) and libmpv;
+the versions are in [gradle/libs.versions.toml](gradle/libs.versions.toml), and
+[every module](docs/architecture/modules.md) is listed with what it depends on.
+
+- Ports and adapters, enforced by the build: [24 architecture rules](docs/architecture/rules.md)
+  run with the unit tests, so a screen cannot reach the Jellyfin SDK or the database around a port.
+- [About 2,800 unit tests](docs/testing.md), run on every pull request that changes code, with
+  contract suites that a server adapter has to pass.
+- Two player engines, ExoPlayer and mpv, behind one interface.
+- Translations in 36 languages, checked on every pull request
+  ([how the translations work](https://midasvo.nl/ephyra/guide/findroid/#translations)).
+- Reproducible builds: every APK of a release (phone, TV and the Cast build) can be built
+  again from its tag and matches the published file apart from the signature
+  ([how to rebuild one](https://midasvo.nl/ephyra/dev/areas/releases/#rebuilding-a-release)); the
+  F-Droid recipe checks the same for its APK. A release has checksums and a signed statement of
+  where it was built: [checking a download](https://midasvo.nl/ephyra/guide/install/#checking-a-download).
+
+The [development site](https://midasvo.nl/ephyra/dev/) has the
+[architecture model](https://midasvo.nl/ephyra/dev/architecture/model/) to click through, a
+guide per area of the code and every decision record.
 
 ## Bugs and contributions
 
-[Open an issue](https://github.com/midasvo/ephyra/issues). For playback problems, attach the device
-profile from About → Export device profile.
+[Open an issue](https://github.com/midasvo/ephyra/issues). For playback problems, attach the
+device profile from About → Export device profile. A security problem is reported privately:
+[SECURITY.md](SECURITY.md).
 
-Pull requests are welcome. Start with [CLAUDE.md](CLAUDE.md) for the module layout,
-[docs/identity/VISION.md](docs/identity/VISION.md) for the visual identity and
-[docs/upstream-sync.md](docs/upstream-sync.md) for how Findroid's changes come in.
+Pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the build, the checks and the
+conventions. With JDK 21 and the Android SDK, this builds the phone app:
 
 ```bash
 ./gradlew :app:phone:assembleLibreDebug
 ```
 
-Strings shared with Findroid are translated on Findroid's Weblate. Ephyra's own live in
-`strings_ce.xml` files, in 36 languages; fixes go in a pull request.
-
 ## Privacy
 
-Ephyra collects nothing and only talks to the Jellyfin servers you add.
+Ephyra collects nothing. It talks to the Jellyfin servers you add, and to MDBList only if you
+switch on external ratings.
 [Privacy policy](https://midasvo.nl/ephyra/privacy.html).
 
-## Thanks
+## Thanks and license
 
-[Findroid](https://github.com/jarnedemeulemeester/findroid) by
-[Jarne Demeulemeester](https://github.com/jarnedemeulemeester) and its
-[contributors](https://github.com/jarnedemeulemeester/findroid/graphs/contributors).
-
-An ephyra is a young jellyfish, the animal in the Jellyfin logo. The icon and banner were made for
-this project: [images/branding/ephyra/](images/branding/ephyra/).
-
-## License
+An ephyra is a young jellyfish, the animal in the Jellyfin logo. The icon and banner were made
+for this project: [images/branding/ephyra/](images/branding/ephyra/).
 
 [GPLv3](LICENSE). The Outfit font is used under the
 [SIL Open Font License 1.1](core/OUTFIT-LICENSE.txt).

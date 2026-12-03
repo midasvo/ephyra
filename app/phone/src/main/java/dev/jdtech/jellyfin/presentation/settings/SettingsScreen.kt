@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.presentation.settings
 import android.app.Activity
 import android.app.UiModeManager
 import android.os.Build
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
@@ -42,10 +43,22 @@ import dev.jdtech.jellyfin.presentation.utils.plus
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
+import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.DetailPagesSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.LanguageSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.MpvSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.NetworkSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PermissionsSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsState
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SubtitleStyleSettingsViewModel
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import dev.jdtech.jellyfin.utils.restart
 import timber.log.Timber
@@ -60,14 +73,16 @@ fun SettingsScreen(
     navigateToAbout: () -> Unit,
     navigateToSubtitleStyle: () -> Unit,
     navigateToHomeRows: () -> Unit,
+    navigateToProfilePin: () -> Unit,
+    navigateToExternalRatings: () -> Unit,
     navigateBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel(),
+    viewModel: SettingsPageViewModel = settingsPageViewModel(SettingsPage.of(indexes)),
 ) {
     val context = LocalContext.current
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) { viewModel.loadPreferences(indexes) }
+    LaunchedEffect(true) { viewModel.loadPreferences() }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -79,6 +94,11 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToAbout -> navigateToAbout()
             is SettingsEvent.NavigateToSubtitleStyle -> navigateToSubtitleStyle()
             is SettingsEvent.NavigateToHomeRows -> navigateToHomeRows()
+            is SettingsEvent.NavigateToProfilePin -> navigateToProfilePin()
+            is SettingsEvent.NavigateToExternalRatings -> navigateToExternalRatings()
+            is SettingsEvent.CacheCleared ->
+                Toast.makeText(context, SettingsR.string.settings_cache_cleared, Toast.LENGTH_SHORT)
+                    .show()
             is SettingsEvent.UpdateTheme -> {
                 val uiModeManager = context.getSystemService(UiModeManager::class.java)
                 val nightMode =
@@ -117,7 +137,9 @@ fun SettingsScreen(
             is SettingsEvent.RestartActivity -> {
                 try {
                     (context as Activity).restart()
-                } catch (e: Exception) { Timber.e(e, "Failed to restart activity") }
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to restart activity")
+                }
             }
         }
     }
@@ -130,12 +152,29 @@ fun SettingsScreen(
                 is SettingsAction.OnBackClick -> navigateBack()
                 is SettingsAction.OnUpdate -> {
                     viewModel.onAction(action)
-                    viewModel.loadPreferences(indexes)
+                    viewModel.loadPreferences()
                 }
             }
         },
     )
 }
+
+/** The view model of [page]: each settings page has its own (#969). */
+@Composable
+private fun settingsPageViewModel(page: SettingsPage): SettingsPageViewModel =
+    when (page) {
+        SettingsPage.ROOT -> hiltViewModel<SettingsViewModel>()
+        SettingsPage.LANGUAGE -> hiltViewModel<LanguageSettingsViewModel>()
+        SettingsPage.INTERFACE -> hiltViewModel<InterfaceSettingsViewModel>()
+        SettingsPage.DETAIL_PAGES -> hiltViewModel<DetailPagesSettingsViewModel>()
+        SettingsPage.PLAYER -> hiltViewModel<PlayerSettingsViewModel>()
+        SettingsPage.SUBTITLE_STYLE -> hiltViewModel<SubtitleStyleSettingsViewModel>()
+        SettingsPage.MPV -> hiltViewModel<MpvSettingsViewModel>()
+        SettingsPage.DOWNLOADS -> hiltViewModel<DownloadSettingsViewModel>()
+        SettingsPage.NETWORK -> hiltViewModel<NetworkSettingsViewModel>()
+        SettingsPage.CACHE -> hiltViewModel<CacheSettingsViewModel>()
+        SettingsPage.PERMISSIONS -> hiltViewModel<PermissionsSettingsViewModel>()
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -160,7 +199,7 @@ private fun SettingsScreenLayout(
                     IconButton(onClick = { onAction(SettingsAction.OnBackClick) }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_arrow_left),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.navigate_back),
                         )
                     }
                 },

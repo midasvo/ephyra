@@ -1,24 +1,23 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
 import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.FindroidCollection
-import dev.jdtech.jellyfin.models.FindroidImages
-import java.util.UUID
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.Library
 
 private val dummyMoviesCollection =
-    FindroidCollection(
-        id = UUID.randomUUID(),
+    Library(
+        id = randomItemId(),
         name = "Movies",
         type = CollectionType.Movies,
-        images = FindroidImages(),
+        images = ItemImages(),
     )
 
 private val dummyShowsCollection =
-    FindroidCollection(
-        id = UUID.randomUUID(),
+    Library(
+        id = randomItemId(),
         name = "Shows",
         type = CollectionType.TvShows,
-        images = FindroidImages(),
+        images = ItemImages(),
     )
 
 val dummyCollections = listOf(dummyMoviesCollection, dummyShowsCollection)

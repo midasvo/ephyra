@@ -1,7 +1,6 @@
 package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.app.Application
-import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -11,10 +10,11 @@ import coil3.size.Size
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.imageMemoryCacheBytes
-import dev.jdtech.jellyfin.models.FindroidImages
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.asString
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,11 +27,7 @@ class HeroImagesTest {
     private val base = "https://demo.example/items/abc/Images"
     private val movie =
         dummyMovie.copy(
-            images =
-                FindroidImages(
-                    backdrop = Uri.parse("$base/Backdrop/0?tag=b"),
-                    logo = Uri.parse("$base/Logo?tag=l"),
-                )
+            images = ItemImages(backdrop = "$base/Backdrop/0?tag=b", logo = "$base/Logo?tag=l")
         )
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val images = HeroImages(context, ImageLoader(context), 1344, 480, 120)
@@ -80,6 +76,15 @@ class HeroImagesTest {
     }
 
     @Test
+    fun `a detail page's placeholder is the hero's cached backdrop`() {
+        val hero = images.backdrop(movie)!!
+        val key = images.backdropCacheKey(movie.images.backdrop)!!
+        assertEquals(hero.memoryCacheKey, key.key)
+        assertEquals(hero.memoryCacheKeyExtras, key.extras)
+        assertNull(images.backdropCacheKey(null))
+    }
+
+    @Test
     fun `the backdrop is decoded at the size it is shown`() {
         val request = images.backdrop(movie)!!
         assertEquals(Size(1344, 756), request.size())
@@ -100,19 +105,94 @@ class HeroImagesTest {
         val episode =
             dummyEpisode.copy(
                 images =
-                    FindroidImages(
-                        backdrop = Uri.parse("$base/Backdrop/0?tag=episode"),
-                        showBackdrop = Uri.parse("$base/Backdrop/0?tag=show"),
-                        showLogo = Uri.parse("$base/Logo?tag=show"),
+                    ItemImages(
+                        backdrop = "$base/Backdrop/0?tag=episode",
+                        showBackdrop = "$base/Backdrop/0?tag=show",
+                        showLogo = "$base/Logo?tag=show",
                     )
             )
-        assertEquals("$base/Backdrop/0?tag=show&fillWidth=1920&quality=90", heroBackdropUrl(episode, 1344))
+        assertEquals(
+            "$base/Backdrop/0?tag=show&fillWidth=1920&quality=90",
+            heroBackdropUrl(episode, 1344),
+        )
         assertEquals("$base/Logo?tag=show&fillWidth=480&quality=90", heroLogoUrl(episode, 480))
     }
 
     @Test
+    fun `an episode without a show backdrop falls back to its season, then its own picture`() {
+        val server = "https://demo.example/jf"
+        val episode =
+            dummyEpisode.copy(
+                images =
+                    ItemImages(
+                        primary = "$server/items/${dummyEpisode.id.asString()}/Images/Primary?tag=p"
+                    )
+            )
+        assertEquals(
+            listOf(
+                "$server/items/${dummyEpisode.seasonId.asString()}/Images/Backdrop/0?fillWidth=1920&quality=90",
+                "$server/items/${dummyEpisode.id.asString()}/Images/Primary?tag=p&fillWidth=1920&quality=90",
+            ),
+            heroBackdropUrls(
+                episode,
+                1344,
+                seasonBackdropUrl = { "$server/items/$it/Images/Backdrop/0" },
+            ),
+        )
+        // The screensaver only takes a backdrop the server said is there.
+        assertNull(heroBackdropUrl(episode, 1344))
+    }
+
+    @Test
+    fun `an episode with a local picture has no season backdrop`() {
+        val local =
+            "file:///data/user/0/nl.midasvo.findroid.ce/files/${dummyEpisode.id.asString()}.jpg"
+        val episode = dummyEpisode.copy(images = ItemImages(primary = local))
+        assertEquals(
+            listOf(local),
+            heroBackdropUrls(episode, 1344, seasonBackdropUrl = { "https://demo.example/$it" }),
+        )
+    }
+
+    @Test
+    fun `an episode has no season backdrop without a server`() {
+        val episode =
+            dummyEpisode.copy(
+                images =
+                    ItemImages(
+                        primary =
+                            ("https://demo.example/items/${dummyEpisode.id.asString()}/Images/Primary?tag=p")
+                    )
+            )
+        assertEquals(
+            listOf(
+                "https://demo.example/items/${dummyEpisode.id.asString()}/Images/Primary?tag=p&fillWidth=1920&quality=90"
+            ),
+            heroBackdropUrls(episode, 1344, seasonBackdropUrl = { null }),
+        )
+    }
+
+    @Test
+    fun `an episode's show backdrop comes first`() {
+        val episode =
+            dummyEpisode.copy(images = ItemImages(showBackdrop = "$base/Backdrop/0?tag=show"))
+        assertEquals(
+            listOf("$base/Backdrop/0?tag=show&fillWidth=1920&quality=90"),
+            heroBackdropUrls(episode, 1344),
+        )
+    }
+
+    @Test
+    fun `a movie has only its own backdrop`() {
+        assertEquals(
+            listOf("$base/Backdrop/0?tag=b&fillWidth=1920&quality=90"),
+            heroBackdropUrls(movie, 1344),
+        )
+    }
+
+    @Test
     fun `an item without artwork has no requests`() {
-        val bare = dummyMovie.copy(images = FindroidImages())
+        val bare = dummyMovie.copy(images = ItemImages())
         assertNull(images.backdrop(bare))
         assertNull(images.logo(bare))
     }

@@ -3,6 +3,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.androidx.baselineprofile)
     alias(libs.plugins.kotlin.compose.compiler)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.serialization)
@@ -23,11 +24,26 @@ val keystoreProps: Properties? =
 // marks the staging build as a beta and keeps its versionCode increasing across branches.
 val betaBuild: Int? = System.getenv("BETA_BUILD")?.toIntOrNull()
 
+// CE-owned: the licence list is built from config/aboutlibraries, without the network. The plugin
+// otherwise downloads each licence text during the build and leaves it out when that fails, which
+// made the v2.3.0 APK differ from F-Droid's rebuild of it.
+aboutLibraries {
+    offlineMode = true
+    collect { configPath = rootProject.layout.projectDirectory.dir("config/aboutlibraries") }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("compose_stability.conf")
+    )
+}
+
 java { toolchain { languageVersion = Versions.JAVA } }
 
 android {
     namespace = "dev.jdtech.jellyfin"
     compileSdk = Versions.COMPILE_SDK
+    compileSdkMinor = Versions.COMPILE_SDK_MINOR
     buildToolsVersion = Versions.BUILD_TOOLS
 
     if (envKeystoreFile != null || keystoreProps != null) {
@@ -50,7 +66,7 @@ android {
 
     defaultConfig {
         applicationId = "nl.midasvo.findroid.ce"
-        minSdk = Versions.MIN_SDK
+        minSdk = Versions.PHONE_MIN_SDK
         targetSdk = Versions.TARGET_SDK
 
         // CE-owned: Ephyra's own version (EphyraVersion.kt), not upstream's Versions.APP_*.
@@ -84,6 +100,10 @@ android {
             dimension = "variant"
             isDefault = true
         }
+        register("proprietary") {
+            dimension = "variant"
+            matchingFallbacks += listOf("libre")
+        }
     }
 
     splits {
@@ -107,6 +127,9 @@ android {
         compose = true
     }
 
+    // CE-owned: Compose UI tests run on the JVM with Robolectric, so CI needs no emulator.
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     dependenciesInfo {
         // Disables dependency metadata when building APKs.
         includeInApk = false
@@ -118,6 +141,14 @@ android {
 androidComponents {
     onVariants { variant ->
         if (variant.buildType != "release" && variant.buildType != "staging") return@onVariants
+        // CE-owned (#641): one committed baseline profile for every release-like variant. The
+        // plugin only reads src/<variant>/generated/baselineProfiles, which exists for
+        // libreRelease alone, so the proprietary flavor and staging would ship without it.
+        if (variant.name != "libreRelease") {
+            variant.sources.baselineProfiles?.addStaticSourceDirectory(
+                "src/libreRelease/generated/baselineProfiles"
+            )
+        }
         variant.outputs.forEach { output ->
             // Betas from different branches may carry an older version, so derive the code from
             // the run number instead. The beta is its own app, so only its own codes matter.
@@ -137,13 +168,30 @@ androidComponents {
     }
 }
 
+// CE-owned (#249): the profile is generated on demand (see baselineprofile/README.md) and
+// committed under src/libreRelease/generated/baselineProfiles; it never runs as part of a build.
+// The proprietary flavor and the staging builds use the same profile (onVariants above).
+baselineProfile { automaticGenerationDuringBuild = false }
+
 dependencies {
+    baselineProfile(projects.baselineprofile)
+    implementation(libs.androidx.profileinstaller)
     implementation(projects.core)
+    implementation(projects.downloads)
+    implementation(projects.application)
     implementation(projects.data)
+    // CE (#965): the adapters over the device (codec probe, connectivity).
+    implementation(projects.device)
+    implementation(projects.domain)
+    implementation(projects.http)
     implementation(projects.player.core)
+    implementation(projects.player.cast)
     implementation(projects.player.local)
     implementation(projects.setup)
     implementation(projects.modes.film)
+    implementation(projects.server.jellyfin)
+    // CE (#331): the MDBList adapter of the external ratings.
+    implementation(projects.ratings.mdblist)
     implementation(projects.settings)
 
     implementation(libs.aboutlibraries.core)
@@ -159,6 +207,8 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.adaptive.layout)
+    implementation(libs.androidx.compose.material3.adaptive.navigation)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
@@ -178,7 +228,6 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.jellyfin.core)
     ksp(libs.kotlin.metadata.jvm)
     compileOnly(libs.libmpv)
     implementation(libs.material)
@@ -192,4 +241,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.savedstate.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

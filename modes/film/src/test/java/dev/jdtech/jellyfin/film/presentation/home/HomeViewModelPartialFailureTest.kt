@@ -1,31 +1,46 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
 import android.content.SharedPreferences
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
+import dev.jdtech.jellyfin.di.AppPreferencesHomeSettings
+import dev.jdtech.jellyfin.film.domain.homerows.HomeRowsStore
+import dev.jdtech.jellyfin.models.CollectionType
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.repository.ItemCatalog
+import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.repository.ItemsResult
+import dev.jdtech.jellyfin.repository.StoredServers
+import dev.jdtech.jellyfin.repository.StoredUsers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.testing.FakeRoles
+import dev.jdtech.jellyfin.testing.asItemId
+import dev.jdtech.jellyfin.testing.fakeProxy
+import dev.jdtech.jellyfin.testing.kotlinName
 import java.io.IOException
-import java.lang.reflect.Proxy
 import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
-import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.CollectionType
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /** One Home row or library failing must leave the rest of [HomeViewModel] on screen. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -33,160 +48,193 @@ class HomeViewModelPartialFailureTest {
     private val libraryA = library()
     private val libraryB = library()
     private val failing = mutableSetOf<String>()
-    private val failingLibraries = mutableSetOf<UUID>()
+    private val failingLibraries = mutableSetOf<ItemId>()
     private val turnedOff = mutableSetOf<String>()
+    private var libraries = listOf(libraryA, libraryB)
+
+    /** #955: Main and the loads on one test scheduler, so no load outlives its test. */
+    private val dispatcher = StandardTestDispatcher()
 
     private val viewModel by lazy {
         HomeViewModel(
-            repository = repository(),
-            appPreferences = AppPreferences(sharedPreferences()),
-            database = unusedDao(),
+            lists = repository.role(),
+            catalog = repository.role(),
+            account = repository.role(),
+            homeSettings = AppPreferencesHomeSettings(AppPreferences(sharedPreferences())),
+            currentServer = AppPreferencesCurrentServerId(AppPreferences(sharedPreferences())),
+            homeRowsStore = HomeRowsStore(AppPreferences(sharedPreferences()), unusedDao.role()),
+            storedServers = unusedDao.role(),
+            storedUsers = unusedDao.role(),
+            loadDispatcher = dispatcher,
         )
     }
 
-    @Before
+    @BeforeEach
     fun setUp() {
         // viewModelScope is built with Dispatchers.Main.immediate; provide one.
-        Dispatchers.setMain(StandardTestDispatcher())
+        Dispatchers.setMain(dispatcher)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
 
     @Test
-    fun `a failing row leaves the other rows loaded without an error`() {
-        failing += "getNextUp"
+    fun `a failing row leaves the other rows loaded without an error`() =
+        runTest(dispatcher) {
+            failing += "getNextUpItems"
 
-        val state = load { it.resumeSection != null && it.views.size == 2 }
+            val state = load()
 
-        assertNull(state.nextUpSection)
-        assertNotNull(state.suggestionsSection)
-        assertNull(state.error)
-    }
-
-    @Test
-    fun `a failing library leaves the other libraries loaded without an error`() {
-        failingLibraries += libraryA.id
-
-        val state = load { it.views.size == 1 }
-
-        assertEquals(libraryB.id, state.views.single().id)
-        assertNotNull(state.resumeSection)
-        assertNull(state.error)
-    }
-
-    @Test
-    fun `a row that fails on a silent reload keeps its content`() {
-        val first = load { it.nextUpSection != null && it.views.size == 2 }
-
-        failing += "getNextUp"
-        failingLibraries += libraryA.id
-        viewModel.loadData(silent = true)
-        // The libraries update together, so a new library B means library A has been handled.
-        val state = settle { it.views.first { v -> v.id == libraryB.id } == first.views.last() }
-
-        assertSame(first.nextUpSection, state.nextUpSection)
-        assertSame(
-            first.views.first { it.id == libraryA.id },
-            state.views.first { it.id == libraryA.id },
-        )
-        assertNull(state.error)
-    }
-
-    @Test
-    fun `every row failing shows the error`() {
-        failing += listOf("getSuggestions", "getResumeItems", "getNextUp", "getUserViews")
-
-        assertNotNull(load { it.error != null }.error)
-    }
-
-    @Test
-    fun `every library failing counts as the row failing`() {
-        failing += listOf("getSuggestions", "getResumeItems", "getNextUp")
-        failingLibraries += listOf(libraryA.id, libraryB.id)
-
-        assertNotNull(load { it.error != null }.error)
-    }
-
-    @Test
-    fun `rows turned off don't hide that every other row failed`() {
-        turnedOff += listOf("home_suggestions", "home_continue_watching", "home_latest")
-        failing += "getNextUp"
-
-        assertNotNull(load { it.error != null }.error)
-    }
-
-    private fun load(done: (HomeState) -> Boolean): HomeState {
-        viewModel.loadData()
-        return settle { !done(it) }
-    }
-
-    /** loadData() runs on Dispatchers.Default; wait until it has finished. */
-    private fun settle(waiting: (HomeState) -> Boolean): HomeState = runBlocking {
-        withTimeout(5_000) {
-            while (with(viewModel.state.value) { isLoading || waiting(this) }) delay(10)
-            viewModel.state.value
+            assertNotNull(state.resumeSection)
+            assertEquals(2, state.views.size)
+            assertNull(state.nextUpSection)
+            assertNotNull(state.suggestionsSection)
+            assertNull(state.error)
         }
+
+    @Test
+    fun `a failing library leaves the other libraries loaded without an error`() =
+        runTest(dispatcher) {
+            failingLibraries += libraryA.id
+
+            val state = load()
+
+            assertEquals(libraryB.id, state.views.single().id)
+            assertNotNull(state.resumeSection)
+            assertNull(state.error)
+        }
+
+    @Test
+    fun `a row that fails on a silent reload keeps its content`() =
+        runTest(dispatcher) {
+            val first = load()
+            assertNotNull(first.nextUpSection)
+            assertEquals(2, first.views.size)
+
+            failing += "getNextUpItems"
+            failingLibraries += libraryA.id
+            val state = settle(viewModel.loadData(silent = true))
+
+            // The libraries update together, so a new library B means library A has been handled.
+            assertTrue(state.views.first { v -> v.id == libraryB.id } != first.views.last())
+            assertSame(first.nextUpSection, state.nextUpSection)
+            assertSame(
+                first.views.first { it.id == libraryA.id },
+                state.views.first { it.id == libraryA.id },
+            )
+            assertNull(state.error)
+        }
+
+    @Test
+    fun `no libraries left removes the Latest rows that were on screen`() =
+        runTest(dispatcher) {
+            // #428: offline with nothing downloaded there are no libraries, and the Latest rows
+            // remembered from an online start stayed. Rows from an earlier load stand in for them.
+            assertEquals(2, load().views.size)
+
+            libraries = emptyList()
+            settle(viewModel.loadData(silent = true))
+
+            assertEquals(0, viewModel.state.value.views.size)
+            assertNotNull(viewModel.state.value.resumeSection)
+            assertNull(viewModel.state.value.error)
+        }
+
+    @Test
+    fun `every row failing shows the error`() =
+        runTest(dispatcher) {
+            failing +=
+                listOf("getSuggestions", "getResumeItems", "getNextUpItems", "getHomeLibraries")
+
+            assertNotNull(load().error)
+        }
+
+    @Test
+    fun `every library failing counts as the row failing`() =
+        runTest(dispatcher) {
+            failing += listOf("getSuggestions", "getResumeItems", "getNextUpItems")
+            failingLibraries += listOf(libraryA.id, libraryB.id)
+
+            assertNotNull(load().error)
+        }
+
+    @Test
+    fun `rows turned off don't hide that every other row failed`() =
+        runTest(dispatcher) {
+            turnedOff += listOf("home_suggestions", "home_continue_watching", "home_latest")
+            failing += "getNextUpItems"
+
+            assertNotNull(load().error)
+        }
+
+    private fun TestScope.load(): HomeState = settle(viewModel.loadData())
+
+    /** Runs [load] to its end. */
+    private fun TestScope.settle(load: Job): HomeState {
+        advanceUntilIdle()
+        assertTrue(load.isCompleted)
+        assertFalse(viewModel.state.value.isLoading)
+        return viewModel.state.value
     }
 
     private fun library() =
-        BaseItemDto(
-            id = UUID.randomUUID(),
-            type = BaseItemKind.COLLECTION_FOLDER,
-            collectionType = CollectionType.MOVIES,
+        Library(
+            id = UUID.randomUUID().toString().toItemId(),
+            name = "Movies",
+            type = CollectionType.Movies,
+            images = ItemImages(),
         )
 
-    private fun repository(): JellyfinRepository =
-        Proxy.newProxyInstance(
-            JellyfinRepository::class.java.classLoader,
-            arrayOf(JellyfinRepository::class.java),
-        ) { _, method, args ->
-            if (method.name in failing) throw IllegalStateException(method.name)
-            when (method.name) {
+    private val repository: FakeRoles =
+        FakeRoles(ItemLists::class, ItemCatalog::class, CurrentAccount::class) { _, method, args ->
+            if (method.kotlinName in failing) throw IllegalStateException(method.kotlinName)
+            when (method.kotlinName) {
                 "getSuggestions",
                 "getResumeItems",
-                "getNextUp" -> listOf(item())
-                "getUserViews" -> listOf(libraryA, libraryB)
+                "getNextUpItems" -> ItemsResult(listOf(item()))
+                "getHomeLibraries" -> ItemsResult(libraries)
                 "getLatestMedia" -> {
-                    if (args!![0] in failingLibraries) throw IOException("library")
+                    if (args!![0].asItemId() in failingLibraries) throw IOException("library")
                     listOf(item())
                 }
-                else -> throw NotImplementedError("JellyfinRepository.${method.name}")
+                else ->
+                    throw NotImplementedError(
+                        "${method.declaringClass.simpleName}.${method.kotlinName}"
+                    )
             }
-        } as JellyfinRepository
+        }
 
-    private fun item(): FindroidItem =
-        Proxy.newProxyInstance(
-            FindroidItem::class.java.classLoader,
-            arrayOf(FindroidItem::class.java),
-        ) { proxy, method, args ->
+    private fun item(): Item =
+        fakeProxy(Item::class.java.classLoader, arrayOf(Item::class.java)) { proxy, method, args ->
             // StateFlow compares each new state with the last one.
-            when (method.name) {
+            when (method.kotlinName) {
                 "equals" -> proxy === args?.getOrNull(0)
                 "hashCode" -> System.identityHashCode(proxy)
-                else -> throw NotImplementedError("FindroidItem.${method.name}")
+                else -> throw NotImplementedError("Item.${method.kotlinName}")
             }
-        } as FindroidItem
+        }
+            as Item
 
-    private fun unusedDao(): ServerDatabaseDao =
-        Proxy.newProxyInstance(
-            ServerDatabaseDao::class.java.classLoader,
-            arrayOf(ServerDatabaseDao::class.java),
-        ) { _, method, _ ->
-            throw NotImplementedError("ServerDatabaseDao.${method.name} not expected in this test")
-        } as ServerDatabaseDao
+    private val unusedDao: FakeRoles =
+        FakeRoles(StoredServers::class, StoredUsers::class) { _, method, _ ->
+            throw NotImplementedError(
+                "${method.declaringClass.simpleName}.${method.kotlinName} not expected in this test"
+            )
+        }
 
     private fun sharedPreferences(): SharedPreferences =
-        Proxy.newProxyInstance(
+        fakeProxy(
             SharedPreferences::class.java.classLoader,
             arrayOf(SharedPreferences::class.java),
         ) { _, method, args ->
-            when (method.name) {
+            when (method.kotlinName) {
                 "getBoolean" -> if (args!![0] in turnedOff) false else args[1]
                 "getString" -> args!![1]
-                else -> throw UnsupportedOperationException("SharedPreferences.${method.name}")
+                else ->
+                    throw UnsupportedOperationException("SharedPreferences.${method.kotlinName}")
             }
-        } as SharedPreferences
+        }
+            as SharedPreferences
 }

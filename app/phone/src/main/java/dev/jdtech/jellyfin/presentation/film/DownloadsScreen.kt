@@ -7,17 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.recalculateWindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,6 +34,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,22 +66,31 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovies
+import dev.jdtech.jellyfin.core.presentation.dummy.randomItemId
+import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.film.presentation.downloads.ActiveDownload
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadSortOrder
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsState
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsViewModel
+import dev.jdtech.jellyfin.film.presentation.downloads.queueCounts
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.presentation.film.components.ActiveDownloadRow
 import dev.jdtech.jellyfin.presentation.film.components.DownloadRow
 import dev.jdtech.jellyfin.presentation.film.components.EmptyState
 import dev.jdtech.jellyfin.presentation.film.components.ErrorState
+import dev.jdtech.jellyfin.presentation.film.components.StoragePart
 import dev.jdtech.jellyfin.presentation.film.components.StorageSummary
 import dev.jdtech.jellyfin.presentation.film.components.SwipeActionBackground
 import dev.jdtech.jellyfin.presentation.film.components.canPlayDirectly
@@ -89,22 +100,24 @@ import dev.jdtech.jellyfin.presentation.film.components.groupedItemShape
 import dev.jdtech.jellyfin.presentation.film.components.playDownloadedItem
 import dev.jdtech.jellyfin.presentation.film.components.rememberUndoController
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
-import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
-import java.util.UUID
+import dev.jdtech.jellyfin.presentation.utils.Layout
+import dev.jdtech.jellyfin.presentation.utils.WidthClass
+import dev.jdtech.jellyfin.presentation.utils.currentWidthClass
+import dev.jdtech.jellyfin.presentation.utils.topAndSideInsets
 
 /** Queues longer than this collapse behind a "Show all" toggle. */
 private const val COLLAPSED_QUEUE_SIZE = 3
 
 private val UuidSetSaver =
-    listSaver<Set<UUID>, String>(
-        save = { ids -> ids.map { it.toString() } },
-        restore = { ids -> ids.map(UUID::fromString).toSet() },
+    listSaver<Set<ItemId>, String>(
+        save = { ids -> ids.map { it.asString() } },
+        restore = { ids -> ids.map(String::toItemId).toSet() },
     )
 
 @Composable
 fun DownloadsScreen(
-    onItemClick: (item: FindroidItem) -> Unit,
-    onShowClick: (show: FindroidShow) -> Unit,
+    onItemClick: (item: Item) -> Unit,
+    onShowClick: (show: Show) -> Unit,
     onBrowseLibraryClick: () -> Unit,
     onStorageClick: () -> Unit,
     viewModel: DownloadsViewModel = hiltViewModel(),
@@ -116,14 +129,16 @@ fun DownloadsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.loadItems()
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.onScreenResumed()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     DownloadsScreenLayout(
-        state = state,
+        // CE (#866): never a frame of the previous user's played state and progress after a
+        // switch.
+        state = state.shownTo(LocalServerSession.current.userId),
         onItemClick = onItemClick,
         onShowClick = onShowClick,
         onItemsDelete = { viewModel.deleteDownloadedItems(it) },
@@ -132,19 +147,18 @@ fun DownloadsScreen(
         onDismissDownload = { viewModel.dismissCompletedDownload(it) },
         onRetryDownload = { viewModel.retryDownload(it) },
         onRetryClick = { viewModel.loadItems() },
-        // The library can't be browsed offline, so the empty state offers no way there.
-        onBrowseLibraryClick = onBrowseLibraryClick.takeUnless { LocalOfflineMode.current },
+        onBrowseLibraryClick = onBrowseLibraryClick,
         onStorageClick = onStorageClick,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadsScreenLayout(
+internal fun DownloadsScreenLayout(
     state: DownloadsState,
-    onItemClick: (FindroidItem) -> Unit,
-    onShowClick: (FindroidShow) -> Unit,
-    onItemsDelete: (List<FindroidItem>) -> Unit,
+    onItemClick: (Item) -> Unit,
+    onShowClick: (Show) -> Unit,
+    onItemsDelete: (List<Item>) -> Unit,
     onSortOrderChange: (DownloadSortOrder) -> Unit,
     onCancelDownload: (ActiveDownload) -> Unit,
     onDismissDownload: (ActiveDownload) -> Unit,
@@ -154,7 +168,14 @@ private fun DownloadsScreenLayout(
     onStorageClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val widthClass = currentWidthClass()
+    val compact = widthClass == WidthClass.Compact
+    val expandedWidth = widthClass == WidthClass.Expanded
+    // Compact keeps the large collapsing bar; wider windows use the small bar FavoritesScreen has,
+    // so both screens put the title (and the sort action) in the same place (T11).
+    val scrollBehavior =
+        if (compact) TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        else TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Cancelling and removing are deferred behind an Undo snackbar; until it resolves the
@@ -166,12 +187,20 @@ private fun DownloadsScreenLayout(
                 state.sections.flatMap { section -> section.items.map { it.id } }
         )
     }
-    val queueItems = state.queueItems.filterNot { it.item.id in undo.hiddenIds }
+    val hiddenIds = undo.hiddenIds
+    val queueItems =
+        remember(state.queueItems, hiddenIds) {
+            state.queueItems.filterNot { it.item.id in hiddenIds }
+        }
     val sections =
-        state.sections
-            .map { section -> section.copy(items = section.items.filterNot { it.id in undo.hiddenIds }) }
-            .filter { it.items.isNotEmpty() }
-    val libraryItems = sections.flatMap { it.items }
+        remember(state.sections, hiddenIds) {
+            state.sections
+                .map { section ->
+                    section.copy(items = section.items.filterNot { it.id in hiddenIds })
+                }
+                .filter { it.items.isNotEmpty() }
+        }
+    val libraryItems = remember(sections) { sections.flatMap { it.items } }
 
     val cancelDownload: (ActiveDownload) -> Unit = { download ->
         undo.run(
@@ -181,7 +210,7 @@ private fun DownloadsScreenLayout(
             onCancelDownload(download)
         }
     }
-    val removeItems: (List<FindroidItem>) -> Unit = { items ->
+    val removeItems: (List<Item>) -> Unit = { items ->
         val message =
             items.singleOrNull()?.let { context.getString(CoreR.string.download_removed, it.name) }
                 ?: context.resources.getQuantityString(
@@ -194,7 +223,8 @@ private fun DownloadsScreenLayout(
 
     // Multi-select: entered from the top bar or by long-pressing a row.
     var selecting by rememberSaveable { mutableStateOf(false) }
-    var selectedIds by rememberSaveable(stateSaver = UuidSetSaver) { mutableStateOf(emptySet<UUID>()) }
+    var selectedIds by
+        rememberSaveable(stateSaver = UuidSetSaver) { mutableStateOf(emptySet<ItemId>()) }
     fun exitSelection() {
         selecting = false
         selectedIds = emptySet()
@@ -208,53 +238,67 @@ private fun DownloadsScreenLayout(
                 .recalculateWindowInsets()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = {
-                    Text(
-                        if (selecting) {
-                            stringResource(CoreR.string.downloads_selected_count, selectedIds.size)
-                        } else stringResource(CoreR.string.title_download)
-                    )
-                },
-                navigationIcon = {
+            val title: @Composable () -> Unit = {
+                Text(
                     if (selecting) {
-                        IconButton(onClick = ::exitSelection) {
-                            Icon(
-                                painter = painterResource(CoreR.drawable.ic_x),
-                                contentDescription = stringResource(CoreR.string.close),
-                            )
+                        stringResource(CoreR.string.downloads_selected_count, selectedIds.size)
+                    } else stringResource(CoreR.string.title_download)
+                )
+            }
+            val navigationIcon: @Composable () -> Unit = {
+                if (selecting) {
+                    IconButton(onClick = ::exitSelection) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_x),
+                            contentDescription = stringResource(CoreR.string.close),
+                        )
+                    }
+                }
+            }
+            val actions: @Composable RowScope.() -> Unit = {
+                if (selecting) {
+                    IconButton(
+                        onClick = {
+                            removeItems(libraryItems.filter { it.id in selectedIds })
+                            exitSelection()
+                        },
+                        enabled = selectedIds.isNotEmpty(),
+                    ) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_trash),
+                            contentDescription = stringResource(CoreR.string.remove),
+                        )
+                    }
+                } else {
+                    if (libraryItems.isNotEmpty()) {
+                        TextButton(onClick = { selecting = true }) {
+                            Text(stringResource(CoreR.string.select))
                         }
                     }
-                },
-                actions = {
-                    if (selecting) {
-                        IconButton(
-                            onClick = {
-                                removeItems(libraryItems.filter { it.id in selectedIds })
-                                exitSelection()
-                            },
-                            enabled = selectedIds.isNotEmpty(),
-                        ) {
-                            Icon(
-                                painter = painterResource(CoreR.drawable.ic_trash),
-                                contentDescription = stringResource(CoreR.string.remove),
-                            )
-                        }
-                    } else {
-                        if (libraryItems.isNotEmpty()) {
-                            TextButton(onClick = { selecting = true }) {
-                                Text(stringResource(CoreR.string.select))
-                            }
-                        }
-                        SortMenu(sortOrder = state.sortOrder, onSortOrderChange = onSortOrderChange)
-                    }
-                },
-                windowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
-                scrollBehavior = scrollBehavior,
-            )
+                    SortMenu(sortOrder = state.sortOrder, onSortOrderChange = onSortOrderChange)
+                }
+            }
+            val insets = topAndSideInsets
+            if (compact) {
+                LargeTopAppBar(
+                    title = title,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    windowInsets = insets,
+                    scrollBehavior = scrollBehavior,
+                )
+            } else {
+                TopAppBar(
+                    title = title,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    windowInsets = insets,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        contentWindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
+        contentWindowInsets = topAndSideInsets,
     ) { innerPadding ->
         if (queueItems.isEmpty() && sections.isEmpty()) {
             val contentModifier = Modifier.padding(innerPadding).fillMaxSize()
@@ -270,23 +314,40 @@ private fun DownloadsScreenLayout(
             return@Scaffold
         }
 
-        LazyColumn(
+        // One column below Expanded, which lays out exactly like the list it replaces.
+        val spacing = if (expandedWidth) Layout.gutter(widthClass) else 2.dp
+        LazyVerticalGrid(
+            columns =
+                if (expandedWidth) GridCells.Adaptive(minSize = 480.dp) else GridCells.Fixed(1),
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             if (state.storageUsedBytes > 0 || state.storageFreeBytes > 0) {
-                item(key = "storage") {
-                    StorageSummary(
-                        moviesBytes = state.moviesBytes,
-                        showsBytes = state.showsBytes,
-                        usedBytes = state.storageUsedBytes,
-                        freeBytes = state.storageFreeBytes,
-                        totalBytes = state.storageTotalBytes,
-                        isExternal = state.storageIsExternal,
-                        onClick = onStorageClick,
-                        modifier = Modifier.animateItem(),
-                    )
+                item(
+                    key = "storage",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "storage",
+                ) {
+                    RowWidth(modifier = Modifier.animateItem()) { capped ->
+                        StorageSummary(
+                            parts =
+                                state.sections.map {
+                                    StoragePart(
+                                        it.id,
+                                        it.name.asString(),
+                                        state.sectionBytes[it.id] ?: 0L,
+                                    )
+                                },
+                            usedBytes = state.storageUsedBytes,
+                            freeBytes = state.storageFreeBytes,
+                            totalBytes = state.storageTotalBytes,
+                            isExternal = state.storageIsExternal,
+                            onClick = onStorageClick,
+                            modifier = capped,
+                        )
+                    }
                 }
             }
 
@@ -300,103 +361,153 @@ private fun DownloadsScreenLayout(
             }
 
             for (section in sections) {
-                item(key = "section:${section.id}") {
-                    SectionHeader(
-                        title = section.name.asString(),
-                        modifier = Modifier.animateItem(),
-                    )
+                item(
+                    key = "section:${section.id}",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "section:header",
+                ) {
+                    RowWidth(modifier = Modifier.animateItem()) { capped ->
+                        SectionHeader(title = section.name.asString(), modifier = capped)
+                    }
                 }
                 itemsIndexed(
                     items = section.items,
-                    key = { _, item -> "library:${item.id}" },
+                    key = { _, item -> "library:${item.id.asString()}" },
+                    contentType = { _, item -> item::class },
                 ) { index, item ->
                     val selected = item.id in selectedIds
                     fun toggle() {
                         selectedIds = if (selected) selectedIds - item.id else selectedIds + item.id
                     }
-                    LibraryRow(
-                        item = item,
-                        sizeBytes = state.itemSizes[item.id],
-                        episodeCount = state.episodeCounts[item.id],
-                        shape = groupedItemShape(index, section.items.size),
-                        selected = if (selecting) selected else null,
-                        onClick = {
-                            when {
-                                selecting -> toggle()
-                                item is FindroidShow -> onShowClick(item)
-                                else -> onItemClick(item)
-                            }
-                        },
-                        onLongClick = {
-                            selecting = true
-                            toggle()
-                        },
-                        onPlayClick =
-                            if (!selecting && canPlayDirectly(item)) {
-                                { context.playDownloadedItem(item) }
-                            } else null,
-                        onRemove = { removeItems(listOf(item)) },
-                        modifier = Modifier.animateItem(),
-                    )
+                    RowWidth(modifier = Modifier.animateItem()) { capped ->
+                        LibraryRow(
+                            item = item,
+                            sizeBytes = state.itemSizes[item.id],
+                            episodeCount = state.episodeCounts[item.id],
+                            shape =
+                                if (expandedWidth) groupedItemShape(0, 1)
+                                else groupedItemShape(index, section.items.size),
+                            selected = if (selecting) selected else null,
+                            onClick = {
+                                when {
+                                    selecting -> toggle()
+                                    item is Show -> onShowClick(item)
+                                    else -> onItemClick(item)
+                                }
+                            },
+                            onLongClick = {
+                                selecting = true
+                                toggle()
+                            },
+                            onPlayClick =
+                                if (!selecting && canPlayDirectly(item)) {
+                                    { context.playDownloadedItem(item) }
+                                } else null,
+                            onRemove = { removeItems(listOf(item)) },
+                            modifier = capped,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-private fun LazyListScope.downloadingSection(
+private fun LazyGridScope.downloadingSection(
     queueItems: List<ActiveDownload>,
     onCancelDownload: (ActiveDownload) -> Unit,
     onDismissDownload: (ActiveDownload) -> Unit,
     onRetryDownload: (ActiveDownload) -> Unit,
 ) {
-    item(key = "downloading:header") {
+    item(
+        key = "downloading:header",
+        span = { GridItemSpan(maxLineSpan) },
+        contentType = "downloading:header",
+    ) {
         val context = LocalContext.current
         val bytesPerSecond =
             queueItems
-                .filter { it.progress.status == DownloadStatus.DOWNLOADING }
+                .filter { it.progress.stage == DownloadStageView.RUNNING }
                 .sumOf { it.bytesPerSecond }
-        SectionHeader(
-            title = "${stringResource(CoreR.string.downloads_downloading)} · ${queueItems.size}",
-            trailing =
-                if (bytesPerSecond > 0) "${Formatter.formatShortFileSize(context, bytesPerSecond)}/s"
-                else null,
-            modifier = Modifier.animateItem(),
-        )
+        // CE (#546): "Downloading" counts only what is still on its way, the failed ones apart.
+        val counts = queueItems.queueCounts()
+        val failed =
+            if (counts.failed > 0) {
+                pluralStringResource(
+                    CoreR.plurals.ce_downloads_failed_count,
+                    counts.failed,
+                    counts.failed,
+                )
+            } else null
+        val downloading = "${stringResource(CoreR.string.downloads_downloading)} · ${counts.active}"
+        val title =
+            when {
+                failed == null -> downloading
+                counts.active == 0 -> failed
+                else -> "$downloading · $failed"
+            }
+        RowWidth(modifier = Modifier.animateItem()) { capped ->
+            SectionHeader(
+                title = title,
+                trailing =
+                    if (bytesPerSecond > 0) {
+                        "${Formatter.formatShortFileSize(context, bytesPerSecond)}/s"
+                    } else null,
+                modifier = capped,
+            )
+        }
     }
-    item(key = "downloading:rows") {
+    item(
+        key = "downloading:rows",
+        span = { GridItemSpan(maxLineSpan) },
+        contentType = "downloading:rows",
+    ) {
         // One item holding the whole group, so "Show all" can expand it in place.
         var showAll by rememberSaveable { mutableStateOf(false) }
         val collapsible = queueItems.size > COLLAPSED_QUEUE_SIZE + 1
         val visible =
             if (collapsible && !showAll) queueItems.take(COLLAPSED_QUEUE_SIZE) else queueItems
-        Column(
-            modifier = Modifier.animateItem(),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            visible.forEachIndexed { index, download ->
-                key(download.item.id) {
-                    QueueRow(
-                        download = download,
-                        shape = groupedItemShape(index, visible.size),
-                        onCancel = { onCancelDownload(download) },
-                        onDismiss = { onDismissDownload(download) },
-                        onRetry = { onRetryDownload(download) },
-                    )
+        RowWidth(modifier = Modifier.animateItem()) { capped ->
+            Column(modifier = capped, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                visible.forEachIndexed { index, download ->
+                    key(download.item.id) {
+                        QueueRow(
+                            download = download,
+                            shape = groupedItemShape(index, visible.size),
+                            onCancel = { onCancelDownload(download) },
+                            onDismiss = { onDismissDownload(download) },
+                            onRetry = { onRetryDownload(download) },
+                        )
+                    }
                 }
-            }
-            if (collapsible) {
-                TextButton(
-                    onClick = { showAll = !showAll },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Text(
-                        if (showAll) stringResource(CoreR.string.downloads_show_less)
-                        else stringResource(CoreR.string.downloads_show_all, queueItems.size)
-                    )
+                if (collapsible) {
+                    TextButton(
+                        onClick = { showAll = !showAll },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(
+                            if (showAll) stringResource(CoreR.string.downloads_show_less)
+                            else stringResource(CoreR.string.downloads_show_all, queueItems.size)
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * CE (#434): a grid measures each item at the exact width of its cell or span, so a `widthIn` on
+ * the item itself has no effect. The item fills its cell and [content] gets the cap of a row (720
+ * dp, 4-design.md §5), at the start, in line with the columns below.
+ */
+@Composable
+private fun RowWidth(
+    modifier: Modifier = Modifier,
+    content: @Composable (capped: Modifier) -> Unit,
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        content(Modifier.widthIn(max = Layout.textMaxWidth).fillMaxWidth())
     }
 }
 
@@ -411,9 +522,9 @@ private fun QueueRow(
     val dismissState = rememberSwipeToDismissBoxState()
     LaunchedEffect(dismissState.currentValue) {
         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            when (download.progress.status) {
-                DownloadStatus.COMPLETED,
-                DownloadStatus.FAILED -> onDismiss()
+            when (download.progress.stage) {
+                DownloadStageView.FINISHED,
+                DownloadStageView.FAILED -> onDismiss()
                 else -> onCancel()
             }
         }
@@ -435,7 +546,7 @@ private fun QueueRow(
 /** A downloaded movie or show. [selected] is non-null while multi-select is active. */
 @Composable
 private fun LibraryRow(
-    item: FindroidItem,
+    item: Item,
     sizeBytes: Long?,
     episodeCount: Int?,
     shape: Shape,
@@ -455,17 +566,19 @@ private fun LibraryRow(
     val meta =
         buildList {
                 when (item) {
-                    is FindroidShow ->
+                    is Show ->
                         episodeCount?.let {
-                            add(pluralStringResource(CoreR.plurals.downloaded_episode_count, it, it))
+                            add(
+                                pluralStringResource(CoreR.plurals.downloaded_episode_count, it, it)
+                            )
                         }
-                    is FindroidMovie -> {
+                    is Movie -> {
                         item.productionYear?.let { add(it.toString()) }
                         if (item.runtimeTicks > 0) {
                             add(
                                 stringResource(
                                     CoreR.string.runtime_minutes,
-                                    (item.runtimeTicks / Constants.TICKS_PER_MINUTE).toInt(),
+                                    Ticks.toMinutes(item.runtimeTicks).toInt(),
                                 )
                             )
                         }
@@ -481,7 +594,9 @@ private fun LibraryRow(
         state = dismissState,
         enableDismissFromStartToEnd = false,
         gesturesEnabled = selected == null,
-        backgroundContent = { SwipeActionBackground(icon = CoreR.drawable.ic_trash, shape = shape) },
+        backgroundContent = {
+            SwipeActionBackground(icon = CoreR.drawable.ic_trash, shape = shape)
+        },
         modifier = modifier,
     ) {
         DownloadRow(
@@ -490,7 +605,7 @@ private fun LibraryRow(
             supporting = supporting,
             meta = meta,
             shape = shape,
-            showPlaybackProgress = item !is FindroidShow,
+            showPlaybackProgress = item !is Show,
             onPlayClick = onPlayClick,
             onClick = onClick,
             onLongClick = if (selected == null) onLongClick else null,
@@ -505,7 +620,8 @@ private fun LibraryRow(
 @Composable
 private fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 8.dp),
+        modifier =
+            modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -595,7 +711,7 @@ private fun DownloadsScreenLayoutPreview() {
                                 item = dummyEpisode,
                                 progress =
                                     DownloadProgress(
-                                        status = DownloadStatus.DOWNLOADING,
+                                        stage = DownloadStageView.RUNNING,
                                         progress = 0.33f,
                                     ),
                                 downloadId = 1L,
@@ -612,7 +728,7 @@ private fun DownloadsScreenLayoutPreview() {
                                 items = dummyMovies,
                             )
                         ),
-                    moviesBytes = 1_500_000_000L,
+                    sectionBytes = mapOf(Constants.FAVORITE_TYPE_MOVIES to 1_500_000_000L),
                     storageUsedBytes = 1_500_000_000L,
                     storageFreeBytes = 10_000_000_000L,
                     storageTotalBytes = 64_000_000_000L,
@@ -637,6 +753,42 @@ private fun DownloadsScreenLayoutEmptyPreview() {
     FindroidTheme {
         DownloadsScreenLayout(
             state = DownloadsState(),
+            onItemClick = {},
+            onShowClick = {},
+            onItemsDelete = {},
+            onSortOrderChange = {},
+            onCancelDownload = {},
+            onDismissDownload = {},
+            onRetryDownload = {},
+            onRetryClick = {},
+            onBrowseLibraryClick = {},
+            onStorageClick = {},
+        )
+    }
+}
+
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+private fun DownloadsScreenLayoutTabletPreview() {
+    val movies =
+        List(6) { index -> dummyMovie.copy(id = randomItemId(), name = "Movie ${index + 1}") }
+    FindroidTheme {
+        DownloadsScreenLayout(
+            state =
+                DownloadsState(
+                    sections =
+                        listOf(
+                            CollectionSection(
+                                id = Constants.FAVORITE_TYPE_MOVIES,
+                                name = UiText.StringResource(CoreR.string.movies_label),
+                                items = movies,
+                            )
+                        ),
+                    sectionBytes = mapOf(Constants.FAVORITE_TYPE_MOVIES to 9_000_000_000L),
+                    storageUsedBytes = 9_000_000_000L,
+                    storageFreeBytes = 10_000_000_000L,
+                    storageTotalBytes = 64_000_000_000L,
+                ),
             onItemClick = {},
             onShowClick = {},
             onItemsDelete = {},

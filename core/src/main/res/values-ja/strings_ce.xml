@@ -9,11 +9,9 @@
     <string name="download_cancelled">%1$s のダウンロードをキャンセルしました</string>
     <string name="download_completed">完了</string>
     <string name="download_error_network">ネットワークエラー — 接続を確認してください</string>
-    <string name="download_error_no_sources">このアイテムには再生可能なソースがありません</string>
     <string name="download_error_server_unreachable">Jellyfin サーバーに接続できません</string>
     <string name="download_error_timeout">接続がタイムアウトしました</string>
     <string name="download_failed_indicator">ダウンロード失敗</string>
-    <string name="download_failures_channel_name">ダウンロード失敗</string>
     <string name="download_preparing_on_server">サーバーで準備中</string>
     <string name="download_quality">ダウンロード画質</string>
     <string name="download_quality_original">オリジナル画質</string>
@@ -30,8 +28,6 @@
     <string name="download_waiting_for_network">ネットワーク待機中</string>
     <string name="downloaded_to">保存先: %s</string>
     <string name="downloading_indicator">ダウンロード中</string>
-    <string name="downloads_channel_description">進行中のダウンロード状況</string>
-    <string name="downloads_channel_name">ダウンロード</string>
     <string name="downloads_downloading">ダウンロード中</string>
     <string name="downloads_empty_body">映画やエピソードをダウンロードしておけば、飛行機や電車の中など、インターネット接続のない場所でも視聴できます。</string>
     <string name="downloads_empty_title">ダウンロードはまだありません</string>
@@ -66,9 +62,6 @@
     <plurals name="downloaded_episode_count">
         <item quantity="other">%dエピソード</item>
     </plurals>
-    <plurals name="downloads_in_progress_title">
-        <item quantity="other">%d件のアイテムをダウンロード中</item>
-    </plurals>
     <plurals name="downloads_removed">
         <item quantity="other">%d件のダウンロードを削除しました</item>
     </plurals>
@@ -80,4 +73,75 @@
     <string name="year_range_continuing">%1$d – 現在</string>
     <string name="shuffle">シャッフル</string>
     <string name="favorites_empty_body">映画、番組、またはエピソードのハートアイコンを選択して、お気に入りに追加します。</string>
+    <!-- CE (#332) -->
+    <string name="item_critic_rating">Rotten Tomatoes スコア</string>
+    <string name="item_studios">スタジオ</string>
+    <string name="item_networks">放送局</string>
+    <string name="item_airs">放送：%1$s</string>
+    <string name="item_airs_daily">毎日</string>
+    <string name="item_watch_count">%1$d× 視聴済み</string>
+    <string name="item_watch_count_last">%1$d× 視聴済み · 最終視聴 %2$s</string>
+    <string name="item_open_on">%1$s で開く</string>
+    <string name="item_trailer_number">予告編 %1$d</string>
+    <string name="item_extras">特典映像</string>
+    <string name="item_included_in">収録コレクション</string>
+    <string name="item_more_like_this">似た作品</string>
+    <string name="ce_session_revoked">%1$s からサインアウトされました。続けるにはもう一度サインインしてください。</string>
+    <string name="ce_error_server_status">サーバーがエラーを返しました (HTTP %1$d)。しばらくしてからもう一度お試しください。</string>
+    <string name="ce_media_info">メディア情報</string>
+    <string name="ce_home_profile">プロフィール</string>
+    <string name="ce_watched">視聴済み</string>
+    <plurals name="ce_unwatched_count">
+        <item quantity="other">未視聴 %d</item>
+    </plurals>
+    <string name="ce_delete_download_message">このダウンロードをデバイスから削除してもよろしいですか？</string>
+    <plurals name="ce_downloads_failed_count">
+        <item quantity="other">%d件失敗</item>
+    </plurals>
+    <string name="ce_cast_sheet_title">デバイスにキャスト</string>
+    <string name="ce_cast_searching">デバイスを探しています…</string>
+    <string name="ce_cast_wifi_hint">テレビの電源が入っていて、このデバイスと同じ Wi-Fi ネットワークに接続されていることを確認してください。</string>
+    <string name="ce_cast_none_found">デバイスが見つかりません</string>
+    <string name="ce_cast_search_again">もう一度検索</string>
+    <string name="ce_cast_connecting">接続中…</string>
+    <string name="ce_cast_connecting_to">%1$s に接続中</string>
+    <string name="ce_cast_connect_failed">%1$s に接続できませんでした</string>
+    <string name="ce_cast_connected">接続済み</string>
+    <string name="ce_cast_connected_to">%1$s に接続済み</string>
+    <string name="ce_cast_reconnecting">再接続中…</string>
+    <string name="ce_cast_reconnecting_to">%1$s に再接続中…</string>
+    <string name="ce_cast_disconnect">接続を解除</string>
+    <string name="ce_cast_disconnected_from">%1$s から切断しました</string>
+    <string name="ce_cast_starting_on">%1$s で開始しています…</string>
+    <string name="ce_cast_pick_something">再生するものを選んでください</string>
+    <string name="ce_cast_nothing_playing_hint">何も再生されていません。映画やエピソードで再生を押すと、%1$s で視聴できます。</string>
+    <string name="ce_cast_playback_failed">%1$s で再生できませんでした</string>
+    <string name="ce_cast_finished">再生終了</string>
+    <string name="ce_cast_play_again">もう一度再生</string>
+    <string name="ce_cast_pause">一時停止</string>
+    <string name="ce_cast_volume">音量</string>
+    <string name="ce_cast_unavailable_title">キャストは利用できません</string>
+    <string name="ce_cast_unavailable_play_services">キャストには Google Play 開発者サービスが必要ですが、このデバイスにはないか、バージョンが古くなっています。</string>
+    <string name="ce_cast_unavailable_offline">キャストにはサーバーへの接続が必要です。</string>
+    <string name="ce_track_default">デフォルト</string>
+    <string name="ce_track_original">オリジナル</string>
+    <string name="ce_track_sdh">SDH</string>
+    <string name="ce_track_number">トラック %1$d</string>
+    <string name="ce_server_unreachable_downloads">ダウンロード済みの作品は引き続き再生できます。</string>
+    <string name="ce_server_banner_show">サーバーに接続できません。詳細を表示</string>
+    <string name="ce_downloads_only">ダウンロード済みのみ表示しています</string>
+    <string name="ce_favorites_none_downloaded">ダウンロード済みのお気に入りはありません</string>
+    <string name="ce_favorites_none_downloaded_body">ほかのお気に入りはサーバーにつながると戻ります。</string>
+    <string name="ce_download_choice_title">どのエピソードをダウンロードしますか？</string>
+    <string name="ce_download_choice_message">これらのエピソードの一部はすでに視聴済みです。</string>
+    <string name="ce_download_choice_unwatched">未視聴のみ (%1$d)</string>
+    <string name="ce_download_choice_all">すべてのエピソード (%1$d)</string>
+    <string name="ce_spoiler_title_hidden">タイトルは非表示</string>
+    <string name="ce_spoiler_overview_hidden">このエピソードを観るまで非表示です。長押しすると表示されます。</string>
+    <string name="ce_spoiler_reveal">表示</string>
+    <string name="ce_cast_amp_crew">キャスト＆クルー</string>
+    <string name="ce_music_videos_label">ミュージックビデオ</string>
+    <string name="ce_home_videos_label">ホームビデオ</string>
+    <string name="ce_videos_label">ビデオ</string>
+    <string name="ce_database_open_error">Ephyra は保存済みデータを開けませんでした。古いバージョンをインストールした場合は、Ephyra を更新してください。</string>
 </resources>

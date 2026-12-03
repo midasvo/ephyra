@@ -11,10 +11,15 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.database.ServerDatabaseStartup
+import dev.jdtech.jellyfin.domain.ports.ServerSession
+import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.repository.ItemCatalog
+import dev.jdtech.jellyfin.repository.ItemLists
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.concurrent.TimeUnit
@@ -40,10 +45,7 @@ import timber.log.Timber
 @Singleton
 class WatchNextSync
 @Inject
-constructor(
-    private val workManager: WorkManager,
-    private val playbackEvents: PlaybackEvents,
-) {
+constructor(private val workManager: WorkManager, private val playbackEvents: PlaybackEvents) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
 
@@ -67,13 +69,27 @@ constructor(
         workManager.enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.APPEND_OR_REPLACE,
-            OneTimeWorkRequestBuilder<WatchNextSyncWorker>().setConstraints(networkConstraints).build(),
+            OneTimeWorkRequestBuilder<WatchNextSyncWorker>()
+                .setConstraints(networkConstraints)
+                .build(),
+        )
+    }
+
+    /** Removes visible launcher entries while the database cannot be opened. */
+    fun requestRecoveryCleanup() {
+        workManager.enqueueUniqueWork(
+            RECOVERY_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<WatchNextSyncWorker>()
+                .setInputData(workDataOf(RECOVERY_CLEANUP to true))
+                .build(),
         )
     }
 
     private companion object {
         const val WORK_NAME = "watch_next_sync"
         const val PERIODIC_WORK_NAME = "watch_next_sync_periodic"
+        const val RECOVERY_WORK_NAME = "watch_next_recovery_cleanup"
         const val PERIODIC_HOURS = 3L
         val networkConstraints =
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -87,17 +103,30 @@ constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val appPreferences: AppPreferences,
-    private val jellyfinApi: JellyfinApi,
-    private val repositoryProvider: Provider<JellyfinRepository>,
+    private val serverSession: Lazy<ServerSession>,
+    private val databaseStartup: ServerDatabaseStartup,
+    private val lists: Provider<ItemLists>,
+    private val catalog: Provider<ItemCatalog>,
     private val publisher: WatchNextPublisher,
     private val store: WatchNextStore,
 ) : CoroutineWorker(context, workerParams) {
 
     // The periodic and the one-off sync are separate unique works, so they can run at once.
-    override suspend fun doWork(): Result = syncLock.withLock { sync() }
+    override suspend fun doWork(): Result = syncLock.withLock {
+        val ready = databaseStartup.canOpen()
+        if (inputData.getBoolean(RECOVERY_CLEANUP, false)) {
+            when {
+                ready || publisher.clearVisible() -> Result.success()
+                runAttemptCount < MAX_RETRIES -> Result.retry()
+                else -> Result.failure()
+            }
+        } else {
+            if (ready) sync() else Result.success()
+        }
+    }
 
     private suspend fun sync(): Result {
-        val userId = jellyfinApi.userId?.toString()
+        val userId = serverSession.get().userId?.asString()
         if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
             publisher.clear()
             store.clear()
@@ -113,8 +142,11 @@ constructor(
 
         val candidates =
             try {
-                val repository = repositoryProvider.get()
-                watchNextCandidates(resume = repository.getResumeItems(), nextUp = repository.getNextUp())
+                watchNextCandidates(
+                    resume = lists.get().getResumeItems().items,
+                    nextUp = catalog.get().getNextUp(),
+                    hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers),
+                )
             } catch (e: Exception) {
                 Timber.w(e, "Watch Next: could not load the items")
                 return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
@@ -141,3 +173,5 @@ constructor(
         val syncLock = Mutex()
     }
 }
+
+private const val RECOVERY_CLEANUP = "recovery_cleanup"

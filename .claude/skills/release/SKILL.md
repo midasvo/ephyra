@@ -16,14 +16,17 @@ from Findroid; that happens beforehand, in its own PR (see the `upstream-sync` s
 ## Background
 
 - **Repo:** `origin` = `midasvo/ephyra`. The app is **Ephyra** (formerly Findroid CE).
-- **Version:** `NAME` in `buildSrc/src/main/kotlin/EphyraVersion.kt` is the one source. The
-  versionCode follows from it (`major * 1_000_000 + minor * 10_000 + patch * 100`, the TV release
-  `+ 1`), so minor and patch must stay below 100. Upstream's `Versions.APP_NAME` / `APP_CODE`
-  are not used; ignore them.
+- **Version:** `buildSrc/src/main/kotlin/EphyraVersion.kt` holds three literals that change
+  together: `NAME`, `CODE` (`major * 1_000_000 + minor * 10_000 + patch * 100`) and `TV_CODE`
+  (`CODE + 1`). The build fails when they disagree, and minor and patch must stay below 100.
+  `CODE` is a literal because F-Droid's update check reads it with a regex. Upstream's
+  `Versions.APP_NAME` / `APP_CODE` are not used; ignore them.
 - **Tags:** releases are `vX.Y.Z` and trigger `.github/workflows/release.yml`, which builds the
-  signed APKs and attaches them to the release. Betas are `v<next patch>-beta.<run>` and come
-  from `beta.yml` on every push to `main`. Tags below `v2` (`v0.x`, `v1.x`) are Findroid's and
-  `v1.2.0-ce.N` are the old Findroid CE releases; never reuse or move them.
+  signed APKs (phone `libre` and `proprietary`, TV `libre`) and attaches them to the release. Betas are `v<next patch>-beta.<run>` and come
+  from `beta.yml` on every push to `main`, except the merge of a release PR, of a `refactor/` branch, or with
+  `[skip beta]` in the merge commit: those changes are in the next beta another PR publishes. Tags below `v2`
+  (`v0.x`, `v1.x`) are Findroid's and `v1.2.0-ce.N` are the old Findroid CE releases; never reuse
+  or move them.
 - **Semver:** a breaking change (`type!:` or a `BREAKING CHANGE` footer) is major, a `feat` is
   minor, anything else is patch. For users "breaking" means something they have to act on: a
   setting reset, a dropped Android version, a lost download. `scripts/next-version.sh` applies
@@ -35,27 +38,67 @@ from Findroid; that happens beforehand, in its own PR (see the `upstream-sync` s
 
 ```bash
 git fetch origin
-git switch main && git reset --hard origin/main
+git switch --detach origin/main
 gh run list --repo midasvo/ephyra --branch main --limit 3   # main must be green
+last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v([2-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+$' | head -1)   # the previous release
 ```
+
+Work from `origin/main`, not the local `main` branch: in a worktree `git switch main` fails,
+because `main` is checked out in the main checkout.
+
+### 1b. Smoke test what will ship
+
+Before the version is picked, play something on the build users will get. It takes about half
+an hour on emulators (the `test-devices` and `test-server` skills) and it is the one check that
+runs the minified app against a server the way a user does. It was added after #960: 2.9.0
+shipped with every test on a debug build over http.
+
+- **The build:** the newest beta (`gh release list --repo midasvo/ephyra --limit 5`), which is
+  minified like the release. If `git log <beta tag>..origin/main` has app changes that no beta
+  has (merges of `refactor/` branches, `[skip beta]`), build the staging variant of `origin/main`
+  yourself, or use a debug build and say so in the report.
+- **The runs,** on a phone emulator, each one until the position has moved for ten seconds:
+
+  | Backend | Server | What |
+  |---|---|---|
+  | ExoPlayer and mpv | `http://10.0.2.2:8096` | an item from 0, and a resume from Continue Watching |
+  | ExoPlayer and mpv | the https address of `tools/test-server/setup.sh https` | an item from 0 |
+  | ExoPlayer and mpv | either | a quality below the file's bitrate, picked in the player |
+  | one of them | either | start a download, wait until it is finished, play it with the server stopped |
+
+  On the TV emulator: one item from 0 and one resume.
+- **A player change since the last release** (`git log "$last"..origin/main -- player/local`)
+  also gets `docs/mpv-checklist.md`, on both backends.
+- **Cast** cannot be tested on an emulator. If `player/cast` or the Cast part of the adapter
+  changed since the last release and nobody tried a real receiver, say so to the user before
+  the tag, not after.
+
+Put the table with the results in the release PR's description. A run that fails stops the
+release: fix it on `main` first. A run you could not do is named in the PR and in the report of
+step 6; it is the user's call whether to release without it.
+
+What this does not cover: an upgrade over an installed stable release (the beta is another
+package, and the release APK does not exist before the tag), and a user's own reverse proxy.
+After publishing, watch the issues for a day.
 
 ### 2. Pick the version
 
 ```bash
 next=$(.claude/skills/release/scripts/next-version.sh)   # prints the reason on stderr
-last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v([2-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+$' | head -1)
 git log --no-merges --format='- %s' "${last:-v1.2.0-ce.6}"..HEAD
+IFS=. read -r major minor patch <<< "$next"
+code=$((major * 1000000 + minor * 10000 + patch * 100))
 ```
 
 Show the user the proposed version, the reason and the commits, and ask them to confirm. The
 script can't see what a commit means for users: a `fix` that resets a setting is still
 breaking, and a `feat` that only touches CI is a patch.
 
-### 3. Release PR: version and changelog
+### 3. Release PR: version, changelog and listings
 
-On a branch `release/v$next`:
+On a branch `release/v$next` (`git switch -c "release/v$next"`):
 
-- Set `NAME = "$next"`, `CODE = $code`, and `TV_CODE = $((code + 1))` in `EphyraVersion.kt` (the first release, 2.0.0, already has it). F-Droid's update check parses `CODE` from here.
+- Set `NAME = "$next"`, `CODE = $code` and `TV_CODE = $((code + 1))` in `EphyraVersion.kt`.
 - In `CHANGELOG.md`, turn `## [Unreleased]` into `## [v$next] — <YYYY-MM-DD>`, or add that
   section at the top if there is no Unreleased one. Keep what was already written there and
   add the rest from the commits:
@@ -68,9 +111,21 @@ On a branch `release/v$next`:
     update.
 - Add `[v$next]: https://github.com/midasvo/ephyra/releases/tag/v$next` at the top of the
   link list at the bottom, or the heading renders as plain bracketed text.
+- Write the store changelog to `fastlane/metadata/android/en-US/changelogs/$code.txt` and the
+  same text to `$((code + 1)).txt` (the TV build); the TV text may drop lines about phone-only changes. F-Droid shows it as "what's new" and reads it
+  from the tagged commit, so it can't be added after the tag. Plain text, at most 500
+  characters: one sentence on what the release brings, then a few `- ` lines for the changes
+  users will notice.
+- Bring the feature lists up to date with what this release adds. `docs/features.yaml` is the
+  list: add an entry per new feature, with the apps that have it. The guide on the site and the
+  radar follow from it; run `npm run readme-assets` in `devsite/` (after `npm ci`) to draw the
+  README's radar again. Then the prose that names features by hand: "What you get" in
+  `README.md`, the guide page of the area in `devsite/src/content/docs/guide/` when the feature
+  needs explaining, and the sections of `site/index.html`. Only list what a user would pick the
+  app for; fixes stay in the changelog.
 
 ```bash
-git add buildSrc/src/main/kotlin/EphyraVersion.kt CHANGELOG.md
+git add buildSrc/src/main/kotlin/EphyraVersion.kt CHANGELOG.md fastlane/metadata/android/en-US/changelogs README.md site docs/features.yaml images/readme devsite/src/content/docs/guide
 git commit -m "chore(release): v$next"
 git push -u origin HEAD
 gh pr create --repo midasvo/ephyra --title "chore(release): v$next" --body "<the changelog section>"
@@ -86,13 +141,14 @@ notes **right away**: `release.yml` appends the APK guide to those notes and att
 when its build finishes, a few minutes later.
 
 `--generate-notes` adds GitHub's "What's Changed" list of PRs and new contributors below the
-changelog. Always pass `--notes-start-tag "$last"` with it (`$last` from step 2, the previous
+changelog. Always pass `--notes-start-tag "$last"` with it (`$last` from step 1, the previous
 release): on its own GitHub compares with Findroid's `v1.0.2`, inherited with the fork, and lists
 every PR since the fork.
 
 ```bash
-git fetch origin && git switch main && git reset --hard origin/main
-git tag -a "v$next" -m "Ephyra v$next"
+git fetch origin
+git log -1 --format=%s origin/main   # must be the merge of the release PR
+git tag -a "v$next" -m "Ephyra v$next" origin/main
 git push origin "v$next"
 gh release create "v$next" --repo midasvo/ephyra --verify-tag \
   --title "Ephyra v$next" --notes-file <file with the CHANGELOG.md section> \
@@ -100,20 +156,38 @@ gh release create "v$next" --repo midasvo/ephyra --verify-tag \
 gh run watch --repo midasvo/ephyra $(gh run list --repo midasvo/ephyra --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-Check that the release has eight APKs (`ephyra-v$next-libre-<abi>.apk` and
-`ephyra-v$next-libre-tv-<abi>.apk`). If the workflow failed for a flaky reason, rerun it with
+Check that the release has twelve APKs, four ABIs each of `ephyra-v$next-libre-<abi>.apk`,
+`ephyra-v$next-proprietary-<abi>.apk` and `ephyra-v$next-libre-tv-<abi>.apk`. If the workflow failed for a flaky reason, rerun it with
 `gh run rerun <run id> --failed`. If the code has to change, fix it on `main` and release the
 next patch version; the tag stays where it is.
 
-### 5. Report
+The same tag starts `play.yml`, which builds the Google Play bundles and uploads them with the
+options in the repository variables `PLAY_TRACK`, `PLAY_RELEASE_STATUS` and `PLAY_TV`
+(`docs/play-store.md`, "In CI"). It never holds up the release. Check its summary: uploaded,
+skipped for a missing secret, or failed.
 
-Tell the user the version, a link to the release, the APK count, and anything that needs a
-follow-up (store listings, a known issue).
+```bash
+gh run list --repo midasvo/ephyra --workflow play.yml --limit 1
+```
+
+### 5. F-Droid
+
+Once the APKs are on the release, point the F-Droid inclusion merge request at it with the
+`fdroid-update` skill (`python3 .claude/skills/fdroid-update/scripts/update-mr.py`). Its
+pipeline takes a while; don't wait for it, report its link.
+
+### 6. Report
+
+Tell the user the version, a link to the release, the APK count, the state of the F-Droid merge
+request, the result of the Google Play run, and anything that needs a follow-up (a Play draft to
+roll out in the Play Console, a known issue).
 
 ## Hard rules
 
 - Never reuse or move a tag that has been pushed. A broken release gets a new patch version.
 - Never tag from a branch other than `main`, and never tag a commit whose CI isn't green.
+- Never tag without the smoke test of step 1b, or without the user knowing which of its runs
+  were not done.
 - The version only changes in a release PR, never in a feature PR.
 - Never change the application ID `nl.midasvo.findroid.ce`; every release must update over the
   previous one, so the versionCode only goes up.

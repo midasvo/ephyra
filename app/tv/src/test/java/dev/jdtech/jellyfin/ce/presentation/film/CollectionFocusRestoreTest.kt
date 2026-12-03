@@ -19,8 +19,9 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import org.junit.Rule
@@ -29,19 +30,19 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * "Open → Back → same card focused" for the CE collection grid (#129, ADR 0003).
- */
+/** "Open → Back → same card focused" for the CE collection grid (#129, ADR 0003). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class CollectionFocusRestoreTest {
     @get:Rule val rule = createComposeRule()
 
-    private val movies: List<FindroidItem> =
-        (0 until 20).map { dummyMovie.copy(id = UUID(0, it.toLong()), name = "Movie $it") }
+    private val movies: List<Item> =
+        (0 until 20).map {
+            dummyMovie.copy(id = UUID(0, it.toLong()).toString().toItemId(), name = "Movie $it")
+        }
 
     private var detailOpen by mutableStateOf(false)
-    private var opened: FindroidItem? = null
+    private var opened: Item? = null
 
     private fun setUpCollection() {
         val sections =
@@ -73,7 +74,7 @@ class CollectionFocusRestoreTest {
         }
     }
 
-    private fun card(item: FindroidItem): SemanticsMatcher =
+    private fun card(item: Item): SemanticsMatcher =
         hasAnyAncestor(hasTestTag(collectionCardTag(item.id))) and isFocusable()
 
     @Test

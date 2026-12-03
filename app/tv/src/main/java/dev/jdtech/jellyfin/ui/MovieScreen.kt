@@ -52,17 +52,19 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyVideoMetadata
 import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.Ticks
 import dev.jdtech.jellyfin.models.getVersions
 import dev.jdtech.jellyfin.presentation.film.components.VersionDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.utils.format
-import java.util.UUID
 
 @Composable
 fun MovieScreen(
-    movieId: UUID,
-    navigateToPlayer: (itemId: UUID, mediaSourceId: String?) -> Unit,
+    movieId: ItemId,
+    navigateToPlayer: (itemId: ItemId, mediaSourceId: MediaSourceId?) -> Unit,
     viewModel: MovieViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -70,7 +72,9 @@ fun MovieScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) { viewModel.loadMovie(movieId = movieId) }
+    LaunchedEffect(true) {
+        if (viewModel.shouldReload(movieId)) viewModel.loadMovie(movieId = movieId)
+    }
 
     MovieScreenLayout(
         state = state,
@@ -158,7 +162,7 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                             text =
                                 stringResource(
                                     CoreR.string.runtime_minutes,
-                                    movie.runtimeTicks.div(600000000),
+                                    Ticks.toMinutes(movie.runtimeTicks),
                                 ),
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -231,7 +235,9 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                             Icon(
                                 painter = painterResource(id = CoreR.drawable.ic_check),
                                 contentDescription = null,
-                                tint = if (movie.played) MaterialTheme.colorScheme.tertiary else LocalContentColor.current,
+                                tint =
+                                    if (movie.played) MaterialTheme.colorScheme.tertiary
+                                    else LocalContentColor.current,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
@@ -259,7 +265,9 @@ private fun MovieScreenLayout(state: MovieState, onAction: (MovieAction) -> Unit
                                             else CoreR.drawable.ic_heart
                                     ),
                                 contentDescription = null,
-                                tint = if (movie.favorite) MaterialTheme.colorScheme.tertiary else LocalContentColor.current,
+                                tint =
+                                    if (movie.favorite) MaterialTheme.colorScheme.tertiary
+                                    else LocalContentColor.current,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(

@@ -19,7 +19,8 @@ import androidx.paging.PagingData
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.film.presentation.library.LibraryAction
 import dev.jdtech.jellyfin.film.presentation.library.LibraryState
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import kotlinx.coroutines.flow.flowOf
@@ -30,20 +31,22 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * "Open → Back → same card focused" for the CE library grid (#125, ADR 0003). A
- * SaveableStateHolder swaps the grid out and back in, the way Navigation 3 does for the entry below
- * the top of the back stack.
+ * "Open → Back → same card focused" for the CE library grid (#125, ADR 0003). A SaveableStateHolder
+ * swaps the grid out and back in, the way Navigation 3 does for the entry below the top of the back
+ * stack.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class LibraryFocusRestoreTest {
     @get:Rule val rule = createComposeRule()
 
-    private val movies: List<FindroidItem> =
-        (0 until 40).map { dummyMovie.copy(id = UUID(0, it.toLong()), name = "Movie $it") }
+    private val movies: List<Item> =
+        (0 until 40).map {
+            dummyMovie.copy(id = UUID(0, it.toLong()).toString().toItemId(), name = "Movie $it")
+        }
 
     private var detailOpen by mutableStateOf(false)
-    private var opened: FindroidItem? = null
+    private var opened: Item? = null
 
     private fun setUpLibrary() {
         val items = flowOf(PagingData.from(movies))
@@ -70,7 +73,7 @@ class LibraryFocusRestoreTest {
         }
     }
 
-    private fun card(item: FindroidItem): SemanticsMatcher =
+    private fun card(item: Item): SemanticsMatcher =
         hasAnyAncestor(hasTestTag(libraryCardTag(item.id))) and isFocusable()
 
     @Test
@@ -97,5 +100,4 @@ class LibraryFocusRestoreTest {
 
         rule.onNode(card(target)).assertIsFocused()
     }
-
 }

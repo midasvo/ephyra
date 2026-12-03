@@ -2,10 +2,6 @@ package dev.jdtech.jellyfin
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -14,38 +10,51 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.lifecycle.viewmodel.ViewModelStoreProvider
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
+import androidx.lifecycle.viewmodel.navigation3.ViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.SaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.ephyra.ephyraScreenTransition
+import dev.jdtech.jellyfin.models.BoxSet
 import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.FindroidBoxSet
-import dev.jdtech.jellyfin.models.FindroidCollection
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidFolder
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidSeason
-import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Folder
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Season
+import dev.jdtech.jellyfin.models.ServerId
+import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
+import dev.jdtech.jellyfin.presentation.cast.CastHost
 import dev.jdtech.jellyfin.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.presentation.film.DownloadedShowScreen
 import dev.jdtech.jellyfin.presentation.film.DownloadsScreen
@@ -59,8 +68,9 @@ import dev.jdtech.jellyfin.presentation.film.PersonScreen
 import dev.jdtech.jellyfin.presentation.film.SeasonScreen
 import dev.jdtech.jellyfin.presentation.film.ShowScreen
 import dev.jdtech.jellyfin.presentation.settings.AboutScreen
-import dev.jdtech.jellyfin.presentation.settings.LicensesScreen
+import dev.jdtech.jellyfin.presentation.settings.ExternalRatingsScreen
 import dev.jdtech.jellyfin.presentation.settings.HomeRowsScreen
+import dev.jdtech.jellyfin.presentation.settings.LicensesScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsFileEditScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsScreen
 import dev.jdtech.jellyfin.presentation.settings.SubtitleStyleScreen
@@ -68,16 +78,18 @@ import dev.jdtech.jellyfin.presentation.setup.addresses.ServerAddressesScreen
 import dev.jdtech.jellyfin.presentation.setup.addserver.AddServerScreen
 import dev.jdtech.jellyfin.presentation.setup.login.LoginScreen
 import dev.jdtech.jellyfin.presentation.setup.permission.PermissionScreen
+import dev.jdtech.jellyfin.presentation.setup.pin.ProfilePinGateScreen
+import dev.jdtech.jellyfin.presentation.setup.pin.ProfilePinScreen
 import dev.jdtech.jellyfin.presentation.setup.servers.ServersScreen
 import dev.jdtech.jellyfin.presentation.setup.users.UsersScreen
 import dev.jdtech.jellyfin.presentation.setup.welcome.WelcomeScreen
-import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
+import dev.jdtech.jellyfin.presentation.utils.LocalServerStatus
+import dev.jdtech.jellyfin.presentation.utils.useDockedSearch
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionViewModel
-import java.util.UUID
 
 private val TOP_LEVEL_ROUTES = setOf(HomeRoute, FavoritesRoute, MediaRoute, DownloadsRoute)
-private val GLOBAL_TRANSITION_SPEC = fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+private val GLOBAL_TRANSITION_SPEC = ephyraScreenTransition()
 
 data class TabBarItem(
     @param:StringRes val title: Int,
@@ -116,6 +128,8 @@ fun NavigationRoot(
     hasCurrentServer: Boolean,
     hasCurrentUser: Boolean,
     showFavoritesTab: Boolean = true,
+    askUserOnStart: Boolean = false,
+    profileLocked: Boolean = false,
 ) {
     val setupComplete = hasServers && hasCurrentServer && hasCurrentUser
 
@@ -129,24 +143,15 @@ fun NavigationRoot(
     // Navigation state for both modes is hoisted so that it survives switching between them.
     val setupBackStack = rememberNavBackStack(setupStartRoute)
     val navigationState =
-        rememberNavigationState(
-            startRoute = HomeRoute,
-            topLevelRoutes = TOP_LEVEL_ROUTES,
-        )
+        rememberNavigationState(startRoute = HomeRoute, topLevelRoutes = TOP_LEVEL_ROUTES)
     val navigator = remember(navigationState) { Navigator(navigationState) }
 
-    // The entry decorators hold the per-entry SavedState and ViewModel stores. They must be
-    // hoisted as well, otherwise the retained state would be discarded when switching modes.
-    val saveableStateHolderDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
-    val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
-    val entryDecorators =
-        remember(saveableStateHolderDecorator, viewModelStoreDecorator) {
-            listOf(saveableStateHolderDecorator, viewModelStoreDecorator)
-        }
+    val entryDecorators = rememberModeEntryDecorators()
 
     // Exposed as a state object (rather than a plain value) so the entry content closures, which
     // nav3 caches per back stack snapshot, always read the current value.
-    val searchExpanded = remember { mutableStateOf(false) }
+    val searchExpanded = rememberSearchExpanded()
+    val searchFromHome = rememberSearchFromHome()
 
     // Live setup condition: keep the back stacks in a consistent state across mode switches. The
     // stacks are reconciled during composition (rather than in a LaunchedEffect, which only runs
@@ -156,20 +161,34 @@ fun NavigationRoot(
     if (appliedSetupMode.setupComplete != setupComplete) {
         if (setupComplete) {
             // Setup completed: discard the setup flow and land on Home.
-            navigator.navigateHome()
+            resetMainToHome(navigator, navigationState, entryDecorators)
         } else {
             // Setup became incomplete: restart the setup flow at the appropriate screen.
-            setupBackStack.clear()
-            setupBackStack.add(setupStartRoute)
+            restartSetup(setupBackStack, setupStartRoute, entryDecorators)
         }
         appliedSetupMode.setupComplete = setupComplete
+    }
+
+    // "Ask who is watching" (#245): once per app start, push the Users screen on top of Home. Saved
+    // so a rotation does not ask again; a new process starts with it unset.
+    var askedUserOnStart by rememberSaveable { mutableStateOf(false) }
+    // Keyed on setupComplete only: the preference is read once the main mode is entered, so
+    // flipping the switch in Settings does not push the screen there and then.
+    LaunchedEffect(setupComplete) {
+        if (setupComplete && !askedUserOnStart) {
+            askedUserOnStart = true
+            if (askUserOnStart) navigator.navigate(UsersRoute)
+        }
     }
 
     // The activity-scoped permission ViewModel is shared by the interstitial and the setup screen.
     val permissionViewModel: PermissionViewModel = hiltViewModel()
     val permissionState by permissionViewModel.state.collectAsStateWithLifecycle()
 
-    if (setupComplete) {
+    if (setupComplete && profileLocked) {
+        // CE (#299): the profile's PIN comes before Home, and before anything Home would load.
+        ProfilePinGateScreen()
+    } else if (setupComplete) {
         // Upgrader interstitial: shown before the home screen until the user decides or
         // dismisses it for this session.
         if (permissionState.showInterstitial) {
@@ -182,10 +201,10 @@ fun NavigationRoot(
             MainNavigation(
                 navigationState = navigationState,
                 navigator = navigator,
-                entryDecorators = entryDecorators,
-                isOfflineMode = LocalOfflineMode.current,
+                entryDecorators = entryDecorators.main,
                 showFavoritesTab = showFavoritesTab,
                 searchExpanded = searchExpanded,
+                searchFromHome = searchFromHome,
                 permissionViewModel = permissionViewModel,
                 permissionApplicable = permissionState.currentRequest != null,
             )
@@ -193,11 +212,97 @@ fun NavigationRoot(
     } else {
         SetupNavigation(
             backStack = setupBackStack,
-            entryDecorators = entryDecorators,
+            entryDecorators = entryDecorators.setup,
             permissionViewModel = permissionViewModel,
             permissionApplicable = permissionState.currentRequest != null,
         )
     }
+}
+
+/**
+ * Whether the My media search is expanded. Saved (#387): the activity is recreated on rotation, a
+ * theme switch or a resize, and the search must stay open with its query and results.
+ */
+@Composable
+internal fun rememberSearchExpanded(): MutableState<Boolean> = rememberSaveable {
+    mutableStateOf(false)
+}
+
+/** Whether Home's search button opened the My media search (#394), saved like the open state. */
+@Composable
+internal fun rememberSearchFromHome(): MutableState<Boolean> = rememberSaveable {
+    mutableStateOf(false)
+}
+
+/**
+ * The My media search: whether it is open, and whether Home's search button opened it (#394).
+ * Home's button opens it on the My media tab, because the search bar lives there; closing a search
+ * opened that way goes back to Home instead of leaving the user on My media. Picking My media in
+ * the bar or the rail (which stays beside a docked search, #439) makes it a My media search, and
+ * leaving the tab forgets both.
+ */
+internal class MediaSearch(
+    val expanded: MutableState<Boolean>,
+    private val fromHome: MutableState<Boolean>,
+) {
+    /** Home's search button. The caller switches to My media. */
+    fun openFromHome() {
+        expanded.value = true
+        fromHome.value = true
+    }
+
+    /** A tab picked in the bar or the rail while [current] is shown. */
+    fun onTabClick(route: NavKey, current: NavKey) {
+        if (route != MediaRoute) return
+        fromHome.value = false
+        // A second press on My media opens its search.
+        if (current == MediaRoute) expanded.value = true
+    }
+
+    /** The search bar opened or closed itself: Back, its arrow, Esc. Returns the tab to go to. */
+    fun setExpanded(expand: Boolean): NavKey? {
+        expanded.value = expand
+        if (expand || !fromHome.value) return null
+        fromHome.value = false
+        return HomeRoute
+    }
+
+    /** The shown tab changed; the search belongs to My media. */
+    fun onTopLevelRoute(route: NavKey) {
+        if (route == MediaRoute) return
+        expanded.value = false
+        fromHome.value = false
+    }
+}
+
+/*
+ * #388: a mode switch resets the stack of the incoming mode while its display is not shown, so nav3
+ * never pops the entries the reset drops. Their saved state and ViewModels are discarded here
+ * instead, or a later entry with the same key (a Login screen) gets them back.
+ */
+
+/** Resets the main stacks to their roots and Home. The roots keep their state. */
+internal fun resetMainToHome(
+    navigator: Navigator,
+    navigationState: NavigationState,
+    entryDecorators: ModeEntryDecorators,
+) {
+    val before = navigationState.backStacks.values.flatMap { it.toList() }
+    navigator.navigateHome()
+    val after = navigationState.backStacks.values.flatMapTo(HashSet()) { it.toList() }
+    entryDecorators.discardMain(before.filterNot { it in after })
+}
+
+/** Restarts the setup flow at [startRoute], with none of the previous flow's state. */
+internal fun restartSetup(
+    backStack: NavBackStack<NavKey>,
+    startRoute: NavKey,
+    entryDecorators: ModeEntryDecorators,
+) {
+    val before = backStack.toList()
+    backStack.clear()
+    backStack.add(startRoute)
+    entryDecorators.discardSetup(before)
 }
 
 /**
@@ -206,20 +311,98 @@ fun NavigationRoot(
  */
 private class AppliedSetupMode(var setupComplete: Boolean)
 
+/** The entry decorators of the main and the setup [NavDisplay]. */
+internal class ModeEntryDecorators(
+    private val mainState: EntryState,
+    private val setupState: EntryState,
+) {
+    val main: List<NavEntryDecorator<NavKey>> = mainState.decorators
+    val setup: List<NavEntryDecorator<NavKey>> = setupState.decorators
+
+    /** Discards the saved state and ViewModels of [keys], dropped from the main stacks. */
+    fun discardMain(keys: Collection<NavKey>) = mainState.discard(keys)
+
+    /** Discards the saved state and ViewModels of [keys], dropped from the setup stack. */
+    fun discardSetup(keys: Collection<NavKey>) = setupState.discard(keys)
+}
+
+/**
+ * The per-entry saved state and ViewModel stores of one [NavDisplay], and the decorators that
+ * provide them to its entries.
+ */
+internal class EntryState(
+    private val saveableStateHolder: SaveableStateHolder,
+    private val viewModelStoreProvider: ViewModelStoreProvider,
+) {
+    val decorators: List<NavEntryDecorator<NavKey>> =
+        listOf(
+            SaveableStateHolderNavEntryDecorator(saveableStateHolder),
+            ViewModelStoreNavEntryDecorator(viewModelStoreProvider),
+        )
+
+    /**
+     * Does for [keys] what nav3 does when an entry is popped: removes its saved state and clears
+     * its ViewModels. Only for entries that are not shown. A key without state is ignored.
+     */
+    fun discard(keys: Collection<NavKey>) {
+        keys.forEach { key ->
+            val contentKey = entryContentKey(key)
+            saveableStateHolder.removeState(contentKey)
+            viewModelStoreProvider.clearKey(contentKey)
+        }
+    }
+}
+
+/**
+ * The entry decorators hold the per-entry SavedState and ViewModel stores. They are hoisted to
+ * [NavigationRoot], otherwise the retained state would be discarded when switching modes.
+ *
+ * Each mode has its own pair (#381): both back stacks can hold the same route (Settings pushes
+ * [UsersRoute] on the main stack, and setup restarts on it when the current user is removed), and
+ * the outgoing display releases its entries only after the incoming one has registered them, so a
+ * shared saved state holder would see the key twice and throw.
+ */
+@Composable
+internal fun rememberModeEntryDecorators(): ModeEntryDecorators {
+    val main = rememberEntryState()
+    val setup = rememberEntryState()
+    return remember(main, setup) { ModeEntryDecorators(mainState = main, setupState = setup) }
+}
+
+/**
+ * The content key nav3 gives the entry of [key]: the entries here keep the default of `entry<T>`,
+ * which is the default of [NavEntry]. The saved state and ViewModel stores are keyed on it.
+ */
+internal fun entryContentKey(key: NavKey): Any = NavEntry(key) {}.contentKey
+
+/**
+ * The same holder and provider that nav3's `rememberSaveableStateHolderNavEntryDecorator` and
+ * `rememberViewModelStoreNavEntryDecorator` create, kept so [EntryState.discard] can reach them.
+ */
+@Composable
+private fun rememberEntryState(): EntryState {
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val viewModelStoreProvider = rememberViewModelStoreProvider()
+    return remember(saveableStateHolder, viewModelStoreProvider) {
+        EntryState(saveableStateHolder, viewModelStoreProvider)
+    }
+}
+
 @Composable
 private fun MainNavigation(
     navigationState: NavigationState,
     navigator: Navigator,
     entryDecorators: List<NavEntryDecorator<NavKey>>,
-    isOfflineMode: Boolean,
     showFavoritesTab: Boolean,
     searchExpanded: MutableState<Boolean>,
+    searchFromHome: MutableState<Boolean>,
     permissionViewModel: PermissionViewModel,
     permissionApplicable: Boolean,
 ) {
+    val mediaSearch =
+        remember(searchExpanded, searchFromHome) { MediaSearch(searchExpanded, searchFromHome) }
     val navigationItems =
         when {
-            isOfflineMode -> listOf(homeTab, downloadsTab)
             showFavoritesTab -> listOf(homeTab, favoritesTab, mediaTab, downloadsTab)
             else -> listOf(homeTab, mediaTab, downloadsTab)
         }
@@ -227,7 +410,10 @@ private fun MainNavigation(
 
     val topLevelRoute = navigationState.topLevelRoute
     val atTabRoot = navigationState.currentBackStack().last() == topLevelRoute
-    val showBottomBar = atTabRoot && topLevelRoute in tabRoutes && !searchExpanded.value
+    // #439: on a window with room the open search is docked beside the rail, which stays.
+    val dockedSearch = useDockedSearch()
+    val showBottomBar =
+        atTabRoot && topLevelRoute in tabRoutes && (!searchExpanded.value || dockedSearch)
 
     LaunchedEffect(topLevelRoute, tabRoutes) {
         if (topLevelRoute !in tabRoutes) {
@@ -238,11 +424,7 @@ private fun MainNavigation(
     // The search bar belongs to the Media tab: collapse it when the active top level route
     // changes away from Media (e.g. via the home button on a detail screen) so that the bottom
     // bar is shown again.
-    LaunchedEffect(topLevelRoute) {
-        if (topLevelRoute != MediaRoute) {
-            searchExpanded.value = false
-        }
-    }
+    LaunchedEffect(topLevelRoute) { mediaSearch.onTopLevelRoute(topLevelRoute) }
 
     val navigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState()
 
@@ -272,10 +454,10 @@ private fun MainNavigation(
         mainEntries(
             navigator = navigator,
             onSearchClick = {
-                searchExpanded.value = true
+                mediaSearch.openFromHome()
                 navigator.navigate(MediaRoute)
             },
-            searchExpanded = searchExpanded,
+            mediaSearch = mediaSearch,
             permissionViewModel = permissionViewModel,
             permissionApplicable = permissionApplicable,
         )
@@ -287,10 +469,7 @@ private fun MainNavigation(
                 item(
                     selected = topLevelRoute == item.route,
                     onClick = {
-                        if (item.route == MediaRoute && topLevelRoute == MediaRoute) {
-                            searchExpanded.value = true
-                        }
-
+                        mediaSearch.onTabClick(item.route, topLevelRoute)
                         navigator.navigate(item.route)
                     },
                     icon = {
@@ -301,19 +480,42 @@ private fun MainNavigation(
                     },
                     enabled = item.enabled,
                     label = { Text(text = stringResource(item.title)) },
+                    // #442: the hidden bar stays composed; Tab must not stop on it.
+                    modifier = Modifier.focusProperties { canFocus = showBottomBar },
                 )
             }
         },
         layoutType = customNavSuiteType,
         state = navigationSuiteScaffoldState,
     ) {
-        NavDisplay(
-            entries = navigationState.toDecoratedEntries(entryDecorators, entryProvider),
-            onBack = { navigator.goBack() },
-            transitionSpec = { GLOBAL_TRANSITION_SPEC },
-            popTransitionSpec = { GLOBAL_TRANSITION_SPEC },
-            predictivePopTransitionSpec = { _ -> GLOBAL_TRANSITION_SPEC },
-        )
+        // CE (#281): the unreachable banner and the error pages lead to the Downloads tab, except
+        // on that tab itself.
+        val serverStatus = LocalServerStatus.current
+        val openDownloads: (() -> Unit)? =
+            if (topLevelRoute == DownloadsRoute || DownloadsRoute !in tabRoutes) {
+                null
+            } else {
+                { navigator.navigate(DownloadsRoute) }
+            }
+        CompositionLocalProvider(
+            LocalServerStatus provides serverStatus.copy(openDownloads = openDownloads)
+        ) {
+            // CE (#626): the Cast mini player and player sit around the screens; without Cast in
+            // the build this is the display alone.
+            CastHost(
+                route = navigationState.currentBackStack().lastOrNull(),
+                showBottomBar = showBottomBar,
+                serverUnreachable = serverStatus.unreachable,
+            ) {
+                NavDisplay(
+                    entries = navigationState.toDecoratedEntries(entryDecorators, entryProvider),
+                    onBack = { navigator.goBack() },
+                    transitionSpec = { GLOBAL_TRANSITION_SPEC },
+                    popTransitionSpec = { GLOBAL_TRANSITION_SPEC },
+                    predictivePopTransitionSpec = { _ -> GLOBAL_TRANSITION_SPEC },
+                )
+            }
+        }
     }
 }
 
@@ -389,9 +591,9 @@ private fun EntryProviderScope<NavKey>.setupEntries(
     }
     entry<ServersRoute> {
         ServersScreen(
-            navigateToUsers = dropUnlessResumed { navigate(UsersRoute) },
+            navigateToUsers = dropUnlessResumed { navigateOrReuse(UsersRoute) },
             navigateToAddresses =
-                resumedAction { serverId -> navigate(ServerAddressesRoute(serverId)) },
+                resumedAction { serverId: ServerId -> navigate(ServerAddressesRoute(serverId)) },
             onAddClick = dropUnlessResumed { navigate(AddServerRoute) },
             onBackClick = dropUnlessResumed { goBack() },
             showBack = showBack,
@@ -399,7 +601,7 @@ private fun EntryProviderScope<NavKey>.setupEntries(
     }
     entry<AddServerRoute> {
         AddServerScreen(
-            onSuccess = dropUnlessResumed { navigate(UsersRoute) },
+            onSuccess = dropUnlessResumed { navigateOrReuse(UsersRoute) },
             onBackClick = dropUnlessResumed { goBack() },
         )
     }
@@ -433,7 +635,7 @@ private fun EntryProviderScope<NavKey>.setupEntries(
 private fun EntryProviderScope<NavKey>.mainEntries(
     navigator: Navigator,
     onSearchClick: () -> Unit,
-    searchExpanded: MutableState<Boolean>,
+    mediaSearch: MediaSearch,
     permissionViewModel: PermissionViewModel,
     permissionApplicable: Boolean,
 ) {
@@ -452,7 +654,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                 resumedAction { library ->
                     navigator.navigate(
                         LibraryRoute(
-                            libraryId = library.id.toString(),
+                            libraryId = library.id,
                             libraryName = library.name,
                             libraryType = library.type,
                         )
@@ -465,30 +667,28 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                 },
             onManageServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
+            onAddUser = dropUnlessResumed { navigator.navigate(LoginRoute()) },
+            onPublicUserClick =
+                resumedAction { username -> navigator.navigate(LoginRoute(username = username)) },
+            onUserSwitched = { navigator.navigateHome() },
         )
     }
     entry<MediaRoute> {
         MediaScreen(
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
-            searchExpanded = searchExpanded.value,
-            onSearchExpand = { searchExpanded.value = it },
+            searchExpanded = mediaSearch.expanded.value,
+            onSearchExpand = { expand ->
+                mediaSearch.setExpanded(expand)?.let { tab -> navigator.navigate(tab) }
+            },
         )
     }
     entry<DownloadsRoute> {
         DownloadsScreen(
             onItemClick =
-                resumedAction { item ->
-                    navigateToItem(
-                        navigator,
-                        item,
-                        downloadsOnly = true,
-                    )
-                },
+                resumedAction { item -> navigateToItem(navigator, item, downloadsOnly = true) },
             onShowClick =
                 resumedAction { show ->
-                    navigator.navigate(
-                        DownloadedShowRoute(showId = show.id.toString(), showName = show.name)
-                    )
+                    navigator.navigate(DownloadedShowRoute(showId = show.id, showName = show.name))
                 },
             onBrowseLibraryClick = dropUnlessResumed { navigator.navigate(MediaRoute) },
             onStorageClick =
@@ -499,7 +699,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     }
     entry<DownloadedShowRoute> { key ->
         DownloadedShowScreen(
-            showId = UUID.fromString(key.showId),
+            showId = key.showId,
             showName = key.showName,
             navigateBack = dropUnlessResumed { navigator.goBack() },
             onEpisodeClick = resumedAction { item -> navigateToItem(navigator, item) },
@@ -507,7 +707,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     }
     entry<LibraryRoute> { key ->
         LibraryScreen(
-            libraryId = UUID.fromString(key.libraryId),
+            libraryId = key.libraryId,
             libraryName = key.libraryName,
             libraryType = key.libraryType,
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
@@ -516,97 +716,83 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     }
     entry<CollectionRoute> { key ->
         CollectionScreen(
-            collectionId = UUID.fromString(key.collectionId),
+            collectionId = key.collectionId,
             collectionName = key.collectionName,
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }
     entry<FavoritesRoute> {
-        FavoritesScreen(
-            onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
-        )
+        FavoritesScreen(onItemClick = resumedAction { item -> navigateToItem(navigator, item) })
     }
     entry<MovieRoute> { key ->
         MovieScreen(
-            movieId = UUID.fromString(key.movieId),
+            movieId = key.movieId,
             navigateBack = dropUnlessResumed { navigator.goBack() },
             navigateHome = dropUnlessResumed { navigator.navigateHome() },
+            navigateToItem = resumedAction { item -> navigateToItem(navigator, item) },
             navigateToPerson =
-                resumedAction { personId ->
-                    navigator.navigate(PersonRoute(personId = personId.toString()))
-                },
+                resumedAction { personId -> navigator.navigate(PersonRoute(personId = personId)) },
         )
     }
     entry<ShowRoute> { key ->
         ShowScreen(
-            showId = UUID.fromString(key.showId),
+            showId = key.showId,
             downloadsOnly = key.downloadsOnly,
             navigateBack = dropUnlessResumed { navigator.goBack() },
             navigateHome = dropUnlessResumed { navigator.navigateHome() },
             navigateToItem =
                 resumedAction { item ->
-                    navigateToItem(
-                        navigator,
-                        item,
-                        downloadsOnly = key.downloadsOnly,
-                    )
+                    navigateToItem(navigator, item, downloadsOnly = key.downloadsOnly)
                 },
             navigateToPerson =
-                resumedAction { personId ->
-                    navigator.navigate(PersonRoute(personId = personId.toString()))
-                },
+                resumedAction { personId -> navigator.navigate(PersonRoute(personId = personId)) },
         )
     }
     entry<SeasonRoute> { key ->
         SeasonScreen(
-            seasonId = UUID.fromString(key.seasonId),
+            seasonId = key.seasonId,
+            seriesId = key.seriesId,
             downloadsOnly = key.downloadsOnly,
             navigateBack = dropUnlessResumed { navigator.goBack() },
             navigateHome = dropUnlessResumed { navigator.navigateHome() },
             navigateToItem =
                 resumedAction { item ->
-                    navigateToItem(
-                        navigator,
-                        item,
-                        downloadsOnly = key.downloadsOnly,
-                    )
+                    navigateToItem(navigator, item, downloadsOnly = key.downloadsOnly)
                 },
             navigateToSeries =
                 resumedAction { seriesId ->
                     navigator.navigateOrReuse(
-                        ShowRoute(showId = seriesId.toString(), downloadsOnly = key.downloadsOnly)
+                        ShowRoute(showId = seriesId, downloadsOnly = key.downloadsOnly)
                     )
                 },
+            navigateToPerson =
+                resumedAction { personId -> navigator.navigate(PersonRoute(personId = personId)) },
         )
     }
     entry<EpisodeRoute> { key ->
         EpisodeScreen(
-            episodeId = UUID.fromString(key.episodeId),
+            episodeId = key.episodeId,
             navigateBack = dropUnlessResumed { navigator.goBack() },
             navigateHome = dropUnlessResumed { navigator.navigateHome() },
             navigateToPerson =
-                resumedAction { personId ->
-                    navigator.navigate(PersonRoute(personId = personId.toString()))
-                },
+                resumedAction { personId -> navigator.navigate(PersonRoute(personId = personId)) },
             navigateToSeason =
-                resumedAction { seasonId ->
-                    navigator.navigateOrReuse(SeasonRoute(seasonId = seasonId.toString()))
+                resumedAction { seasonId, seriesId ->
+                    navigator.navigateOrReuse(SeasonRoute(seasonId = seasonId, seriesId = seriesId))
+                },
+            navigateToSeries =
+                resumedAction { seriesId ->
+                    navigator.navigateOrReuse(ShowRoute(showId = seriesId))
                 },
         )
     }
     entry<PersonRoute> { key ->
         PersonScreen(
-            personId = UUID.fromString(key.personId),
+            personId = key.personId,
             navigateBack = dropUnlessResumed { navigator.goBack() },
             navigateHome = dropUnlessResumed { navigator.navigateHome() },
-            navigateToItem =
-                resumedAction { item ->
-                    navigateToItem(
-                        navigator,
-                        item,
-                    )
-                },
+            navigateToItem = resumedAction { item -> navigateToItem(navigator, item) },
         )
     }
     entry<SettingsRoute> { key ->
@@ -623,8 +809,17 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
             navigateToSubtitleStyle = dropUnlessResumed { navigator.navigate(SubtitleStyleRoute) },
             navigateToHomeRows = dropUnlessResumed { navigator.navigate(HomeRowsRoute) },
+            navigateToProfilePin = dropUnlessResumed { navigator.navigate(ProfilePinRoute) },
+            navigateToExternalRatings =
+                dropUnlessResumed { navigator.navigate(ExternalRatingsRoute) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
+    }
+    entry<ExternalRatingsRoute> {
+        ExternalRatingsScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
+    }
+    entry<ProfilePinRoute> {
+        ProfilePinScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
     }
     entry<HomeRowsRoute> { HomeRowsScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
     entry<SubtitleStyleRoute> {
@@ -645,34 +840,29 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     entry<LicensesRoute> { LicensesScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
 }
 
-private fun navigateToItem(
-    navigator: Navigator,
-    item: FindroidItem,
-    downloadsOnly: Boolean = false,
-) {
+private fun navigateToItem(navigator: Navigator, item: Item, downloadsOnly: Boolean = false) {
     when (item) {
-        is FindroidBoxSet ->
+        is BoxSet ->
+            navigator.navigate(CollectionRoute(collectionId = item.id, collectionName = item.name))
+        is Movie -> navigator.navigate(MovieRoute(movieId = item.id))
+        is Show -> navigator.navigate(ShowRoute(showId = item.id, downloadsOnly = downloadsOnly))
+        is Season ->
             navigator.navigate(
-                CollectionRoute(collectionId = item.id.toString(), collectionName = item.name)
-            )
-        is FindroidMovie -> navigator.navigate(MovieRoute(movieId = item.id.toString()))
-        is FindroidShow -> navigator.navigate(ShowRoute(showId = item.id.toString(), downloadsOnly = downloadsOnly))
-        is FindroidSeason -> navigator.navigate(
-                SeasonRoute(seasonId = item.id.toString(), downloadsOnly = downloadsOnly)
-            )
-        is FindroidEpisode -> navigator.navigate(EpisodeRoute(episodeId = item.id.toString()))
-        is FindroidCollection ->
-            navigator.navigate(
-                LibraryRoute(
-                    libraryId = item.id.toString(),
-                    libraryName = item.name,
-                    libraryType = item.type,
+                SeasonRoute(
+                    seasonId = item.id,
+                    downloadsOnly = downloadsOnly,
+                    seriesId = item.seriesId,
                 )
             )
-        is FindroidFolder ->
+        is Episode -> navigator.navigate(EpisodeRoute(episodeId = item.id))
+        is Library ->
+            navigator.navigate(
+                LibraryRoute(libraryId = item.id, libraryName = item.name, libraryType = item.type)
+            )
+        is Folder ->
             navigator.navigate(
                 LibraryRoute(
-                    libraryId = item.id.toString(),
+                    libraryId = item.id,
                     libraryName = item.name,
                     libraryType = CollectionType.Folders,
                 )

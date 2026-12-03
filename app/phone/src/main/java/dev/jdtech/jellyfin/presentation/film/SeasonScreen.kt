@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
@@ -28,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,52 +46,79 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadStatus
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.model.isWork
+import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
 import dev.jdtech.jellyfin.film.presentation.season.SeasonEvent
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
-import dev.jdtech.jellyfin.utils.ObserveAsEvents
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.models.isDownloaded
+import dev.jdtech.jellyfin.presentation.cast.LocalCastPlayback
+import dev.jdtech.jellyfin.presentation.film.components.ArtworkPlacement
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.DownloadQualityDialog
+import dev.jdtech.jellyfin.presentation.film.components.DownloadUnwatchedDialog
 import dev.jdtech.jellyfin.presentation.film.components.EpisodeCard
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemPoster
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.LoadingOrError
+import dev.jdtech.jellyfin.presentation.film.components.episodeRowDownloadClick
 import dev.jdtech.jellyfin.presentation.film.components.groupedItemShape
 import dev.jdtech.jellyfin.presentation.film.components.playDownloadedItem
+import dev.jdtech.jellyfin.presentation.film.components.rememberArtworkState
 import dev.jdtech.jellyfin.presentation.film.components.rememberTopBarBackgroundAlpha
 import dev.jdtech.jellyfin.presentation.film.components.rememberUndoController
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
-import dev.jdtech.jellyfin.presentation.utils.ReloadOnResume
+import dev.jdtech.jellyfin.presentation.utils.Layout
+import dev.jdtech.jellyfin.presentation.utils.LightStatusBarOverArtwork
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.presentation.utils.useSeasonListDetail
+import dev.jdtech.jellyfin.utils.ObserveAsEvents
+import dev.jdtech.jellyfin.utils.ReloadOnResume
 import dev.jdtech.jellyfin.utils.copyOnLongClick
-import java.util.UUID
-import org.jellyfin.sdk.model.api.BaseItemKind
 
 @Composable
 fun SeasonScreen(
-    seasonId: UUID,
+    seasonId: ItemId,
     navigateBack: () -> Unit,
     navigateHome: () -> Unit,
-    navigateToItem: (item: FindroidItem) -> Unit,
-    navigateToSeries: (seriesId: UUID) -> Unit,
+    navigateToItem: (item: Item) -> Unit,
+    navigateToSeries: (seriesId: ItemId) -> Unit,
+    seriesId: ItemId? = null,
     downloadsOnly: Boolean = false,
+    initialEpisodeId: ItemId? = null,
+    navigateToPerson: (personId: ItemId) -> Unit = {},
     viewModel: SeasonViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val castPlayback = LocalCastPlayback.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // CE: the episode selected in the expanded list-detail. Kept here, above the width branch, so
+    // a rotation to the single-column page and back keeps it (docs/tablet/4-design.md §7).
+    var selectedEpisodeId by rememberSaveable { mutableStateOf(initialEpisodeId) }
+    // CE (#435): one episode list position for both layouts, kept here for the same reason.
+    val episodeListState = rememberSeasonListState()
 
-    ReloadOnResume { viewModel.loadSeason(seasonId = seasonId, downloadsOnly = downloadsOnly) }
+    ReloadOnResume(
+        shouldReload = { viewModel.shouldReload(seasonId, downloadsOnly, stopEventFollows = true) }
+    ) {
+        viewModel.loadSeason(
+            seasonId = seasonId,
+            downloadsOnly = downloadsOnly,
+            seriesId = seriesId,
+        )
+    }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -109,37 +139,91 @@ fun SeasonScreen(
                                 event.started,
                                 event.skipped,
                             )
-                        else ->
-                            context.getString(
-                                CoreR.string.download_started,
-                                event.started,
-                            )
+                        else -> context.getString(CoreR.string.download_started, event.started)
                     }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    SeasonScreenLayout(
-        state = state,
-        onAction = { action ->
-            when (action) {
-                is SeasonAction.Play -> {
+    val onAction: (SeasonAction) -> Unit = { action ->
+        when (action) {
+            is SeasonAction.Play -> {
+                // CE (#626): on the Cast receiver when one is connected.
+                if (!castPlayback.play(seasonId, ItemKind.SEASON, false, null, shuffle = false)) {
                     val intent = Intent(context, PlayerActivity::class.java)
-                    intent.putExtra("itemId", seasonId.toString())
-                    intent.putExtra("itemKind", BaseItemKind.SEASON.serialName)
+                    intent.putExtra("itemId", seasonId.asString())
+                    intent.putExtra("itemKind", ItemKind.SEASON.serialName)
                     context.startActivity(intent)
                 }
-                is SeasonAction.OnBackClick -> navigateBack()
-                is SeasonAction.OnHomeClick -> navigateHome()
-                is SeasonAction.NavigateToItem -> navigateToItem(action.item)
-                is SeasonAction.NavigateToSeries -> navigateToSeries(action.seriesId)
-                else -> Unit
             }
-            viewModel.onAction(action)
-        },
-        onDownloadSeason = { maxBitrate -> viewModel.downloadSeason(maxBitrate) },
+            // CE (#638): this season's episodes in random order.
+            is SeasonAction.Shuffle -> {
+                // On the Cast receiver when one is connected, as Play does (#626).
+                if (!castPlayback.play(seasonId, ItemKind.SEASON, false, null, shuffle = true)) {
+                    val intent = Intent(context, PlayerActivity::class.java)
+                    intent.putExtra("itemId", seasonId.asString())
+                    intent.putExtra("itemKind", ItemKind.SEASON.serialName)
+                    intent.putExtra("shuffle", true)
+                    context.startActivity(intent)
+                }
+            }
+            is SeasonAction.OnBackClick -> navigateBack()
+            is SeasonAction.OnHomeClick -> navigateHome()
+            is SeasonAction.NavigateToItem -> navigateToItem(action.item)
+            is SeasonAction.NavigateToSeries -> navigateToSeries(action.seriesId)
+            else -> Unit
+        }
+        viewModel.onAction(action)
+    }
+
+    // CE (#636): the questions of a season download, shared by the phone and wide layouts: which
+    // episodes (only when some are watched), then the quality.
+    val downloadPrompt by viewModel.downloadPrompt.collectAsStateWithLifecycle()
+    when (val prompt = downloadPrompt) {
+        is DownloadPrompt.Episodes ->
+            DownloadUnwatchedDialog(
+                choice = prompt.choice,
+                onSelect = { unwatchedOnly -> viewModel.chooseEpisodes(unwatchedOnly) },
+                onDismiss = { viewModel.dismissDownloadPrompt() },
+            )
+        DownloadPrompt.Quality ->
+            DownloadQualityDialog(
+                capped = state.cappedDownloads,
+                onSelect = { maxBitrate -> viewModel.chooseQuality(maxBitrate) },
+                onDismiss = { viewModel.dismissDownloadPrompt() },
+            )
+        null -> Unit
+    }
+
+    // CE: expanded windows show the season as list-detail (docs/tablet/4-design.md §7).
+    if (useSeasonListDetail()) {
+        SeasonListDetail(
+            state = state,
+            selectedEpisodeId = selectedEpisodeId,
+            onSelectEpisode = { selectedEpisodeId = it },
+            lazyListState = episodeListState,
+            onAction = onAction,
+            onDownloadSeason = { viewModel.downloadSeason() },
+            onDeleteSeasonDownloads = { viewModel.deleteSeasonDownloads() },
+            onReloadSeason = {
+                viewModel.loadSeason(
+                    seasonId = seasonId,
+                    downloadsOnly = downloadsOnly,
+                    seriesId = seriesId,
+                )
+            },
+            navigateToPerson = navigateToPerson,
+        )
+        return
+    }
+
+    SeasonScreenLayout(
+        state = state,
+        onAction = onAction,
+        onDownloadSeason = { viewModel.downloadSeason() },
         onDeleteSeasonDownloads = { viewModel.deleteSeasonDownloads() },
+        lazyListState = episodeListState,
     )
 }
 
@@ -147,20 +231,19 @@ fun SeasonScreen(
 private fun SeasonScreenLayout(
     state: SeasonState,
     onAction: (SeasonAction) -> Unit,
-    onDownloadSeason: (maxBitrate: Int?) -> Unit,
+    onDownloadSeason: () -> Unit,
     onDeleteSeasonDownloads: () -> Unit,
+    lazyListState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
+    val castPlayback = LocalCastPlayback.current
     val safePadding = rememberSafePadding()
 
     val paddingStart = safePadding.start + MaterialTheme.spacings.default
     val paddingEnd = safePadding.end + MaterialTheme.spacings.default
     val paddingBottom = safePadding.bottom + MaterialTheme.spacings.default
 
-    val lazyListState = rememberLazyListState()
-
-    var seasonQualityDialogOpen by remember { mutableStateOf(false) }
-    var episodeQualityTarget by remember { mutableStateOf<FindroidEpisode?>(null) }
+    var episodeQualityTarget by remember { mutableStateOf<Episode?>(null) }
 
     // Removing a download is deferred behind an Undo snackbar. Until it resolves the episode
     // already shows as not downloaded. Ids stay in the list afterwards, so they are released
@@ -168,19 +251,32 @@ private fun SeasonScreenLayout(
     val snackbarHostState = remember { SnackbarHostState() }
     val undo = rememberUndoController(snackbarHostState)
     LaunchedEffect(state.episodeDownloadProgress) {
-        undo.retainHidden(
-            state.episodeDownloadProgress.filterValues { it.status != DownloadStatus.NONE }.keys
-        )
+        undo.retainHidden(state.episodeDownloadProgress.filterValues { it.stage != null }.keys)
     }
-    val episodeProgress = state.episodeDownloadProgress - undo.hiddenIds
+    val hiddenIds = undo.hiddenIds
+    val episodeProgress =
+        remember(state.episodeDownloadProgress, hiddenIds) {
+            state.episodeDownloadProgress - hiddenIds
+        }
+    // These only depend on the episode list, so a progress tick must not redo them.
+    // CE (#281): a list of stored episodes drops a removed one at once, as the Downloads tab
+    // does; it would leave the list once the removal is done. A list from the server keeps it, as
+    // not downloaded.
     val episodes =
-        if (LocalOfflineMode.current) state.episodes.filterNot { it.id in undo.hiddenIds }
-        else state.episodes
-    fun removeDownload(episode: FindroidEpisode, @StringRes message: Int) {
+        remember(state.episodes, state.storedOnly, hiddenIds) {
+            if (state.storedOnly) state.episodes.filterNot { it.id in hiddenIds }
+            else state.episodes
+        }
+    val hasDownloads =
+        remember(episodes, hiddenIds) { episodes.any { it.isDownloaded() && it.id !in hiddenIds } }
+    val anyCanDownload = remember(episodes) { episodes.any { it.canDownload } }
+    fun removeDownload(episode: Episode, @StringRes message: Int) {
         undo.run(ids = setOf(episode.id), message = context.getString(message, episode.name)) {
             onAction(SeasonAction.DeleteEpisodeDownload(episode))
         }
     }
+    // CE (#437): the artwork under the top bar, if any; shared by the header and the bar.
+    val artwork = rememberArtworkState(state.season, ArtworkPlacement.Header)
 
     Box(modifier = Modifier.fillMaxSize()) {
         state.season?.let { season ->
@@ -191,11 +287,10 @@ private fun SeasonScreenLayout(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 item {
-                    val hasDownloads =
-                        episodes.any { it.isDownloaded() && it.id !in undo.hiddenIds }
                     ItemHeader(
                         item = season,
                         lazyListState = lazyListState,
+                        artwork = artwork,
                         content = {
                             Row(
                                 modifier =
@@ -236,6 +331,7 @@ private fun SeasonScreenLayout(
                         onPlayClick = { startFromBeginning ->
                             onAction(SeasonAction.Play(startFromBeginning = startFromBeginning))
                         },
+                        onShuffleClick = { onAction(SeasonAction.Shuffle) },
                         onMarkAsPlayedClick = {
                             when (season.played) {
                                 true -> onAction(SeasonAction.UnmarkAsPlayed)
@@ -249,20 +345,16 @@ private fun SeasonScreenLayout(
                             }
                         },
                         onTrailerClick = {},
-                        onDownloadClick = { seasonQualityDialogOpen = true },
+                        onDownloadClick = onDownloadSeason,
                         onDownloadCancelClick = {},
                         onDownloadDeleteClick = onDeleteSeasonDownloads,
                         modifier =
                             Modifier.padding(start = paddingStart, end = paddingEnd).fillMaxWidth(),
                         canPlay = episodes.isNotEmpty(),
-                        canDownload = episodes.any { it.canDownload },
+                        canDownload = anyCanDownload,
                         isDownloaded = hasDownloads,
                         hasMoreToDownload =
-                            episodes.any {
-                                it.canDownload &&
-                                    (episodeProgress[it.id]?.status ?: DownloadStatus.NONE) ==
-                                        DownloadStatus.NONE
-                            },
+                            episodes.any { it.canDownload && episodeProgress[it.id]?.stage == null },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.default))
                 }
@@ -270,16 +362,12 @@ private fun SeasonScreenLayout(
                 // doesn't jump when the only download is being removed.
                 val downloadedCount =
                     state.episodeDownloadProgress.values.count {
-                        it.status == DownloadStatus.COMPLETED
+                        it.stage == DownloadStageView.FINISHED
                     }
                 val downloadingCount =
-                    state.episodeDownloadProgress.values.count {
-                        it.status == DownloadStatus.DOWNLOADING ||
-                            it.status == DownloadStatus.PENDING ||
-                            it.status == DownloadStatus.QUEUED ||
-                            it.status == DownloadStatus.PAUSED
-                    }
-                val totalCount = episodes.size
+                    state.episodeDownloadProgress.values.count { it.stage?.isWork == true }
+                // Counts an episode behind the Undo snackbar, as the downloaded count does.
+                val totalCount = state.episodes.size
 
                 if (downloadedCount > 0 || downloadingCount > 0) {
                     item {
@@ -311,25 +399,39 @@ private fun SeasonScreenLayout(
                     }
                 }
 
-                itemsIndexed(
-                    items = episodes,
-                    key = { _, episode -> episode.id },
-                ) { index, episode ->
+                itemsIndexed(items = episodes, key = { _, episode -> episode.id }) { index, episode
+                    ->
                     EpisodeCard(
                         episode = episode,
                         shape = groupedItemShape(index, episodes.size),
                         onClick = { onAction(SeasonAction.NavigateToItem(episode)) },
-                        modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
+                        modifier =
+                            Modifier.widthIn(max = Layout.textMaxWidth)
+                                .padding(start = paddingStart, end = paddingEnd),
                         downloadProgress = episodeProgress[episode.id],
                         onPlayClick =
                             if (episode.canPlay) {
-                                { context.playDownloadedItem(episode) }
+                                {
+                                    // CE (#1145): cast when a receiver is connected.
+                                    if (
+                                        !castPlayback.play(
+                                            episode.id,
+                                            ItemKind.EPISODE,
+                                            false,
+                                            null,
+                                            shuffle = false,
+                                        )
+                                    ) {
+                                        context.playDownloadedItem(episode)
+                                    }
+                                }
                             } else null,
-                        // A pending removal would stop a download started now.
                         onDownloadClick =
-                            if (episode.id in undo.hiddenIds) null
-                            else {
-                                { episodeQualityTarget = episode }
+                            episodeRowDownloadClick(
+                                episode = episode,
+                                removalPending = episode.id in undo.hiddenIds,
+                            ) {
+                                episodeQualityTarget = episode
                             },
                         onDownloadCancelClick = {
                             removeDownload(episode, CoreR.string.download_cancelled)
@@ -343,17 +445,20 @@ private fun SeasonScreenLayout(
                     )
                 }
             }
-        } ?: run {
-            LoadingOrError(
-                error = state.error,
-                onRetryClick = { onAction(SeasonAction.OnRetryClick) },
-            )
         }
+            ?: run {
+                LoadingOrError(
+                    error = state.error,
+                    onRetryClick = { onAction(SeasonAction.OnRetryClick) },
+                )
+            }
 
+        LightStatusBarOverArtwork(artwork.hasArtwork, rememberTopBarBackgroundAlpha(lazyListState))
         ItemTopBar(
             hasBackButton = true,
             hasHomeButton = true,
             backgroundAlpha = rememberTopBarBackgroundAlpha(lazyListState),
+            overArtwork = artwork.hasArtwork,
             onBackClick = { onAction(SeasonAction.OnBackClick) },
             onHomeClick = { onAction(SeasonAction.OnHomeClick) },
         ) {
@@ -372,17 +477,9 @@ private fun SeasonScreenLayout(
             }
         }
 
-        if (seasonQualityDialogOpen) {
-            DownloadQualityDialog(
-                onSelect = { maxBitrate ->
-                    onDownloadSeason(maxBitrate)
-                    seasonQualityDialogOpen = false
-                },
-                onDismiss = { seasonQualityDialogOpen = false },
-            )
-        }
         episodeQualityTarget?.let { episode ->
             DownloadQualityDialog(
+                capped = state.cappedDownloads,
                 onSelect = { maxBitrate ->
                     onAction(SeasonAction.DownloadEpisode(episode, maxBitrate))
                     episodeQualityTarget = null

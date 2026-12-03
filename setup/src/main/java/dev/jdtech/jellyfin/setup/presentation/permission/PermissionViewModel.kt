@@ -1,26 +1,23 @@
 package dev.jdtech.jellyfin.setup.presentation.permission
 
-import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.utils.isPermissionGranted
+import dev.jdtech.jellyfin.device.RuntimePermissions
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class PermissionViewModel
 @Inject
 constructor(
-    private val appPreferences: AppPreferences,
-    @ApplicationContext private val context: Context,
+    private val permissions: RuntimePermissions,
     private val requests: List<PermissionRequest>,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PermissionState())
@@ -31,10 +28,7 @@ constructor(
 
         // Re-select when a decided flag changes, including writes from outside this VM.
         requests.forEach { request ->
-            appPreferences
-                .observe(request.decidedPreference)
-                .onEach { selectCurrentRequest() }
-                .launchIn(viewModelScope)
+            request.decision.observe().onEach { selectCurrentRequest() }.launchIn(viewModelScope)
         }
     }
 
@@ -44,7 +38,15 @@ constructor(
             is PermissionAction.OnSkipClick -> decideCurrent()
             is PermissionAction.OnPermissionResult -> onPermissionResult(action.granted)
             is PermissionAction.OnPermanentlyDenied ->
-                _state.update { it.copy(permanentlyDenied = true) }
+                // CE (#376): the text names the setting the way the system does, so the name is
+                // read before the text shows.
+                viewModelScope.launch {
+                    val name =
+                        _state.value.currentRequest?.let {
+                            permissions.systemGroupLabel(it.permission.id)
+                        }
+                    _state.update { it.copy(permanentlyDenied = true, systemSettingName = name) }
+                }
             is PermissionAction.OnDismiss -> _state.update { it.copy(dismissedThisSession = true) }
         }
     }
@@ -57,8 +59,8 @@ constructor(
     private fun selectCurrentRequest() {
         val current = requests.firstOrNull { request ->
             Build.VERSION.SDK_INT >= request.permission.minSdk &&
-                !isPermissionGranted(context, request.permission) &&
-                !appPreferences.getValue(request.decidedPreference)
+                !permissions.isGranted(request.permission.id) &&
+                !request.decision.decided
         }
 
         _state.update { state ->
@@ -78,9 +80,7 @@ constructor(
     }
 
     private fun decideCurrent() {
-        _state.value.currentRequest?.let { request ->
-            appPreferences.setValue(request.decidedPreference, true)
-        }
+        _state.value.currentRequest?.let { request -> request.decision.decide() }
         selectCurrentRequest()
     }
 }

@@ -1,20 +1,11 @@
 package dev.jdtech.jellyfin.player.local.presentation
 
-import android.app.Application
-import android.app.PendingIntent
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.os.Build
 import android.net.Uri
+import android.os.SystemClock
 import android.view.Window
-import dev.jdtech.jellyfin.player.local.domain.DisplayRefreshRateManager
-import android.widget.Toast
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -22,54 +13,104 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidSegment
-import dev.jdtech.jellyfin.models.FindroidSegmentType
-import dev.jdtech.jellyfin.models.MediaSegmentAction
-import dev.jdtech.jellyfin.models.SeriesTrackPreferenceDto
+import dev.jdtech.jellyfin.application.playback.service.PlayQueue
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
+import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.StreamSwitches
+import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
+import dev.jdtech.jellyfin.application.playback.service.TrackSelection
+import dev.jdtech.jellyfin.application.playback.service.TrackedItem
+import dev.jdtech.jellyfin.application.playback.service.TracksChoice
+import dev.jdtech.jellyfin.application.playback.service.trackSelections
+import dev.jdtech.jellyfin.device.NetworkSignals
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterOutroUpNext
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AtEnd
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.OutroSkip
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.UpNextFacts
+import dev.jdtech.jellyfin.domain.playback.rule.SegmentDecision
+import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
+import dev.jdtech.jellyfin.domain.playback.rule.SkipTarget
+import dev.jdtech.jellyfin.domain.playback.rule.SleepTimer
+import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
+import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
+import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
+import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
+import dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdown
+import dev.jdtech.jellyfin.domain.playback.rule.UpNextDecision
+import dev.jdtech.jellyfin.domain.playback.rule.autoPlayNextFollowsServer
+import dev.jdtech.jellyfin.domain.playback.rule.resolveAutoPlayNext
+import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
+import dev.jdtech.jellyfin.http.MediaHttpClient
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.ItemKind
+import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.models.PlayerEngineId
+import dev.jdtech.jellyfin.models.Segment
+import dev.jdtech.jellyfin.models.SegmentType
+import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
+import dev.jdtech.jellyfin.player.core.domain.models.SubtitleSyncCue
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
-import dev.jdtech.jellyfin.player.local.PlaybackService
 import dev.jdtech.jellyfin.player.local.PlaybackSessionStore
+import dev.jdtech.jellyfin.player.local.PlayerDevice
+import dev.jdtech.jellyfin.player.local.PlayerTexts
 import dev.jdtech.jellyfin.player.local.R
-import dev.jdtech.jellyfin.player.local.domain.AudioDecoderFallback
+import dev.jdtech.jellyfin.player.local.domain.AutoSyncSubtitleCueParser
+import dev.jdtech.jellyfin.player.local.domain.DisplayRefreshRateManager
+import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
+import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
+import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
-import dev.jdtech.jellyfin.player.local.domain.StoredChoice
-import dev.jdtech.jellyfin.player.local.domain.StillWatchingTracker
-import dev.jdtech.jellyfin.player.local.domain.TrackCandidate
+import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
+import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
-import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
-import dev.jdtech.jellyfin.player.local.domain.autoPlayNextFollowsServer
-import dev.jdtech.jellyfin.player.local.domain.buildMediaSourceFactory
-import dev.jdtech.jellyfin.player.local.domain.matchSeriesTrack
-import dev.jdtech.jellyfin.player.local.domain.resolveAutoPlayNext
-import dev.jdtech.jellyfin.player.local.domain.seriesTrackChoice
-import dev.jdtech.jellyfin.player.local.mpv.MPVPlayer
-import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.player.local.domain.playerTitle
+import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
+import dev.jdtech.jellyfin.player.local.domain.switchFailureText
+import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
+import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
+import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
+import dev.jdtech.jellyfin.player.local.mapping.NETWORK_ERROR_CODES
+import dev.jdtech.jellyfin.player.local.mapping.TrackChoices
+import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
+import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItemReport
+import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
+import dev.jdtech.jellyfin.player.local.mapping.trackType
+import dev.jdtech.jellyfin.repository.CurrentAccount
 import dev.jdtech.jellyfin.repository.PlaybackEvents
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
+import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
+import dev.jdtech.jellyfin.settings.ports.StillWatchingSettings
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
-import java.util.UUID
+import dev.jdtech.jellyfin.utils.NetworkConnectivity
+import dev.jdtech.jellyfin.utils.TimberAppLog
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.ceil
+import kotlin.coroutines.resume
+import kotlin.math.abs
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -78,31 +119,51 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
+
+/** How long the OS gets to follow the surface frame rate hint before the second log line. */
+private const val DISPLAY_RATE_LOG_DELAY_MS = 5_000L
 
 @HiltViewModel
 class PlayerViewModel
 @Inject
 constructor(
-    private val application: Application,
+    private val device: PlayerDevice,
+    private val texts: PlayerTexts,
+    private val mediaSessions: PlayerMediaSessions,
     private val playlistManager: PlaylistManager,
-    private val repository: JellyfinRepository,
-    private val appPreferences: AppPreferences,
+    private val media: PlaybackMedia,
+    private val savedTrackPreferences: SeriesTrackPreferences,
+    private val account: CurrentAccount,
+    private val playerSettings: PlayerSettings,
+    private val stillWatchingSettings: StillWatchingSettings,
+    private val segmentSettings: MediaSegmentSettings,
     private val savedStateHandle: SavedStateHandle,
     private val playbackEvents: PlaybackEvents,
     private val sessionStore: PlaybackSessionStore,
-    private val database: ServerDatabaseDao,
-    private val jellyfinApi: JellyfinApi,
+    private val mediaHttpClient: MediaHttpClient,
     private val appVariant: AppVariant,
+    private val engines: Map<PlayerEngineId, @JvmSuppressWildcards PlayerEngine>,
+    /** CE (#765): the start, progress and stop reports to the server. */
+    private val playbackReporter: PlaybackReporter,
+    /** CE (#837): the streaming quality of the network in use. */
+    private val resolvePlayback: ResolvePlayback,
+    /** CE (#450, #998): the networks, while waiting for one after the connection was lost. */
+    private val networkSignals: NetworkSignals,
+    private val connectivity: NetworkConnectivity,
 ) : ViewModel(), Player.Listener {
     val player: Player
+
+    /** CE (#764): the engine behind [player], built once per player session. */
+    private val enginePlayer: EnginePlayer
 
     /**
      * The only media session for [player], on phone and TV alike. Media3 does not allow two
@@ -111,8 +172,10 @@ constructor(
     private var mediaSession: MediaSession? = null
 
     /** Read once per player session. The setting is only offered on phones. */
-    val isBackgroundAudioEnabled: Boolean =
-        appPreferences.getValue(appPreferences.playerBackgroundAudio)
+    /** CE (#681): the segments on the seek bar. Read once per player session. */
+    private val segmentsOnSeekBar: Boolean = segmentSettings.onSeekBar
+
+    val isBackgroundAudioEnabled: Boolean = playerSettings.backgroundAudio
 
     private val _uiState =
         MutableStateFlow(
@@ -164,71 +227,139 @@ constructor(
 
     data class UiState(
         /** The item currently loaded in the player. `null` until the first transition fires. */
-        val currentItemId: UUID?,
+        val currentItemId: ItemId?,
         val currentItemTitle: String,
-        val currentSegment: FindroidSegment?,
+        /** The segment the skip button is for, while playback is in one set to ask. */
+        val currentSegment: Segment?,
         val currentSkipButtonStringRes: Int,
+        /**
+         * CE (#271): the skip button's first seconds in [currentSegment]. After that the UI shows
+         * it only while the controls are visible.
+         */
+        val skipButtonInWindow: Boolean = false,
+        /**
+         * CE (#681): every segment of the current item, whatever its action, for the seek bar.
+         * Empty until they are loaded, and with the seek bar setting off.
+         */
+        val currentSegments: List<Segment> = emptyList(),
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
         val showStillWatching: Boolean,
         val stillWatchingTimeoutSeconds: Int,
+        /**
+         * CE (#367): when the still-watching prompt times out, in [SystemClock.elapsedRealtime]
+         * time. The dialog counts down to it, so it shows the time really left after the app was in
+         * the background.
+         */
+        val stillWatchingEndsAtMs: Long = 0L,
         /** CE (#131): the item in the player, for the TV overlay (series name, episode line). */
         val currentItem: PlayerItem? = null,
+        /** CE (#452): the series of the item, the phone player's line above [currentItemTitle]. */
+        val currentItemSeriesName: String? = null,
+        /**
+         * CE (#450): the connection was lost; the player loads again by itself when the network is
+         * back. The phone player shows a spinner and a line saying so.
+         */
+        val waitingForNetwork: Boolean = false,
     )
 
-    private val _queue = MutableStateFlow<List<FindroidItem>>(emptyList())
+    private val _queue = MutableStateFlow<List<Item>>(emptyList())
 
     /**
      * CE (#131): the queued items after the current one, for the TV player's queue row. Phone
      * doesn't read it. Jump to one with [playQueueItem].
      */
-    val queue: StateFlow<List<FindroidItem>> = _queue.asStateFlow()
+    val queue: StateFlow<List<Item>> = _queue.asStateFlow()
+
+    /**
+     * CE (#298): the sleep timer, for this player session only. [sleepTimerState] has its setting
+     * and the time until it pauses, updated every second while it runs.
+     */
+    private val sleepTimer = SleepTimer()
+    private var sleepTimerJob: Job? = null
+
+    /** CE (#450): waiting for the network after the connection was lost. */
+    private val networkRecovery =
+        NetworkRecovery(NETWORK_ERROR_CODES) { SystemClock.elapsedRealtime() }
+    private var lastNetworkError: PlaybackException? = null
+    private var networkWatchJob: Job? = null
+    private var networkRetryJob: Job? = null
+
+    /** The item the sleep timer stopped at the end of, until playback resumes. */
+    private var sleepTimerEndedItemId: String? = null
+    private val _sleepTimerState = MutableStateFlow(SleepTimerState(SleepTimerOption.Off, null))
+    val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
+
+    /** The sleep timer choices, with a one-minute one in debuggable builds for testing. */
+    val sleepTimerChoices: List<SleepTimerOption> =
+        SleepTimerOption.choices(debug = device.isDebuggable)
+
+    /**
+     * [remainingMs] is the time until the timer pauses: on the clock for a duration, until the end
+     * of the item (at the current speed) for [SleepTimerOption.EndOfItem], `null` when unknown.
+     */
+    data class SleepTimerState(val option: SleepTimerOption, val remainingMs: Long?)
+
+    /**
+     * CE (#272): the "Up next" card at the end of an episode, `null` while it is hidden. Updated
+     * every [UP_NEXT_TICK_MS] by [updateUpNext]; the card's buttons call [playUpNextNow] and
+     * [cancelUpNext].
+     */
+    private val upNextCountdown = UpNextCountdown()
+    private val _upNext = MutableStateFlow<UpNextState?>(null)
+    val upNext: StateFlow<UpNextState?> = _upNext.asStateFlow()
+
+    /**
+     * The next item, for the "Up next" card. [secondsLeft] and [fractionLeft] (1 to 0) are the
+     * countdown to it; both are null when autoplay is off, as nothing starts by itself then.
+     */
+    data class UpNextState(
+        val itemId: ItemId,
+        val title: String,
+        /** `S01E02`, or null for an item without season and episode numbers. */
+        val episodeLabel: String?,
+        val imageUri: Uri?,
+        val secondsLeft: Int?,
+        val fractionLeft: Float?,
+    )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
 
-    /** The item whose series audio and subtitle choice was last applied, so it happens once. */
-    private var appliedTrackPreferenceItemId: String? = null
-
-    private val displayRefreshRateManager = DisplayRefreshRateManager(appPreferences)
-    private val trackSelector = DefaultTrackSelector(application)
-    private val audioDecoderFallback =
-        AudioDecoderFallback(
-            build = Build.FINGERPRINT,
-            broken = appPreferences.getValue(appPreferences.playerBrokenAudioDecoders),
-            isTv = application.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
-            onBrokenChanged = {
-                appPreferences.setValue(appPreferences.playerBrokenAudioDecoders, it)
-            },
+    /**
+     * CE (#296, #580, #596): which audio and subtitle tracks play, and what a track picked by hand
+     * is remembered as (#970, step 16).
+     */
+    private val trackPreferences =
+        TrackPreferences(
+            savedTrackPreferences,
+            account,
+            viewModelScope,
+            Dispatchers.IO,
+            TimberAppLog("PlayerViewModel"),
         )
+
+    private val displayRefreshRateManager = DisplayRefreshRateManager(playerSettings)
+    private var loggedDisplayFrameRate: Float? = null
     var playWhenReady = true
     private var currentMediaItemIndex = savedStateHandle["mediaItemIndex"] ?: 0
     private var playbackPosition: Long = savedStateHandle["position"] ?: 0
-    private var currentMediaItemSegments: List<FindroidSegment> = emptyList()
-
-    // Segments preferences
-    var segmentsSkipButton: Boolean = false
-    private var segmentsSkipButtonTypes: Set<String> = emptySet()
-    var segmentsSkipButtonDuration: Long = 0L
-    var segmentsAutoSkip: Boolean = false
-    private var segmentsAutoSkipTypes: Set<String> = emptySet()
-    private var segmentsAutoSkipMode: String = "always"
-
-    // Per-type tri-state action (SKIP / ASK / IGNORE) — issue #12. This is the
-    // primary input to updateCurrentSegment; the legacy global toggles above
-    // are still honoured as a fallback so users who only customised those keep
-    // their existing behaviour after upgrading.
-    //
-    // Values are nullable: a null entry means "the user has not configured a
-    // per-type action for this segment type", which lets resolveSegmentAction
-    // fall through to the legacy toggles. Storing a non-null default here
-    // would always win against legacy and silently reset existing users'
-    // playback behaviour on upgrade.
-    private var segmentsActions: Map<FindroidSegmentType, MediaSegmentAction?> = emptyMap()
+    // CE (#271): which segment playback is in and what to do about it. Built from the settings
+    // in init.
+    private var segmentTracker =
+        SegmentTracker(
+            actions = emptyMap(),
+            buttonDurationMs = 0L,
+            nextEpisodeThresholdMs = 0L,
+            autoSkipOnlyInPip = false,
+        )
 
     var playbackSpeed: Float = 1f
 
-    /** Bitrate cap in bits per second, 0 = original quality. Mirrors [AppPreferences.playerMaxBitrate]. */
+    /**
+     * Bitrate cap in bits per second, 0 = original quality: the one the queue's streams are asked
+     * for with. CE (#837): the setting of the network in use ([ResolvePlayback.maxBitrateSetting]).
+     */
     var maxBitrate: Int = 0
         private set
 
@@ -238,8 +369,13 @@ constructor(
     // OR M minutes without a user touch. Either threshold can be disabled by setting it
     // to 0 in settings.
     private val stillWatchingTracker: StillWatchingTracker
-    private val stillWatchingPromptTimeoutSeconds: Int
     private var stillWatchingTimeoutJob: Job? = null
+
+    /**
+     * CE (ADR 0003, P7): the end of an item in steps, over the sleep timer, the "Up next" countdown
+     * and the still-watching tracker. The view model carries out what each step returns.
+     */
+    private val endOfItem: EndOfItemSteps
 
     // Armed immediately before an app-initiated seekToNextMediaItem() (auto-advance). Because
     // pauseAtEndOfMediaItems is on, the app performs that transition as an explicit seek, which
@@ -248,22 +384,8 @@ constructor(
     // not treat our own advance as a user interaction (which would reset the still-watching
     // counter and refresh the inactivity timer). The flag persists until the callback fires rather
     // than being cleared right after the seek call, so it holds whether a backend delivers the
-    // discontinuity synchronously from seekTo() (MPVPlayer) or later on the main looper.
+    // discontinuity synchronously from seekTo() (mpv) or later on the main looper.
     private var pendingAutoAdvanceSeek = false
-
-    /**
-     * The item the server was told is playing, with the last known position and duration. Used to
-     * report playback stopped for the item being left when [onMediaItemTransition] fires, which
-     * covers every item change (auto-advance, next/previous buttons, gestures, media-session and
-     * remote controls, the outro "Next episode" button) on both backends.
-     *
-     * `null` before the first transition, after [releasePlayer], and after the still-watching
-     * prompt already reported the finished item (so the transition that follows does not report it
-     * again).
-     */
-    private data class PlayingSnapshot(val itemId: UUID, val positionMs: Long, val durationMs: Long)
-
-    private var playing: PlayingSnapshot? = null
 
     /**
      * Whether to start the next item by itself at the end of an item: the "Play next episode
@@ -274,176 +396,299 @@ constructor(
      * autoplay. Only affects what happens automatically: next/previous, the outro "Next episode"
      * button and remote controls always work, and the queue is the same either way.
      */
-    private val autoPlayNext: Deferred<Boolean> =
-        viewModelScope.async {
-            val pref = appPreferences.getValue(appPreferences.playerAutoPlayNext)
-            val server =
-                if (autoPlayNextFollowsServer(pref)) {
-                    try {
-                        repository.getUserConfiguration()?.enableNextEpisodeAutoPlay
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.e(e, "Could not read the server's next episode autoplay setting")
-                        null
-                    }
-                } else {
+    private val autoPlayNext: Deferred<Boolean> = viewModelScope.async {
+        val pref = playerSettings.autoPlayNext
+        val server =
+            if (autoPlayNextFollowsServer(pref)) {
+                try {
+                    account.autoPlayNextEpisode()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Could not read the server's next episode autoplay setting")
                     null
                 }
-            resolveAutoPlayNext(pref, server).also { Timber.d("Autoplay next item: $it") }
+            } else {
+                null
+            }
+        resolveAutoPlayNext(pref, server).also { Timber.d("Autoplay next item: $it") }
+    }
+
+    val subtitleOffsetUs = AtomicLong(0L)
+
+    /**
+     * CE (#619): the playing item's duration for `SubtitleOffsetRenderer`, which runs on the
+     * playback thread and must not ask the player itself.
+     */
+    private val itemDurationUs = AtomicLong(C.TIME_UNSET)
+
+    private fun updateItemDuration() {
+        val durationMs = player.duration
+        itemDurationUs.set(if (durationMs == C.TIME_UNSET) C.TIME_UNSET else durationMs * 1000)
+    }
+
+    private val _subtitleDelay = MutableStateFlow(0)
+
+    /**
+     * CE (#619): the subtitle delay of the playing item. The sheets collect it, so they show 0
+     * again when the next item starts while they are open.
+     */
+    val subtitleDelay: StateFlow<Int> = _subtitleDelay.asStateFlow()
+
+    val subtitleDelayMs: Int
+        get() = _subtitleDelay.value
+
+    private val _tracksVersion = MutableStateFlow(0)
+
+    /**
+     * CE (#619): goes up on every track change, so a sheet that lists [trackChoices] reads them
+     * again: the next item's tracks arrive after the item itself.
+     */
+    val tracksVersion: StateFlow<Int> = _tracksVersion.asStateFlow()
+
+    /** The item [subtitleDelay] belongs to. */
+    @Volatile private var subtitleDelayItemId: String? = null
+
+    /**
+     * CE (#650): the subtitle delay of the item [mediaId], for `SubtitleDelayMediaPeriod` on the
+     * playback thread. Only the playing item has one: the next item, buffered ahead, starts at 0.
+     */
+    private fun subtitleDelayUsFor(mediaId: String): Long =
+        if (mediaId == subtitleDelayItemId) subtitleOffsetUs.get() else 0L
+
+    private val _currentTrackCues = MutableStateFlow<List<SubtitleSyncCue>>(emptyList())
+
+    private val _isLoadingCues = MutableStateFlow(false)
+    val isLoadingCues: StateFlow<Boolean> = _isLoadingCues.asStateFlow()
+
+    private val _observedLiveCues = Collections.synchronizedList(mutableListOf<SubtitleSyncCue>())
+    private val _liveTrackCues = MutableStateFlow<List<SubtitleSyncCue>>(emptyList())
+
+    /** CE (#619): Combined cues from parsed external file or observed live stream. */
+    val activeCues: StateFlow<List<SubtitleSyncCue>> =
+        combine(_currentTrackCues, _liveTrackCues) { parsed, live -> parsed.ifEmpty { live } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private var cueLoadingJob: Job? = null
+
+    /** The item and track the cues are for, so the same track is not loaded twice. */
+    private var loadedCueKey: String? = null
+
+    /** CE (#619): adjusts subtitle delay for the active item. */
+    fun setSubtitleDelay(delayMs: Int) {
+        val clamped = delayMs.coerceIn(-180_000, 180_000)
+        if (clamped == subtitleDelayMs) return
+        _subtitleDelay.value = clamped
+        // ExoPlayer: SubtitleOffsetRenderer picks the new delay up on its next render, also
+        // while paused, so the player is not asked to seek.
+        subtitleOffsetUs.set(clamped * 1000L)
+        // mpv shifts its subtitles itself.
+        enginePlayer.setSubtitleDelayMs(clamped)
+    }
+
+    /** The subtitle track the cues were last collected for, see [onTracksChanged]. */
+    private var selectedTextCueKey: String? = null
+
+    private fun textTrackFormat(trackIndex: Int): Format? =
+        if (trackIndex < 0) null
+        else supportedGroups(C.TRACK_TYPE_TEXT).getOrNull(trackIndex)?.mediaTrackGroup?.getFormat(0)
+
+    private fun cueKey(trackIndex: Int, format: Format): String =
+        "${player.currentMediaItem?.mediaId}|$trackIndex|${format.id}|${format.language}|${format.label}"
+
+    /**
+     * CE (#619): Drops the cues of the previous track or item, and any load still running.
+     * [keepLiveCues] keeps the ones seen on screen: they are the playing track's.
+     */
+    private fun clearSubtitleCues(keepLiveCues: Boolean = false) {
+        cueLoadingJob?.cancel()
+        cueLoadingJob = null
+        loadedCueKey = null
+        _currentTrackCues.value = emptyList()
+        if (!keepLiveCues) {
+            synchronized(_observedLiveCues) { _observedLiveCues.clear() }
+            _liveTrackCues.value = emptyList()
+        }
+        _isLoadingCues.value = false
+    }
+
+    /**
+     * CE (#619): loads the dialogue cues of the subtitle track at [trackIndex] of [trackChoices],
+     * for the sync sheet. -1 (no subtitles) clears them. Asking again for the track whose cues are
+     * loaded or loading does nothing. Main thread only.
+     */
+    fun loadCuesForActiveTrack(trackIndex: Int) {
+        val format = textTrackFormat(trackIndex)
+        val key = format?.let { cueKey(trackIndex, it) }
+        if (key != null && key == loadedCueKey) return
+
+        clearSubtitleCues(keepLiveCues = key != null && key == selectedTextCueKey)
+        val item = currentPlayerItem()
+        if (format == null || item == null) return
+        loadedCueKey = key
+
+        // The player prefixes the id it was given with its source's index ("1:<uri>").
+        val formatId = format.id
+        val extSub =
+            item.externalSubtitles.firstOrNull {
+                val uri = it.uri.toString()
+                formatId == uri || formatId?.substringAfter(':') == uri
+            }
+                ?: item.externalSubtitles.firstOrNull {
+                    it.language.equals(format.language, ignoreCase = true) &&
+                        it.title.equals(format.label, ignoreCase = true)
+                }
+        // An embedded track has no file to read: its cues are the ones onCues sees.
+        val uri = extSub?.uri ?: return
+        val subtitleUrl = uri.toString()
+
+        _isLoadingCues.value = true
+        // Runs on the main thread, only the reading on IO, so the state is written in one place,
+        // and a newer load cancels this one before it can publish anything.
+        cueLoadingJob = viewModelScope.launch {
+            val parsed =
+                try {
+                    withContext(Dispatchers.IO) {
+                        val text =
+                            if (uri.scheme == "file") {
+                                val file = java.io.File(uri.path.orEmpty())
+                                if (file.exists() && file.length() <= MAX_SUBTITLE_BYTES) {
+                                    file.readText()
+                                } else ""
+                            } else {
+                                fetchSubtitleTextSafely(subtitleUrl)
+                            }
+                        if (text.isBlank()) null
+                        else AutoSyncSubtitleCueParser.parse(text, subtitleUrl)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Could not load subtitle cues for sync")
+                    null
+                }
+            // Nothing loaded: the next request for this track tries again.
+            if (parsed.isNullOrEmpty()) loadedCueKey = null
+            _currentTrackCues.value = parsed.orEmpty()
+            _isLoadingCues.value = false
+            cueLoadingJob = null
+        }
+    }
+
+    private suspend fun fetchSubtitleTextSafely(url: String): String =
+        suspendCancellableCoroutine { continuation ->
+            val client =
+                mediaHttpClient
+                    .client()
+                    .newBuilder()
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .callTimeout(java.time.Duration.ofSeconds(8))
+                    .readTimeout(java.time.Duration.ofSeconds(5))
+                    .build()
+
+            val request = okhttp3.Request.Builder().url(url).build()
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+
+            call.enqueue(
+                object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                        if (continuation.isActive) {
+                            continuation.resume("")
+                        }
+                    }
+
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                        // Whatever happens while the body is read, resume: OkHttp calls neither
+                        // callback again after this one throws, and the load would never end.
+                        val text =
+                            try {
+                                response.use { resp ->
+                                    val body = resp.body
+                                    if (
+                                        !resp.isSuccessful ||
+                                            body == null ||
+                                            body.contentLength() > MAX_SUBTITLE_BYTES
+                                    ) {
+                                        ""
+                                    } else {
+                                        val source = body.source()
+                                        source.request(MAX_SUBTITLE_BYTES)
+                                        val buffer = source.buffer
+                                        buffer.readString(
+                                            minOf(buffer.size, MAX_SUBTITLE_BYTES),
+                                            java.nio.charset.StandardCharsets.UTF_8,
+                                        )
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                Timber.w(e, "Could not read subtitle cues for sync")
+                                ""
+                            }
+                        if (continuation.isActive) continuation.resume(text)
+                    }
+                }
+            )
         }
 
     init {
         sessionStore.onSessionCreated()
 
-        maxBitrate = appPreferences.getValue(appPreferences.playerMaxBitrate)
+        maxBitrate = resolvePlayback.maxBitrateSetting()
 
-        val episodes = appPreferences.getValue(appPreferences.stillWatchingAfterEpisodes)
-        val minutes = appPreferences.getValue(appPreferences.stillWatchingAfterMinutes)
+        // CE: the switch turns the whole prompt off, whatever the thresholds say.
+        val enabled = stillWatchingSettings.enabled
+        val episodes = stillWatchingSettings.afterEpisodes
+        val minutes = stillWatchingSettings.afterMinutes
         stillWatchingTracker =
             StillWatchingTracker(
-                autoAdvanceThreshold = episodes.coerceAtLeast(0),
+                autoAdvanceThreshold =
+                    if (enabled) episodes.coerceAtLeast(0) else StillWatchingTracker.OFF,
                 inactivityThresholdMs =
-                    if (minutes <= 0) StillWatchingTracker.OFF_MS else minutes * 60_000L,
+                    if (!enabled || minutes <= 0) StillWatchingTracker.OFF_MS else minutes * 60_000L,
             )
         stillWatchingTracker.reset(nowMs = System.currentTimeMillis())
-        stillWatchingPromptTimeoutSeconds =
-            appPreferences
-                .getValue(appPreferences.stillWatchingPromptTimeoutSeconds)
-                .coerceAtLeast(5)
-        _uiState.update { it.copy(stillWatchingTimeoutSeconds = stillWatchingPromptTimeoutSeconds) }
+        val promptTimeoutSeconds = stillWatchingSettings.promptTimeoutSeconds.coerceAtLeast(5)
+        _uiState.update { it.copy(stillWatchingTimeoutSeconds = promptTimeoutSeconds) }
+        endOfItem =
+            EndOfItemSteps(sleepTimer, upNextCountdown, stillWatchingTracker, promptTimeoutSeconds)
 
-        segmentsSkipButton = appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton)
-        segmentsSkipButtonTypes =
-            appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButtonType)
-        segmentsSkipButtonDuration =
-            appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButtonDuration)
-        segmentsAutoSkip = appPreferences.getValue(appPreferences.playerMediaSegmentsAutoSkip)
-        segmentsAutoSkipTypes =
-            appPreferences.getValue(appPreferences.playerMediaSegmentsAutoSkipType)
-        segmentsAutoSkipMode =
-            appPreferences.getValue(appPreferences.playerMediaSegmentsAutoSkipMode)
+        segmentTracker = segmentTrackerFrom(segmentSettings)
 
-        // Resolve the per-type tri-state preference. fromPreferenceValueOrNull
-        // returns null when the value is absent or corrupted, so the legacy
-        // global toggles remain reachable in resolveSegmentAction.
-        segmentsActions = mapOf(
-            FindroidSegmentType.INTRO to MediaSegmentAction.fromPreferenceValueOrNull(
-                appPreferences.getValue(appPreferences.playerMediaSegmentsIntroAction),
-            ),
-            FindroidSegmentType.OUTRO to MediaSegmentAction.fromPreferenceValueOrNull(
-                appPreferences.getValue(appPreferences.playerMediaSegmentsOutroAction),
-            ),
-            FindroidSegmentType.RECAP to MediaSegmentAction.fromPreferenceValueOrNull(
-                appPreferences.getValue(appPreferences.playerMediaSegmentsRecapAction),
-            ),
-            FindroidSegmentType.PREVIEW to MediaSegmentAction.fromPreferenceValueOrNull(
-                appPreferences.getValue(appPreferences.playerMediaSegmentsPreviewAction),
-            ),
-            FindroidSegmentType.COMMERCIAL to MediaSegmentAction.fromPreferenceValueOrNull(
-                appPreferences.getValue(appPreferences.playerMediaSegmentsCommercialAction),
-            ),
-        )
-
-        val audioAttributes =
-            AudioAttributes.Builder()
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                .setUsage(C.USAGE_MEDIA)
-                .build()
-
-        trackSelector.setParameters(
-            trackSelector
-                .buildUponParameters()
-                .setTunnelingEnabled(true)
-                .setPreferredAudioLanguage(
-                    appPreferences.getValue(appPreferences.preferredAudioLanguage)
+        // CE (#764): the engine builds the player, see engine/exo and engine/mpv. An unknown value
+        // fails here, as before.
+        val playerBackend = playerSettings.backend
+        val engine =
+            PlayerEngineId.fromPreference(playerBackend)?.let(engines::get)
+                ?: throw RuntimeException("$playerBackend is not a valid player backend")
+        enginePlayer =
+            engine.create(
+                PlayerEngineConfig(
+                    httpClient = mediaHttpClient.client(),
+                    subtitleDelayUs = subtitleOffsetUs::get,
+                    itemDurationUs = itemDurationUs::get,
+                    subtitleDelayUsFor = ::subtitleDelayUsFor,
+                    scope = viewModelScope,
                 )
-                .setPreferredTextLanguage(
-                    appPreferences.getValue(appPreferences.preferredSubtitleLanguage)
-                )
-        )
+            )
+        player = enginePlayer.player
 
-
-        val playerBackend = appPreferences.getValue(appPreferences.playerBackend)
-        player = when (playerBackend) {
-            "exoplayer" -> {
-                // ON (not PREFER) so the platform MediaCodec decodes audio ahead of the
-                // bundled ffmpeg extension: only the platform pipeline does Atmos spatial
-                // audio and E-AC-3/Atmos passthrough over HDMI, and it costs less battery.
-                // ffmpeg always decodes to PCM. It picks up what no platform decoder
-                // handles, and what a broken one fails on, see AudioDecoderFallback.
-                val renderersFactory =
-                    DefaultRenderersFactory(application)
-                        .setExtensionRendererMode(
-                            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
-                        )
-                        .setMediaCodecSelector(audioDecoderFallback)
-                val matchRefreshRate =
-                    appPreferences.getValue(appPreferences.playerTvMatchRefreshRate)
-                val videoChangeFrameRateStrategy =
-                    if (matchRefreshRate) {
-                        C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
-                    } else {
-                        C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
-                    }
-                ExoPlayer.Builder(application, renderersFactory)
-                    .setVideoChangeFrameRateStrategy(videoChangeFrameRateStrategy)
-                    .setAudioAttributes(audioAttributes, true)
-                    .setHandleAudioBecomingNoisy(true)
-                    .setMediaSourceFactory(buildMediaSourceFactory(application))
-                    .setTrackSelector(trackSelector)
-                    .setSeekBackIncrementMs(
-                        appPreferences.getValue(appPreferences.playerSeekBackInc)
-                    )
-                    .setSeekForwardIncrementMs(
-                        appPreferences.getValue(appPreferences.playerSeekForwardInc)
-                    )
-                    .setPauseAtEndOfMediaItems(true)
-                    .build()
-            }
-            "mpv" -> {
-                MPVPlayer.Builder(application)
-                    .setAudioAttributes(audioAttributes, true)
-                    .setTrackSelectionParameters(trackSelector.parameters)
-                    .setSeekBackIncrementMs(
-                        appPreferences.getValue(appPreferences.playerSeekBackInc)
-                    )
-                    .setSeekForwardIncrementMs(
-                        appPreferences.getValue(appPreferences.playerSeekForwardInc)
-                    )
-                    .setPauseAtEndOfMediaItems(true)
-                    .setVideoOutput(appPreferences.getValue(appPreferences.playerMpvVo))
-                    .setAudioOutput(appPreferences.getValue(appPreferences.playerMpvAo))
-                    .setHwDec(appPreferences.getValue(appPreferences.playerMpvHwdec))
-                    .setMatchRefreshRate(
-                        appPreferences.getValue(appPreferences.playerTvMatchRefreshRate)
-                    )
-                    .build()
-            }
-
-            else -> throw RuntimeException("$playerBackend is not a valid player backend")
-        }
-
-        // A new player can open while the old one is still alive (a Watch Next link while playing,
-        // #187), so each session needs its own ID: Media3 allows only one session per ID.
-        mediaSession =
-            MediaSession.Builder(application, player).setId(UUID.randomUUID().toString()).build()
+        // Each player gets a session of its own ID (#187), see PlayerMediaSessions.create.
+        val session = mediaSessions.create(player)
+        mediaSession = session
         // PlaybackService keeps the process alive, with a media notification, while the player
         // activity is in the background. Without background audio the player pauses when the
         // activity does, so the service is not needed.
-        if (isBackgroundAudioEnabled) {
-            // Tapping the media notification or lock screen controls brings the player back.
-            mediaSession?.setSessionActivity(
-                PendingIntent.getActivity(
-                    application,
-                    0,
-                    Intent()
-                        .setClassName(application.packageName, "dev.jdtech.jellyfin.PlayerActivity"),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-            )
-            PlaybackService.mediaSession = mediaSession
-            application.startService(Intent(application, PlaybackService::class.java))
+        if (isBackgroundAudioEnabled) mediaSessions.startBackground(session)
+
+        // CE (#272): the "Up next" card, on both backends and in the background too, so its
+        // countdown ends the same way whether or not a screen shows it.
+        viewModelScope.launch {
+            while (true) {
+                updateUpNext()
+                delay(UP_NEXT_TICK_MS)
+            }
         }
     }
 
@@ -456,10 +701,10 @@ constructor(
     }
 
     fun initializePlayer(
-        itemId: UUID,
+        itemId: ItemId,
         itemKind: String,
         startFromBeginning: Boolean,
-        mediaSourceId: String? = null,
+        mediaSourceId: MediaSourceId? = null,
         shuffle: Boolean = false,
     ) {
         player.addListener(this)
@@ -470,33 +715,23 @@ constructor(
                 try {
                     playlistManager.getInitialItem(
                         itemId = itemId,
-                        itemKind = BaseItemKind.fromName(itemKind),
+                        itemKind = ItemKind.fromName(itemKind),
                         mediaSourceId = mediaSourceId,
                         startFromBeginning = startFromBeginning,
                         shuffle = shuffle,
                     )
                 } catch (e: Exception) {
                     Timber.e(e)
-                    // A Toast without text throws, and some errors (an NPE) have no message.
-                    e.localizedMessage?.let {
-                        Toast.makeText(application, it, Toast.LENGTH_LONG).show()
-                    }
                     failure = e
                     null
                 }
 
             if (startItem == null) {
                 Timber.e("No start item, stopping player initialization")
-                // CE (#131): nothing will play, so tell the screen (the TV player shows it).
-                eventsChannel.trySend(
-                    PlayerEvents.PlayerError(
-                        PlaybackException(
-                            failure?.localizedMessage,
-                            failure,
-                            PlaybackException.ERROR_CODE_UNSPECIFIED,
-                        )
-                    )
-                )
+                // CE (#131, #374): nothing will play, so tell the screen. The TV player shows the
+                // message; the phone player shows a toast and closes. No toast here, or the
+                // phone showed the raw exception text as a second toast.
+                eventsChannel.trySend(PlayerEvents.PlayerError.startFailed(failure))
                 return@launch
             }
 
@@ -513,35 +748,60 @@ constructor(
             }
 
             val startPosition =
-                if (playbackPosition == 0L) {
-                    items.getOrNull(currentMediaItemIndex)?.playbackPosition ?: C.TIME_UNSET
-                } else {
-                    playbackPosition
-                }
+                PlayQueue.startPositionMs(
+                    savedMs = playbackPosition,
+                    itemMs = items.getOrNull(currentMediaItemIndex)?.playbackPosition,
+                ) ?: C.TIME_UNSET
 
+            // Read the series' track choice alongside buffering, so it is there when the tracks
+            // are.
+            startItem.seriesId?.let { trackPreferences.readAhead(it) }
             player.setMediaItems(mediaItems, 0, startPosition)
             player.prepare()
             player.play()
+
+            // The first item started without the episode list; fetch it now, while the player
+            // buffers. The neighbour lookups wait for it either way.
+            launch { playlistManager.loadQueue() }
         }
     }
 
+    /**
+     * The player's item for this stream. Every stream goes through here on its way into the player,
+     * so this is where its play session becomes the one the reports name (#728).
+     */
     private fun PlayerItem.toMediaItem(): MediaItem {
+        playbackReporter.onStreamQueued(toReportedStream())
         val streamUrl = mediaSourceUri
-        val mediaSubtitles =
-            externalSubtitles.map { externalSubtitle ->
-                MediaItem.SubtitleConfiguration.Builder(externalSubtitle.uri)
-                    .setLabel(
-                        externalSubtitle.title.ifBlank { application.getString(R.string.external) }
-                    )
-                    .setMimeType(externalSubtitle.mimeType)
-                    .setLanguage(externalSubtitle.language)
-                    .build()
-            }
+        val mediaSubtitles = externalSubtitles.map { externalSubtitle ->
+            MediaItem.SubtitleConfiguration.Builder(externalSubtitle.uri)
+                .setId(externalSubtitle.uri.toString())
+                .setLabel(
+                    // CE (#597): a track of the file itself that the server delivers apart
+                    // (during a transcode) is named as it is when the stream carries it.
+                    if (externalSubtitle.embedded) {
+                        externalSubtitle.title.ifBlank { null }
+                    } else {
+                        externalSubtitle.title.ifBlank { texts.externalSubtitle }
+                    }
+                )
+                .setMimeType(externalSubtitle.mimeType)
+                .setLanguage(externalSubtitle.language)
+                .setSelectionFlags(
+                    if (externalSubtitle.embedded) {
+                        (if (externalSubtitle.default) C.SELECTION_FLAG_DEFAULT else 0) or
+                            (if (externalSubtitle.forced) C.SELECTION_FLAG_FORCED else 0)
+                    } else {
+                        0
+                    }
+                )
+                .build()
+        }
 
         Timber.d("Stream url: $streamUrl")
         val mediaItem =
             MediaItem.Builder()
-                .setMediaId(itemId.toString())
+                .setMediaId(itemId.asString())
                 .setUri(streamUrl)
                 .setMediaMetadata(
                     MediaMetadata.Builder()
@@ -551,6 +811,8 @@ constructor(
                         .build()
                 )
                 .setSubtitleConfigurations(mediaSubtitles)
+                // CE (#1024): for ExoPlayer's frame rate vote when it plays an mkv tunneled.
+                .setTag(videoFrameRate?.let(::ServerFrameRate))
                 .apply {
                     // A transcode is delivered as an HLS manifest. Tell ExoPlayer
                     // explicitly so it does not have to infer the type from the URL.
@@ -566,30 +828,54 @@ constructor(
      * starts over at that item, and [onMediaItemTransition] queues its neighbours as usual and
      * reports the item being left as stopped.
      */
-    fun playQueueItem(itemId: UUID) {
+    fun playQueueItem(itemId: ItemId) {
+        markUserInteraction()
+        viewModelScope.launch { jumpToQueued(itemId) }
+    }
+
+    /**
+     * CE (R10): play [itemId], an episode picked in the phone player's episode sheet, from its
+     * beginning. An episode in the queue (the playing season, once [PlaylistManager.loadQueue] has
+     * run) is jumped to as [playQueueItem] does; any other starts over as the episode page's Play
+     * would, in this player.
+     */
+    fun playEpisode(itemId: ItemId) {
         markUserInteraction()
         viewModelScope.launch {
-            val playerItem =
-                try {
-                    playlistManager.jumpTo(itemId)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.e(e, "Could not jump to queue item $itemId")
-                    null
-                } ?: return@launch
-            refreshPlayingSnapshot()
-            items = mutableListOf(playerItem)
-            player.setMediaItems(listOf(playerItem.toMediaItem()), 0, 0L)
-            player.prepare()
-            player.play()
+            playlistManager.loadQueue()
+            if (!jumpToQueued(itemId)) {
+                initializePlayer(
+                    itemId = itemId,
+                    itemKind = ItemKind.EPISODE.serialName,
+                    startFromBeginning = true,
+                )
+            }
         }
+    }
+
+    /** Restarts the player's playlist at [itemId] if it is queued. False when it is not. */
+    private suspend fun jumpToQueued(itemId: ItemId): Boolean {
+        val playerItem =
+            try {
+                playlistManager.jumpTo(itemId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Could not jump to queue item ${itemId.asString()}")
+                null
+            } ?: return false
+        refreshPlayingSnapshot()
+        items = mutableListOf(playerItem)
+        player.setMediaItems(listOf(playerItem.toMediaItem()), 0, 0L)
+        player.prepare()
+        player.play()
+        return true
     }
 
     /** Downloaded items store their images relative to filesDir; the session needs a file URI. */
     private fun resolveArtworkUri(uri: Uri): Uri =
         if (uri.scheme == null) {
-            Uri.fromFile(application.filesDir.resolve(uri.path.orEmpty().removePrefix("/")))
+            Uri.fromFile(device.internalFiles.resolve(uri.path.orEmpty().removePrefix("/")))
         } else {
             uri
         }
@@ -609,15 +895,18 @@ constructor(
     }
 
     private fun releasePlayer() {
+        // CE (#450): nothing loads again once the player is closing.
+        endNetworkWait()
         displayRefreshRateManager.reset()
         // Take the exact position, then clear the snapshot so a transition fired while releasing
         // cannot report the same item a second time.
         refreshPlayingSnapshot()
-        val stopped = playing
-        playing = null
+        val stopped = playbackReporter.onPlayerReleased()
 
         _uiState.value.currentTrickplay?.loader?.release()
         _uiState.update { it.copy(currentTrickplay = null) }
+        sleepTimerJob?.cancel()
+        sleepTimer.clear()
         playWhenReady = false
         playbackPosition = 0L
         currentMediaItemIndex = 0
@@ -628,285 +917,242 @@ constructor(
         mediaSession?.release()
         mediaSession = null
         // A newer player may already have handed the service its own session: leave that one.
-        if (isBackgroundAudioEnabled && PlaybackService.mediaSession === released) {
-            PlaybackService.mediaSession = null
-            try {
-                application.stopService(Intent(application, PlaybackService::class.java))
-            } catch (e: Exception) {
-                Timber.e(e)
-            }
-        }
+        if (isBackgroundAudioEnabled) mediaSessions.stopBackground(released)
 
         playbackEvents.onPlaying(null)
-        stopped?.let { reportStopped(it) }
+        stopped?.let { playbackReporter.reportStopped(it) }
     }
 
     /**
-     * Copy the player's position and duration into [playing], if the player is still on that item
-     * and both values are known. Unknown values are skipped so the last good ones are kept: mpv
-     * resets its position and duration as soon as it starts loading the next file, before it
-     * reports the item change.
+     * Copy the player's position and duration into [PlaybackReporter.playing], if the player is
+     * still on that item and both values are known. Unknown values are skipped so the last good
+     * ones are kept: mpv resets its position and duration as soon as it starts loading the next
+     * file, before it reports the item change.
      *
      * Called from the periodic progress and segment updates, from the UI poll loops, and right
      * before every app-initiated item change, so a stop report uses a recent position.
      */
     fun refreshPlayingSnapshot() {
-        val current = playing ?: return
-        if (player.currentMediaItem?.mediaId != current.itemId.toString()) return
+        val current = playbackReporter.playing ?: return
+        if (player.currentMediaItem?.mediaId != current.itemId.asString()) return
         val position = player.currentPosition
         val duration = player.duration
         if (position < 0 || duration == C.TIME_UNSET || duration <= 0) return
-        playing = current.copy(positionMs = position, durationMs = duration)
+        playbackReporter.updatePosition(positionMs = position, durationMs = duration)
     }
 
     /**
-     * Tell the server (and the local database) that [snapshot]'s item stopped playing. The only
-     * caller of [JellyfinRepository.postPlaybackStop]; skipped when the duration is unknown.
-     *
-     * Runs in [GlobalScope] because it must outlive [viewModelScope]: [releasePlayer] runs from
-     * [onCleared], and the player can be closed right after an item change.
-     *
-     * @return the reporting job, so a caller can wait for it, or `null` if nothing was sent.
+     * CE (#616): [refreshPlayingSnapshot] for a move on to the next item (an outro skip, the "Up
+     * next" card, autoplay). From inside the outro that closes the item, the item counts as
+     * finished, also when that outro starts before the 90 % at which a stop marks an item played.
+     * Only call this when the item is certain to be left: the mark stays on the snapshot.
      */
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun reportStopped(snapshot: PlayingSnapshot): Job? {
-        val (itemId, position, duration) = snapshot
-        if (duration == C.TIME_UNSET || duration <= 0) return null
-        return GlobalScope.launch(Dispatchers.IO) {
-            try {
-                Timber.d("Sending playback stop for $itemId at $position / $duration ms")
-                repository.postPlaybackStop(
-                    itemId,
-                    position.times(10000),
-                    position.div(duration.toFloat()).times(100).toInt(),
-                )
-            } catch (e: Exception) {
-                Timber.e(e)
-            } finally {
-                playbackEvents.onStopped(itemId)
-            }
-        }
+    private fun refreshPlayingSnapshotMovingOn() {
+        refreshPlayingSnapshot()
+        val current = playbackReporter.playing ?: return
+        val outroStartMs =
+            current.durationMs?.let { segmentTracker.closingOutroStartMs(it, true) } ?: return
+        if (current.positionMs >= outroStartMs) playbackReporter.markFinished()
     }
 
     fun updatePlaybackProgress() {
         Timber.d("Updating playback progress")
+        reportProgress(seq = playbackReporter.newProgressReport(), onlyIfToldPaused = false)
+    }
+
+    /**
+     * CE (#674): playback started. A resume that had to buffer first was reported as paused, so
+     * correct that now; after any other report this sends nothing, so a stall adds no reports.
+     */
+    private fun reportPlayingIfToldPaused() {
+        reportProgress(seq = playbackReporter.latestProgressReport, onlyIfToldPaused = true)
+    }
+
+    /**
+     * CE (#765): what [PlaybackReporter.reportProgress] reads of the player when it sends a report,
+     * and [PlaybackReporter.sendPlaybackStart] for the start's position (#868).
+     */
+    private val reportedPlayer =
+        object : PlaybackReporter.ReportedPlayer {
+            override fun currentMediaId(): String? = player.currentMediaItem?.mediaId
+
+            override fun isTranscoded(itemId: ItemId): Boolean =
+                items.firstOrNull { it.itemId == itemId }?.isTranscoded == true
+
+            override fun isPlaying(): Boolean = player.isPlaying
+
+            override fun currentPositionMs(): Long = player.currentPosition
+        }
+
+    private fun reportProgress(seq: Long, onlyIfToldPaused: Boolean) {
         viewModelScope.launch(Dispatchers.Main) {
             refreshPlayingSnapshot()
             savedStateHandle["position"] = player.currentPosition
-            // The current item's stop was already reported (end of item without autoplay, or the
-            // still-watching prompt). A progress report now would reopen its session on the
-            // server and overwrite the position the stop stored, e.g. from onPause while the
-            // player closes.
-            if (playing == null) return@launch
-            val mediaItem = player.currentMediaItem ?: return@launch
-            if (mediaItem.mediaId.isNotEmpty()) {
-                val itemId = UUID.fromString(mediaItem.mediaId)
-                try {
-                    repository.postPlaybackProgress(
-                        itemId,
-                        player.currentPosition.times(10000),
-                        !player.isPlaying,
-                    )
-                } catch (e: Exception) {
-                    Timber.e(e)
-                }
-            }
+            playbackReporter.reportProgress(seq, onlyIfToldPaused, reportedPlayer)
         }
     }
 
     /**
-     * Inspect the player's current position and update the UI to reflect the
-     * configured action for any segment it has entered. Suspends rather than
-     * launching its own coroutine so the activity's per-second poll loop can
-     * call it directly without paying for an extra `viewModelScope.launch`
-     * each tick (PR #20 review).
+     * Inspect the player's current position and update the UI to reflect the configured action for
+     * any segment it has entered. Suspends rather than launching its own coroutine so the
+     * activity's per-second poll loop can call it directly without paying for an extra
+     * `viewModelScope.launch` each tick (PR #20 review). The decisions are [SegmentTracker]'s
+     * (#271).
      */
-    suspend fun updateCurrentSegment() = withContext(Dispatchers.Main) {
-        Timber.d("Updating current segment")
-        refreshPlayingSnapshot()
-        if (currentMediaItemSegments.isEmpty()) {
-            return@withContext
-        }
-
-        val milliSeconds = player.currentPosition
-
-        // Get current segment, - 100 milliseconds to avoid showing button after segment ends
-        val currentSegment =
-            currentMediaItemSegments.find { segment ->
-                milliSeconds in segment.startTicks..<(segment.endTicks - 100L)
-            }
-
-        if (currentSegment == null) {
-            // Remove button if not pressed and there is no current segment
-            if (_uiState.value.currentSegment != null) {
-                _uiState.update { it.copy(currentSegment = null) }
-            }
-            return@withContext
-        }
-
-        Timber.tag("SegmentInfo").d("currentSegment: %s", currentSegment)
-
-        when (resolveSegmentAction(currentSegment)) {
-            MediaSegmentAction.SKIP -> {
-                // Auto Skip segment. The legacy `auto skip mode` (always vs
-                // PIP-only) is still respected — if the user picked PIP-only
-                // and we are not in PiP, fall back to showing the ASK
-                // button instead of nothing, since they clearly want to
-                // skip the segment in some form.
-                val pipOnly =
-                    segmentsAutoSkipMode == Constants.PlayerMediaSegmentsAutoSkip.PIP
-                if (!pipOnly || isInPictureInPictureMode) {
-                    skipSegmentAutomatically(currentSegment)
-                } else {
+    suspend fun updateCurrentSegment() =
+        withContext(Dispatchers.Main) {
+            refreshPlayingSnapshot()
+            val decision =
+                segmentTracker.update(
+                    positionMs = player.currentPosition,
+                    durationMs = player.duration,
+                    hasNextItem = player.hasNextMediaItem(),
+                    inPictureInPicture = isInPictureInPictureMode,
+                )
+            when (decision) {
+                SegmentDecision.None -> {
+                    if (_uiState.value.currentSegment != null) {
+                        _uiState.update {
+                            it.copy(currentSegment = null, skipButtonInWindow = false)
+                        }
+                    }
+                }
+                is SegmentDecision.Ask -> {
+                    Timber.tag("SegmentInfo").d("Asking to skip %s", decision.segment)
                     _uiState.update {
                         it.copy(
-                            currentSegment = currentSegment,
+                            currentSegment = decision.segment,
                             currentSkipButtonStringRes =
-                                getSkipButtonTextStringId(currentSegment),
+                                skipButtonText(decision.segment, decision.target),
+                            skipButtonInWindow = decision.inButtonWindow,
                         )
                     }
                 }
+                is SegmentDecision.AutoSkip -> autoSkip(decision)
             }
-            MediaSegmentAction.ASK -> {
-                // Show the skip button; the UI handles its own auto-hide
-                // after `segmentsSkipButtonDuration` seconds.
-                _uiState.update {
-                    it.copy(
-                        currentSegment = currentSegment,
-                        currentSkipButtonStringRes = getSkipButtonTextStringId(currentSegment),
-                    )
+        }
+
+    /**
+     * An automatic skip. One to the next item is where the item ends: for the sleep timer (#298),
+     * and for the "Up next" card (#272), which counts down instead or ends the item if it was
+     * cancelled.
+     */
+    private suspend fun autoSkip(decision: SegmentDecision.AutoSkip) {
+        val clearSegment = {
+            _uiState.update { it.copy(currentSegment = null, skipButtonInWindow = false) }
+        }
+        when (val step = endOfItem.atOutroSkip(decision.target)) {
+            OutroSkip.SleepTimerStops -> {
+                clearSegment()
+                fireSleepTimer()
+            }
+            OutroSkip.UpdateUpNextFirst -> {
+                val card = updateUpNext()
+                when (
+                    val next = endOfItem.afterOutroUpNext(card, player.currentMediaItem?.mediaId)
+                ) {
+                    AfterOutroUpNext.CountdownTakesOver -> clearSegment()
+                    is AfterOutroUpNext.Skip -> skipTo(next.target)
+                    AfterOutroUpNext.NeedsAutoPlay -> {
+                        Timber.tag("SegmentInfo").d("Skipping %s", decision.segment)
+                        skipTo(endOfItem.outroTarget(autoPlayNext.await()))
+                    }
                 }
             }
-            MediaSegmentAction.IGNORE -> {
-                if (_uiState.value.currentSegment != null) {
-                    _uiState.update { it.copy(currentSegment = null) }
-                }
+            is OutroSkip.Skip -> {
+                Timber.tag("SegmentInfo").d("Skipping %s", decision.segment)
+                skipTo(step.target)
             }
         }
     }
 
     /**
-     * Resolve the configured [MediaSegmentAction] for the segment that the
-     * player is currently inside.
-     *
-     * Priority:
-     *  1. The per-type preference (issue #12).
-     *  2. Legacy global toggles — autoSkip+type set, then skipButton+type set —
-     *     for users who never touched the new per-type controls.
-     *  3. [MediaSegmentAction.IGNORE] as the safe default.
-     *
-     * The actual logic lives on [MediaSegmentAction.Companion.resolve] so it
-     * can be unit-tested without the PlayerViewModel's Android dependencies.
+     * True if at least one segment type is set to skip or ask; used by the activity to decide
+     * whether to start the per-second segment poller.
      */
-    private fun resolveSegmentAction(segment: FindroidSegment): MediaSegmentAction =
-        MediaSegmentAction.resolve(
-            segmentType = segment.type,
-            perTypeActions = segmentsActions,
-            legacyAutoSkipEnabled = segmentsAutoSkip,
-            legacyAutoSkipTypes = segmentsAutoSkipTypes,
-            legacySkipButtonEnabled = segmentsSkipButton,
-            legacySkipButtonTypes = segmentsSkipButtonTypes,
-        )
-
-    /**
-     * True if at least one segment type is set to SKIP or ASK — used by the
-     * activity to decide whether to start the per-second segment poller.
-     *
-     * `segmentsActions` entries may be null (the user has not picked a per-type
-     * action) so we only short-circuit on non-null non-IGNORE values; null
-     * entries fall back to the legacy toggles, which we test separately.
-     */
-    fun shouldPollSegments(): Boolean {
-        if (segmentsAutoSkip || segmentsSkipButton) return true
-        return segmentsActions.values.any { it != null && it != MediaSegmentAction.IGNORE }
-    }
+    fun shouldPollSegments(): Boolean = segmentTracker.isActive
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         Timber.d("Playing MediaItem: ${mediaItem?.mediaId}")
+        updateItemDuration()
+        // CE (#619): the delay is the item's. A reload of the same item (quality or transcode
+        // audio switch, reconnect) also lands here and keeps it.
+        if (mediaItem?.mediaId != subtitleDelayItemId) {
+            // The delay first: the new item's periods read it with the id on another thread.
+            setSubtitleDelay(0)
+            subtitleDelayItemId = mediaItem?.mediaId
+        }
+        clearSubtitleCues()
         displayRefreshRateManager.onMediaItemTransition()
+        loggedDisplayFrameRate = null
+        // CE (#450): another item: no reload of the one that lost its connection.
+        if (networkRecovery.isWaiting) endNetworkWait()
         savedStateHandle["mediaItemIndex"] = player.currentMediaItemIndex
 
         // Every item change goes through here, whatever caused it, so this is where the item being
-        // left is reported as stopped. The first load (nothing playing yet) reports nothing, and a
-        // reload of the same item (quality switch) keeps its snapshot and reports nothing.
-        val previous = playing
-        val newId = mediaItem?.mediaId?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-        val stopJob =
-            if (previous != null && previous.itemId != newId) reportStopped(previous) else null
-        playing =
-            when {
-                previous != null && previous.itemId == newId -> previous
-                newId != null -> PlayingSnapshot(newId, 0L, C.TIME_UNSET)
-                else -> null
-            }
+        // left is reported as stopped (PlaybackReporter.onItemTransition).
+        val newId = mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.toItemId()
+        val transition = playbackReporter.onItemTransition(newId)
         // Smart Downloads must not delete the file that is open, even once the server has marked
         // it played. Only releasePlayer clears this: a finished item stays open until the player
         // closes.
         playbackEvents.onPlaying(newId)
+        if (sleepTimer.onItemChanged(mediaItem?.mediaId)) updateSleepTimerState()
 
         viewModelScope.launch {
             try {
                 items
-                    .first { it.itemId.toString() == player.currentMediaItem?.mediaId }
+                    .first { it.itemId.asString() == player.currentMediaItem?.mediaId }
                     .let { item ->
-                        val itemTitle =
-                            if (item.parentIndexNumber != null && item.indexNumber != null) {
-                                if (item.indexNumberEnd == null) {
-                                    "S${item.parentIndexNumber}:E${item.indexNumber} - ${item.name}"
-                                } else {
-                                    "S${item.parentIndexNumber}:E${item.indexNumber}-${item.indexNumberEnd} - ${item.name}"
-                                }
-                            } else {
-                                item.name
-                            }
+                        // CE (#452): the series name is a line of its own above this.
+                        val itemTitle = playerTitle(item)
                         _uiState.update {
                             it.copy(
                                 currentItemId = item.itemId,
-                                currentItemTitle = itemTitle,
+                                currentItemTitle = itemTitle.title,
+                                currentItemSeriesName = itemTitle.seriesName,
                                 currentItem = item,
                                 currentSegment = null,
+                                currentSegments = emptyList(),
                                 currentChapters = item.chapters,
                                 fileLoaded = false,
                             )
                         }
 
+                        segmentTracker.setSegments(emptyList())
+                        playlistManager.setCurrentMediaItemIndex(item.itemId)
+                        followNetworkQuality(item)
+
+                        // Trickplay and the neighbouring items are not needed to show the first
+                        // frame, so they wait for the player to be ready. When it already is (an
+                        // auto-advance), they start now.
+                        // CE (#657): set up here, not after the stop report below: they send no
+                        // report, and an item left before that report got through (a slow server,
+                        // Next pressed quickly) never loaded its neighbours, while this coroutine
+                        // then set them up for an item the player was no longer on.
+                        deferredWork = item
+                        if (player.playbackState == ExoPlayer.STATE_READY) {
+                            runDeferredWork()
+                        }
+
                         // Keep the previous item's stop ahead of this item's start, as the old
                         // auto-advance code did. A stop that reaches the server after the start
                         // can clear the session's now-playing item.
-                        stopJob?.join()
-                        repository.postPlaybackStart(item.itemId)
+                        transition.stopJob?.join()
+                        // CE (#601): the start waits for the item to load (the start gate).
+                        // CE (#890): and owes nothing when a quality or audio switch replaced
+                        // the stream taken above while this waited.
+                        playbackReporter.onTransitionHandled(
+                            item.toReportedStream(),
+                            ready = player.playbackState == ExoPlayer.STATE_READY,
+                            reportedPlayer,
+                            transition,
+                        )
 
-                        if (shouldPollSegments()) {
+                        // CE (#681): the seek bar shows them even with every type ignored.
+                        if (segmentsOnSeekBar || shouldPollSegments()) {
                             getSegments(item.itemId)
                         }
-
-                        if (appPreferences.getValue(appPreferences.playerTrickplay)) {
-                            getTrickplay(item)
-                        }
-
-                        playlistManager.setCurrentMediaItemIndex(item.itemId)
-
-                        val previousItem = playlistManager.getPreviousPlayerItem()
-                        if (previousItem != null) {
-                            items.add(player.currentMediaItemIndex, previousItem)
-                            player.addMediaItem(
-                                player.currentMediaItemIndex,
-                                previousItem.toMediaItem(),
-                            )
-                        }
-
-                        val nextItem = playlistManager.getNextPlayerItem()
-                        if (nextItem != null) {
-                            items.add(player.currentMediaItemIndex + 1, nextItem)
-                            player.addMediaItem(
-                                player.currentMediaItemIndex + 1,
-                                nextItem.toMediaItem(),
-                            )
-                        }
-
-                        _queue.value = playlistManager.upcomingItems()
-
-                        Timber.tag("PlayerItems").d(items.map { it.indexNumber }.toString())
                     }
             } catch (e: Exception) {
                 Timber.e(e)
@@ -914,68 +1160,215 @@ constructor(
         }
     }
 
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        // End of the current item: transition to the next one, or close the player if autoplay is
-        // off. On an advance, the stop for the finished item is reported by onMediaItemTransition.
-        if (
-            !playWhenReady &&
-                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
-                player.playbackState == ExoPlayer.STATE_READY
-        ) {
-            // Dispatched (not immediate) so the advance runs after this listener callback returns,
-            // as it did when a network call came first.
-            viewModelScope.launch(Dispatchers.Main) {
-                refreshPlayingSnapshot()
+    /** The item whose trickplay and neighbour queueing wait for the first ready state. */
+    private var deferredWork: PlayerItem? = null
 
-                // Autoplay off: stop here and close the player instead of advancing. The last item
-                // keeps the normal path below, which ends the playlist (STATE_ENDED →
-                // NavigateBack) and reports the stop on release, so the setting changes nothing
-                // there.
-                if (player.hasNextMediaItem()) {
-                    val endedItemId = player.currentMediaItem?.mediaId
-                    // Normally resolved long ago; this only waits if the server is slow to answer.
-                    val autoPlay = autoPlayNext.await()
-                    // The user moved to another item while waiting: nothing left to do here.
-                    if (player.currentMediaItem?.mediaId != endedItemId) return@launch
-                    if (!autoPlay) {
-                        endItemWithoutAdvancing()
-                        return@launch
-                    }
-                }
+    private val neighbourLoader = NeighbourLoader(playlistManager)
 
-                // "Are you still watching?" — only intercept if there's another item to advance
-                // to. If this was the last item, fall through to the normal seek+play (which
-                // becomes a no-op for seek and the player will hit STATE_ENDED → NavigateBack).
-                if (
-                    player.hasNextMediaItem() &&
-                        stillWatchingTracker.onAutoAdvance(nowMs = System.currentTimeMillis())
-                ) {
-                    // The player stays paused on the finished item, so no transition happens
-                    // yet. Report the stop now so the server knows the item finished, and clear
-                    // the snapshot so the transition after the prompt (confirm, or the user
-                    // pressing play or next after dismissing it) does not report it again.
-                    playing?.let { reportStopped(it) }
-                    playing = null
-                    showStillWatchingPrompt()
-                    return@launch
+    /** [items] and the player's playlist, which [neighbourLoader] adds to together. */
+    private val neighbourPlaylist =
+        object : NeighbourLoader.Playlist {
+            override fun itemIds(): List<ItemId> = items.map { it.itemId }
+
+            override fun insert(index: Int, item: PlayerItem) {
+                items.add(index, item)
+                player.addMediaItem(index, item.toMediaItem())
+            }
+        }
+
+    /** Runs the work [onMediaItemTransition] left for the ready state, once per item. */
+    private fun runDeferredWork() {
+        val item = deferredWork ?: return
+        if (item.itemId.asString() != player.currentMediaItem?.mediaId) return
+        deferredWork = null
+
+        viewModelScope.launch {
+            try {
+                if (playerSettings.trickplay) {
+                    getTrickplay(item)
                 }
-                autoAdvanceToNextItem()
+            } catch (e: Exception) {
+                Timber.e(e)
+            }
+
+            try {
+                // CE (#657): next to this item, wherever it is once they arrive.
+                neighbourLoader.load(item.itemId, neighbourPlaylist)
+
+                _queue.value = playlistManager.upcomingItems()
+
+                Timber.tag("PlayerItems").d(items.map { it.indexNumber }.toString())
+            } catch (e: Exception) {
+                Timber.e(e)
             }
         }
     }
 
     /**
+     * CE (#477): the playWhenReady of the last [onPlayWhenReadyChanged], so a repeated end of item
+     * report while already paused at the end is not taken as a new end. Starts as playing, so the
+     * first end of a session always counts.
+     */
+    private var lastPlayWhenReady = true
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        val wasPlayWhenReady = lastPlayWhenReady
+        lastPlayWhenReady = playWhenReady
+        // End of the current item: transition to the next one, or close the player if autoplay is
+        // off. On an advance, the stop for the finished item is reported by onMediaItemTransition.
+        if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
+            // Dispatched (not immediate) so the advance runs after this listener callback returns,
+            // as it did when a network call came first.
+            viewModelScope.launch(Dispatchers.Main) {
+                refreshPlayingSnapshot()
+                val mediaId = player.currentMediaItem?.mediaId
+                when (val step = endOfItem.atEnd(mediaId, player.hasNextMediaItem())) {
+                    // CE (#298): stay paused on the last frame with the player open; play goes on
+                    // from here. Already paused by the end of the item, so the pause in
+                    // fireSleepTimer changes nothing and is not reported by itself (#674).
+                    is AtEnd.SleepTimerStops -> {
+                        sleepTimerEndedItemId = step.endedItemId
+                        fireSleepTimer()
+                        updatePlaybackProgress()
+                    }
+                    // CE (#272): "Cancel" on the "Up next" card: stop here, as with autoplay off.
+                    AtEnd.EndWithoutAdvancing -> endItemWithoutAdvancing()
+                    // Autoplay off: stop and close the player instead of advancing. The await
+                    // waits only if the server is slow to answer; the user may move on meanwhile.
+                    is AtEnd.NeedsAutoPlay -> {
+                        val autoPlay = autoPlayNext.await()
+                        val itemId = player.currentMediaItem?.mediaId
+                        when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay)) {
+                            AfterAutoPlay.ItemLeft -> Unit
+                            AfterAutoPlay.EndWithoutAdvancing -> endItemWithoutAdvancing()
+                            AfterAutoPlay.GoOn -> advanceOrAskStillWatching()
+                        }
+                    }
+                    // The last item ends the playlist (STATE_ENDED → NavigateBack) and reports the
+                    // stop on release, whatever autoplay says.
+                    AtEnd.LastItem -> autoAdvanceToNextItem()
+                }
+            }
+        } else {
+            // CE (#674): a pause or a resume (by the user, the notification, a headset, the sleep
+            // timer or a lost audio focus) reaches the server now instead of at the next 5 s
+            // tick. A pause in the background had no tick at all. Not on buffering: playWhenReady
+            // does not change there. The end of an item is left to the branch above, which
+            // reports it itself (a stop, an advance or the sleep timer's pause).
+            updatePlaybackProgress()
+        }
+    }
+
+    /**
+     * The automatic move to the next item, at the end of an item or when the "Up next" countdown
+     * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
+     */
+    private fun advanceOrAskStillWatching() {
+        val wallNow = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
+        when (val step = endOfItem.advance(player.hasNextMediaItem(), wallNow, now)) {
+            // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
+            // transition happens yet. Report the stop now so the server knows the item finished,
+            // and clear the snapshot so the transition after the prompt (confirm, or the user
+            // pressing play or next after dismissing it) does not report it again.
+            is Advance.AskStillWatching -> {
+                player.pause()
+                refreshPlayingSnapshotMovingOn()
+                playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
+                showStillWatchingPrompt(step.promptEndsAtMs)
+            }
+            // On the last item the seek does nothing and the player ends (STATE_ENDED).
+            Advance.Next -> autoAdvanceToNextItem()
+        }
+    }
+
+    /**
+     * CE (#272): show, count down or hide the "Up next" card for the current position. Only for an
+     * episode with a next item, and never when the end of the item belongs to the sleep timer or to
+     * the still-watching prompt (which wins over the countdown).
+     */
+    private suspend fun updateUpNext(): UpNextDecision {
+        val mediaId = player.currentMediaItem?.mediaId
+        val current = currentPlayerItem()
+        val next = current?.let { items.getOrNull(items.indexOf(it) + 1) }
+        val duration = player.duration.takeIf { it != C.TIME_UNSET }
+        // Normally resolved long ago; this only waits if the server is slow to answer.
+        val autoPlay = autoPlayNext.await()
+        val state = player.playbackState
+        val facts =
+            UpNextFacts(
+                itemId = mediaId,
+                isEpisode =
+                    current != null && (current.seriesId != null || current.indexNumber != null),
+                nextInQueue = next != null,
+                hasNextItem = player.hasNextMediaItem(),
+                idleOrEnded = state == Player.STATE_IDLE || state == Player.STATE_ENDED,
+                stillWatchingShown = _uiState.value.showStillWatching,
+                positionMs = player.currentPosition,
+                durationMs = duration,
+                outroStartMs =
+                    segmentTracker.closingOutroStartMs(duration ?: 0L, hasNextItem = true),
+                speed = playbackSpeed,
+            )
+        val decision = endOfItem.upNext(facts, autoPlay, System.currentTimeMillis())
+        when (decision) {
+            UpNextDecision.Hidden -> _upNext.value = null
+            is UpNextDecision.Show ->
+                if (next != null) {
+                    _upNext.value =
+                        UpNextState(
+                            itemId = next.itemId,
+                            title = next.name,
+                            episodeLabel = episodeLabel(next),
+                            imageUri = next.artworkUri?.let { resolveArtworkUri(it) },
+                            secondsLeft = decision.secondsLeft,
+                            fractionLeft = decision.fractionLeft,
+                        )
+                }
+            UpNextDecision.Advance -> {
+                Timber.d("Up next countdown ended, advancing")
+                _upNext.value = null
+                advanceOrAskStillWatching()
+            }
+        }
+        return decision
+    }
+
+    /** CE (#272): "Play now" on the "Up next" card. */
+    fun playUpNextNow() {
+        markUserInteraction()
+        _upNext.value = null
+        if (!player.hasNextMediaItem()) return
+        // Exact position for the stop report onMediaItemTransition sends for this item.
+        refreshPlayingSnapshotMovingOn()
+        player.seekToNextMediaItem()
+        player.play()
+    }
+
+    /**
+     * CE (#272): "Cancel" on the "Up next" card. The item plays to its end and the player stops
+     * there, as with autoplay off; the next item plays as usual.
+     */
+    fun cancelUpNext() {
+        markUserInteraction()
+        upNextCountdown.cancel(player.currentMediaItem?.mediaId)
+        _upNext.value = null
+    }
+
+    /**
      * Advance to the next item as part of automatic playback (end-of-item auto-advance or a
      * confirmed still-watching prompt). Arms [pendingAutoAdvanceSeek] so the resulting
-     * DISCONTINUITY_REASON_SEEK is not mistaken for a user interaction. The flag is only set when
-     * a next item actually exists — otherwise seekToNextMediaItem() is a no-op that fires no
+     * DISCONTINUITY_REASON_SEEK is not mistaken for a user interaction. The flag is only set when a
+     * next item actually exists — otherwise seekToNextMediaItem() is a no-op that fires no
      * discontinuity, and the flag would leak onto the next genuine user seek.
      */
     private fun autoAdvanceToNextItem() {
         // Exact position for the stop report onMediaItemTransition sends for the item being left.
-        refreshPlayingSnapshot()
         if (player.hasNextMediaItem()) {
+            refreshPlayingSnapshotMovingOn()
             pendingAutoAdvanceSeek = true
+        } else {
+            refreshPlayingSnapshot()
         }
         player.seekToNextMediaItem()
         player.play()
@@ -987,45 +1380,43 @@ constructor(
      * for an automatic skip of an outro that runs to the end. The still-watching prompt is not
      * shown, since nothing plays on.
      *
-     * Clearing [playing] keeps [releasePlayer] (and [updatePlaybackProgress]) from reporting the
-     * item again when the player closes. It also makes this a no-op if called again for the same
-     * item, e.g. by the next segment poll while the player is closing.
+     * Clearing [PlaybackReporter.playing] keeps [releasePlayer] (and [updatePlaybackProgress]) from
+     * reporting the item again when the player closes. It also makes this a no-op if called again
+     * for the same item, e.g. by the next segment poll while the player is closing.
      */
     private fun endItemWithoutAdvancing() {
         refreshPlayingSnapshot()
-        val finished = playing ?: return
-        playing = null
+        val finished = playbackReporter.takePlaying() ?: return
         Timber.d("Autoplay off — not advancing past ${finished.itemId}")
         // Already paused at the end of an item; this stops an outro that is still playing.
         player.pause()
-        reportStopped(finished)
+        playbackReporter.reportStopped(finished)
         eventsChannel.trySend(PlayerEvents.NavigateBack)
     }
 
-    private fun showStillWatchingPrompt() {
+    /** [endsAtMs] is on the [SystemClock.elapsedRealtime] clock. */
+    private fun showStillWatchingPrompt(endsAtMs: Long) {
         Timber.d("Still-watching threshold tripped — prompting user")
-        _uiState.update { it.copy(showStillWatching = true) }
+        _uiState.update { it.copy(showStillWatching = true, stillWatchingEndsAtMs = endsAtMs) }
         stillWatchingTimeoutJob?.cancel()
-        stillWatchingTimeoutJob =
-            viewModelScope.launch {
-                delay(stillWatchingPromptTimeoutSeconds * 1000L)
-                // Timeout: user is gone. Hide the dialog and leave the player paused. The current
-                // item's stop was already reported in onPlayWhenReadyChanged (with the actual
-                // position), so the season won't be marked watched.
-                _uiState.update { it.copy(showStillWatching = false) }
-                Timber.d("Still-watching prompt timed out — staying paused")
-            }
+        stillWatchingTimeoutJob = viewModelScope.launch {
+            delay(endsAtMs - SystemClock.elapsedRealtime())
+            // Timeout: user is gone. Hide the dialog and leave the player paused. The current
+            // item's stop was already reported in onPlayWhenReadyChanged (with the actual
+            // position), so the season won't be marked watched.
+            _uiState.update { it.copy(showStillWatching = false) }
+            Timber.d("Still-watching prompt timed out — staying paused")
+        }
     }
 
     /** Called when the user confirms the still-watching prompt. Resumes auto-advance. */
     fun acknowledgeStillWatching() {
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = null
-        stillWatchingTracker.onUserInteraction(nowMs = System.currentTimeMillis())
+        val advance =
+            endOfItem.confirmStillWatching(player.hasNextMediaItem(), System.currentTimeMillis())
         _uiState.update { it.copy(showStillWatching = false) }
-        if (player.hasNextMediaItem()) {
-            autoAdvanceToNextItem()
-        }
+        if (advance) autoAdvanceToNextItem()
     }
 
     /** Called when the user dismisses the still-watching prompt without confirming. */
@@ -1035,26 +1426,199 @@ constructor(
         _uiState.update { it.copy(showStillWatching = false) }
     }
 
+    /** CE (#298): set the sleep timer, from now, or turn it off with [SleepTimerOption.Off]. */
+    fun setSleepTimer(option: SleepTimerOption) {
+        markUserInteraction()
+        Timber.d("Sleep timer set to $option")
+        sleepTimer.set(option, SystemClock.elapsedRealtime(), player.currentMediaItem?.mediaId)
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        updateSleepTimerState()
+        if (option == SleepTimerOption.Off) return
+        sleepTimerJob = viewModelScope.launch {
+            while (sleepTimer.option != SleepTimerOption.Off) {
+                if (sleepTimer.isDue(SystemClock.elapsedRealtime())) {
+                    fireSleepTimer()
+                    break
+                }
+                updateSleepTimerState()
+                delay(SLEEP_TIMER_TICK_MS)
+            }
+        }
+    }
+
+    private fun updateSleepTimerState() {
+        val option = sleepTimer.option
+        val remainingMs =
+            sleepTimer.remainingMs(SystemClock.elapsedRealtime())
+                ?: if (option == SleepTimerOption.EndOfItem) {
+                    val duration = player.duration
+                    if (duration == C.TIME_UNSET || duration <= 0) {
+                        null
+                    } else {
+                        ((duration - player.currentPosition).coerceAtLeast(0L) /
+                                playbackSpeed.coerceAtLeast(0.1f))
+                            .toLong()
+                    }
+                } else {
+                    null
+                }
+        _sleepTimerState.value = SleepTimerState(option, remainingMs)
+    }
+
     /**
-     * Reset the still-watching counters. Call from every user-driven action — touches,
-     * gestures, button presses, dialog choices.
+     * The sleep timer went off: pause, and hold autoplay until the user resumes. The player stays
+     * open on the paused item. The pause is reported by [onPlayWhenReadyChanged] (#674); at the end
+     * of an item, where the player is paused already, its caller reports it.
+     */
+    private fun fireSleepTimer() {
+        Timber.d("Sleep timer fired, pausing")
+        sleepTimer.fire()
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        player.pause()
+        updateSleepTimerState()
+        eventsChannel.trySend(PlayerEvents.SleepTimerFired)
+    }
+
+    /**
+     * Play was pressed after the sleep timer stopped at the end of [endedItemId]: go on to the next
+     * item, as autoplay would have. ExoPlayer does that by itself when play is pressed at the end
+     * of an item; mpv stays on the last frame. A user who seeked back first just plays on.
+     */
+    private fun continueAfterSleepTimerEnd(endedItemId: String) {
+        sleepTimerEndedItemId = null
+        viewModelScope.launch(Dispatchers.Main) {
+            val advance =
+                endOfItem.resumeAfterSleepTimer(
+                    endedItemId = endedItemId,
+                    itemId = player.currentMediaItem?.mediaId,
+                    positionMs = player.currentPosition,
+                    durationMs = player.duration.takeIf { it != C.TIME_UNSET },
+                    hasNextItem = player.hasNextMediaItem(),
+                )
+            if (advance) autoAdvanceToNextItem()
+        }
+    }
+
+    /**
+     * Reset the still-watching counters. Call from every user-driven action — touches, gestures,
+     * button presses, dialog choices.
      */
     fun markUserInteraction() {
         stillWatchingTracker.onUserInteraction(nowMs = System.currentTimeMillis())
     }
 
+    /**
+     * CE (#764): zooms the picture to fill the screen, or back to fit.
+     *
+     * @return `false` when the engine leaves the zoom to the view (the `PlayerView` resize mode).
+     */
+    fun setZoomMode(enabled: Boolean): Boolean = enginePlayer.setZoomMode(enabled)
+
     override fun onPlayerError(error: PlaybackException) {
         Timber.e(error, "Player error: ${error.errorCodeName}")
-        if (audioDecoderFallback.onPlayerError(error)) {
-            // Stays on the same item and position, and keeps playing if it was.
-            Timber.w("Audio decoder failed, continuing without it")
+        if (enginePlayer.onPlayerError(error)) {
+            // Stays on the same item and position, and keeps playing if it was. The engine logs
+            // what it changed (a failed audio decoder ruled out, tunneling off, #924).
+            Timber.w("The engine can recover from the error, preparing again")
             player.prepare()
             return
         }
-        eventsChannel.trySend(PlayerEvents.PlayerError(error))
+        // CE (#450): a lost connection waits for the network and loads again by itself.
+        val mediaId = player.currentMediaItem?.mediaId
+        val canPrepare = player.isCommandAvailable(Player.COMMAND_PREPARE)
+        when (networkRecovery.onError(error.errorCode, mediaId, canPrepare)) {
+            NetworkRecovery.OnError.WAIT -> {
+                Timber.w("Connection lost, waiting for the network")
+                lastNetworkError = error
+                waitForNetwork()
+                eventsChannel.trySend(
+                    PlayerEvents.PlayerError(error, nothingLoaded = false, waitingForNetwork = true)
+                )
+                return
+            }
+            NetworkRecovery.OnError.KEEP_WAITING -> {
+                lastNetworkError = error
+                return
+            }
+            NetworkRecovery.OnError.GIVE_UP -> {
+                Timber.w("The network did not come back in time, giving up")
+                endNetworkWait()
+            }
+            NetworkRecovery.OnError.SHOW_ERROR -> endNetworkWait()
+        }
+        eventsChannel.trySend(PlayerEvents.PlayerError.fromPlayer(error, player.currentMediaItem))
+    }
+
+    /**
+     * CE (#450): show the waiting state and load again when a network with internet access comes
+     * back ([NetworkSignals.internetNetworkAvailable]) and every
+     * [NetworkRecovery.RETRY_INTERVAL_MS] while one is up. The callback is registered only while
+     * waiting.
+     */
+    private fun waitForNetwork() {
+        _uiState.update { it.copy(waitingForNetwork = true) }
+        if (networkWatchJob?.isActive != true) {
+            // Ends at once when the system refuses the callback: the timer below still retries.
+            networkWatchJob = viewModelScope.launch {
+                networkSignals.internetNetworkAvailable().collect {
+                    retryAfterNetworkLoss(onlyWhenOnline = false)
+                }
+            }
+        }
+        if (networkRetryJob == null) {
+            networkRetryJob = viewModelScope.launch {
+                while (true) {
+                    delay(NetworkRecovery.RETRY_INTERVAL_MS)
+                    retryAfterNetworkLoss(onlyWhenOnline = true)
+                }
+            }
+        }
+    }
+
+    private fun retryAfterNetworkLoss(onlyWhenOnline: Boolean) {
+        when (networkRecovery.check(player.currentMediaItem?.mediaId)) {
+            NetworkRecovery.Check.RETRY -> {
+                if (onlyWhenOnline && !connectivity.isOnline()) return
+                if (player.playbackState != Player.STATE_IDLE) return
+                // Keeps the position, and playWhenReady: paused while waiting stays paused.
+                Timber.d("Loading again after the connection was lost")
+                player.prepare()
+            }
+            NetworkRecovery.Check.GIVE_UP -> {
+                Timber.w("The network did not come back in time, giving up")
+                val error = lastNetworkError
+                endNetworkWait()
+                error?.let {
+                    eventsChannel.trySend(
+                        PlayerEvents.PlayerError.fromPlayer(it, player.currentMediaItem)
+                    )
+                }
+            }
+            NetworkRecovery.Check.STOPPED -> endNetworkWait()
+        }
+    }
+
+    /** CE (#450): stop waiting for the network: unregister, stop the timer, hide the state. */
+    private fun endNetworkWait() {
+        networkRecovery.stop()
+        lastNetworkError = null
+        networkRetryJob?.cancel()
+        networkRetryJob = null
+        networkWatchJob?.cancel()
+        networkWatchJob = null
+        if (_uiState.value.waitingForNetwork) {
+            _uiState.update { it.copy(waitingForNetwork = false) }
+        }
+    }
+
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        updateItemDuration()
     }
 
     override fun onPlaybackStateChanged(state: Int) {
+        updateItemDuration()
         var stateString = "UNKNOWN_STATE             -"
         when (state) {
             ExoPlayer.STATE_IDLE -> {
@@ -1065,7 +1629,19 @@ constructor(
             }
             ExoPlayer.STATE_READY -> {
                 stateString = "ExoPlayer.STATE_READY     -"
+                // CE (#450): loaded again after the connection was lost.
+                if (networkRecovery.isWaiting) endNetworkWait()
+                // CE (#619): mpv sets sub-delay back to 0 whenever it loads a file, also a reload
+                // of the same item that keeps the delay: its engine sets it again.
+                enginePlayer.onItemReady()
                 _uiState.update { it.copy(fileLoaded = true) }
+                // CE (#601): the item loaded, so its start report is due.
+                playbackReporter.onItemReady()?.let { item ->
+                    viewModelScope.launch {
+                        playbackReporter.sendPlaybackStart(item, reportedPlayer)
+                    }
+                }
+                runDeferredWork()
             }
             ExoPlayer.STATE_ENDED -> {
                 stateString = "ExoPlayer.STATE_ENDED     -"
@@ -1080,6 +1656,27 @@ constructor(
         val format = extractVideoFormat(tracks)
         val frameRate = format?.frameRate?.takeIf { it > 0f && !it.isNaN() } ?: return
         displayRefreshRateManager.onVideoFrameRateDetected(frameRate)
+        logDisplayRefreshRate(frameRate)
+    }
+
+    /**
+     * Logs the video frame rate against the display's refresh rate, now and once the OS has had
+     * time to follow the surface's frame rate hint. Device tests grep this line (see
+     * `docs/mpv-checklist.md`): a 120Hz phone that still reads 120Hz five seconds into a 24fps
+     * video is #338 again.
+     */
+    private fun logDisplayRefreshRate(frameRate: Float) {
+        if (frameRate == loggedDisplayFrameRate) return
+        val before = displayRefreshRateManager.describeDisplay() ?: return
+        loggedDisplayFrameRate = frameRate
+        Timber.i("Video ${frameRate}fps, display $before")
+        viewModelScope.launch {
+            delay(DISPLAY_RATE_LOG_DELAY_MS)
+            val after = displayRefreshRateManager.describeDisplay() ?: return@launch
+            Timber.i(
+                "Video ${frameRate}fps, display $after after ${DISPLAY_RATE_LOG_DELAY_MS / 1000}s"
+            )
+        }
     }
 
     private fun extractVideoFormat(tracks: Tracks): Format? {
@@ -1119,110 +1716,183 @@ constructor(
         releasePlayer()
     }
 
-    private fun currentPlayerItem(): PlayerItem? =
-        items.firstOrNull { it.itemId.toString() == player.currentMediaItem?.mediaId }
+    private fun currentPlayerItem(): PlayerItem? = items.firstOrNull {
+        it.itemId.asString() == player.currentMediaItem?.mediaId
+    }
 
     private fun supportedGroups(trackType: @C.TrackType Int) =
         player.currentTracks.groups.filter { it.type == trackType && it.isSupported }
 
-    /** Remembers a track the user picked by hand for the rest of the series. */
-    private fun saveSeriesTrackPreference(trackType: @C.TrackType Int, index: Int) {
-        val seriesId = currentPlayerItem()?.seriesId ?: return
-        val userId = jellyfinApi.userId ?: return
-        // Only subtitles can be remembered as off. Silent audio for a whole series is never wanted.
-        if (index == -1 && trackType != C.TRACK_TYPE_TEXT) return
-        val preference =
-            if (index == -1) {
-                SeriesTrackPreferenceDto(userId, seriesId, trackType, disabled = true)
-            } else {
-                val candidates =
-                    supportedGroups(trackType).map {
-                        val format = it.mediaTrackGroup.getFormat(0)
-                        TrackCandidate(format.language, format.label)
-                    }
-                val choice = seriesTrackChoice(candidates, index) ?: return
-                SeriesTrackPreferenceDto(
-                    userId,
-                    seriesId,
-                    trackType,
-                    disabled = false,
-                    language = choice.language,
-                    title = choice.title,
-                    positionInLanguage = choice.positionInLanguage,
-                )
-            }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                database.insertSeriesTrackPreference(preference)
-            } catch (e: Exception) {
-                Timber.e(e)
-            }
-        }
+    /** The audio track playing now, as the matcher describes it, or null when it has no name. */
+    private fun selectedAudioChoice(): StoredChoice? {
+        val groups = supportedGroups(C.TRACK_TYPE_AUDIO)
+        return seriesTrackChoice(
+            playerCandidates(C.TRACK_TYPE_AUDIO),
+            groups.indexOfFirst { it.isSelected },
+        )
     }
+
+    private fun playerCandidates(trackType: @C.TrackType Int): List<TrackCandidate> =
+        supportedGroups(trackType).map {
+            val format = it.mediaTrackGroup.getFormat(0)
+            TrackCandidate(format.language, format.label)
+        }
+
+    /** Remembers the track at [index] of [candidates], picked by hand: see [TrackPreferences]. */
+    private fun rememberTrackChoice(
+        trackType: @C.TrackType Int,
+        index: Int,
+        candidates: List<TrackCandidate> = playerCandidates(trackType),
+    ) {
+        val item = currentPlayerItem() ?: return
+        val kind = trackKindOf(trackType) ?: return
+        trackPreferences.remember(item.tracked(), kind, candidates, index)
+    }
+
+    private fun PlayerItem.tracked() = TrackedItem(itemId, seriesId)
 
     override fun onTracksChanged(tracks: Tracks) {
         handleDisplayRefreshRate(tracks)
-        val hasSelectableTracks =
-            tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO || it.type == C.TRACK_TYPE_TEXT }
+        onTextTrackMaybeChanged()
+        _tracksVersion.value++
+        val selectableTracks =
+            tracks.groups.count { it.type == C.TRACK_TYPE_AUDIO || it.type == C.TRACK_TYPE_TEXT }
         val itemId = player.currentMediaItem?.mediaId
-        if (!hasSelectableTracks || itemId == null || itemId == appliedTrackPreferenceItemId) return
-        appliedTrackPreferenceItemId = itemId
+        if (selectableTracks == 0 || itemId == null) return
+        val choice =
+            trackPreferences.onTracks(itemId, selectableTracks, currentPlayerItem()?.tracked())
+                ?: return
 
         // Back to the global behaviour first, so a choice made in an earlier episode or series does
         // not carry over.
         var parameters = player.trackSelectionParameters.buildUpon()
         for (trackType in listOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT)) {
-            parameters = parameters.clearOverridesOfType(trackType).setTrackTypeDisabled(trackType, false)
+            parameters =
+                parameters.clearOverridesOfType(trackType).setTrackTypeDisabled(trackType, false)
         }
-        player.trackSelectionParameters = parameters.build()
-
-        val seriesId = currentPlayerItem()?.seriesId ?: return
-        val userId = jellyfinApi.userId ?: return
-        viewModelScope.launch {
-            val preferences =
-                try {
-                    withContext(Dispatchers.IO) {
-                        database.getSeriesTrackPreferences(userId, seriesId)
-                    }
-                } catch (e: Exception) {
-                    Timber.e(e)
-                    return@launch
-                }
+        val reset = parameters.build()
+        if (choice !is TracksChoice.Apply) {
+            player.trackSelectionParameters = reset
+            return
+        }
+        // Normally read while the item buffered (#296): then the choice goes in with the reset, as
+        // one track selection before the first frame, and nothing switches or rebuffers after it.
+        // Otherwise reset now and apply the choice once it is read.
+        val ready = choice.ready
+        if (!ready) player.trackSelectionParameters = reset
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val picks = choice.picks()
             if (player.currentMediaItem?.mediaId != itemId) return@launch
 
-            var applied = player.trackSelectionParameters.buildUpon()
-            for (preference in preferences) {
-                val trackType = preference.trackType
-                if (preference.disabled) {
-                    if (trackType == C.TRACK_TYPE_TEXT) {
-                        applied = applied.setTrackTypeDisabled(trackType, true)
-                    }
-                    continue
-                }
-                val groups = supportedGroups(trackType)
-                val candidates =
-                    groups.map {
-                        val format = it.mediaTrackGroup.getFormat(0)
-                        TrackCandidate(format.language, format.label)
-                    }
-                val stored =
-                    StoredChoice(
-                        preference.language,
-                        preference.title,
-                        preference.positionInLanguage,
-                    )
-                val group = matchSeriesTrack(stored, candidates)?.let { groups[it] } ?: continue
+            var applied = (if (ready) reset else player.trackSelectionParameters).buildUpon()
+            for (selection in trackSelections(picks) { playerCandidates(it.trackType) }) {
+                val trackType = selection.kind.trackType
                 applied =
-                    applied
-                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                        .setTrackTypeDisabled(trackType, false)
+                    when (selection) {
+                        is TrackSelection.Off -> applied.setTrackTypeDisabled(trackType, true)
+                        is TrackSelection.Select ->
+                            applied
+                                .setOverrideForType(
+                                    TrackSelectionOverride(
+                                        supportedGroups(trackType)[selection.index].mediaTrackGroup,
+                                        0,
+                                    )
+                                )
+                                .setTrackTypeDisabled(trackType, false)
+                    }
             }
             player.trackSelectionParameters = applied.build()
         }
     }
 
+    /**
+     * CE (#619): forgets the cues once another subtitle track plays (or none), whoever switched it:
+     * the sync sheet must not offer one track's lines for another. The new track's cues are loaded
+     * when the sheet asks for them, not on every item.
+     */
+    private fun onTextTrackMaybeChanged() {
+        val index = supportedGroups(C.TRACK_TYPE_TEXT).indexOfFirst { it.isSelected }
+        val key = textTrackFormat(index)?.let { cueKey(index, it) }
+        if (key == selectedTextCueKey) return
+        selectedTextCueKey = key
+        // The sheet may have asked for the new track before the player switched to it.
+        if (key == null || key != loadedCueKey) clearSubtitleCues()
+    }
+
+    override fun onCues(cueGroup: CueGroup) {
+        val cues = cueGroup.cues
+        if (cues.isNotEmpty()) {
+            // The cue shows the delay later than the track has it. The sheet sets the delay
+            // from the track's own times, like those of a parsed file, so take the delay off.
+            val currentPos = (player.currentPosition - subtitleDelayMs).coerceAtLeast(0L)
+            var addedAny = false
+            for (cue in cues) {
+                val text = cue.text?.toString()?.trim()
+                if (!text.isNullOrBlank()) {
+                    synchronized(_observedLiveCues) {
+                        if (
+                            _observedLiveCues.none {
+                                it.text == text && abs(it.startTimeMs - currentPos) < 2000L
+                            }
+                        ) {
+                            _observedLiveCues.add(
+                                SubtitleSyncCue(startTimeMs = currentPos, text = text)
+                            )
+                            if (_observedLiveCues.size > 100) {
+                                _observedLiveCues.removeAt(0)
+                            }
+                            addedAny = true
+                        }
+                    }
+                }
+            }
+            if (addedAny && _currentTrackCues.value.isEmpty()) {
+                _liveTrackCues.value =
+                    synchronized(_observedLiveCues) { _observedLiveCues.toList() }
+            }
+        }
+    }
+
+    /**
+     * CE (#596): the file's audio streams when [trackType] is audio and the server transcodes the
+     * playing item, or null: then the player's own tracks are the ones to list and select.
+     */
+    private fun transcodeAudioTracks(trackType: @C.TrackType Int): List<ServerAudioTrack>? =
+        currentPlayerItem()
+            ?.takeIf { trackType == C.TRACK_TYPE_AUDIO && it.isTranscoded }
+            ?.audioTracks
+            ?.takeIf { it.isNotEmpty() }
+
+    /**
+     * CE (#596): what the track dialog of [trackType] lists, for [switchToTrack] to pick from by
+     * position. The player's tracks, except for audio while the server transcodes: that stream
+     * carries one track, so the file's audio streams are listed instead.
+     */
+    fun trackChoices(trackType: @C.TrackType Int): TrackChoices {
+        val audioTracks = transcodeAudioTracks(trackType)
+        if (audioTracks != null) {
+            val off = C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes
+            val playing = currentPlayerItem()?.audioStreamIndex
+            return TrackChoices(
+                names = audioTracks.getTrackNames(texts.forcedTrack),
+                selected = if (off) -1 else audioTracks.indexOfFirst { it.index == playing },
+            )
+        }
+        val groups = supportedGroups(trackType)
+        return TrackChoices(
+            names = groups.getTrackNames(texts.forcedTrack).toList(),
+            selected = groups.indexOfFirst { it.isSelected },
+        )
+    }
+
+    /** Selects the track at [index] of [trackChoices]; -1 turns the track type off. */
     fun switchToTrack(trackType: @C.TrackType Int, index: Int) {
         markUserInteraction()
+        val audioTracks = transcodeAudioTracks(trackType)
+        if (index != -1 && audioTracks != null) {
+            switchTranscodeAudio(audioTracks, index)
+            return
+        }
         // Index -1 equals disable track
         if (index == -1) {
             player.trackSelectionParameters =
@@ -1232,22 +1902,74 @@ constructor(
                     .setTrackTypeDisabled(trackType, true)
                     .build()
         } else {
-            val filteredGroups = player.currentTracks.groups
-                .filter { it.type == trackType && it.isSupported }
+            val filteredGroups =
+                player.currentTracks.groups.filter { it.type == trackType && it.isSupported }
             val group = filteredGroups.getOrNull(index) ?: return
             player.trackSelectionParameters =
                 player.trackSelectionParameters
                     .buildUpon()
-                    .setOverrideForType(
-                        TrackSelectionOverride(
-                            group.mediaTrackGroup,
-                            0,
-                        )
-                    )
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
                     .setTrackTypeDisabled(trackType, false)
                     .build()
         }
-        saveSeriesTrackPreference(trackType, index)
+        rememberTrackChoice(trackType, index)
+    }
+
+    /**
+     * CE (#596): plays the audio stream at [index] of [audioTracks] while the server transcodes.
+     * The transcode carries one track, so the server is asked for a new stream with the picked one,
+     * and the queue is reloaded at the same position, as on a quality switch.
+     */
+    private fun switchTranscodeAudio(audioTracks: List<ServerAudioTrack>, index: Int) {
+        val item = currentPlayerItem() ?: return
+        val track = audioTracks.getOrNull(index) ?: return
+        // "None" turns the stream's one track off in the player: any pick turns it on again.
+        player.trackSelectionParameters =
+            player.trackSelectionParameters
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .build()
+        rememberTrackChoice(
+            C.TRACK_TYPE_AUDIO,
+            index,
+            audioTracks.map { TrackCandidate(it.language, it.title) },
+        )
+        // CE (#726): one switch at a time, see StreamSwitches. An episode's pick is saved for its
+        // series: once it is written, the other queued episodes are requested with it as well.
+        streamSwitches.selectAudio(item.itemId, track.index, item.audioStreamIndex) {
+            trackPreferences.awaitSaved(item.tracked())
+        }
+    }
+
+    /**
+     * Swaps the whole queue for [rebuilt], the same items with new streams, keeping the item, the
+     * position and the pause state, unless every stream is the one that plays already. [rebuilt]
+     * comes from StreamSwitches' `rebuildQueue` with no suspension since, so it is in the order the
+     * player's current index counts (#721).
+     */
+    private fun swapInQueue(rebuilt: List<PlayerItem>) {
+        // Same URLs for the whole queue (local file, or every source already below the cap):
+        // nothing to reload, keep playing untouched.
+        if (rebuilt.map { it.mediaSourceUri } == items.map { it.mediaSourceUri }) {
+            items = rebuilt.toMutableList()
+            return
+        }
+        val currentIndex = player.currentMediaItemIndex
+        val position = player.currentPosition
+        val playWhenReady = player.playWhenReady
+        items = rebuilt.toMutableList()
+        trackPreferences.tracksReplaced()
+        player.setMediaItems(rebuilt.map { it.toMediaItem() }, currentIndex, position)
+        // CE (#870): the playing item's new stream owes a start. ExoPlayer reports the new playlist
+        // as a transition to the same item, and onMediaItemTransition sees to it; mpv reports none.
+        if (!enginePlayer.transitionsOnReplacedPlaylist) {
+            currentPlayerItem()?.toReportedStream()?.let(playbackReporter::onStreamReplaced)
+        }
+        player.prepare()
+        // Keep playing (or paused) as before, whatever the player does with the flag on a new
+        // playlist: mpv used to clear it, so the button showed Play while it played (#305).
+        player.playWhenReady = playWhenReady
     }
 
     fun selectSpeed(speed: Float) {
@@ -1257,67 +1979,114 @@ constructor(
     }
 
     /**
-     * Change the max streaming bitrate (0 = original quality) and switch the
-     * running stream over to it. Every queued item's sources are re-resolved
-     * under the new cap — the server answers with a transcode URL for files
-     * above it — and the whole queue is swapped in place, preserving position
-     * and pause state. Works on both backends: ExoPlayer and MPVPlayer share
-     * the setMediaItems(items, index, position) + prepare() reload path.
+     * Change the max streaming bitrate (0 = original quality) and switch the running stream over to
+     * it. Every queued item's sources are re-resolved under the new cap — the server answers with a
+     * transcode URL for files above it — and the whole queue is swapped in place, preserving
+     * position and pause state. Works on both backends: ExoPlayer and mpv share the
+     * setMediaItems(items, index, position) + prepare() reload path.
      *
-     * The playlist rebuild is done here explicitly instead of relying on
-     * onMediaItemTransition: MPVPlayer only emits a transition when the media
-     * *id* changes, which it does not on an in-place quality switch.
-     * PlaylistManager's cache entries are replaced by recreatePlayerItem, so
-     * when ExoPlayer does fire the transition its prev/next re-add finds the
-     * items already queued and adds nothing.
+     * The playlist rebuild is done here explicitly instead of relying on onMediaItemTransition: mpv
+     * only emits a transition when the media *id* changes, which it does not on an in-place quality
+     * switch. PlaylistManager's cache entries are replaced by recreatePlayerItem, so when ExoPlayer
+     * does fire the transition its prev/next re-add finds the items already queued and adds
+     * nothing.
      */
     fun selectMaxBitrate(bitrate: Int) {
         markUserInteraction()
-        if (bitrate == maxBitrate) return
-        val previousBitrate = maxBitrate
-        maxBitrate = bitrate
-        appPreferences.setValue(appPreferences.playerMaxBitrate, bitrate)
-
-        viewModelScope.launch {
-            val rebuilt =
-                try {
-                    items.map { playlistManager.recreatePlayerItem(it) }
-                } catch (e: Exception) {
-                    Timber.e(e)
-                    // Keep playing the current stream and roll the setting back so
-                    // the UI does not claim a quality that is not being delivered.
-                    maxBitrate = previousBitrate
-                    appPreferences.setValue(appPreferences.playerMaxBitrate, previousBitrate)
-                    // A Toast without text throws, and some errors (an NPE) have no message.
-                    e.localizedMessage?.let {
-                        Toast.makeText(application, it, Toast.LENGTH_LONG).show()
-                    }
-                    return@launch
-                }
-
-            // Same URLs for the whole queue (local file, or every source already
-            // below the cap) — nothing to reload, keep playing untouched.
-            if (rebuilt.map { it.mediaSourceUri } == items.map { it.mediaSourceUri }) {
-                items = rebuilt.toMutableList()
-                return@launch
-            }
-
-            val currentIndex = player.currentMediaItemIndex
-            val position = player.currentPosition
-            items = rebuilt.toMutableList()
-            appliedTrackPreferenceItemId = null
-            player.setMediaItems(rebuilt.map { it.toMediaItem() }, currentIndex, position)
-            player.prepare()
-        }
+        // CE (#726): one switch at a time, see StreamSwitches. CE (#837): stored for the network
+        // in use.
+        streamSwitches.selectBitrate(bitrate)
     }
 
-    private suspend fun getSegments(itemId: UUID) {
-        try {
-            currentMediaItemSegments = repository.getSegments(itemId)
-        } catch (e: Exception) {
-            currentMediaItemSegments = emptyList()
-            Timber.e(e)
-        }
+    /**
+     * CE (#1016): what plays now, for the line in the quality dialog: the item in the player with
+     * the video size the engine decodes. Null before an item plays.
+     */
+    fun nowPlaying(): NowPlaying? {
+        val item = currentPlayerItem() ?: return null
+        val size = player.videoSize
+        return NowPlaying.of(item, size.width, size.height)
+    }
+
+    /**
+     * CE (#837): the item the player moved on to plays at the quality of the network in use now
+     * (StreamSwitches.itemPlays asks for the queue again when the network changed since).
+     */
+    private fun followNetworkQuality(item: PlayerItem) {
+        val now = streamSwitches.itemPlays(item.itemId, item.streamCap) ?: return
+        Timber.i(
+            "Network quality changed from %d to %d: asking for the queue again",
+            item.streamCap,
+            now,
+        )
+    }
+
+    /**
+     * CE (#726): the quality and transcode audio switches, one at a time. The newest cancels the
+     * one in flight and takes its choices over.
+     */
+    private val streamSwitches by lazy {
+        StreamSwitches(
+            scope = viewModelScope,
+            resolvePlayback = resolvePlayback,
+            playingBitrate = maxBitrate,
+            host =
+                object : StreamSwitches.Host<PlayerItem> {
+                    override fun idOf(item: PlayerItem) = item.itemId
+
+                    override fun queue(): List<PlayerItem> = items
+
+                    // CE (#580): the playing item keeps its audio track when the switch leads to
+                    // a transcode, which carries one track.
+                    override fun playing() =
+                        StreamSwitches.Playing(
+                            itemId = currentPlayerItem()?.itemId,
+                            audio = selectedAudioChoice(),
+                        )
+
+                    override fun forget(itemId: ItemId) = playlistManager.forget(itemId)
+
+                    override suspend fun recreate(
+                        item: PlayerItem,
+                        bitrate: Int,
+                        playingAudio: StoredChoice?,
+                        pickedAudio: Int?,
+                    ) =
+                        playlistManager.recreatePlayerItem(
+                            item,
+                            selectedAudio = playingAudio,
+                            audioStreamIndex = pickedAudio,
+                            maxBitrate = bitrate,
+                        )
+
+                    override fun showBitrate(bitrate: Int) {
+                        maxBitrate = bitrate
+                    }
+
+                    override fun swapIn(rebuilt: List<PlayerItem>) = swapInQueue(rebuilt)
+
+                    override fun failed(error: Exception) {
+                        Timber.e(error)
+                        // #825: the reason in plain words, not the exception's own text.
+                        texts.showMessage(switchFailureText(error))
+                    }
+                },
+        )
+    }
+
+    private suspend fun getSegments(itemId: ItemId) {
+        val segments =
+            try {
+                // Debuggable builds can fake segments for testing (#271).
+                device.debugSegments() ?: media.getSegments(itemId)
+            } catch (e: Exception) {
+                Timber.e(e)
+                emptyList()
+            }
+        // Another item took over while these were loading.
+        if (_uiState.value.currentItemId != itemId) return
+        segmentTracker.setSegments(segments)
+        if (segmentsOnSeekBar) _uiState.update { it.copy(currentSegments = segments) }
     }
 
     private suspend fun getTrickplay(item: PlayerItem) {
@@ -1325,71 +2094,33 @@ constructor(
             getTvTrickplay(item)
             return
         }
-        val trickplayInfo = item.trickplayInfo ?: return
-        Timber.d("Trickplay Resolution: ${trickplayInfo.width}")
-
-        // Developer-toggled lazy path: hand the consumer a loader instead of eagerly
-        // decoding the whole strip. The legacy path stays the default because it has
-        // had more bake time.
-        if (appPreferences.getValue(appPreferences.developerEnableTrickplay)) {
-            val loader =
-                TrickplayLoader(
-                    repository = repository,
-                    itemId = item.itemId,
-                    width = trickplayInfo.width,
-                    height = trickplayInfo.height,
-                    tileWidth = trickplayInfo.tileWidth,
-                    tileHeight = trickplayInfo.tileHeight,
-                    thumbnailCount = trickplayInfo.thumbnailCount,
-                    interval = trickplayInfo.interval,
-                )
-            _uiState.update {
-                it.copy(
-                    currentTrickplay = Trickplay(trickplayInfo.interval, loader = loader),
-                )
-            }
+        _uiState.value.currentTrickplay?.loader?.release()
+        // CE (#594): an item without trickplay clears the previous item's, which would otherwise
+        // show its thumbnails on this item's seek bar.
+        val trickplayInfo = item.trickplayInfo
+        if (trickplayInfo == null) {
+            _uiState.update { it.copy(currentTrickplay = null) }
             return
         }
+        Timber.d("Trickplay Resolution: ${trickplayInfo.width}")
 
-        withContext(Dispatchers.Default) {
-            val maxIndex =
-                ceil(
-                        trickplayInfo.thumbnailCount
-                            .toDouble()
-                            .div(trickplayInfo.tileWidth * trickplayInfo.tileHeight)
-                    )
-                    .toInt()
-            val bitmaps = mutableListOf<Bitmap>()
-
-            for (i in 0..maxIndex) {
-                repository.getTrickplayData(item.itemId, trickplayInfo.width, i)?.let { byteArray ->
-                    val fullBitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
-                    try {
-                        for (offsetY in
-                            0..<trickplayInfo.height * trickplayInfo.tileHeight step
-                                trickplayInfo.height) {
-                            for (offsetX in
-                                0..<trickplayInfo.width * trickplayInfo.tileWidth step
-                                    trickplayInfo.width) {
-                                val bitmap =
-                                    Bitmap.createBitmap(
-                                        fullBitmap,
-                                        offsetX,
-                                        offsetY,
-                                        trickplayInfo.width,
-                                        trickplayInfo.height,
-                                    )
-                                bitmaps.add(bitmap)
-                            }
-                        }
-                    } finally {
-                        fullBitmap.recycle()
-                    }
-                }
-            }
-            _uiState.update {
-                it.copy(currentTrickplay = Trickplay(trickplayInfo.interval, bitmaps))
-            }
+        // Hand the consumer a loader instead of decoding the whole strip: a long film is
+        // hundreds of bitmaps, which is a lot of memory and network while the player is starting.
+        val loader =
+            TrickplayLoader(
+                media = media,
+                itemId = item.itemId,
+                // CE (#860): the tiles of the version that plays, whose layout trickplayInfo is.
+                mediaSourceId = item.mediaSourceId,
+                width = trickplayInfo.width,
+                height = trickplayInfo.height,
+                tileWidth = trickplayInfo.tileWidth,
+                tileHeight = trickplayInfo.tileHeight,
+                thumbnailCount = trickplayInfo.thumbnailCount,
+                interval = trickplayInfo.interval,
+            )
+        _uiState.update {
+            it.copy(currentTrickplay = Trickplay(trickplayInfo.interval, loader = loader))
         }
     }
 
@@ -1416,11 +2147,11 @@ constructor(
             )
         val loader =
             TrickplayRegionLoader(
-                repository = repository,
+                media = media,
                 itemId = item.itemId,
+                mediaSourceId = item.mediaSourceId,
                 tiles = tiles,
-                targetWidth =
-                    (TV_TRICKPLAY_WIDTH_DP * application.resources.displayMetrics.density).toInt(),
+                targetWidth = (TV_TRICKPLAY_WIDTH_DP * device.displayDensity).toInt(),
             )
         _uiState.update {
             it.copy(currentTrickplay = Trickplay(trickplayInfo.interval, loader = loader))
@@ -1428,63 +2159,44 @@ constructor(
         viewModelScope.launch { loader.prefetch(item.playbackPosition) }
     }
 
-    fun skipSegment(segment: FindroidSegment) {
+    /** The skip button was pressed for [segment]. */
+    fun skipSegment(segment: Segment) {
         markUserInteraction()
-        if (shouldSkipToNextEpisode(segment)) {
-            // Exact position for the stop report onMediaItemTransition sends for this item. Past
-            // 90 % of the runtime, that report marks the item as played (#31).
-            refreshPlayingSnapshot()
-            player.seekToNextMediaItem()
+        skipTo(segmentTracker.skipTarget(segment, player.duration, player.hasNextMediaItem()))
+    }
+
+    private fun skipTo(target: SkipTarget) {
+        _uiState.update { it.copy(currentSegment = null, skipButtonInWindow = false) }
+        when (target) {
+            is SkipTarget.SeekTo -> player.seekTo(target.positionMs)
+            SkipTarget.NextItem -> {
+                // Exact position for the stop report onMediaItemTransition sends for this item.
+                // Past 90 % of the runtime, that report marks the item as played (#31); so does
+                // leaving from the closing outro, wherever it starts (#616).
+                refreshPlayingSnapshotMovingOn()
+                player.seekToNextMediaItem()
+            }
+            // An automatic outro skip with autoplay off: end the item and close the player.
+            SkipTarget.EndItem -> {
+                refreshPlayingSnapshotMovingOn()
+                endItemWithoutAdvancing()
+            }
+        }
+    }
+
+    private fun skipButtonText(segment: Segment, target: SkipTarget): Int =
+        if (target == SkipTarget.NextItem) {
+            R.string.player_controls_next_episode
         } else {
-            player.seekTo(segment.endTicks)
+            when (segment.type) {
+                SegmentType.INTRO -> R.string.player_controls_skip_intro
+                SegmentType.OUTRO -> R.string.player_controls_skip_outro
+                SegmentType.RECAP -> R.string.player_controls_skip_recap
+                SegmentType.COMMERCIAL -> R.string.player_controls_skip_commercial
+                SegmentType.PREVIEW -> R.string.player_controls_skip_preview
+                SegmentType.UNKNOWN -> R.string.player_controls_skip_unknown
+            }
         }
-        _uiState.update { it.copy(currentSegment = null) }
-    }
-
-    /**
-     * Skip [segment] because its action is [MediaSegmentAction.SKIP]. Skipping an outro that runs
-     * to the end of the item would start the next one, which is autoplay; with autoplay off, end
-     * the item and close the player instead. A tap on "Next episode" goes through [skipSegment]
-     * and always moves on.
-     */
-    private suspend fun skipSegmentAutomatically(segment: FindroidSegment) {
-        if (shouldSkipToNextEpisode(segment) && !autoPlayNext.await()) {
-            _uiState.update { it.copy(currentSegment = null) }
-            endItemWithoutAdvancing()
-            return
-        }
-        skipSegment(segment)
-    }
-
-    // Check if the outro segment's end time is within n milliseconds of the player's total duration
-    private fun shouldSkipToNextEpisode(segment: FindroidSegment): Boolean {
-        return if (segment.type == FindroidSegmentType.OUTRO && player.hasNextMediaItem()) {
-            val segmentEndTimeMillis = segment.endTicks
-            val playerDurationMillis = player.duration
-            val thresholdMillis =
-                playerDurationMillis -
-                    appPreferences.getValue(appPreferences.playerMediaSegmentsNextEpisodeThreshold)
-
-            segmentEndTimeMillis > thresholdMillis
-        } else {
-            false
-        }
-    }
-
-    private fun getSkipButtonTextStringId(segment: FindroidSegment): Int {
-        return when (shouldSkipToNextEpisode(segment)) {
-            true -> R.string.player_controls_next_episode
-            false ->
-                when (segment.type) {
-                    FindroidSegmentType.INTRO -> R.string.player_controls_skip_intro
-                    FindroidSegmentType.OUTRO -> R.string.player_controls_skip_outro
-                    FindroidSegmentType.RECAP -> R.string.player_controls_skip_recap
-                    FindroidSegmentType.COMMERCIAL -> R.string.player_controls_skip_commercial
-                    FindroidSegmentType.PREVIEW -> R.string.player_controls_skip_preview
-                    else -> R.string.player_controls_skip_unknown
-                }
-        }
-    }
 
     /**
      * Get chapters of current item
@@ -1574,9 +2286,7 @@ constructor(
         val itemId = state.currentItemId ?: return null
         val chapter = state.currentChapters.getOrNull(chapterIndex) ?: return null
         val tag = chapter.imageTag ?: return null
-        val base = repository.getBaseUrl().trimEnd('/')
-        if (base.isEmpty()) return null
-        return "$base/Items/$itemId/Images/Chapter/$chapterIndex?tag=$tag"
+        return media.chapterImageUrl(itemId, chapterIndex, tag)
     }
 
     /**
@@ -1603,23 +2313,28 @@ constructor(
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         super.onIsPlayingChanged(isPlaying)
         eventsChannel.trySend(PlayerEvents.IsPlayingChanged(isPlaying))
+        if (isPlaying) {
+            sleepTimer.onResumed()
+            sleepTimerEndedItemId?.let { continueAfterSleepTimerEnd(it) }
+        }
         if (isBackgroundAudioEnabled) sessionStore.onPlayingChanged(isPlaying)
         if (isPlaying && isBackgroundAudioEnabled) startBackgroundProgressReports()
+        if (isPlaying) reportPlayingIfToldPaused()
     }
 
     /**
-     * Keeps reporting progress to the server while the session plays without a player screen,
-     * which is normally the screen's job. It stops by itself once playback stops.
+     * Keeps reporting progress to the server while the session plays without a started player
+     * screen, whose own loop reports otherwise: after Home as well as once the activity is gone
+     * (#677). It stops by itself once playback stops.
      */
     private fun startBackgroundProgressReports() {
         if (backgroundProgressJob?.isActive == true) return
-        backgroundProgressJob =
-            viewModelScope.launch {
-                while (player.isPlaying) {
-                    if (!sessionStore.isUiAttached) updatePlaybackProgress()
-                    delay(5000L)
-                }
+        backgroundProgressJob = viewModelScope.launch {
+            while (player.isPlaying) {
+                if (!sessionStore.isUiStarted) updatePlaybackProgress()
+                delay(5000L)
             }
+        }
     }
 
     private var backgroundProgressJob: Job? = null
@@ -1634,7 +2349,8 @@ constructor(
         // end up here). It ALSO fires for our own auto-advance: with pauseAtEndOfMediaItems the
         // app performs the transition to the next item via an explicit seekToNextMediaItem(), which
         // the player reports as a seek, not as an AUTO_TRANSITION. autoAdvanceToNextItem() arms
-        // pendingAutoAdvanceSeek before that call so we can tell the two apart here — a programmatic
+        // pendingAutoAdvanceSeek before that call so we can tell the two apart here — a
+        // programmatic
         // advance must not count as a user interaction (that would reset the still-watching counter
         // and refresh the inactivity timer, so the prompt could never fire).
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
@@ -1652,5 +2368,53 @@ sealed interface PlayerEvents {
 
     data class IsPlayingChanged(val isPlaying: Boolean) : PlayerEvents
 
-    data class PlayerError(val error: PlaybackException) : PlayerEvents
+    /**
+     * Playback failed. [nothingLoaded] is true when the player has no item at all, so nothing will
+     * ever play: the phone player closes then (#374). With an item loaded, Play retries.
+     * [waitingForNetwork]: the connection was lost and the player loads again by itself when it is
+     * back (#450); the phone player shows that from [PlayerViewModel.UiState.waitingForNetwork]
+     * instead of an error.
+     */
+    data class PlayerError(
+        val error: PlaybackException,
+        val nothingLoaded: Boolean,
+        val waitingForNetwork: Boolean = false,
+    ) : PlayerEvents {
+        companion object {
+            /** The item to start with could not be loaded ([failure] is null without an item). */
+            fun startFailed(failure: Exception?) =
+                PlayerError(
+                    PlaybackException(
+                        failure?.localizedMessage,
+                        failure,
+                        PlaybackException.ERROR_CODE_UNSPECIFIED,
+                    ),
+                    nothingLoaded = true,
+                )
+
+            /** The player reported [error] while on [currentMediaItem]. */
+            fun fromPlayer(error: PlaybackException, currentMediaItem: MediaItem?) =
+                PlayerError(error, nothingLoaded = currentMediaItem == null)
+        }
+    }
+
+    /** CE (#298): the sleep timer paused playback. */
+    data object SleepTimerFired : PlayerEvents
+}
+
+/** How often a running sleep timer updates [PlayerViewModel.sleepTimerState] and checks its end. */
+private const val SLEEP_TIMER_TICK_MS = 1_000L
+
+/** CE (#619): the largest subtitle file read for the sync sheet's cues. */
+private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
+
+/** How often [PlayerViewModel.upNext] is updated. */
+private const val UP_NEXT_TICK_MS = 500L
+
+/** `S01E02` (VISION §4), `S01E02-E03` for a double episode, or null without numbers. */
+internal fun episodeLabel(item: PlayerItem): String? {
+    val season = item.parentIndexNumber ?: return null
+    val episode = item.indexNumber ?: return null
+    val end = item.indexNumberEnd?.let { "-E%02d".format(it) }.orEmpty()
+    return "S%02dE%02d%s".format(season, episode, end)
 }

@@ -21,11 +21,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.rows.animateRowItem
+import dev.jdtech.jellyfin.core.presentation.rows.rememberLazyListStateAtStart
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.presentation.home.HomeAction
-import dev.jdtech.jellyfin.models.FindroidCollection
-import dev.jdtech.jellyfin.models.FindroidImages
 import dev.jdtech.jellyfin.models.HomeItem
+import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.models.Library
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 @Composable
@@ -46,10 +48,10 @@ fun HomeView(
                 onClick = {
                     onAction(
                         HomeAction.OnLibraryClick(
-                            FindroidCollection(
+                            Library(
                                 id = view.view.id,
                                 name = view.view.name,
-                                images = FindroidImages(),
+                                images = ItemImages(),
                                 type = view.view.type,
                             )
                         )
@@ -59,12 +61,13 @@ fun HomeView(
             ) {
                 Icon(
                     painter = painterResource(CoreR.drawable.ic_arrow_right),
-                    contentDescription = null,
+                    contentDescription = stringResource(CoreR.string.view_all),
                 )
             }
         }
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.extraSmall))
         LazyRow(
+            state = rememberLazyListStateAtStart(firstKey = view.view.items.firstOrNull()?.id),
             contentPadding = itemsPadding,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
         ) {
@@ -74,6 +77,8 @@ fun HomeView(
                     direction = Direction.VERTICAL,
                     showSeriesName = true,
                     onClick = { onAction(HomeAction.OnItemClick(item)) },
+                    // CE (#640): a card that joins or moves fades and slides into place.
+                    modifier = animateRowItem(),
                 )
             }
         }

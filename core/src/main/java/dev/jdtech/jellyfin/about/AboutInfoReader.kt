@@ -5,17 +5,34 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Process
 import android.view.Display
-import dev.jdtech.jellyfin.player.DeviceProfileBuilder
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
+import javax.inject.Inject
 import timber.log.Timber
 
-/** CE (#211): reads [AboutInfo] from the package manager, the display and the codec probe. */
-object AboutInfoReader {
+/**
+ * #969: what the About screen shows of the install and the device, so its view model needs no
+ * `Context`.
+ */
+fun interface AboutInfoSource {
+    fun read(): AboutInfo
+}
 
-    fun read(context: Context, deviceProfileBuilder: DeviceProfileBuilder): AboutInfo {
+/** CE (#211): reads [AboutInfo] from the package manager, the display and the codec probe. */
+class AboutInfoReader
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val codecs: DeviceCodecs,
+) : AboutInfoSource {
+
+    override fun read(): AboutInfo = read(context, codecs)
+
+    private fun read(context: Context, codecs: DeviceCodecs): AboutInfo {
         val packageManager = context.packageManager
         val packageInfo = packageManager.getPackageInfo(context.packageName, 0)
         val is64Bit = Process.is64Bit()
-        val probed = deviceProfileBuilder.probedCodecsSnapshot()
+        val probed = codecs.probedCodecsSnapshot()
         return AboutInfo(
             versionName = packageInfo.versionName.orEmpty(),
             versionCode = packageInfo.longVersionCode,
@@ -38,7 +55,9 @@ object AboutInfoReader {
     private fun installerPackageName(context: Context): String? =
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+                context.packageManager
+                    .getInstallSourceInfo(context.packageName)
+                    .installingPackageName
             } else {
                 @Suppress("DEPRECATION")
                 context.packageManager.getInstallerPackageName(context.packageName)

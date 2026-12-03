@@ -1,8 +1,11 @@
 package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -56,7 +59,11 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.jdtech.jellyfin.ce.thememusic.rememberThemeMusic
 import dev.jdtech.jellyfin.ce.ui.PersonCard
+import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
+import dev.jdtech.jellyfin.ce.ui.components.TvOverviewText
+import dev.jdtech.jellyfin.ce.ui.focus.NoBringIntoView
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.rememberFocusPosition
 import dev.jdtech.jellyfin.core.R as CoreR
@@ -65,13 +72,18 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyShow
 import dev.jdtech.jellyfin.film.presentation.show.ShowAction
 import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.Ticks
+import dev.jdtech.jellyfin.models.airSchedule
+import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard
+import dev.jdtech.jellyfin.utils.AfterFirstFrame
+import dev.jdtech.jellyfin.utils.ReloadOnResume
 import dev.jdtech.jellyfin.utils.getShowDateString
-import java.util.UUID
 import kotlinx.coroutines.launch
 
 /**
@@ -80,10 +92,11 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ShowScreen(
-    showId: UUID,
-    navigateToItem: (item: FindroidItem) -> Unit,
-    navigateToPlayer: (itemId: UUID, shuffle: Boolean) -> Unit,
-    navigateToPerson: (personId: UUID) -> Unit,
+    showId: ItemId,
+    navigateToItem: (item: Item) -> Unit,
+    navigateToPlayer: (itemId: ItemId, shuffle: Boolean) -> Unit,
+    navigateToPerson: (personId: ItemId) -> Unit,
+    navigateToExtra: (extraId: ItemId) -> Unit = {},
     viewModel: ShowViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -91,11 +104,15 @@ fun ShowScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) {
-        viewModel.loadShow(showId)
-        viewModel.loadThemeSong(showId)
-    }
+    // On entry, on each return to the page and (CE #660) when the TV wakes from standby or the
+    // screensaver with the page still open, so Next Up and the unplayed counts follow what was
+    // watched elsewhere. Each time only when the page is out of date (ReloadPolicy).
+    ReloadOnResume(shouldReload = { viewModel.shouldReload(showId) }) { viewModel.loadShow(showId) }
+    LaunchedEffect(true) { viewModel.loadThemeSong(showId) }
     val themeMusic = rememberThemeMusic(state.themeSongUrl)
+
+    // CE (#332): the rows below the page only once the show is on screen.
+    AfterFirstFrame(state.show?.id) { id -> viewModel.loadRelated(id) }
 
     ShowScreenLayout(
         state = state,
@@ -117,6 +134,10 @@ fun ShowScreen(
                         Toast.makeText(context, e.localizedMessage, Toast.LENGTH_SHORT).show()
                     }
                 }
+                is ShowAction.PlayExtra -> {
+                    themeMusic.onPlaybackStarted()
+                    navigateToExtra(action.extraId)
+                }
                 is ShowAction.NavigateToItem -> navigateToItem(action.item)
                 is ShowAction.NavigateToPerson -> navigateToPerson(action.personId)
                 else -> Unit
@@ -126,8 +147,24 @@ fun ShowScreen(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
+internal fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
+    // CE (#514): the page scrolls itself when a row gets focus, so moving along the buttons leaves
+    // the title on screen. The rows keep the default.
+    val rowSpec = LocalBringIntoViewSpec.current
+    CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoView) {
+        ShowScreenContent(state = state, onAction = onAction, rowSpec = rowSpec)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShowScreenContent(
+    state: ShowState,
+    onAction: (ShowAction) -> Unit,
+    rowSpec: BringIntoViewSpec,
+) {
     val configuration = LocalConfiguration.current
     val locale = configuration.locales.get(0)
 
@@ -135,9 +172,8 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
     val focusPosition = rememberFocusPosition(row = ROW_BUTTONS, column = 0)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // The list can't be scrolled by hand (userScrollEnabled = false): it follows the focused row.
-    // Wait a frame first, so this scroll takes over from the bring-into-view scroll that the focus
-    // change starts, instead of that one cancelling this one halfway.
+    // The list follows the focused row (it has no bring-into-view of its own, #514). Wait a frame
+    // first, so the row's focus change has settled before the list scrolls.
     val scrollToRow: (Int) -> Unit = { row ->
         scope.launch {
             withFrameNanos {}
@@ -147,6 +183,29 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         state.show?.let { show ->
+            val relatedRows =
+                remember(state.related) {
+                    listOf(
+                            RelatedRow(
+                                ROW_EXTRAS,
+                                CoreR.string.item_extras,
+                                Direction.HORIZONTAL,
+                                state.related.extras,
+                            ),
+                            RelatedRow(
+                                ROW_SIMILAR,
+                                CoreR.string.item_more_like_this,
+                                Direction.VERTICAL,
+                                state.related.similar,
+                            ),
+                        )
+                        .filter { it.items.isNotEmpty() }
+                }
+            // The list holds the header, the seasons and the cast when there are any, then these.
+            val firstRelatedIndex =
+                1 +
+                    (if (state.seasons.isNotEmpty()) 1 else 0) +
+                    (if (state.actors.isNotEmpty()) 1 else 0)
             var size by remember { mutableStateOf(Size.Zero) }
             Box(
                 modifier =
@@ -155,7 +214,7 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     }
             ) {
                 AsyncImage(
-                    model = show.images.backdrop,
+                    model = rememberDetailBackdrop(show.images.backdrop),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -166,7 +225,10 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                             Modifier.fillMaxSize()
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(Color.Black.copy(alpha = .2f), Color.Black),
+                                        listOf(
+                                            Color.Black.copy(alpha = .2f),
+                                            MaterialTheme.colorScheme.surface,
+                                        ),
                                         center = Offset(size.width, 0f),
                                         radius = size.width * .8f,
                                     )
@@ -178,7 +240,8 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     contentPadding =
                         PaddingValues(top = 112.dp, bottom = MaterialTheme.spacings.large),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
-                    userScrollEnabled = false,
+                    // CE (#514): no userScrollEnabled = false. Without user scrolling, Down from
+                    // the buttons can't reach the seasons row while that row is below the screen.
                 ) {
                     item {
                         Column(
@@ -211,7 +274,7 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                     text =
                                         stringResource(
                                             CoreR.string.runtime_minutes,
-                                            show.runtimeTicks.div(600000000),
+                                            Ticks.toMinutes(show.runtimeTicks),
                                         ),
                                     style = MaterialTheme.typography.labelMedium,
                                 )
@@ -236,13 +299,33 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                         )
                                     }
                                 }
+                                TvCriticRating(show.criticRating)
                             }
+                            show
+                                .airSchedule(locale, stringResource(CoreR.string.item_airs_daily))
+                                ?.let { schedule ->
+                                    Spacer(
+                                        modifier =
+                                            Modifier.height(MaterialTheme.spacings.extraSmall)
+                                    )
+                                    Text(
+                                        text = stringResource(CoreR.string.item_airs, schedule),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White.copy(alpha = .7f),
+                                    )
+                                }
+                            // CE (#331)
+                            TvExternalRatings(
+                                state.externalRatings,
+                                Modifier.padding(top = MaterialTheme.spacings.small),
+                            )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-                            Text(
+                            TvTagline(show.tagline)
+                            // CE (#545): a cut overview takes focus and opens in full on OK.
+                            TvOverviewText(
+                                title = show.name,
                                 text = show.overview,
-                                style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.width(640.dp),
                             )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
@@ -253,9 +336,9 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 modifier = Modifier.focusRestorer().focusGroup(),
                             ) {
                                 Button(
+                                    border = ephyraButtonBorder(),
                                     onClick = { onAction(ShowAction.Play()) },
-                                    modifier =
-                                        Modifier.focusPosition(focusPosition, ROW_BUTTONS, 0),
+                                    modifier = Modifier.focusPosition(focusPosition, ROW_BUTTONS, 0),
                                 ) {
                                     Icon(
                                         painter = painterResource(id = CoreR.drawable.ic_play),
@@ -265,9 +348,9 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                     Text(text = stringResource(id = CoreR.string.play))
                                 }
                                 Button(
+                                    border = ephyraButtonBorder(),
                                     onClick = { onAction(ShowAction.Shuffle) },
-                                    modifier =
-                                        Modifier.focusPosition(focusPosition, ROW_BUTTONS, 1),
+                                    modifier = Modifier.focusPosition(focusPosition, ROW_BUTTONS, 1),
                                 ) {
                                     Icon(
                                         painter = painterResource(id = CoreR.drawable.ic_shuffle),
@@ -278,6 +361,7 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 }
                                 show.trailer?.let { trailerUri ->
                                     Button(
+                                        border = ephyraButtonBorder(),
                                         onClick = { onAction(ShowAction.PlayTrailer(trailerUri)) },
                                         modifier =
                                             Modifier.focusPosition(focusPosition, ROW_BUTTONS, 2),
@@ -291,14 +375,14 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                     }
                                 }
                                 Button(
+                                    border = ephyraButtonBorder(),
                                     onClick = {
                                         when (show.played) {
                                             true -> onAction(ShowAction.UnmarkAsPlayed)
                                             false -> onAction(ShowAction.MarkAsPlayed)
                                         }
                                     },
-                                    modifier =
-                                        Modifier.focusPosition(focusPosition, ROW_BUTTONS, 3),
+                                    modifier = Modifier.focusPosition(focusPosition, ROW_BUTTONS, 3),
                                 ) {
                                     Icon(
                                         painter = painterResource(id = CoreR.drawable.ic_check),
@@ -318,14 +402,14 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                     )
                                 }
                                 Button(
+                                    border = ephyraButtonBorder(),
                                     onClick = {
                                         when (show.favorite) {
                                             true -> onAction(ShowAction.UnmarkAsFavorite)
                                             false -> onAction(ShowAction.MarkAsFavorite)
                                         }
                                     },
-                                    modifier =
-                                        Modifier.focusPosition(focusPosition, ROW_BUTTONS, 4),
+                                    modifier = Modifier.focusPosition(focusPosition, ROW_BUTTONS, 4),
                                 ) {
                                     Icon(
                                         painter =
@@ -353,48 +437,18 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 }
                             }
                             Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
-                            Row(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(MaterialTheme.spacings.large)
-                            ) {
-                                Column {
-                                    Text(
-                                        text = stringResource(id = CoreR.string.genres),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = .5f),
-                                    )
-                                    Text(
-                                        text = show.genres.joinToString(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                state.director?.let { director ->
-                                    Column {
-                                        Text(
-                                            text = stringResource(id = CoreR.string.director),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White.copy(alpha = .5f),
-                                        )
-                                        Text(
-                                            text = director.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                    }
-                                }
-                                if (state.writers.isNotEmpty()) {
-                                    Column {
-                                        Text(
-                                            text = stringResource(id = CoreR.string.writers),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White.copy(alpha = .5f),
-                                        )
-                                        Text(
-                                            text = state.writers.joinToString { it.name },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                    }
-                                }
-                            }
+                            TvCredits(
+                                listOf(
+                                    stringResource(CoreR.string.genres) to
+                                        show.genres.joinToString(),
+                                    stringResource(CoreR.string.director) to
+                                        state.director?.name.orEmpty(),
+                                    stringResource(CoreR.string.writers) to
+                                        state.writers.joinToString { it.name },
+                                    stringResource(CoreR.string.item_networks) to
+                                        show.studios.joinToString(),
+                                )
+                            )
                             if (state.seasons.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.large))
                                 Text(
@@ -406,48 +460,7 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     }
                     if (state.seasons.isNotEmpty()) {
                         item {
-                            LazyRow(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(MaterialTheme.spacings.default),
-                                contentPadding =
-                                    PaddingValues(horizontal = MaterialTheme.spacings.default * 2),
-                                modifier =
-                                    Modifier.focusRestorer().onFocusChanged {
-                                        if (it.hasFocus) scrollToRow(ROW_SEASONS)
-                                    },
-                            ) {
-                                itemsIndexed(state.seasons, key = { _, season -> season.id }) {
-                                    index,
-                                    season ->
-                                    ItemCard(
-                                        item = season,
-                                        direction = Direction.VERTICAL,
-                                        onClick = { onAction(ShowAction.NavigateToItem(season)) },
-                                        modifier =
-                                            Modifier.focusPosition(
-                                                focusPosition,
-                                                ROW_SEASONS,
-                                                index,
-                                                season.id.toString(),
-                                            ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (state.actors.isNotEmpty()) {
-                        item {
-                            Column {
-                                Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-                                Text(
-                                    text = stringResource(id = CoreR.string.cast_amp_crew),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    modifier =
-                                        Modifier.padding(
-                                            horizontal = MaterialTheme.spacings.default * 2
-                                        ),
-                                )
-                                Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
                                 LazyRow(
                                     horizontalArrangement =
                                         Arrangement.spacedBy(MaterialTheme.spacings.default),
@@ -457,30 +470,107 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                         ),
                                     modifier =
                                         Modifier.focusRestorer().onFocusChanged {
-                                            if (it.hasFocus) {
-                                                scrollToRow(if (state.seasons.isNotEmpty()) 2 else 1)
-                                            }
+                                            if (it.hasFocus) scrollToRow(ROW_SEASONS)
                                         },
                                 ) {
-                                    itemsIndexed(state.actors, key = { _, actor -> actor.id }) {
+                                    itemsIndexed(state.seasons, key = { _, season -> season.id }) {
                                         index,
-                                        actor ->
-                                        PersonCard(
-                                            person = actor,
+                                        season ->
+                                        ItemCard(
+                                            item = season,
+                                            direction = Direction.VERTICAL,
                                             onClick = {
-                                                onAction(ShowAction.NavigateToPerson(actor.id))
+                                                onAction(ShowAction.NavigateToItem(season))
                                             },
                                             modifier =
                                                 Modifier.focusPosition(
                                                     focusPosition,
-                                                    ROW_CAST,
+                                                    ROW_SEASONS,
                                                     index,
-                                                    actor.id.toString(),
+                                                    season.id.asString(),
                                                 ),
                                         )
                                     }
                                 }
                             }
+                        }
+                    }
+                    if (state.actors.isNotEmpty()) {
+                        item {
+                            Column {
+                                Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
+                                Text(
+                                    text = stringResource(id = CoreR.string.ce_cast_amp_crew),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    modifier =
+                                        Modifier.padding(
+                                            horizontal = MaterialTheme.spacings.default * 2
+                                        ),
+                                )
+                                Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                                    LazyRow(
+                                        horizontalArrangement =
+                                            Arrangement.spacedBy(MaterialTheme.spacings.default),
+                                        contentPadding =
+                                            PaddingValues(
+                                                horizontal = MaterialTheme.spacings.default * 2
+                                            ),
+                                        modifier =
+                                            Modifier.focusRestorer().onFocusChanged {
+                                                if (it.hasFocus) {
+                                                    scrollToRow(
+                                                        if (state.seasons.isNotEmpty()) 2 else 1
+                                                    )
+                                                }
+                                            },
+                                    ) {
+                                        itemsIndexed(
+                                            state.actors,
+                                            key = { _, actor -> actor.id },
+                                        ) { index, actor ->
+                                            PersonCard(
+                                                person = actor,
+                                                onClick = {
+                                                    onAction(ShowAction.NavigateToPerson(actor.id))
+                                                },
+                                                modifier =
+                                                    Modifier.focusPosition(
+                                                        focusPosition,
+                                                        ROW_CAST,
+                                                        index,
+                                                        actor.id.asString(),
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // CE (#332): loaded after the page is shown, below everything else.
+                    relatedRows.forEach { related ->
+                        item(key = related.row) {
+                            TvItemsRow(
+                                title = stringResource(related.title),
+                                items = related.items,
+                                direction = related.direction,
+                                focusPosition = focusPosition,
+                                row = related.row,
+                                rowSpec = rowSpec,
+                                onFocused = {
+                                    relatedRows
+                                        .relatedLazyIndex(related.row, firstRelatedIndex)
+                                        ?.let { scrollToRow(it) }
+                                },
+                                onClick = { item ->
+                                    onAction(
+                                        if (related.row == ROW_EXTRAS) ShowAction.PlayExtra(item.id)
+                                        else ShowAction.NavigateToItem(item)
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -489,29 +579,56 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
             RestoreFocus(
                 position = focusPosition,
                 ready =
-                    state.seasons.isNotEmpty() ||
-                        state.actors.isNotEmpty() ||
-                        focusPosition.row == ROW_BUTTONS,
+                    when (focusPosition.row) {
+                        ROW_EXTRAS,
+                        ROW_SIMILAR -> relatedRows.any { it.row == focusPosition.row }
+                        else ->
+                            state.seasons.isNotEmpty() ||
+                                state.actors.isNotEmpty() ||
+                                focusPosition.row == ROW_BUTTONS
+                    },
             ) { position ->
+                relatedRows.relatedLazyIndex(position.row, firstRelatedIndex)?.let { index ->
+                    relatedRows.forEach { related ->
+                        position.resolve(related.row, related.items.size) { i ->
+                            related.items[i].id.asString()
+                        }
+                    }
+                    listState.scrollToItem(index)
+                }
                 if (position.row == ROW_SEASONS) {
                     position.resolve(ROW_SEASONS, state.seasons.size) { i ->
-                        state.seasons[i].id.toString()
+                        state.seasons[i].id.asString()
                     }
                     listState.scrollToItem(ROW_SEASONS)
                 } else if (position.row == ROW_CAST) {
                     position.resolve(ROW_CAST, state.actors.size) { i ->
-                        state.actors[i].id.toString()
+                        state.actors[i].id.asString()
                     }
                     listState.scrollToItem(if (state.seasons.isNotEmpty()) 2 else 1)
                 }
             }
-        } ?: run { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
+        }
+            ?: run {
+                val error = state.error
+                if (error != null) {
+                    TvLoadError(
+                        error = error,
+                        onRetry = { onAction(ShowAction.OnRetryClick) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+            }
     }
 }
 
 private const val ROW_BUTTONS = 0
 private const val ROW_SEASONS = 1
 private const val ROW_CAST = 2
+private const val ROW_EXTRAS = 3
+private const val ROW_SIMILAR = 4
 
 @Preview(device = "id:tv_1080p")
 @Composable

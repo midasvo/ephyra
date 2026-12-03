@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -9,60 +8,66 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.focus.EphyraFocusScale
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
+import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
-import dev.jdtech.jellyfin.models.FindroidEpisode
-import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.FindroidMovie
-import dev.jdtech.jellyfin.models.FindroidSeason
-import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
+import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.models.Movie
+import dev.jdtech.jellyfin.models.Season
+import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 @Composable
 fun ItemCard(
-    item: FindroidItem,
+    item: Item,
     direction: Direction,
-    onClick: (FindroidItem) -> Unit,
+    onClick: (Item) -> Unit,
     modifier: Modifier = Modifier,
     showSeriesName: Boolean = false,
     showYear: Boolean = false,
+    // CE (#423): lines of the title on a vertical card. Home uses 1, so its rows fit above the
+    // bottom safe area; the hero shows the focused card's full title.
+    titleMaxLines: Int = 2,
+    // CE (#608): see posterSources.
+    preferThumb: Boolean = false,
 ) {
     val width =
         when (direction) {
             Direction.HORIZONTAL -> 260
             Direction.VERTICAL -> 150
         }
+    // CE (#618): holding OK on a hidden episode reveals it.
+    val spoilers = LocalSpoilers.current
+    val hidden = spoilers.hides(item)
     Column(modifier = modifier.width(width.dp).focusGroup()) {
         Surface(
             onClick = { onClick(item) },
-            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
-            border =
-                ClickableSurfaceDefaults.border(
-                    focusedBorder =
-                        Border(BorderStroke(4.dp, Color.White), shape = RoundedCornerShape(10.dp))
-                ),
-            scale = ClickableSurfaceScale.None,
+            onLongClick = if (hidden) ({ spoilers.reveal(item) }) else null,
+            shape = ClickableSurfaceDefaults.shape(shape = MaterialTheme.shapes.small),
+            border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
+            glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = EphyraFocusScale),
         ) {
             Box {
-                ItemPoster(item = item, direction = direction)
+                ItemPoster(item = item, direction = direction, preferThumb = preferThumb)
                 ProgressBadge(
                     item = item,
                     modifier =
@@ -76,7 +81,8 @@ fun ItemCard(
                     ) {
                         val progress =
                             if (item.runtimeTicks > 0) {
-                                (item.playbackPositionTicks.toFloat() / item.runtimeTicks.toFloat()).coerceIn(0f, 1f)
+                                (item.playbackPositionTicks.toFloat() / item.runtimeTicks.toFloat())
+                                    .coerceIn(0f, 1f)
                             } else {
                                 0f
                             }
@@ -94,29 +100,37 @@ fun ItemCard(
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
         val title =
             when (item) {
-                is FindroidEpisode -> item.seriesName
-                is FindroidSeason -> if (showSeriesName) item.seriesName else item.name
+                is Episode -> item.seriesName
+                is Season -> if (showSeriesName) item.seriesName else item.name
                 else -> item.name
             }
         val subtitle =
             when (item) {
-                is FindroidEpisode ->
-                    stringResource(
-                        id = R.string.episode_name_extended,
-                        item.parentIndexNumber,
-                        item.indexNumber,
-                        item.name,
-                    )
-                is FindroidSeason -> if (showSeriesName) item.name else null
+                is Episode ->
+                    if (hidden) {
+                        stringResource(
+                            id = R.string.season_episode_number,
+                            item.parentIndexNumber,
+                            item.indexNumber,
+                        )
+                    } else {
+                        stringResource(
+                            id = R.string.episode_name_extended,
+                            item.parentIndexNumber,
+                            item.indexNumber,
+                            item.name,
+                        )
+                    }
+                is Season -> if (showSeriesName) item.name else null
                 // CE (#135): the year below the title, a range for a show.
-                is FindroidMovie -> if (showYear) item.productionYear?.toString() else null
-                is FindroidShow -> if (showYear) showYears(item) else null
+                is Movie -> if (showYear) item.productionYear?.toString() else null
+                is Show -> if (showYear) showYears(item) else null
                 else -> null
             }
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            maxLines = if (direction == Direction.HORIZONTAL) 1 else 2,
+            maxLines = if (direction == Direction.HORIZONTAL) 1 else titleMaxLines,
             overflow = TextOverflow.Ellipsis,
         )
         if (subtitle != null) {
@@ -133,7 +147,7 @@ fun ItemCard(
 
 /** `2019`, `2019 – 2023`, or `2019 – present` while the show is still running. */
 @Composable
-private fun showYears(show: FindroidShow): String? {
+private fun showYears(show: Show): String? {
     val start = show.productionYear ?: return null
     val end = show.endDate?.year
     return when {

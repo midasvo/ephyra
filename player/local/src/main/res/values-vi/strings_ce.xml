@@ -13,4 +13,34 @@
     <string name="player_ends_at">Kết thúc lúc %1$s</string>
     <string name="player_error_title">Không thể phát video này</string>
     <string name="player_up_next">Tiếp theo</string>
+    <string name="sleep_timer">Hẹn giờ ngủ</string>
+    <string name="sleep_timer_off">Tắt</string>
+    <plurals name="sleep_timer_minutes">
+        <item quantity="other">%d phút</item>
+    </plurals>
+    <string name="sleep_timer_end_of_episode">Hết tập này</string>
+    <string name="sleep_timer_pauses_in">Tạm dừng sau %1$s</string>
+    <string name="player_up_next_play_now">Phát ngay</string>
+    <plurals name="player_up_next_starts_in">
+        <item quantity="other">Bắt đầu sau %d giây</item>
+    </plurals>
+    <string name="ce_track_forced">Bắt buộc</string>
+    <string name="ce_player_connection_lost">Mất kết nối. Phát lại sẽ tiếp tục khi mạng trở lại.</string>
+    <string name="ce_player_try_again">Thử lại</string>
+    <!-- CE (#619): Subtitle delay & synchronization controls. -->
+    <string name="ce_subtitle_delay">Độ trễ phụ đề</string>
+    <string name="ce_subtitle_sync">Đồng bộ phụ đề</string>
+    <string name="ce_capture_spoken_line">Bắt câu thoại</string>
+    <string name="ce_capture_line_hint">Nhấn khi nghe câu thoại để khớp với phụ đề</string>
+    <string name="ce_no_cues_found">Không tìm thấy dòng phụ đề nào gần vị trí này</string>
+    <string name="ce_reset">Đặt lại</string>
+    <string name="ce_recapture_spoken_line">Bắt lại</string>
+    <string name="ce_dialogue_near_position">Lời thoại gần %1$s:</string>
+    <string name="ce_loading_dialogue">Đang tải lời thoại…</string>
+    <string name="ce_decrease_delay">Giảm độ trễ</string>
+    <string name="ce_increase_delay">Tăng độ trễ</string>
+    <string name="ce_now_playing_original">Đang phát bản gốc</string>
+    <string name="ce_now_playing_converted">Máy chủ đã chuyển đổi</string>
+    <string name="ce_now_playing_download">Đang phát bản tải xuống</string>
+    <string name="ce_now_playing_up_to">tối đa %1$s</string>
 </resources>

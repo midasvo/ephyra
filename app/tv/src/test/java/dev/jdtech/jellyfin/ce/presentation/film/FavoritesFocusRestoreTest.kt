@@ -22,8 +22,9 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import org.junit.Rule
@@ -32,21 +33,23 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * Focus tests and empty state verification for the CE Favorites screen (#137, ADR 0003).
- */
+/** Focus tests and empty state verification for the CE Favorites screen (#137, ADR 0003). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w1920dp-h1080dp")
 class FavoritesFocusRestoreTest {
     @get:Rule val rule = createComposeRule()
 
-    private val movies: List<FindroidItem> =
-        (0 until 5).map { dummyMovie.copy(id = UUID(0, it.toLong()), name = "Movie $it") }
-    private val episodes: List<FindroidItem> =
-        (0 until 3).map { dummyEpisode.copy(id = UUID(1, it.toLong()), name = "Episode $it") }
+    private val movies: List<Item> =
+        (0 until 5).map {
+            dummyMovie.copy(id = UUID(0, it.toLong()).toString().toItemId(), name = "Movie $it")
+        }
+    private val episodes: List<Item> =
+        (0 until 3).map {
+            dummyEpisode.copy(id = UUID(1, it.toLong()).toString().toItemId(), name = "Episode $it")
+        }
 
     private var detailOpen by mutableStateOf(false)
-    private var opened: FindroidItem? = null
+    private var opened: Item? = null
 
     private fun setUpFavorites(state: CollectionState) {
         rule.setContent {
@@ -70,7 +73,7 @@ class FavoritesFocusRestoreTest {
         }
     }
 
-    private fun card(item: FindroidItem): SemanticsMatcher =
+    private fun card(item: Item): SemanticsMatcher =
         hasAnyAncestor(hasTestTag(favoritesCardTag(item.id))) and isFocusable()
 
     @Test
@@ -139,7 +142,8 @@ class FavoritesFocusRestoreTest {
         rule.onNodeWithTag(FAVORITES_EMPTY_TAG).assertIsDisplayed()
         rule.onNodeWithTag(FAVORITES_EMPTY_TAG).assertIsFocused()
         rule.onNode(hasText("You have no favorites")).assertIsDisplayed()
-        rule.onNode(
+        rule
+            .onNode(
                 hasText(
                     "Select the heart icon on any movie, show, or episode to add it to your favorites."
                 )

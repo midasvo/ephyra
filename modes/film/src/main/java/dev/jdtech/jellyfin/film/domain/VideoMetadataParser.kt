@@ -3,17 +3,18 @@ package dev.jdtech.jellyfin.film.domain
 import dev.jdtech.jellyfin.models.AudioChannel
 import dev.jdtech.jellyfin.models.AudioCodec
 import dev.jdtech.jellyfin.models.DisplayProfile
-import dev.jdtech.jellyfin.models.FindroidSource
+import dev.jdtech.jellyfin.models.ItemSource
+import dev.jdtech.jellyfin.models.MediaStreamType
 import dev.jdtech.jellyfin.models.Resolution
+import dev.jdtech.jellyfin.models.SpatialAudio
 import dev.jdtech.jellyfin.models.VideoCodec
 import dev.jdtech.jellyfin.models.VideoMetadata
+import dev.jdtech.jellyfin.models.VideoRangeType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.model.api.MediaStreamType
-import org.jellyfin.sdk.model.api.VideoRangeType
 
 object VideoMetadataParser {
-    suspend fun parse(source: FindroidSource): VideoMetadata {
+    suspend fun parse(source: ItemSource): VideoMetadata {
         val videoTracks = mutableListOf<String>()
         val audioTracks = mutableListOf<String>()
         val subtitleTracks = mutableListOf<String>()
@@ -23,6 +24,7 @@ object VideoMetadataParser {
         val displayProfiles = mutableListOf<DisplayProfile>()
         val audioCodecs = mutableListOf<AudioCodec?>()
         val isAtmosAudio = mutableListOf<Boolean>()
+        val spatialAudio = mutableListOf<SpatialAudio>()
 
         withContext(Dispatchers.Default) {
             source.mediaStreams.forEach { stream ->
@@ -32,7 +34,7 @@ object VideoMetadataParser {
 
                         /**
                          * Match audio profile from
-                         * [org.jellyfin.sdk.model.api.MediaStream.channelLayout]
+                         * [dev.jdtech.jellyfin.models.MediaStream.channelLayout]
                          */
                         audioChannels.add(
                             when (stream.channelLayout) {
@@ -44,12 +46,27 @@ object VideoMetadataParser {
                         )
 
                         /**
-                         * Match [org.jellyfin.sdk.model.api.MediaStream.displayTitle] for Dolby
+                         * Match [dev.jdtech.jellyfin.models.MediaStream.displayTitle] for Dolby
                          * Atmos
                          */
                         stream.displayTitle?.apply { isAtmosAudio.add(contains("ATMOS", true)) }
 
-                        /** Match audio codec from [org.jellyfin.sdk.model.api.MediaStream.codec] */
+                        /**
+                         * CE: spatial audio from [dev.jdtech.jellyfin.models.MediaStream.profile],
+                         * falling back to the display title (older offline downloads have no stored
+                         * profile)
+                         */
+                        val profile = stream.profile.orEmpty()
+                        val title = stream.displayTitle.orEmpty()
+                        when {
+                            profile.contains("atmos", true) -> SpatialAudio.ATMOS
+                            profile.contains("dts:x", true) || profile.contains("dts-x", true) ->
+                                SpatialAudio.DTS_X
+                            title.contains("atmos", true) -> SpatialAudio.ATMOS
+                            else -> null
+                        }?.let { spatialAudio.add(it) }
+
+                        /** Match audio codec from [dev.jdtech.jellyfin.models.MediaStream.codec] */
                         audioCodecs.add(
                             when (stream.codec.lowercase()) {
                                 AudioCodec.FLAC.toString() -> AudioCodec.FLAC
@@ -72,26 +89,29 @@ object VideoMetadataParser {
 
                             /**
                              * Match dynamic range from
-                             * [org.jellyfin.sdk.model.api.MediaStream.videoRangeType]
+                             * [dev.jdtech.jellyfin.models.MediaStream.videoRangeType]
                              */
                             when (videoRangeType) {
-                                VideoRangeType.SDR -> DisplayProfile.SDR
-                                VideoRangeType.HDR10 -> DisplayProfile.HDR10
-                                VideoRangeType.HDR10_PLUS -> DisplayProfile.HDR10_PLUS
-                                VideoRangeType.HLG -> DisplayProfile.HLG
+                                VideoRangeType.SDR -> listOf(DisplayProfile.SDR)
+                                VideoRangeType.HDR10 -> listOf(DisplayProfile.HDR10)
+                                VideoRangeType.HDR10_PLUS -> listOf(DisplayProfile.HDR10_PLUS)
+                                VideoRangeType.HLG -> listOf(DisplayProfile.HLG)
+                                // CE: these carry an HDR10+ layer next to the Dolby Vision one
+                                VideoRangeType.DOVI_WITH_ELHDR10_PLUS,
+                                VideoRangeType.DOVI_WITH_HDR10_PLUS ->
+                                    listOf(DisplayProfile.DOLBY_VISION, DisplayProfile.HDR10_PLUS)
                                 VideoRangeType.DOVI,
                                 VideoRangeType.DOVI_WITH_EL,
-                                VideoRangeType.DOVI_WITH_ELHDR10_PLUS,
                                 VideoRangeType.DOVI_WITH_HLG,
                                 VideoRangeType.DOVI_WITH_SDR,
-                                VideoRangeType.DOVI_WITH_HDR10,
-                                VideoRangeType.DOVI_WITH_HDR10_PLUS -> DisplayProfile.DOLBY_VISION
-                                else -> null
-                            }?.let { displayProfiles.add(it) }
+                                VideoRangeType.DOVI_WITH_HDR10 ->
+                                    listOf(DisplayProfile.DOLBY_VISION)
+                                else -> emptyList()
+                            }.let { displayProfiles.addAll(it) }
 
                             /**
-                             * Force stream [org.jellyfin.sdk.model.api.MediaStream.height] and
-                             * [org.jellyfin.sdk.model.api.MediaStream.width] as not null since we
+                             * Force stream [dev.jdtech.jellyfin.models.MediaStream.height] and
+                             * [dev.jdtech.jellyfin.models.MediaStream.width] as not null since we
                              * are inside [MediaStreamType.VIDEO] block
                              */
                             resolution.add(
@@ -144,6 +164,7 @@ object VideoMetadataParser {
             audioChannels = audioChannels.toSet().toList(),
             audioCodecs = audioCodecs.toSet().toList(),
             isAtmos = isAtmosAudio,
+            spatialAudio = spatialAudio.toSet().toList(),
         )
     }
 }

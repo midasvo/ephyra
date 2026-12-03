@@ -12,9 +12,15 @@ import android.view.KeyEvent
  * - Controls shown: D-pad keys go to the focused element (the seek bar handles its own). Back hides
  *   the controls before the player is left.
  * - Media keys work in both cases.
+ * - CE (#272): while the "Up next" card shows with the controls hidden, its buttons have focus:
+ *   Left/Right move between them and OK presses one. Back cancels the card instead of leaving.
  *
  * A hold is applied as one seek when the key is released; the indicator shows the target while the
  * key is held, so the player isn't asked to seek twenty times a second.
+ *
+ * CE (#459): an OK that showed the controls also takes its key-up. Showing the controls moves focus
+ * to Play/Pause, and an OK-up let through there pressed it: OK paused with "OK pauses" off and
+ * paused-then-played with it on.
  */
 class TvPlayerKeyHandler(
     private val controls: TvPlayerControls,
@@ -23,10 +29,23 @@ class TvPlayerKeyHandler(
 ) {
     private var hold: Hold? = null
 
+    /**
+     * The OK key whose down showed the controls, until its up. Cleared by any other key-down, by
+     * [forgetOkPress], and ignored once the controls are hidden again, so an OK-up whose down went
+     * elsewhere is never swallowed.
+     */
+    private var okDown: Int? = null
+
+    /** The screen opened or closed a dialog or the queue: an OK-up from now on is not ours. */
+    fun forgetOkPress() {
+        okDown = null
+    }
+
     /** Returns true when the key was handled and must not reach the focused element. */
     fun onKeyEvent(keyCode: Int, action: Int, repeatCount: Int): Boolean {
         if (action == KeyEvent.ACTION_UP) return onKeyUp(keyCode)
         if (action != KeyEvent.ACTION_DOWN) return false
+        if (okDown != null && !(keyCode == okDown && repeatCount > 0)) okDown = null
 
         mediaKeyAction(keyCode)?.let {
             it(repeatCount)
@@ -35,12 +54,22 @@ class TvPlayerKeyHandler(
 
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             // Consumed on the up event, so the screen's own Back handler doesn't also fire.
-            return controls.controlsVisible
+            return controls.controlsVisible || controls.upNextShown
         }
 
         if (controls.controlsVisible) {
             controls.onUserInteraction()
             return false
+        }
+
+        if (controls.upNextShown) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> return false
+            }
         }
 
         return when (keyCode) {
@@ -60,6 +89,7 @@ class TvPlayerKeyHandler(
                 if (repeatCount == 0) {
                     if (settings().okPauses) controls.pause()
                     controls.showControls()
+                    okDown = keyCode
                 }
                 true
             }
@@ -73,6 +103,11 @@ class TvPlayerKeyHandler(
     }
 
     private fun onKeyUp(keyCode: Int): Boolean {
+        if (okDown != null && okDown == keyCode) {
+            okDown = null
+            // Only while the controls this OK showed are still up; otherwise the up is not ours.
+            if (controls.controlsVisible) return true
+        }
         val held = hold
         if (held != null && held.keyCode == keyCode) {
             hold = null
@@ -81,6 +116,10 @@ class TvPlayerKeyHandler(
         }
         if (keyCode == KeyEvent.KEYCODE_BACK && controls.controlsVisible) {
             controls.hideControls()
+            return true
+        }
+        if (keyCode == KeyEvent.KEYCODE_BACK && controls.upNextShown) {
+            controls.cancelUpNext()
             return true
         }
         return mediaKeyAction(keyCode) != null
@@ -92,8 +131,12 @@ class TvPlayerKeyHandler(
             KeyEvent.KEYCODE_HEADSETHOOK -> once { controls.togglePlayPause() }
             KeyEvent.KEYCODE_MEDIA_PLAY -> once { controls.play() }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> once { controls.pause() }
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { r -> seek(forward = true, r, keyCode) }
-            KeyEvent.KEYCODE_MEDIA_REWIND -> { r -> seek(forward = false, r, keyCode) }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { r ->
+                seek(forward = true, r, keyCode)
+            }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { r ->
+                seek(forward = false, r, keyCode)
+            }
             KeyEvent.KEYCODE_MEDIA_NEXT -> once { controls.next() }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> once { controls.previous() }
             KeyEvent.KEYCODE_MEDIA_STOP -> once { controls.stop() }
@@ -109,8 +152,7 @@ class TvPlayerKeyHandler(
     private fun seek(
         forward: Boolean,
         repeatCount: Int,
-        keyCode: Int =
-            if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT,
+        keyCode: Int = if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT,
     ) {
         val step = settings().let { if (forward) it.forwardMs else it.backMs }
         val duration = controls.durationMs
@@ -126,7 +168,13 @@ class TvPlayerKeyHandler(
             return
         }
 
-        val delta = holdSeekMs(step, duration, heldMs = time - current.startedAt, sinceLastMs = time - current.lastAt)
+        val delta =
+            holdSeekMs(
+                step,
+                duration,
+                heldMs = time - current.startedAt,
+                sinceLastMs = time - current.lastAt,
+            )
         val target = clamp(current.targetMs + if (forward) delta else -delta, duration)
         hold = current.copy(lastAt = time, targetMs = target, repeated = true)
         controls.showSeekIndicator(target, forward)
@@ -170,6 +218,8 @@ data class TvSeekSettings(val backMs: Long, val forwardMs: Long, val okPauses: B
 interface TvPlayerControls {
     val controlsVisible: Boolean
     val skipButtonShown: Boolean
+    /** CE (#272): the "Up next" card shows, with focus while the controls are hidden. */
+    val upNextShown: Boolean
     val positionMs: Long
     val durationMs: Long
 
@@ -200,4 +250,7 @@ interface TvPlayerControls {
     fun openAudioDialog()
 
     fun openSubtitleDialog()
+
+    /** CE (#272): Back on the "Up next" card. */
+    fun cancelUpNext()
 }
