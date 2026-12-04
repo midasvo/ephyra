@@ -171,6 +171,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 
 ## Pitfalls
 
+- **Playback and Smart Downloads share state through `PlaybackEvents` (#1143).** The local player publishes download ids through `onQueuedDownloads`; Smart Downloads reads `queuedDownloadIds` and `holdsDownload`. These ids accumulate until player release, because engine queue replacement is asynchronous and can fail. The contract stays in `application`; neither feature depends on the other's implementation.
 - **R1 is a text check.** `SdkBoundaryTest` looks for the SDK's package name in the code, with comments removed (as R10 and R17 do). A type used by its full name without an import, or a string that holds the name, still fails.
 - **A folder is not a package.** Moved files kept their package (ADR 0001, decision 8): the ports of `application` are in package `dev.jdtech.jellyfin.repository`, and `data`'s entities share `dev.jdtech.jellyfin.models` with the models of `domain`. That is why R5 for `application` compares names, not package prefixes.
 - **No production Java outside the adapter.** The rules read Kotlin only; `SdkBoundaryTest` fails on a `.java` file elsewhere instead of letting it pass unread.

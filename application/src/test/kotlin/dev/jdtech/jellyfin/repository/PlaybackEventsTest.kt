@@ -31,7 +31,7 @@ class PlaybackEventsTest {
     }
 
     @Test
-    fun `replacing the playlist releases downloads it no longer holds`() {
+    fun `replacing the playlist retains previous downloads until release`() {
         val ids = mutableSetOf(first, second)
         events.onQueuedDownloads(ids)
         ids.clear()
@@ -39,8 +39,13 @@ class PlaybackEventsTest {
 
         events.onQueuedDownloads(setOf(third))
 
-        assertFalse(events.holdsDownload(first))
-        assertFalse(events.holdsDownload(second))
+        assertTrue(events.holdsDownload(first))
+        assertTrue(events.holdsDownload(second))
         assertTrue(events.holdsDownload(third))
+
+        events.onQueuedDownloads(emptySet())
+        assertEquals(setOf(first, second, third), events.queuedDownloadIds.value)
+        events.onPlaying(null)
+        assertEquals(emptySet(), events.queuedDownloadIds.value)
     }
 }

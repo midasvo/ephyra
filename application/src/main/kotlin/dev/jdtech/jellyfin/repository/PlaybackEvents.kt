@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Tells screens when the player has finished reporting an item. That happens after the player has
@@ -27,11 +28,12 @@ class PlaybackEvents(private val dataChanges: DataChangeEvents = DataChangeEvent
     val playingItemId: StateFlow<ItemId?> = _playingItemId.asStateFlow()
 
     private val _queuedDownloadIds = MutableStateFlow<Set<ItemId>>(emptySet())
-    /** Downloads held by the local player's resolved playlist, including its neighbours. */
+    /** Downloads retained by the local player until release, including replaced playlist items. */
     val queuedDownloadIds: StateFlow<Set<ItemId>> = _queuedDownloadIds.asStateFlow()
 
     fun onQueuedDownloads(itemIds: Set<ItemId>) {
-        _queuedDownloadIds.value = itemIds.toSet()
+        // Engines replace their queues asynchronously; even a failed replacement keeps old holds.
+        _queuedDownloadIds.update { it + itemIds }
     }
 
     fun holdsDownload(itemId: ItemId): Boolean =

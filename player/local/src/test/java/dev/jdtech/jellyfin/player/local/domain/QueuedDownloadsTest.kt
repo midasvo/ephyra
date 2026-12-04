@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.repository.PlaybackEvents
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.Test
 
 class QueuedDownloadsTest {
@@ -21,8 +22,29 @@ class QueuedDownloadsTest {
 
         assertEquals(setOf(previous.itemId, next.itemId), events.queuedDownloadIds.value)
         items = listOf(next)
-        assertEquals(setOf(next.itemId), events.queuedDownloadIds.value)
+        assertEquals(setOf(previous.itemId, next.itemId), events.queuedDownloadIds.value)
         items = emptyList()
+        assertEquals(setOf(previous.itemId, next.itemId), events.queuedDownloadIds.value)
+        events.onPlaying(null)
+        assertEquals(emptySet(), events.queuedDownloadIds.value)
+    }
+
+    @Test
+    fun `failed engine installation does not release outgoing downloads`() {
+        val outgoing = item("outgoing", cap = null)
+        val incoming = item("incoming", cap = null)
+        val events = PlaybackEvents()
+        var items by playlistItems(events)
+        items = listOf(outgoing)
+
+        assertFailsWith<IllegalStateException> {
+            items = listOf(incoming)
+            // The ViewModel publishes items before setMediaItems or prepare can fail.
+            error("engine installation failed")
+        }
+
+        assertEquals(setOf(outgoing.itemId, incoming.itemId), events.queuedDownloadIds.value)
+        events.onPlaying(null)
         assertEquals(emptySet(), events.queuedDownloadIds.value)
     }
 
