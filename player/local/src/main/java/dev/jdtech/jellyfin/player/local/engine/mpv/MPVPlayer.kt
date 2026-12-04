@@ -564,7 +564,7 @@ class MPVPlayer(
     /** The start options mpv keeps on playlist entries, including when Previous reopens one. */
     private val startPositions = MpvStartPositions<MediaItem>()
     private var loadingMediaItem: MediaItem? = null
-    private val seekCompletion = MpvSeekCompletion()
+    private val seekCompletion = MpvSeekCompletion<MediaItem>()
     private val seekCompletionTimeout = Runnable {
         if (!released && seekCompletion.timedOut(SystemClock.elapsedRealtime())) {
             failPlayback(
@@ -944,7 +944,10 @@ class MPVPlayer(
                                         initialSeekTo,
                                     )
                                 ) {
-                                    seekCompletion.awaitRestart(SystemClock.elapsedRealtime())
+                                    seekCompletion.awaitRestart(
+                                        SystemClock.elapsedRealtime(),
+                                        loadingMediaItem,
+                                    )
                                     handler.postDelayed(
                                         seekCompletionTimeout,
                                         MpvStallWatch.GIVE_UP_MS,
@@ -1552,7 +1555,10 @@ class MPVPlayer(
         val end = toIndex.coerceAtMost(internalMediaItems.size)
         if (fromIndex < 0 || fromIndex >= end) return
         val removesCurrent = currentMediaItemIndex in fromIndex until end
-        if (removesCurrent) startNewLoad(index = null)
+        if (removesCurrent) {
+            if (seekCompletion.hasRetryTarget) errorRecovery.forget()
+            startNewLoad(index = null)
+        }
         // From the end, so the indexes of the entries still to remove don't move.
         for (index in end - 1 downTo fromIndex) {
             startPositions.forget(internalMediaItems[index])
@@ -1659,7 +1665,8 @@ class MPVPlayer(
     override fun prepare() {
         clearPlayerError()
         // #474: after an error, load the item it was on again instead of the whole playlist.
-        errorRecovery.onPrepare(internalMediaItems.size)?.let { index ->
+        val standardIndex = errorRecovery.onPrepare(internalMediaItems.size)
+        seekCompletion.retryIndex(internalMediaItems, standardIndex)?.let { index ->
             reloadAfterError(index)
             return
         }
@@ -1924,8 +1931,8 @@ class MPVPlayer(
         if (playerError != null) {
             if (mediaItemIndex == currentMediaItemIndex) {
                 // #474: mpv holds the broken file; prepare() loads it again from here.
-                seekCompletion.newLoad()
                 val seekTo = if (positionMs != C.TIME_UNSET) positionMs else 0L
+                seekCompletion.overrideRetryPosition(seekTo)
                 currentPositionMs = seekTo
                 initialSeekTo = seekTo
                 notifyPositionDiscontinuity(
