@@ -6,6 +6,8 @@ import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.looksLikeJellyfinId
 import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * The playlist's order, as far as it is known. A PlaylistManager returns a neighbour once, so the
@@ -159,3 +161,46 @@ internal fun MediaInfo.castItemId(): ItemId? = customData?.optString("itemId")?.
  * an id is opaque text now, so its form is checked instead.
  */
 internal fun String.castItemIdOrNull(): ItemId? = takeIf { it.looksLikeJellyfinId() }?.toItemId()
+
+/** Holds one receiver visit; missing initial status is supplied by its first matching update. */
+internal class CastQueueVisit(
+    private val itemId: ItemId,
+    initial: ReceiverQueueItem?,
+    private val current: () -> ReceiverQueueItem?,
+    private val active: () -> Boolean,
+    private val changes: StateFlow<Int>,
+    private val bindingAllowed: () -> Boolean = { true },
+) {
+    private var anchor = matchingId(initial)
+
+    // Until the anchor arrives, local availability may be published, but insertion must wait.
+    fun isCurrent(): Boolean = active() && (anchor == null || matchingId(current()) == anchor)
+
+    suspend fun awaitReceiver(): Boolean {
+        changes.first {
+            if (!active() || anchor != null) true
+            else {
+                if (bindingAllowed()) anchor = matchingId(current())
+                anchor != null
+            }
+        }
+        return anchor != null && isCurrent()
+    }
+
+    private fun matchingId(item: ReceiverQueueItem?): Int? =
+        item?.takeIf { it.itemId == itemId && it.queueItemId != NO_QUEUE_ITEM }?.queueItemId
+}
+
+internal fun MediaStatus.receiverQueueItem(): ReceiverQueueItem =
+    ReceiverQueueItem(
+        currentItemId,
+        getQueueItemById(currentItemId)?.media?.castItemId() ?: mediaInfo?.castItemId(),
+    )
+
+/**
+ * Which Jellyfin item the receiver's status points to (#1027):
+ * - [positionItemId]: the item whose position and duration the receiver is reporting, or `null`
+ *   while the receiver is transitioning to another queue item.
+ * - [receiverItemId]: the item the receiver is moving to or playing, for [CastPlaybackReporter].
+ */
+internal data class ReceiverItems(val positionItemId: ItemId?, val receiverItemId: ItemId?)

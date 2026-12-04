@@ -129,6 +129,7 @@ constructor(
     private var playJob: Job? = null
     private var audioTrackJob: Job? = null
     private var queueJob: Job? = null
+    private val receiverQueueChanges = MutableStateFlow(0)
     private var restoreJob: Job? = null
 
     private var isSessionRestored = false
@@ -217,6 +218,7 @@ constructor(
     private val remoteMediaClientCallback =
         object : RemoteMediaClient.Callback() {
             override fun onStatusUpdated() {
+                receiverQueueChanges.update { it + 1 }
                 if (!isSessionRestored && remoteMediaClient?.mediaStatus != null) {
                     restoreSession()
                 }
@@ -224,6 +226,7 @@ constructor(
             }
 
             override fun onMetadataUpdated() {
+                receiverQueueChanges.update { it + 1 }
                 val client = remoteMediaClient ?: return
                 val itemId = remoteItemId() ?: return
                 if (loadPending) return
@@ -244,6 +247,7 @@ constructor(
             }
 
             override fun onQueueStatusUpdated() {
+                receiverQueueChanges.update { it + 1 }
                 // The receiver moved on: the item that was playing is done, wherever the
                 // reports for the new one stand.
                 send(reporter.queueChanged(receiverItems().receiverItemId))
@@ -870,19 +874,25 @@ constructor(
      */
     private fun manageQueue(itemId: ItemId) {
         queueJob?.cancel()
-        val receiverQueueItemId = remoteMediaClient?.mediaStatus?.currentItemId
+        val initialReceiverItem = remoteMediaClient?.mediaStatus?.receiverQueueItem()
         queueJob = scope.launch {
             try {
                 val manager =
                     playlistManager ?: playlistManagers.get().also { playlistManager = it }
+                val visit =
+                    CastQueueVisit(
+                        itemId,
+                        initialReceiverItem,
+                        current = { remoteMediaClient?.mediaStatus?.receiverQueueItem() },
+                        active = {
+                            isActive &&
+                                playlistManager === manager &&
+                                _currentItem.value?.item?.itemId == itemId
+                        },
+                        changes = receiverQueueChanges,
+                        bindingAllowed = { !loadPending },
+                    )
                 manager.loadQueue()
-                val isCurrentVisit = {
-                    isActive &&
-                        playlistManager === manager &&
-                        receiverQueueItemId != null &&
-                        remoteMediaClient?.mediaStatus?.currentItemId == receiverQueueItemId &&
-                        _currentItem.value?.item?.itemId == itemId
-                }
 
                 val neighboursLoaded =
                     playlist.loadNeighbours(
@@ -891,18 +901,18 @@ constructor(
                         previous = { manager.getPreviousPlayerItem(itemId) },
                         isCurrentPlaylist = { playlistManager === manager },
                         onNextLoaded = {
-                            if (isCurrentVisit()) {
+                            if (visit.isCurrent()) {
                                 val next = playlist.next(itemId)
                                 _playerState.update { it.copy(hasNextItem = next != null) }
-                                next?.let { queueItem(itemId, it, before = false, isCurrentVisit) }
+                                next?.let { queueItem(itemId, it, before = false, visit) }
                             }
                         },
                     )
-                if (!neighboursLoaded || !isCurrentVisit()) return@launch
+                if (!neighboursLoaded || !visit.isCurrent()) return@launch
 
                 val previous = playlist.previous(itemId)
                 _playerState.update { it.copy(hasPreviousItem = previous != null) }
-                previous?.let { queueItem(itemId, it, before = true, isCurrentVisit) }
+                previous?.let { queueItem(itemId, it, before = true, visit) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -916,9 +926,9 @@ constructor(
         current: ItemId,
         item: PlayerItem,
         before: Boolean,
-        isCurrentVisit: () -> Boolean,
+        visit: CastQueueVisit,
     ) {
-        if (!isCurrentVisit()) return
+        if (!visit.awaitReceiver()) return
         val statusBefore = remoteMediaClient?.mediaStatus ?: return
         if (statusBefore.queueInsertPosition(current, item.itemId, before) == QueueInsert.Skip)
             return
@@ -934,7 +944,7 @@ constructor(
             }
 
         queueMutex.withLock {
-            if (!isCurrentVisit()) return
+            if (!visit.isCurrent()) return
             val client = remoteMediaClient ?: return
             val status = client.mediaStatus ?: return
             // Asked again: building the item took a request to the server.
@@ -1087,6 +1097,7 @@ constructor(
                 if (loadCount != load || _currentItem.value?.item?.itemId != currentItemId) return
                 if (pendingLoad == load) pendingLoad = null
                 _currentItem.value = current
+                receiverQueueChanges.update { it + 1 }
             }
 
             val client = remoteMediaClient
@@ -1153,14 +1164,6 @@ constructor(
         forgetPlaylist()
     }
 }
-
-/**
- * Which Jellyfin item the receiver's status points to (#1027):
- * - [positionItemId]: the item whose position and duration the receiver is reporting, or `null`
- *   while the receiver is transitioning to another queue item.
- * - [receiverItemId]: the item the receiver is moving to or playing, for [CastPlaybackReporter].
- */
-internal data class ReceiverItems(val positionItemId: ItemId?, val receiverItemId: ItemId?)
 
 internal fun resolveReceiverItems(
     currentQueueItemId: Int,
