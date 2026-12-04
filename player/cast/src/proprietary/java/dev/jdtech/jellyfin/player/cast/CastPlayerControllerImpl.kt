@@ -29,8 +29,6 @@ import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.PlaybackTarget
 import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.looksLikeJellyfinId
-import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.cast.models.CastError
 import dev.jdtech.jellyfin.player.cast.models.CastMediaItem
@@ -912,31 +910,6 @@ constructor(
         }
     }
 
-    private fun queueInsert(
-        status: MediaStatus,
-        current: ItemId,
-        item: PlayerItem,
-        before: Boolean,
-    ) =
-        queueInsertPosition(
-            queue =
-                receiverQueue(
-                    items =
-                        status.queueItems.map {
-                            ReceiverQueueItem(
-                                queueItemId = it.itemId,
-                                itemId = it.media?.castItemId(),
-                            )
-                        },
-                    currentQueueItemId = status.currentItemId,
-                    loadedItemId = status.mediaInfo?.castItemId(),
-                ),
-            currentQueueItemId = status.currentItemId,
-            current = current,
-            itemId = item.itemId,
-            before = before,
-        )
-
     /** Puts [item] in the receiver's queue right [before] or after [current], unless it is in. */
     private suspend fun queueItem(
         current: ItemId,
@@ -946,7 +919,8 @@ constructor(
     ) {
         if (!isCurrentVisit()) return
         val statusBefore = remoteMediaClient?.mediaStatus ?: return
-        if (queueInsert(statusBefore, current, item, before) == QueueInsert.Skip) return
+        if (statusBefore.queueInsertPosition(current, item.itemId, before) == QueueInsert.Skip)
+            return
 
         val built =
             try {
@@ -964,7 +938,7 @@ constructor(
             val status = client.mediaStatus ?: return
             // Asked again: building the item took a request to the server.
             val insertBefore =
-                when (val insert = queueInsert(status, current, item, before)) {
+                when (val insert = status.queueInsertPosition(current, item.itemId, before)) {
                     QueueInsert.Skip -> return
                     is QueueInsert.Before -> insert.queueItemId
                     QueueInsert.AtEnd -> MediaQueueItem.INVALID_ITEM_ID
@@ -980,6 +954,8 @@ constructor(
 
             try {
                 client.queueInsertItems(arrayOf(queueItem), insertBefore, null)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Failed to insert queue item")
             }
@@ -1176,16 +1152,6 @@ constructor(
         forgetPlaylist()
     }
 }
-
-/**
- * The item id a receiver's custom data names, or null when it names none: empty, or not an id this
- * app sent (another sender's media on the receiver). Before #773 the `UUID` parse rejected those;
- * an id is opaque text now, so its form is checked instead.
- */
-/** The Jellyfin item [this] media was built for, from the custom data the sender gave it. */
-private fun MediaInfo.castItemId(): ItemId? = customData?.optString("itemId")?.castItemIdOrNull()
-
-internal fun String.castItemIdOrNull(): ItemId? = takeIf { it.looksLikeJellyfinId() }?.toItemId()
 
 /**
  * Which Jellyfin item the receiver's status points to (#1027):

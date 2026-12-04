@@ -1,6 +1,10 @@
 package dev.jdtech.jellyfin.player.cast
 
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaStatus
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.looksLikeJellyfinId
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 
 /**
@@ -127,3 +131,31 @@ internal fun queueInsertPosition(
     return queue.getOrNull(currentIndex + 1)?.let { QueueInsert.Before(it.queueItemId) }
         ?: QueueInsert.AtEnd
 }
+
+/** Maps receiver status to the insertion rule, using stable queue item ids. */
+internal fun MediaStatus.queueInsertPosition(current: ItemId, itemId: ItemId, before: Boolean) =
+    queueInsertPosition(
+        queue =
+            receiverQueue(
+                items =
+                    queueItems.map {
+                        ReceiverQueueItem(queueItemId = it.itemId, itemId = it.media?.castItemId())
+                    },
+                currentQueueItemId = currentItemId,
+                loadedItemId = mediaInfo?.castItemId(),
+            ),
+        currentQueueItemId = currentItemId,
+        current = current,
+        itemId = itemId,
+        before = before,
+    )
+
+/** The Jellyfin item [this] media was built for, from the custom data the sender gave it. */
+internal fun MediaInfo.castItemId(): ItemId? = customData?.optString("itemId")?.castItemIdOrNull()
+
+/**
+ * The item id a receiver's custom data names, or null when it names none: empty, or not an id this
+ * app sent (another sender's media on the receiver). Before #773 the `UUID` parse rejected those;
+ * an id is opaque text now, so its form is checked instead.
+ */
+internal fun String.castItemIdOrNull(): ItemId? = takeIf { it.looksLikeJellyfinId() }?.toItemId()
