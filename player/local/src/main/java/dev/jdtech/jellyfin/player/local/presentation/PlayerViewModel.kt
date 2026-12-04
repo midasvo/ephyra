@@ -81,6 +81,7 @@ import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayTiles
 import dev.jdtech.jellyfin.player.local.domain.playerTitle
+import dev.jdtech.jellyfin.player.local.domain.playlistItems
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
@@ -324,7 +325,7 @@ constructor(
         val fractionLeft: Float?,
     )
 
-    private var items: MutableList<PlayerItem> = mutableListOf()
+    private var items: List<PlayerItem> by playlistItems(playbackEvents)
 
     /**
      * CE (#296, #580, #596): which audio and subtitle tracks play, and what a track picked by hand
@@ -1171,7 +1172,7 @@ constructor(
             override fun itemIds(): List<ItemId> = items.map { it.itemId }
 
             override fun insert(index: Int, item: PlayerItem) {
-                items.add(index, item)
+                items = items.toMutableList().apply { add(index, item) }
                 player.addMediaItem(index, item.toMediaItem())
             }
         }
@@ -1951,14 +1952,12 @@ constructor(
     private fun swapInQueue(rebuilt: List<PlayerItem>) {
         // Same URLs for the whole queue (local file, or every source already below the cap):
         // nothing to reload, keep playing untouched.
-        if (rebuilt.map { it.mediaSourceUri } == items.map { it.mediaSourceUri }) {
-            items = rebuilt.toMutableList()
-            return
-        }
+        val sameStreams = rebuilt.map { it.mediaSourceUri } == items.map { it.mediaSourceUri }
+        items = rebuilt
+        if (sameStreams) return
         val currentIndex = player.currentMediaItemIndex
         val position = player.currentPosition
         val playWhenReady = player.playWhenReady
-        items = rebuilt.toMutableList()
         trackPreferences.tracksReplaced()
         player.setMediaItems(rebuilt.map { it.toMediaItem() }, currentIndex, position)
         // CE (#870): the playing item's new stream owes a start. ExoPlayer reports the new playlist
