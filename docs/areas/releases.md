@@ -7,6 +7,7 @@ Status: betas and releases are published by workflows, and a release tag also bu
 - The version is `EphyraVersion` in `buildSrc/src/main/kotlin/EphyraVersion.kt`: `NAME`, `CODE` and `TV_CODE`. Only a release PR changes them; the build fails when the three disagree.
 - A push to `main` publishes a beta through `.github/workflows/beta.yml`. A tag `vX.Y.Z` publishes a release through `.github/workflows/release.yml`, and starts `.github/workflows/play.yml`, which builds the Play bundles and uploads them to Google Play. Nothing else publishes: F-Droid is a step a person or the `release` skill takes afterwards.
 - The procedures are the skills, not this guide: `.claude/skills/release/SKILL.md`, `.claude/skills/fdroid-update/SKILL.md` and `.claude/skills/upstream-sync/SKILL.md`. Read the one you need before you change anything here; this guide says how the parts fit.
+- The [Amazon Appstore plan](../amazon-appstore.md) covers Fire device targeting and signing. The [submission kit](../amazon-appstore-submission.md) has the draft listing, assets and checks for a manual submission.
 - A beta is another app (`nl.midasvo.findroid.ce.staging`, "Ephyra Beta") that installs next to the stable one. It is the `staging` build type, minified like the release.
 - Test without releasing: `./gradlew :app:phone:assembleLibreStaging` builds what a beta builds, and `bash .claude/skills/release/scripts/next-version.sh` prints the next version. See "How to test it".
 
