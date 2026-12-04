@@ -32,6 +32,11 @@ internal class MpvSeekCompletion<T : Any>(private val timeoutMs: Long = MpvStall
         retryItem = null
     }
 
+    fun stop(forgetRecovery: () -> Unit) {
+        if (hasRetryTarget) forgetRecovery()
+        newLoad()
+    }
+
     fun retryPositionMs(currentPositionMs: Long): Long = retryTargetMs ?: currentPositionMs
 
     val hasRetryTarget: Boolean

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.engine.mpv
 
+import androidx.media3.common.PlaybackException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -9,6 +10,26 @@ import org.junit.jupiter.api.Test
 class MpvSeekCompletionTest {
     private val completion = MpvSeekCompletion<Any>(timeoutMs = 100L)
     private val item = Any()
+
+    @Test
+    fun `stop after a corrective timeout cannot leave a numeric retry for another entry`() {
+        val recovery = MpvErrorRecovery()
+        completion.awaitRestart(10L, item)
+        assertTrue(completion.timedOut(110L))
+        recovery.onError(1, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+        completion.stop(recovery::forget)
+        val shiftedPlaylist = listOf(Any(), Any(), item)
+        assertNull(completion.retryIndex(shiftedPlaylist, recovery.onPrepare(shiftedPlaylist.size)))
+        assertEquals(378_542L, completion.retryPositionMs(378_542L))
+    }
+
+    @Test
+    fun `stop without a corrective timeout retains ordinary error recovery`() {
+        val recovery = MpvErrorRecovery()
+        recovery.onError(1, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+        completion.stop(recovery::forget)
+        assertEquals(1, recovery.onPrepare(itemCount = 3))
+    }
 
     @Test
     fun `retry finds the corrective item after an earlier entry was inserted`() {

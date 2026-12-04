@@ -2128,6 +2128,7 @@ class MPVPlayer(
     }
 
     override fun stop() {
+        seekCompletion.stop(errorRecovery::forget)
         startNewLoad(index = null)
         mpv.command(arrayOf("stop", "keep-playlist"))
         // CE (#460): IDLE until prepare(), as ExoPlayer does. A stopped player that stayed READY
