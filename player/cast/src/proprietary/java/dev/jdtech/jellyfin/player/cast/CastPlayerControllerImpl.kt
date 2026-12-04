@@ -1083,10 +1083,10 @@ constructor(
         val load = beginLoad()
         audioTrackJob = scope.launch {
             fun revert() {
+                if (loadCount != load || _currentItem.value?.item?.itemId != currentItemId) return
                 if (pendingLoad == load) pendingLoad = null
-                if (_currentItem.value?.item?.itemId == currentItemId) {
-                    _currentItem.value = current
-                }
+                _currentItem.value = current
+                manageQueue(currentItemId)
             }
 
             val client = remoteMediaClient

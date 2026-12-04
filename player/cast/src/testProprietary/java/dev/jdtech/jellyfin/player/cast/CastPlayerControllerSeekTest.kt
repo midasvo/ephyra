@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.cast.presentation.CastSegmentSkipper
 import dev.jdtech.jellyfin.player.cast.presentation.CastViewModel
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.AndroidPlayerDevice
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.repository.ItemCatalog
@@ -26,6 +27,7 @@ import dev.jdtech.jellyfin.testing.fakeRole
 import java.time.Duration
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +58,7 @@ class CastPlayerControllerSeekTest {
     private lateinit var controller: CastPlayerControllerImpl
     private lateinit var viewModel: CastViewModel
     private val sentSeeks = mutableListOf<Long>()
+    private var queueRefills = 0
 
     @Before
     fun setUp() {
@@ -72,7 +75,11 @@ class CastPlayerControllerSeekTest {
                 playbackReporter =
                     playbackReporterOver(fakeRole<PlaybackReports> { _, _, _ -> Unit }),
                 sessionManager = FakeSession(),
-                playlistManagers = Provider<PlaylistManager> { error("unused in seek test") },
+                playlistManagers =
+                    Provider<PlaylistManager> {
+                        queueRefills++
+                        error("No receiver playlist in this controller test")
+                    },
                 appPreferences = appPreferences,
             )
         controller.seekSender = { options, onResult ->
@@ -146,6 +153,19 @@ class CastPlayerControllerSeekTest {
         assertEquals(listOf(9_461L, 30_000L), sentSeeks)
         assertEquals(30_000L, controller.playerState.value.currentPosition)
         assertEquals(30_000L, viewModel.state.value.player.currentPosition)
+    }
+
+    @Test
+    fun `failed audio preparation restores item and restarts queue fill`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        val current = controller.currentItem.value
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+
+        // The fake server has no playback source, so audio preparation fails before LOAD.
+        controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+
+        assertSame(current, controller.currentItem.value)
+        assertEquals(1, queueRefills)
     }
 
     private class FakeSession : CastSessionManager {
