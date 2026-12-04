@@ -561,11 +561,22 @@ class MPVPlayer(
     private var initialIndex: Int = 0
     private var initialSeekTo: Long = 0L
 
-    /**
-     * The start position handed to mpv with the first `loadfile`, so it opens there instead of at 0
-     * and seeking afterwards. The seek in [applyInitialSeek] is skipped for it once the file is up.
-     */
-    private var startPassedToLoadMs: Long? = null
+    /** The start options mpv keeps on playlist entries, including when Previous reopens one. */
+    private val startPositions = MpvStartPositions<MediaItem>()
+    private var loadingMediaItem: MediaItem? = null
+    private val seekCompletion = MpvSeekCompletion<MediaItem>()
+    private val seekCompletionTimeout = Runnable {
+        if (!released && seekCompletion.timedOut(SystemClock.elapsedRealtime())) {
+            failPlayback(
+                PlaybackException(
+                    "mpv did not complete the seek",
+                    null,
+                    PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                ),
+                stop = false,
+            )
+        }
+    }
     private var notifiedAvailableCommands: Commands = Commands.EMPTY
     private var playerError: PlaybackException? = null
 
@@ -921,19 +932,32 @@ class MPVPlayer(
                     setPlayerStateAndNotifyIfChanged(playbackState = STATE_BUFFERING)
                 }
                 MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
+                    clearSeekCompletion()
                     clearStall()
                     if (!isPlayerReady) {
                         isPlayerReady = true
-                        val passed = startPassedToLoadMs
-                        startPassedToLoadMs = null
                         val seeked =
-                            if (passed != null && passed == initialSeekTo) {
-                                // mpv opened at the start position already.
+                            if (startPositions.needsSeek(loadingMediaItem, initialSeekTo)) {
+                                if (
+                                    startPositions.correctsRetainedStart(
+                                        loadingMediaItem,
+                                        initialSeekTo,
+                                    )
+                                ) {
+                                    seekCompletion.awaitRestart(
+                                        SystemClock.elapsedRealtime(),
+                                        loadingMediaItem,
+                                    )
+                                    handler.postDelayed(
+                                        seekCompletionTimeout,
+                                        MpvStallWatch.GIVE_UP_MS,
+                                    )
+                                }
+                                applyInitialSeek()
+                            } else {
+                                // mpv opened at the requested position already.
                                 initialSeekTo = 0L
                                 false
-                            } else {
-                                // A seek to 0 is redundant unless mpv was opened elsewhere.
-                                applyInitialSeek(skipZero = passed == null)
                             }
                         // Until now setPlayWhenReady only recorded the flag, and mpv kept the pause
                         // state of the previous file (or none), so apply it both ways.
@@ -1029,6 +1053,7 @@ class MPVPlayer(
      * then IDLE.
      */
     private fun failPlayback(error: PlaybackException, stop: Boolean = true) {
+        clearSeekCompletion()
         playerError = error
         itemLeftPosition.clear()
         errorRecovery.onError(currentMediaItemIndex, error.errorCode)
@@ -1426,6 +1451,7 @@ class MPVPlayer(
         mpv.command(clearPlaylistCommand())
         // A copy: callers pass immutable lists (listOf, Guava), and addMediaItems adds to it.
         internalMediaItems = mediaItems.toMutableList()
+        startPositions.clear()
     }
 
     /**
@@ -1453,6 +1479,7 @@ class MPVPlayer(
         mpv.command(clearPlaylistCommand())
         // A copy: callers pass immutable lists (listOf, Guava), and addMediaItems adds to it.
         internalMediaItems = mediaItems.toMutableList()
+        startPositions.clear()
         // CE (#723): the index the new playlist starts at, as ExoPlayer reports it. prepare() has
         // mpv play that entry without starting another one first, so it holds until the item
         // changes. It was 0 until mpv reported the index, which named the first item meanwhile.
@@ -1528,9 +1555,13 @@ class MPVPlayer(
         val end = toIndex.coerceAtMost(internalMediaItems.size)
         if (fromIndex < 0 || fromIndex >= end) return
         val removesCurrent = currentMediaItemIndex in fromIndex until end
-        if (removesCurrent) startNewLoad(index = null)
+        if (removesCurrent) {
+            if (seekCompletion.hasRetryTarget) errorRecovery.forget()
+            startNewLoad(index = null)
+        }
         // From the end, so the indexes of the entries still to remove don't move.
         for (index in end - 1 downTo fromIndex) {
+            startPositions.forget(internalMediaItems[index])
             mpv.command(arrayOf("playlist-remove", "$index"))
         }
         internalMediaItems.subList(fromIndex, end).clear()
@@ -1634,16 +1665,19 @@ class MPVPlayer(
     override fun prepare() {
         clearPlayerError()
         // #474: after an error, load the item it was on again instead of the whole playlist.
-        errorRecovery.onPrepare(internalMediaItems.size)?.let { index ->
+        val standardIndex = errorRecovery.onPrepare(internalMediaItems.size)
+        seekCompletion.retryIndex(internalMediaItems, standardIndex)?.let { index ->
             reloadAfterError(index)
             return
         }
         startNewLoad(index = null)
-        startPassedToLoadMs = null
+        startPositions.clear()
         // The start option for the first item only, as before: a later one seeks once it is up.
         val startSeconds =
             if (initialIndex == 0 && initialSeekTo > 0L) {
-                startPassedToLoadMs = initialSeekTo
+                internalMediaItems.getOrNull(initialIndex)?.let {
+                    startPositions.remember(it, initialSeekTo)
+                }
                 initialSeekTo.toDouble().div(C.MILLIS_PER_SECOND)
             } else {
                 null
@@ -1660,9 +1694,16 @@ class MPVPlayer(
      * the failure of the file before it ([MpvLoadState]) and drops a report that was still held.
      */
     private fun startNewLoad(index: Int?) {
+        clearSeekCompletion()
+        seekCompletion.newLoad()
         loadState.newLoad(index)
         itemLeftPosition.clear()
         handler.removeCallbacks(loadErrorHoldTimeout)
+    }
+
+    private fun clearSeekCompletion() {
+        seekCompletion.clear()
+        handler.removeCallbacks(seekCompletionTimeout)
     }
 
     private fun clearPlayerError() {
@@ -1678,7 +1719,7 @@ class MPVPlayer(
      * sent (#453), and mpv opens it at the position instead of seeking there.
      */
     private fun reloadAfterError(index: Int) {
-        val positionMs = currentPosition
+        val positionMs = seekCompletion.retryPositionMs(currentPosition)
         val uri = "${internalMediaItems[index].localConfiguration?.uri}"
         Timber.d("mpv: loading item $index again at $positionMs ms after the error")
         // mpv keeps its speed for the new file; mpv sends no change for it, so keep it here too.
@@ -1690,7 +1731,7 @@ class MPVPlayer(
         initialSeekTo = positionMs
         // #576: no start option at 0, as in prepare(): an item that never opened is loaded again
         // from its beginning, and mpv seeks for start=0 too.
-        startPassedToLoadMs = positionMs.takeIf { it > 0L }
+        startPositions.remember(internalMediaItems[index], positionMs)
         val startSeconds = positionMs.toDouble().div(C.MILLIS_PER_SECOND)
         // The start option belongs to the new entry. insert-at-play would only play it when mpv
         // plays nothing, and after a stream break it still holds the old file.
@@ -1891,6 +1932,7 @@ class MPVPlayer(
             if (mediaItemIndex == currentMediaItemIndex) {
                 // #474: mpv holds the broken file; prepare() loads it again from here.
                 val seekTo = if (positionMs != C.TIME_UNSET) positionMs else 0L
+                seekCompletion.overrideRetryPosition(seekTo)
                 currentPositionMs = seekTo
                 initialSeekTo = seekTo
                 notifyPositionDiscontinuity(
@@ -1906,6 +1948,10 @@ class MPVPlayer(
         }
         if (mediaItemIndex == currentMediaItemIndex) {
             val seekTo = if (positionMs != C.TIME_UNSET) positionMs else initialSeekTo
+            if (seekCompletion.supersede(SystemClock.elapsedRealtime(), seekTo)) {
+                handler.removeCallbacks(seekCompletionTimeout)
+                handler.postDelayed(seekCompletionTimeout, MpvStallWatch.GIVE_UP_MS)
+            }
             initialSeekTo = seekTo
             applyInitialSeek()
             notifyPositionDiscontinuity(
@@ -1914,6 +1960,12 @@ class MPVPlayer(
                 DISCONTINUITY_REASON_SEEK,
             )
         } else {
+            initialSeekTo =
+                pendingSeekOnItemChange(
+                    initialSeekTo,
+                    positionMs.takeUnless { it == C.TIME_UNSET },
+                    mediaItemIndex in internalMediaItems.indices,
+                )
             prepareMediaItem(mediaItemIndex)
             // prepareMediaItem is a no-op for an index outside the playlist; nothing moved then.
             if (internalMediaItems.getOrNull(mediaItemIndex) != null) {
@@ -1933,15 +1985,10 @@ class MPVPlayer(
      * pending and is applied from MPV_EVENT_PLAYBACK_RESTART. Does not notify listeners — callers
      * that represent an actual seek report the discontinuity themselves.
      *
-     * @param skipZero Skip a seek to 0, for the initial seek right after the file loaded.
      * @return Whether a seek was issued.
      */
-    private fun applyInitialSeek(skipZero: Boolean = false): Boolean {
+    private fun applyInitialSeek(): Boolean {
         if (!isPlayerReady) return false
-        if (skipZero && initialSeekTo <= 0L) {
-            initialSeekTo = 0L
-            return false
-        }
         // #1116: until mpv reports the seek, the position that stood still is stale; it must not
         // count as standing at the end.
         stallWatch.reset()
@@ -1992,6 +2039,8 @@ class MPVPlayer(
      */
     private fun prepareMediaItem(index: Int, play: Boolean = currentMediaItemIndex != index) {
         internalMediaItems.getOrNull(index)?.let { mediaItem ->
+            // playlist-current-pos can arrive after the restart; use the item this load targets.
+            loadingMediaItem = mediaItem
             // CE (#869): read before the reset forgets it; see MpvItemLeftPosition.
             val positionLeftMs =
                 itemLeftPosition.positionMs(internalMediaItems.getOrNull(currentMediaItemIndex))
@@ -2079,6 +2128,7 @@ class MPVPlayer(
     }
 
     override fun stop() {
+        seekCompletion.stop(errorRecovery::forget)
         startNewLoad(index = null)
         mpv.command(arrayOf("stop", "keep-playlist"))
         // CE (#460): IDLE until prepare(), as ExoPlayer does. A stopped player that stayed READY
@@ -2094,6 +2144,7 @@ class MPVPlayer(
      */
     override fun release() {
         if (released) return
+        clearSeekCompletion()
         applyFrameRateToSurface(currentSurface, 0f)
         // Detach while mpv still exists; surfaceDestroyed comes later and is a no-op then.
         if (currentSurface != null) detachVideoSurface()
