@@ -27,6 +27,9 @@ import dev.jdtech.jellyfin.testing.fakeRole
 import java.time.Duration
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +64,7 @@ class CastPlayerControllerSeekTest {
     private lateinit var viewModel: CastViewModel
     private val sentSeeks = mutableListOf<Long>()
     private var queueRefills = 0
+    private val mediaServer = FakeMediaServer()
 
     @Before
     fun setUp() {
@@ -71,7 +75,7 @@ class CastPlayerControllerSeekTest {
         controller =
             CastPlayerControllerImpl(
                 context = RuntimeEnvironment.getApplication(),
-                mediaServer = FakeMediaServer(),
+                mediaServer = mediaServer,
                 catalog = fakeRole<ItemCatalog> { _, _, _ -> null },
                 playbackReports = fakeRole<PlaybackReports> { _, _, _ -> Unit },
                 playbackReporter =
@@ -176,6 +180,57 @@ class CastPlayerControllerSeekTest {
         assertTrue(heldQueueJob.isActive)
         heldQueueJob.cancel()
     }
+
+    @Test
+    fun `cancelling owned audio preparation clears pending load and restores the item`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        mediaServer.stall()
+        val current = controller.currentItem.value
+        controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+        val job = audioJob()
+        assertNotNull(pendingLoad())
+
+        job.cancel()
+
+        assertTrue(job.isCancelled)
+        assertNull(pendingLoad())
+        assertSame(current, controller.currentItem.value)
+        assertEquals(0, queueRefills)
+    }
+
+    @Test
+    fun `a superseded audio preparation cannot undo the new optimistic selection`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        mediaServer.stall()
+        val tracks = (0..2).map { Track(it, null, null, null, it == 0, true) }
+        val current = requireNotNull(controller.currentItem.value).copy(audioTracks = tracks)
+        controller.setTestState(current, controller.playerState.value)
+        controller.setAudioTrack(tracks[1], itemA)
+        val superseded = audioJob()
+
+        controller.setAudioTrack(tracks[2], itemA)
+        val latest = audioJob()
+
+        assertTrue(superseded.isCancelled)
+        assertFalse(latest.isCompleted)
+        assertNotNull(pendingLoad())
+        assertEquals(2, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+        latest.cancel()
+    }
+
+    private fun audioJob(): Job =
+        controller.javaClass.getDeclaredField("audioTrackJob").let {
+            it.isAccessible = true
+            it.get(controller) as Job
+        }
+
+    private fun pendingLoad(): Any? =
+        controller.javaClass.getDeclaredField("pendingLoad").let {
+            it.isAccessible = true
+            it.get(controller)
+        }
 
     private class FakeSession : CastSessionManager {
         override val availability = CastAvailability.AVAILABLE

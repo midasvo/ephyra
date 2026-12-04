@@ -1090,8 +1090,8 @@ constructor(
 
         _currentItem.value = current.withAudio(track.id)
 
-        audioTrackJob?.cancel()
         val load = beginLoad()
+        audioTrackJob?.cancel()
         audioTrackJob = scope.launch {
             fun revert() {
                 if (loadCount != load || _currentItem.value?.item?.itemId != currentItemId) return
@@ -1110,6 +1110,7 @@ constructor(
                         defaultSubtitle = false,
                     )
                 } catch (e: CancellationException) {
+                    if (pendingLoad == load) revert()
                     throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to get the stream for audio track ${track.id}")
