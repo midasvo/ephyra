@@ -5,15 +5,28 @@ import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
 /**
  * Unit tests for [CastPlaylistOrder] and [queueInsertPosition]: which items the receiver's queue
  * gets around the current one, and where (#626).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CastPlaylistOrderTest {
 
     private val episode1 = item("Episode 1")
@@ -272,6 +285,253 @@ class CastPlaylistOrderTest {
                 before = true,
             ),
         )
+    }
+
+    @Test
+    fun `next is published before the second lookup can cancel`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var nextHandedOut = false
+        val next: suspend () -> PlayerItem? = {
+            if (nextHandedOut) null else episode3.also { nextHandedOut = true }
+        }
+        val cancellation = CancellationException("previous lookup cancelled")
+        val published = mutableListOf<PlayerItem?>()
+
+        assertSame(
+            cancellation,
+            assertFailsWith<CancellationException> {
+                order.loadNeighbours(
+                    episode2.itemId,
+                    next,
+                    previous = {
+                        assertEquals(listOf<PlayerItem?>(episode3), published)
+                        throw cancellation
+                    },
+                    isCurrentPlaylist = { true },
+                    onNextLoaded = { published += order.next(episode2.itemId) },
+                )
+            },
+        )
+        assertSame(episode3, order.next(episode2.itemId))
+        assertNull(order.previous(episode2.itemId))
+
+        order.loadNeighbours(episode2.itemId, next, { episode1 }, { true })
+        assertSame(episode3, order.next(episode2.itemId))
+        assertSame(episode1, order.previous(episode2.itemId))
+    }
+
+    @Test
+    fun `a replaced playlist does not accept a late first lookup`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var previousCalled = false
+
+        assertFalse(
+            order.loadNeighbours(
+                episode2.itemId,
+                next = {
+                    order.restart(movie)
+                    episode3
+                },
+                previous = {
+                    previousCalled = true
+                    episode1
+                },
+                isCurrentPlaylist = { false },
+                onNextLoaded = { error("A stale next result must not be published") },
+            )
+        )
+        assertFalse(previousCalled)
+        assertNull(order.next(episode2.itemId))
+    }
+
+    @Test
+    fun `a replaced playlist does not accept a late second lookup`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var current = true
+
+        assertFalse(
+            order.loadNeighbours(
+                episode2.itemId,
+                next = { episode3 },
+                previous = {
+                    order.restart(movie)
+                    current = false
+                    episode1
+                },
+                isCurrentPlaylist = { current },
+            )
+        )
+        assertNull(order.next(episode2.itemId))
+        assertNull(order.previous(episode2.itemId))
+    }
+
+    @Test
+    fun `publishing next does not repeat it when previous is inserted`() = runBlocking {
+        val order = CastPlaylistOrder()
+        order.add(episode2)
+        val queue = mutableListOf(ReceiverQueueItem(7, episode2.itemId))
+        val currentQueueItemId = 7
+        order.loadNeighbours(
+            episode2.itemId,
+            next = { episode3 },
+            previous = {
+                // Next reached the receiver before Previous was requested.
+                assertEquals(listOf(episode2.itemId, episode3.itemId), queue.map { it.itemId })
+                episode1
+            },
+            isCurrentPlaylist = { true },
+            onNextLoaded = {
+                assertEquals(
+                    QueueInsert.AtEnd,
+                    queueInsertPosition(
+                        queue,
+                        currentQueueItemId,
+                        episode2.itemId,
+                        episode3.itemId,
+                        false,
+                    ),
+                )
+                queue += ReceiverQueueItem(8, episode3.itemId)
+            },
+        )
+        assertEquals(
+            QueueInsert.Before(currentQueueItemId),
+            queueInsertPosition(queue, currentQueueItemId, episode2.itemId, episode1.itemId, true),
+        )
+        queue.add(0, ReceiverQueueItem(9, episode1.itemId))
+        assertEquals(
+            QueueInsert.Skip,
+            queueInsertPosition(queue, currentQueueItemId, episode2.itemId, episode3.itemId, false),
+        )
+        assertEquals(
+            listOf(episode1.itemId, episode2.itemId, episode3.itemId),
+            queue.map { it.itemId },
+        )
+    }
+
+    @Test
+    fun `a playlist replaced while publishing next does not request previous`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var current = true
+        var previousCalled = false
+        assertFalse(
+            order.loadNeighbours(
+                episode2.itemId,
+                next = { episode3 },
+                previous = {
+                    previousCalled = true
+                    episode1
+                },
+                isCurrentPlaylist = { current },
+                onNextLoaded = {
+                    order.restart(movie)
+                    current = false
+                },
+            )
+        )
+        assertFalse(previousCalled)
+        assertNull(order.next(episode2.itemId))
+    }
+
+    @Test
+    fun `previous is published while next receiver insertion is suspended`() = runTest {
+        val order = CastPlaylistOrder()
+        val receiverReady = CompletableDeferred<Unit>()
+        var nextStarted = false
+        var nextInserted = false
+        var previousPublished = false
+        val owner = launch {
+            superviseCastQueue(onFailure = { throw AssertionError(it) }) { insert ->
+                order.loadNeighbours(
+                    episode2.itemId,
+                    next = { episode3 },
+                    previous = { episode1 },
+                    isCurrentPlaylist = { true },
+                    onNextLoaded = {
+                        insert {
+                            nextStarted = true
+                            receiverReady.await()
+                            nextInserted = true
+                        }
+                    },
+                )
+                previousPublished = order.previous(episode2.itemId) == episode1
+            }
+        }
+        runCurrent()
+        assertTrue(nextStarted)
+        assertTrue(previousPublished)
+        assertFalse(nextInserted)
+        receiverReady.complete(Unit)
+        owner.join()
+        assertTrue(nextInserted)
+    }
+
+    @Test
+    fun `lookup cancellation does not cancel an accepted next insertion`() = runTest {
+        val order = CastPlaylistOrder()
+        val receiverReady = CompletableDeferred<Unit>()
+        val cancellation = CancellationException("previous lookup")
+        var lookupFailure: Throwable? = null
+        var inserted = 0
+        val owner = launch {
+            superviseCastQueue(onFailure = { throw AssertionError(it) }) { insert ->
+                currentCoroutineContext()[Job]!!.invokeOnCompletion { lookupFailure = it }
+                order.loadNeighbours(
+                    episode2.itemId,
+                    next = { episode3 },
+                    previous = { throw cancellation },
+                    isCurrentPlaylist = { true },
+                    onNextLoaded = {
+                        insert {
+                            receiverReady.await()
+                            inserted++
+                        }
+                    },
+                )
+            }
+        }
+        runCurrent()
+        assertSame(cancellation, lookupFailure)
+        assertSame(episode3, order.next(episode2.itemId))
+        assertTrue(owner.isActive)
+        receiverReady.complete(Unit)
+        owner.join()
+        assertEquals(1, inserted)
+        assertFalse(owner.isCancelled)
+    }
+
+    @Test
+    fun `superseding the visit cancels lookup and insertion children`() = runTest {
+        val blocked = CompletableDeferred<Unit>()
+        var lookup: Job? = null
+        var insertion: Job? = null
+        val owner = launch {
+            superviseCastQueue(onFailure = { throw AssertionError(it) }) { insert ->
+                lookup = currentCoroutineContext()[Job]
+                insert {
+                    insertion = currentCoroutineContext()[Job]
+                    blocked.await()
+                }
+                blocked.await()
+            }
+        }
+        runCurrent()
+        owner.cancelAndJoin()
+        assertTrue(lookup?.isCancelled == true)
+        assertTrue(insertion?.isCancelled == true)
+    }
+
+    @Test
+    fun `ordinary lookup and insertion failures reach the existing error boundary`() = runTest {
+        val lookupFailure = IllegalStateException("lookup")
+        val insertionFailure = IllegalArgumentException("receiver")
+        val failures = mutableListOf<Exception>()
+        superviseCastQueue(onFailure = { failures += it }) { insert ->
+            insert { throw insertionFailure }
+            throw lookupFailure
+        }
+        assertEquals(setOf(lookupFailure, insertionFailure), failures.toSet())
     }
 
     private fun item(name: String) =

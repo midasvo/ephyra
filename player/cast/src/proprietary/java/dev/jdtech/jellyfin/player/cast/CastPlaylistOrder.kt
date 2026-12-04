@@ -1,7 +1,13 @@
 package dev.jdtech.jellyfin.player.cast
 
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaStatus
 import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.models.looksLikeJellyfinId
+import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * The playlist's order, as far as it is known. A PlaylistManager returns a neighbour once, so the
@@ -41,6 +47,25 @@ internal class CastPlaylistOrder {
         }
     }
 
+    /** Accept each handoff before the next lookup can suspend or be cancelled (#1141). */
+    suspend fun loadNeighbours(
+        itemId: ItemId,
+        next: suspend () -> PlayerItem?,
+        previous: suspend () -> PlayerItem?,
+        isCurrentPlaylist: () -> Boolean,
+        onNextLoaded: suspend () -> Unit = {},
+    ): Boolean {
+        val nextItem = next()
+        if (!isCurrentPlaylist()) return false
+        setNeighbours(itemId, next = nextItem, previous = null)
+        onNextLoaded()
+        if (!isCurrentPlaylist()) return false
+        val previousItem = previous()
+        if (!isCurrentPlaylist()) return false
+        setNeighbours(itemId, next = null, previous = previousItem)
+        return true
+    }
+
     fun next(itemId: ItemId): PlayerItem? = nextOf[itemId]?.let { playerItems[it] }
 
     fun previous(itemId: ItemId): PlayerItem? = previousOf[itemId]?.let { playerItems[it] }
@@ -57,7 +82,11 @@ internal class CastPlaylistOrder {
 }
 
 /** An item in the receiver's queue: the receiver's id for it, and the Jellyfin item it plays. */
-internal data class ReceiverQueueItem(val queueItemId: Int, val itemId: ItemId?)
+internal data class ReceiverQueueItem(
+    val queueItemId: Int,
+    val itemId: ItemId?,
+    val mediaToken: String? = null,
+)
 
 /** Where a new item goes in the receiver's queue. */
 internal sealed interface QueueInsert {
@@ -107,4 +136,115 @@ internal fun queueInsertPosition(
     if (before) return QueueInsert.Before(currentQueueItemId)
     return queue.getOrNull(currentIndex + 1)?.let { QueueInsert.Before(it.queueItemId) }
         ?: QueueInsert.AtEnd
+}
+
+/** Maps receiver status to the insertion rule, using stable queue item ids. */
+internal fun MediaStatus.queueInsertPosition(current: ItemId, itemId: ItemId, before: Boolean) =
+    queueInsertPosition(
+        queue =
+            receiverQueue(
+                items =
+                    queueItems.map {
+                        ReceiverQueueItem(queueItemId = it.itemId, itemId = it.media?.castItemId())
+                    },
+                currentQueueItemId = currentItemId,
+                loadedItemId = mediaInfo?.castItemId(),
+            ),
+        currentQueueItemId = currentItemId,
+        current = current,
+        itemId = itemId,
+        before = before,
+    )
+
+/** The Jellyfin item [this] media was built for, from the custom data the sender gave it. */
+internal fun MediaInfo.castItemId(): ItemId? = customData?.optString("itemId")?.castItemIdOrNull()
+
+/**
+ * The item id a receiver's custom data names, or null when it names none: empty, or not an id this
+ * app sent (another sender's media on the receiver). Before #773 the `UUID` parse rejected those;
+ * an id is opaque text now, so its form is checked instead.
+ */
+internal fun String.castItemIdOrNull(): ItemId? = takeIf { it.looksLikeJellyfinId() }?.toItemId()
+
+/** Holds one receiver visit; missing initial status is supplied by its first matching update. */
+internal class CastQueueVisit(
+    private val itemId: ItemId,
+    initial: ReceiverQueueItem?,
+    private val current: () -> ReceiverQueueItem?,
+    private val active: () -> Boolean,
+    private val changes: StateFlow<Int>,
+    private val bindingAllowed: () -> Boolean = { true },
+    private val expectedMediaToken: String? = null,
+) {
+    private var anchor = bindingItem(initial)
+
+    // Until the anchor arrives, local availability may be published, but insertion must wait.
+    fun isCurrent(): Boolean = active() && (anchor == null || matchingItem(current()) == anchor)
+
+    /** Replacement needs a different queue id or a new non-null token on the matching item. */
+    fun hasReceiverReplacement(): Boolean {
+        val previous = anchor ?: return false
+        val now = matchingItem(current()) ?: return false
+        return now.queueItemId != previous.queueItemId ||
+            (now.mediaToken != null && now.mediaToken != previous.mediaToken)
+    }
+
+    suspend fun awaitReceiver(): Boolean {
+        changes.first {
+            if (!active() || anchor != null) true
+            else {
+                if (bindingAllowed()) anchor = bindingItem(current())
+                anchor != null
+            }
+        }
+        return anchor != null && isCurrent()
+    }
+
+    private fun matchingItem(item: ReceiverQueueItem?): ReceiverQueueItem? = item?.takeIf {
+        it.itemId == itemId && it.queueItemId != NO_QUEUE_ITEM
+    }
+
+    private fun bindingItem(item: ReceiverQueueItem?): ReceiverQueueItem? =
+        matchingItem(item)?.takeIf {
+            expectedMediaToken == null || it.mediaToken == expectedMediaToken
+        }
+}
+
+internal fun MediaStatus.receiverQueueItem(): ReceiverQueueItem =
+    receiverQueueItem(currentItemId, getQueueItemById(currentItemId)?.media, mediaInfo)
+
+internal fun receiverQueueItem(
+    queueItemId: Int,
+    queueMedia: MediaInfo?,
+    mediaInfo: MediaInfo?,
+): ReceiverQueueItem {
+    val media = queueMedia?.takeIf { it.castItemId() != null } ?: mediaInfo
+    return ReceiverQueueItem(queueItemId, media?.castItemId(), media?.castMediaToken())
+}
+
+/**
+ * Which Jellyfin item the receiver's status points to (#1027):
+ * - [positionItemId]: the item whose position and duration the receiver is reporting, or `null`
+ *   while the receiver is transitioning to another queue item.
+ * - [receiverItemId]: the item the receiver is moving to or playing, for [CastPlaybackReporter].
+ */
+internal data class ReceiverItems(val positionItemId: ItemId?, val receiverItemId: ItemId?)
+
+internal fun resolveReceiverItems(
+    currentQueueItemId: Int,
+    loadingQueueItemId: Int,
+    currentItemId: ItemId?,
+    loadingItemId: ItemId?,
+    mediaInfoItemId: ItemId?,
+): ReceiverItems {
+    val loadingNext =
+        loadingQueueItemId != NO_QUEUE_ITEM && loadingQueueItemId != currentQueueItemId
+    if (loadingNext) {
+        val nextItemId = loadingItemId ?: mediaInfoItemId?.takeIf { it != currentItemId }
+        return ReceiverItems(positionItemId = null, receiverItemId = nextItemId)
+    }
+    if (mediaInfoItemId != null && mediaInfoItemId != currentItemId) {
+        return ReceiverItems(positionItemId = null, receiverItemId = mediaInfoItemId)
+    }
+    return ReceiverItems(positionItemId = currentItemId, receiverItemId = currentItemId)
 }

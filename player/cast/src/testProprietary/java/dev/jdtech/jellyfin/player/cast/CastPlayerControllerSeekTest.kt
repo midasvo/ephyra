@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.cast.presentation.CastSegmentSkipper
 import dev.jdtech.jellyfin.player.cast.presentation.CastViewModel
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
+import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.AndroidPlayerDevice
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.repository.ItemCatalog
@@ -26,8 +27,14 @@ import dev.jdtech.jellyfin.testing.fakeRole
 import java.time.Duration
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -56,6 +63,8 @@ class CastPlayerControllerSeekTest {
     private lateinit var controller: CastPlayerControllerImpl
     private lateinit var viewModel: CastViewModel
     private val sentSeeks = mutableListOf<Long>()
+    private var queueRefills = 0
+    private val mediaServer = FakeMediaServer()
 
     @Before
     fun setUp() {
@@ -66,13 +75,17 @@ class CastPlayerControllerSeekTest {
         controller =
             CastPlayerControllerImpl(
                 context = RuntimeEnvironment.getApplication(),
-                mediaServer = FakeMediaServer(),
+                mediaServer = mediaServer,
                 catalog = fakeRole<ItemCatalog> { _, _, _ -> null },
                 playbackReports = fakeRole<PlaybackReports> { _, _, _ -> Unit },
                 playbackReporter =
                     playbackReporterOver(fakeRole<PlaybackReports> { _, _, _ -> Unit }),
                 sessionManager = FakeSession(),
-                playlistManagers = Provider<PlaylistManager> { error("unused in seek test") },
+                playlistManagers =
+                    Provider<PlaylistManager> {
+                        queueRefills++
+                        error("No receiver playlist in this controller test")
+                    },
                 appPreferences = appPreferences,
             )
         controller.seekSender = { options, onResult ->
@@ -147,6 +160,154 @@ class CastPlayerControllerSeekTest {
         assertEquals(30_000L, controller.playerState.value.currentPosition)
         assertEquals(30_000L, viewModel.state.value.player.currentPosition)
     }
+
+    @Test
+    fun `failed audio preparation restores item and preserves the receiver queue job`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        val current = controller.currentItem.value
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        val heldQueueJob = Job()
+        controller.javaClass.getDeclaredField("queueJob").apply {
+            isAccessible = true
+            set(controller, heldQueueJob)
+        }
+
+        // The fake server has no playback source, so audio preparation fails before LOAD.
+        controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+
+        assertSame(current, controller.currentItem.value)
+        assertEquals(0, queueRefills)
+        assertTrue(heldQueueJob.isActive)
+        heldQueueJob.cancel()
+    }
+
+    @Test
+    fun `cancelling owned audio preparation clears pending load and restores the item`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        mediaServer.stall()
+        val current = controller.currentItem.value
+        controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+        val job = audioJob()
+        assertNotNull(pendingLoad())
+
+        job.cancel()
+
+        assertTrue(job.isCancelled)
+        assertNull(pendingLoad())
+        assertSame(current, controller.currentItem.value)
+        assertEquals(0, queueRefills)
+    }
+
+    @Test
+    fun `a superseded audio preparation cannot undo the new optimistic selection`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        mediaServer.stall()
+        val tracks = (0..2).map { Track(it, null, null, null, it == 0, true) }
+        val current = requireNotNull(controller.currentItem.value).copy(audioTracks = tracks)
+        controller.setTestState(current, controller.playerState.value)
+        controller.setAudioTrack(tracks[1], itemA)
+        val superseded = audioJob()
+
+        controller.setAudioTrack(tracks[2], itemA)
+        val latest = audioJob()
+
+        assertTrue(superseded.isCancelled)
+        assertFalse(latest.isCompleted)
+        assertNotNull(pendingLoad())
+        assertEquals(2, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+        val newerSubtitle = Track(9, null, null, null, true, true)
+        controller.setTestState(
+            requireNotNull(controller.currentItem.value)
+                .copy(subtitleTracks = listOf(newerSubtitle)),
+            controller.playerState.value,
+        )
+        latest.cancel()
+        assertEquals(listOf(newerSubtitle), controller.currentItem.value?.subtitleTracks)
+        val cached =
+            controller.javaClass.getDeclaredField("itemCache").let {
+                it.isAccessible = true
+                (it.get(controller) as Map<*, *>)[itemA]
+            }
+        assertEquals(controller.currentItem.value, cached)
+        assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+        assertNull(pendingLoad())
+        // Track 1 must still be selectable: neither preparation reached the receiver.
+        controller.setAudioTrack(tracks[1], itemA)
+        assertFalse(audioJob().isCompleted)
+        audioJob().cancel()
+        assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+    }
+
+    @Test
+    fun `failed preparation restarts only a proven replaced receiver visit`() {
+        val otherItem = "11111111111111111111111111111111".toItemId()
+        val scenarios =
+            listOf(
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(8, itemA), true),
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(7, itemA), false),
+                Triple(null, ReceiverQueueItem(8, itemA), false),
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(0, itemA), false),
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(9, otherItem), false),
+            )
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        for ((initial, receiver, replaced) in scenarios) {
+            setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+            val visit = CastQueueVisit(itemA, initial, { receiver }, { true }, MutableStateFlow(0))
+            val heldQueueJob = Job()
+            controller.javaClass.getDeclaredField("queueVisit").apply {
+                isAccessible = true
+                set(controller, visit)
+            }
+            controller.javaClass.getDeclaredField("queueJob").apply {
+                isAccessible = true
+                set(controller, heldQueueJob)
+            }
+            val before = queueRefills
+
+            controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+
+            assertEquals(before + if (replaced) 1 else 0, queueRefills)
+            assertEquals(replaced, heldQueueJob.isCancelled)
+            heldQueueJob.cancel()
+        }
+    }
+
+    @Test
+    fun `abandoning an owned preparation clears pending without restoring another item`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        mediaServer.stall()
+        controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+        val job = audioJob()
+        val previous = requireNotNull(controller.currentItem.value)
+        val replacement = previous.copy(item = previous.item.copy(itemId = "other".toItemId()))
+        controller.setTestState(replacement, controller.playerState.value)
+
+        job.cancel()
+
+        assertNull(pendingLoad())
+        assertSame(replacement, controller.currentItem.value)
+        assertEquals(0, queueRefills)
+        val tracks = (0..2).map { Track(it, null, null, null, it == 2, true) }
+        controller.setTestState(previous.copy(audioTracks = tracks), controller.playerState.value)
+        controller.setAudioTrack(tracks[1], itemA)
+        audioJob().cancel()
+        assertEquals(2, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+    }
+
+    private fun audioJob(): Job =
+        controller.javaClass.getDeclaredField("audioTrackJob").let {
+            it.isAccessible = true
+            it.get(controller) as Job
+        }
+
+    private fun pendingLoad(): Any? =
+        controller.javaClass.getDeclaredField("pendingLoad").let {
+            it.isAccessible = true
+            it.get(controller)
+        }
 
     private class FakeSession : CastSessionManager {
         override val availability = CastAvailability.AVAILABLE

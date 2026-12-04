@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.ItemImages
 import dev.jdtech.jellyfin.models.ItemKind
@@ -16,8 +17,11 @@ import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
@@ -42,6 +46,18 @@ class PlayQueueTest {
     private var seasons = listOf(season1)
     private var nextUp = emptyList<Episode>()
     private var episodeListFailures = 0
+    private var seasonsFailure: Exception? = null
+    private val errors = mutableListOf<Throwable>()
+    private val log =
+        object : AppLog {
+            override fun debug(message: String) = Unit
+
+            override fun warn(error: Throwable?, message: String) = Unit
+
+            override fun error(error: Throwable, message: String?) {
+                errors += error
+            }
+        }
 
     // The episode list is fetched after the first item (PlaylistManagerQueueTest).
 
@@ -133,6 +149,57 @@ class PlayQueueTest {
         assertNull(queue.next<Episode> { error("sources failed") }, "the failed lookup")
         assertEquals(third.id, queue.nextItem()?.id)
     }
+
+    @Test
+    fun `a cancelled next conversion propagates without logging and can be retried`() =
+        runBlocking {
+            val queue = queue()
+            queue.startWith(second.id, ItemKind.EPISODE)
+            val cancelled = CancellationException("next conversion cancelled")
+
+            assertSame(
+                cancelled,
+                assertFailsWith<CancellationException> { queue.next<Episode> { throw cancelled } },
+            )
+
+            assertEquals(emptyList(), errors)
+            assertEquals(third.id, queue.nextItem()?.id)
+        }
+
+    @Test
+    fun `a cancelled previous conversion propagates without logging and can be retried`() =
+        runBlocking {
+            val queue = queue()
+            queue.startWith(second.id, ItemKind.EPISODE)
+            val cancelled = CancellationException("previous conversion cancelled")
+
+            assertSame(
+                cancelled,
+                assertFailsWith<CancellationException> {
+                    queue.previous<Episode> { throw cancelled }
+                },
+            )
+
+            assertEquals(emptyList(), errors)
+            assertEquals(first.id, queue.previousItem()?.id)
+        }
+
+    @Test
+    fun `a cancelled next season lookup propagates without logging and can be retried`() =
+        runBlocking {
+            seasons = listOf(season1, season2)
+            val queue = queue()
+            queue.startWith(third.id, ItemKind.EPISODE)
+            val cancelled = CancellationException("next season cancelled")
+            seasonsFailure = cancelled
+
+            assertSame(cancelled, assertFailsWith<CancellationException> { queue.nextItem() })
+
+            assertEquals(emptyList(), errors)
+            assertEquals(emptyList(), queue.upcomingItems())
+            seasonsFailure = null
+            assertEquals(nextSeason.id, queue.nextItem()?.id)
+        }
 
     @Test
     fun `the neighbours of an item that is not queued are none`() = runBlocking {
@@ -292,7 +359,10 @@ class PlayQueueTest {
                     "getEpisode" -> episodes(args[0])
                     "getSeason" ->
                         listOf(season1, season2).first { it.id == args[0].asItemIdOrNull() }
-                    "getSeasons" -> seasons
+                    "getSeasons" -> {
+                        seasonsFailure?.let { throw it }
+                        seasons
+                    }
                     "getNextUp" -> nextUp
                     "getEpisodes" -> {
                         if (episodeListFailures > 0) {
@@ -309,7 +379,7 @@ class PlayQueueTest {
                     else -> error("Unexpected call to ${method.kotlinName}")
                 }
             }
-        return playQueue(repository)
+        return playQueue(repository, log)
     }
 
     private fun season(number: Int) =

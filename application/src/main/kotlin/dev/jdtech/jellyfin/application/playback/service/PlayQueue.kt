@@ -365,6 +365,8 @@ class PlayQueue(
         val converted =
             try {
                 convert(queued(item))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 log.error(e, "Failed to retrieve $which player item")
                 null
@@ -407,6 +409,8 @@ class PlayQueue(
                     } ?: return
 
             items = items + nextEpisodes
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error(e, "Failed to retrieve next season")
         }
