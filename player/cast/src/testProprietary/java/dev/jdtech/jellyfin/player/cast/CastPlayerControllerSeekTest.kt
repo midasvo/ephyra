@@ -28,8 +28,10 @@ import java.time.Duration
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -156,16 +158,23 @@ class CastPlayerControllerSeekTest {
     }
 
     @Test
-    fun `failed audio preparation restores item and restarts queue fill`() {
+    fun `failed audio preparation restores item and preserves the receiver queue job`() {
         setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
         val current = controller.currentItem.value
         controller.ioDispatcher = UnconfinedTestDispatcher()
+        val heldQueueJob = Job()
+        controller.javaClass.getDeclaredField("queueJob").apply {
+            isAccessible = true
+            set(controller, heldQueueJob)
+        }
 
         // The fake server has no playback source, so audio preparation fails before LOAD.
         controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
 
         assertSame(current, controller.currentItem.value)
-        assertEquals(1, queueRefills)
+        assertEquals(0, queueRefills)
+        assertTrue(heldQueueJob.isActive)
+        heldQueueJob.cancel()
     }
 
     private class FakeSession : CastSessionManager {

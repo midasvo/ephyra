@@ -870,7 +870,7 @@ constructor(
      */
     private fun manageQueue(itemId: ItemId) {
         queueJob?.cancel()
-        val load = loadCount
+        val receiverQueueItemId = remoteMediaClient?.mediaStatus?.currentItemId
         queueJob = scope.launch {
             try {
                 val manager =
@@ -879,7 +879,8 @@ constructor(
                 val isCurrentVisit = {
                     isActive &&
                         playlistManager === manager &&
-                        loadCount == load &&
+                        receiverQueueItemId != null &&
+                        remoteMediaClient?.mediaStatus?.currentItemId == receiverQueueItemId &&
                         _currentItem.value?.item?.itemId == itemId
                 }
 
@@ -1086,7 +1087,6 @@ constructor(
                 if (loadCount != load || _currentItem.value?.item?.itemId != currentItemId) return
                 if (pendingLoad == load) pendingLoad = null
                 _currentItem.value = current
-                manageQueue(currentItemId)
             }
 
             val client = remoteMediaClient
@@ -1134,6 +1134,7 @@ constructor(
                     takePosition(client)
                     onCurrentItemSet(currentItemId)
                 } else {
+                    revert()
                     fail(message = "Failed to set audio track: ${result.status.statusMessage}")
                 }
             }
