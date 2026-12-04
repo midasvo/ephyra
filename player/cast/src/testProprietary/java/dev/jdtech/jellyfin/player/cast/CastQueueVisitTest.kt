@@ -94,6 +94,75 @@ class CastQueueVisitTest {
     }
 
     @Test
+    fun `LOAD success with old snapshot waits for its token even when queue id is reused`() =
+        runTest {
+            var current: ReceiverQueueItem? = ReceiverQueueItem(7, item, "old")
+            val changes = MutableStateFlow(0)
+            val visit =
+                CastQueueVisit(
+                    item,
+                    current,
+                    { current },
+                    { true },
+                    changes,
+                    expectedMediaToken = "new",
+                )
+            val insertion = async { visit.awaitReceiver() }
+            runCurrent()
+            assertFalse(insertion.isCompleted)
+            current =
+                ReceiverQueueItem(7, item, "new") // A new queue may reuse its predecessor's id.
+            changes.value++
+            assertTrue(insertion.await())
+            current = ReceiverQueueItem(7, item, "later")
+            assertFalse(visit.isCurrent())
+            assertTrue(visit.hasReceiverReplacement())
+        }
+
+    @Test
+    fun `fresh LOAD status binds immediately but missing token does not prove replacement`() =
+        runTest {
+            var current: ReceiverQueueItem? = ReceiverQueueItem(8, item, "new")
+            val visit =
+                CastQueueVisit(
+                    item,
+                    current,
+                    { current },
+                    { true },
+                    MutableStateFlow(0),
+                    expectedMediaToken = "new",
+                )
+            assertTrue(visit.awaitReceiver())
+            current = ReceiverQueueItem(8, item)
+            assertFalse(visit.isCurrent())
+            assertFalse(visit.hasReceiverReplacement())
+        }
+
+    @Test
+    fun `a cancelled LOAD visit never binds to later matching status`() = runTest {
+        var current: ReceiverQueueItem? = ReceiverQueueItem(7, item, "old")
+        val changes = MutableStateFlow(0)
+        val visit =
+            CastQueueVisit(
+                item,
+                current,
+                { current },
+                { true },
+                changes,
+                expectedMediaToken = "new",
+            )
+        var inserted = false
+        val insertion = async { if (visit.awaitReceiver()) inserted = true }
+        runCurrent()
+        insertion.cancel()
+        insertion.join()
+        current = ReceiverQueueItem(7, item, "new")
+        changes.value++
+        runCurrent()
+        assertFalse(inserted)
+    }
+
+    @Test
     fun `cancelling the visit job cancels a waiter with no receiver status`() = runTest {
         val visit = CastQueueVisit(item, null, { null }, { true }, MutableStateFlow(0))
         val insertion = async { visit.awaitReceiver() }

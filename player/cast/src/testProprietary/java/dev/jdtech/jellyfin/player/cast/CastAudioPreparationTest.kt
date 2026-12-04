@@ -6,6 +6,8 @@ import dev.jdtech.jellyfin.player.cast.models.CastMediaItem
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class CastAudioPreparationTest {
@@ -58,6 +60,52 @@ class CastAudioPreparationTest {
 
         assertEquals(0, restored.audioTracks.single { it.selected }.id)
         assertEquals(listOf(newerSubtitle), restored.subtitleTracks)
+    }
+
+    @Test
+    fun `stale preparation cannot announce or send a LOAD or clear a newer baseline`() {
+        val preparation = CastAudioPreparation()
+        preparation.begin(item("same", 0))
+        preparation.begin(item("same", 1))
+        assertFalse(
+            preparation.submit({ false }, { error("stale announcement") }, { error("stale LOAD") })
+        )
+        val tracks = preparation.begin(item("same", 2))
+        assertEquals(0, tracks.single { it.selected }.id)
+    }
+
+    @Test
+    fun `supersession during load announcement suppresses send and retains rollback tracks`() {
+        val preparation = CastAudioPreparation()
+        preparation.begin(item("same", 0))
+        var ownsLoad = true
+        var sent = false
+        assertFalse(
+            preparation.submit(
+                ownsLoad = { ownsLoad },
+                announce = {
+                    preparation.begin(item("same", 1))
+                    ownsLoad = false
+                },
+                send = { sent = true },
+            )
+        )
+        assertFalse(sent)
+        assertEquals(0, preparation.begin(item("same", 2)).single { it.selected }.id)
+    }
+
+    @Test
+    fun `owned submission ends shared baseline but preserves the LOAD rollback snapshot`() {
+        val preparation = CastAudioPreparation()
+        val tracks = preparation.begin(item("same", 0))
+        var sends = 0
+        assertTrue(preparation.submit({ true }, {}, { sends++ }))
+        assertEquals(1, sends)
+        assertEquals(2, preparation.begin(item("same", 2)).single { it.selected }.id)
+        assertEquals(
+            0,
+            preparation.rollback(item("same", 2), tracks).audioTracks.single { it.selected }.id,
+        )
     }
 
     private fun item(id: String, selected: Int) =

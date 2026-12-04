@@ -17,6 +17,16 @@ internal class CastAudioPreparation {
         return if (latest.audioTracks == tracks) latest else latest.copy(audioTracks = tracks)
     }
 
+    /** Recheck after announcement: synchronous observers can supersede this attempt. */
+    fun submit(ownsLoad: () -> Boolean, announce: () -> Unit, send: () -> Unit): Boolean {
+        if (!ownsLoad()) return false
+        announce()
+        if (!ownsLoad()) return false
+        clear()
+        send()
+        return true
+    }
+
     fun clear() {
         before = null
     }

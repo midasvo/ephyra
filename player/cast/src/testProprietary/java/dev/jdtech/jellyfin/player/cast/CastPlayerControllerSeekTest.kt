@@ -225,6 +225,12 @@ class CastPlayerControllerSeekTest {
         )
         latest.cancel()
         assertEquals(listOf(newerSubtitle), controller.currentItem.value?.subtitleTracks)
+        val cached =
+            controller.javaClass.getDeclaredField("itemCache").let {
+                it.isAccessible = true
+                (it.get(controller) as Map<*, *>)[itemA]
+            }
+        assertEquals(controller.currentItem.value, cached)
         assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
         assertNull(pendingLoad())
         // Track 1 must still be selectable: neither preparation reached the receiver.
@@ -266,6 +272,29 @@ class CastPlayerControllerSeekTest {
             assertEquals(replaced, heldQueueJob.isCancelled)
             heldQueueJob.cancel()
         }
+    }
+
+    @Test
+    fun `abandoning an owned preparation clears pending without restoring another item`() {
+        setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        mediaServer.stall()
+        controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+        val job = audioJob()
+        val previous = requireNotNull(controller.currentItem.value)
+        val replacement = previous.copy(item = previous.item.copy(itemId = "other".toItemId()))
+        controller.setTestState(replacement, controller.playerState.value)
+
+        job.cancel()
+
+        assertNull(pendingLoad())
+        assertSame(replacement, controller.currentItem.value)
+        assertEquals(0, queueRefills)
+        val tracks = (0..2).map { Track(it, null, null, null, it == 2, true) }
+        controller.setTestState(previous.copy(audioTracks = tracks), controller.playerState.value)
+        controller.setAudioTrack(tracks[1], itemA)
+        audioJob().cancel()
+        assertEquals(2, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
     }
 
     private fun audioJob(): Job =

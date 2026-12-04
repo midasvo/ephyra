@@ -82,7 +82,11 @@ internal class CastPlaylistOrder {
 }
 
 /** An item in the receiver's queue: the receiver's id for it, and the Jellyfin item it plays. */
-internal data class ReceiverQueueItem(val queueItemId: Int, val itemId: ItemId?)
+internal data class ReceiverQueueItem(
+    val queueItemId: Int,
+    val itemId: ItemId?,
+    val mediaToken: String? = null,
+)
 
 /** Where a new item goes in the receiver's queue. */
 internal sealed interface QueueInsert {
@@ -170,39 +174,53 @@ internal class CastQueueVisit(
     private val active: () -> Boolean,
     private val changes: StateFlow<Int>,
     private val bindingAllowed: () -> Boolean = { true },
+    private val expectedMediaToken: String? = null,
 ) {
-    private var anchor = matchingId(initial)
+    private var anchor = bindingItem(initial)
 
     // Until the anchor arrives, local availability may be published, but insertion must wait.
-    fun isCurrent(): Boolean = active() && (anchor == null || matchingId(current()) == anchor)
+    fun isCurrent(): Boolean = active() && (anchor == null || matchingItem(current()) == anchor)
 
-    /** Only an established anchor and a different valid matching receiver id prove replacement. */
+    /** Replacement needs a different queue id or a new non-null token on the matching item. */
     fun hasReceiverReplacement(): Boolean {
         val previous = anchor ?: return false
-        val now = matchingId(current()) ?: return false
-        return now != previous
+        val now = matchingItem(current()) ?: return false
+        return now.queueItemId != previous.queueItemId ||
+            (now.mediaToken != null && now.mediaToken != previous.mediaToken)
     }
 
     suspend fun awaitReceiver(): Boolean {
         changes.first {
             if (!active() || anchor != null) true
             else {
-                if (bindingAllowed()) anchor = matchingId(current())
+                if (bindingAllowed()) anchor = bindingItem(current())
                 anchor != null
             }
         }
         return anchor != null && isCurrent()
     }
 
-    private fun matchingId(item: ReceiverQueueItem?): Int? =
-        item?.takeIf { it.itemId == itemId && it.queueItemId != NO_QUEUE_ITEM }?.queueItemId
+    private fun matchingItem(item: ReceiverQueueItem?): ReceiverQueueItem? = item?.takeIf {
+        it.itemId == itemId && it.queueItemId != NO_QUEUE_ITEM
+    }
+
+    private fun bindingItem(item: ReceiverQueueItem?): ReceiverQueueItem? =
+        matchingItem(item)?.takeIf {
+            expectedMediaToken == null || it.mediaToken == expectedMediaToken
+        }
 }
 
 internal fun MediaStatus.receiverQueueItem(): ReceiverQueueItem =
-    ReceiverQueueItem(
-        currentItemId,
-        getQueueItemById(currentItemId)?.media?.castItemId() ?: mediaInfo?.castItemId(),
-    )
+    receiverQueueItem(currentItemId, getQueueItemById(currentItemId)?.media, mediaInfo)
+
+internal fun receiverQueueItem(
+    queueItemId: Int,
+    queueMedia: MediaInfo?,
+    mediaInfo: MediaInfo?,
+): ReceiverQueueItem {
+    val media = queueMedia?.takeIf { it.castItemId() != null } ?: mediaInfo
+    return ReceiverQueueItem(queueItemId, media?.castItemId(), media?.castMediaToken())
+}
 
 /**
  * Which Jellyfin item the receiver's status points to (#1027):
