@@ -218,6 +218,13 @@ class CastPlayerControllerSeekTest {
         assertNotNull(pendingLoad())
         assertEquals(2, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
         latest.cancel()
+        assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+        assertNull(pendingLoad())
+        // Track 1 must still be selectable: neither preparation reached the receiver.
+        controller.setAudioTrack(tracks[1], itemA)
+        assertFalse(audioJob().isCompleted)
+        audioJob().cancel()
+        assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
     }
 
     private fun audioJob(): Job =

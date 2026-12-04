@@ -128,6 +128,7 @@ constructor(
 
     private var playJob: Job? = null
     private var audioTrackJob: Job? = null
+    private val audioPreparation = CastAudioPreparation()
     private var queueJob: Job? = null
     private val receiverQueueChanges = MutableStateFlow(0)
     private var restoreJob: Job? = null
@@ -386,6 +387,7 @@ constructor(
     }
 
     private fun forgetPlaylist() {
+        audioPreparation.clear()
         itemCache.clear()
         reporter.forget()
         playlist.clear()
@@ -1090,6 +1092,7 @@ constructor(
         if (current.audioTracks.firstOrNull { it.selected }?.id == track.id) return
         val currentItemId = current.item.itemId
 
+        audioPreparation.begin(current)
         _currentItem.value = current.withAudio(track.id)
 
         val load = beginLoad()
@@ -1098,7 +1101,7 @@ constructor(
             fun revert() {
                 if (loadCount != load || _currentItem.value?.item?.itemId != currentItemId) return
                 if (pendingLoad == load) pendingLoad = null
-                _currentItem.value = current
+                _currentItem.value = audioPreparation.rollback(current)
                 receiverQueueChanges.update { it + 1 }
             }
 
@@ -1140,6 +1143,7 @@ constructor(
                     .setActiveTrackIds(built.activeTrackIds)
                     .build()
 
+            if (pendingLoad == load) audioPreparation.clear()
             loadSent(position)
             client.load(loadRequest).setResultCallback { result ->
                 if (pendingLoad != load) return@setResultCallback
@@ -1166,23 +1170,4 @@ constructor(
         _currentItem.value = null
         forgetPlaylist()
     }
-}
-
-internal fun resolveReceiverItems(
-    currentQueueItemId: Int,
-    loadingQueueItemId: Int,
-    currentItemId: ItemId?,
-    loadingItemId: ItemId?,
-    mediaInfoItemId: ItemId?,
-): ReceiverItems {
-    val loadingNext =
-        loadingQueueItemId != NO_QUEUE_ITEM && loadingQueueItemId != currentQueueItemId
-    if (loadingNext) {
-        val nextItemId = loadingItemId ?: mediaInfoItemId?.takeIf { it != currentItemId }
-        return ReceiverItems(positionItemId = null, receiverItemId = nextItemId)
-    }
-    if (mediaInfoItemId != null && mediaInfoItemId != currentItemId) {
-        return ReceiverItems(positionItemId = null, receiverItemId = mediaInfoItemId)
-    }
-    return ReceiverItems(positionItemId = currentItemId, receiverItemId = currentItemId)
 }

@@ -204,3 +204,22 @@ internal fun MediaStatus.receiverQueueItem(): ReceiverQueueItem =
  * - [receiverItemId]: the item the receiver is moving to or playing, for [CastPlaybackReporter].
  */
 internal data class ReceiverItems(val positionItemId: ItemId?, val receiverItemId: ItemId?)
+
+internal fun resolveReceiverItems(
+    currentQueueItemId: Int,
+    loadingQueueItemId: Int,
+    currentItemId: ItemId?,
+    loadingItemId: ItemId?,
+    mediaInfoItemId: ItemId?,
+): ReceiverItems {
+    val loadingNext =
+        loadingQueueItemId != NO_QUEUE_ITEM && loadingQueueItemId != currentQueueItemId
+    if (loadingNext) {
+        val nextItemId = loadingItemId ?: mediaInfoItemId?.takeIf { it != currentItemId }
+        return ReceiverItems(positionItemId = null, receiverItemId = nextItemId)
+    }
+    if (mediaInfoItemId != null && mediaInfoItemId != currentItemId) {
+        return ReceiverItems(positionItemId = null, receiverItemId = mediaInfoItemId)
+    }
+    return ReceiverItems(positionItemId = currentItemId, receiverItemId = currentItemId)
+}
