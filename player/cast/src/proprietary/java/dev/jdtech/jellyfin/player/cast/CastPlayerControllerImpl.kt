@@ -876,7 +876,11 @@ constructor(
         queueJob?.cancel()
         val initialReceiverItem = remoteMediaClient?.mediaStatus?.receiverQueueItem()
         queueJob = scope.launch {
-            try {
+            superviseCastQueue(
+                onFailure = {
+                    Timber.e(it, "Failed to queue the neighbours of ${itemId.asString()}")
+                }
+            ) { insert ->
                 val manager =
                     playlistManager ?: playlistManagers.get().also { playlistManager = it }
                 val visit =
@@ -904,19 +908,17 @@ constructor(
                             if (visit.isCurrent()) {
                                 val next = playlist.next(itemId)
                                 _playerState.update { it.copy(hasNextItem = next != null) }
-                                next?.let { queueItem(itemId, it, before = false, visit) }
+                                next?.let {
+                                    insert { queueItem(itemId, it, before = false, visit) }
+                                }
                             }
                         },
                     )
-                if (!neighboursLoaded || !visit.isCurrent()) return@launch
+                if (!neighboursLoaded || !visit.isCurrent()) return@superviseCastQueue
 
                 val previous = playlist.previous(itemId)
                 _playerState.update { it.copy(hasPreviousItem = previous != null) }
-                previous?.let { queueItem(itemId, it, before = true, visit) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to queue the neighbours of ${itemId.asString()}")
+                previous?.let { insert { queueItem(itemId, it, before = true, visit) } }
             }
         }
     }

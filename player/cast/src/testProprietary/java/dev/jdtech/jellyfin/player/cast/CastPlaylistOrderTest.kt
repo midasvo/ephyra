@@ -11,13 +11,22 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
 /**
  * Unit tests for [CastPlaylistOrder] and [queueInsertPosition]: which items the receiver's queue
  * gets around the current one, and where (#626).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CastPlaylistOrderTest {
 
     private val episode1 = item("Episode 1")
@@ -422,6 +431,107 @@ class CastPlaylistOrderTest {
         )
         assertFalse(previousCalled)
         assertNull(order.next(episode2.itemId))
+    }
+
+    @Test
+    fun `previous is published while next receiver insertion is suspended`() = runTest {
+        val order = CastPlaylistOrder()
+        val receiverReady = CompletableDeferred<Unit>()
+        var nextStarted = false
+        var nextInserted = false
+        var previousPublished = false
+        val owner = launch {
+            superviseCastQueue(onFailure = { throw AssertionError(it) }) { insert ->
+                order.loadNeighbours(
+                    episode2.itemId,
+                    next = { episode3 },
+                    previous = { episode1 },
+                    isCurrentPlaylist = { true },
+                    onNextLoaded = {
+                        insert {
+                            nextStarted = true
+                            receiverReady.await()
+                            nextInserted = true
+                        }
+                    },
+                )
+                previousPublished = order.previous(episode2.itemId) == episode1
+            }
+        }
+        runCurrent()
+        assertTrue(nextStarted)
+        assertTrue(previousPublished)
+        assertFalse(nextInserted)
+        receiverReady.complete(Unit)
+        owner.join()
+        assertTrue(nextInserted)
+    }
+
+    @Test
+    fun `lookup cancellation does not cancel an accepted next insertion`() = runTest {
+        val order = CastPlaylistOrder()
+        val receiverReady = CompletableDeferred<Unit>()
+        val cancellation = CancellationException("previous lookup")
+        var lookupFailure: Throwable? = null
+        var inserted = 0
+        val owner = launch {
+            superviseCastQueue(onFailure = { throw AssertionError(it) }) { insert ->
+                currentCoroutineContext()[Job]!!.invokeOnCompletion { lookupFailure = it }
+                order.loadNeighbours(
+                    episode2.itemId,
+                    next = { episode3 },
+                    previous = { throw cancellation },
+                    isCurrentPlaylist = { true },
+                    onNextLoaded = {
+                        insert {
+                            receiverReady.await()
+                            inserted++
+                        }
+                    },
+                )
+            }
+        }
+        runCurrent()
+        assertSame(cancellation, lookupFailure)
+        assertSame(episode3, order.next(episode2.itemId))
+        assertTrue(owner.isActive)
+        receiverReady.complete(Unit)
+        owner.join()
+        assertEquals(1, inserted)
+        assertFalse(owner.isCancelled)
+    }
+
+    @Test
+    fun `superseding the visit cancels lookup and insertion children`() = runTest {
+        val blocked = CompletableDeferred<Unit>()
+        var lookup: Job? = null
+        var insertion: Job? = null
+        val owner = launch {
+            superviseCastQueue(onFailure = { throw AssertionError(it) }) { insert ->
+                lookup = currentCoroutineContext()[Job]
+                insert {
+                    insertion = currentCoroutineContext()[Job]
+                    blocked.await()
+                }
+                blocked.await()
+            }
+        }
+        runCurrent()
+        owner.cancelAndJoin()
+        assertTrue(lookup?.isCancelled == true)
+        assertTrue(insertion?.isCancelled == true)
+    }
+
+    @Test
+    fun `ordinary lookup and insertion failures reach the existing error boundary`() = runTest {
+        val lookupFailure = IllegalStateException("lookup")
+        val insertionFailure = IllegalArgumentException("receiver")
+        val failures = mutableListOf<Exception>()
+        superviseCastQueue(onFailure = { failures += it }) { insert ->
+            insert { throw insertionFailure }
+            throw lookupFailure
+        }
+        assertEquals(setOf(lookupFailure, insertionFailure), failures.toSet())
     }
 
     private fun item(name: String) =
