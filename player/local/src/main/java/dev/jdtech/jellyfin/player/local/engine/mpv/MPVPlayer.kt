@@ -569,7 +569,7 @@ class MPVPlayer(
         if (!released && seekCompletion.timedOut(SystemClock.elapsedRealtime())) {
             failPlayback(
                 PlaybackException(
-                    "mpv did not complete the seek to the beginning",
+                    "mpv did not complete the seek",
                     null,
                     PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
                 ),
@@ -1941,6 +1941,10 @@ class MPVPlayer(
         }
         if (mediaItemIndex == currentMediaItemIndex) {
             val seekTo = if (positionMs != C.TIME_UNSET) positionMs else initialSeekTo
+            if (seekCompletion.supersede(SystemClock.elapsedRealtime(), seekTo)) {
+                handler.removeCallbacks(seekCompletionTimeout)
+                handler.postDelayed(seekCompletionTimeout, MpvStallWatch.GIVE_UP_MS)
+            }
             initialSeekTo = seekTo
             applyInitialSeek()
             notifyPositionDiscontinuity(

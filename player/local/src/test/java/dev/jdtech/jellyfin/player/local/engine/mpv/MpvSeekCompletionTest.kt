@@ -9,6 +9,23 @@ class MpvSeekCompletionTest {
     private val completion = MpvSeekCompletion(timeoutMs = 100L)
 
     @Test
+    fun `explicit seek while a correction is pending replaces its deadline and retry target`() {
+        completion.awaitRestart(10L)
+        assertTrue(completion.supersede(80L, 45_000L))
+        assertFalse(completion.timedOut(110L))
+        assertTrue(completion.timedOut(180L))
+        completion.clear()
+        assertEquals(45_000L, completion.retryPositionMs(378_542L))
+    }
+
+    @Test
+    fun `ordinary explicit seek does not acquire a correction deadline or retry override`() {
+        assertFalse(completion.supersede(80L, 45_000L))
+        assertFalse(completion.timedOut(180L))
+        assertEquals(378_542L, completion.retryPositionMs(378_542L))
+    }
+
+    @Test
     fun `missing restart expires once even without playback position updates`() {
         completion.awaitRestart(10L)
         assertFalse(completion.timedOut(109L))
