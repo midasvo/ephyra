@@ -176,6 +176,13 @@ internal class CastQueueVisit(
     // Until the anchor arrives, local availability may be published, but insertion must wait.
     fun isCurrent(): Boolean = active() && (anchor == null || matchingId(current()) == anchor)
 
+    /** Only an established anchor and a different valid matching receiver id prove replacement. */
+    fun hasReceiverReplacement(): Boolean {
+        val previous = anchor ?: return false
+        val now = matchingId(current()) ?: return false
+        return now != previous
+    }
+
     suspend fun awaitReceiver(): Boolean {
         changes.first {
             if (!active() || anchor != null) true

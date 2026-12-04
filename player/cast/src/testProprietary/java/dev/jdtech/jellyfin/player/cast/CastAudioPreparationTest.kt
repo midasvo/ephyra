@@ -13,10 +13,10 @@ class CastAudioPreparationTest {
     fun `superseded preparation restores original audio without replacing other item fields`() {
         val preparation = CastAudioPreparation()
         preparation.begin(item("first", 0))
-        preparation.begin(item("first", 1))
+        val tracks = preparation.begin(item("first", 1))
         val latest =
             item("first", 2).let { it.copy(item = it.item.copy(name = "Current metadata")) }
-        val restored = preparation.rollback(latest)
+        val restored = preparation.rollback(latest, tracks)
         assertEquals(0, restored.audioTracks.single { it.selected }.id)
         assertEquals("Current metadata", restored.item.name)
     }
@@ -25,10 +25,10 @@ class CastAudioPreparationTest {
     fun `another item cannot inherit an old preparation baseline`() {
         val preparation = CastAudioPreparation()
         preparation.begin(item("first", 0))
-        preparation.begin(item("second", 2))
+        val tracks = preparation.begin(item("second", 2))
         assertEquals(
             2,
-            preparation.rollback(item("second", 1)).audioTracks.single { it.selected }.id,
+            preparation.rollback(item("second", 1), tracks).audioTracks.single { it.selected }.id,
         )
     }
 
@@ -37,8 +37,27 @@ class CastAudioPreparationTest {
         val preparation = CastAudioPreparation()
         preparation.begin(item("same", 0))
         preparation.clear()
-        preparation.begin(item("same", 2))
-        assertEquals(2, preparation.rollback(item("same", 1)).audioTracks.single { it.selected }.id)
+        val tracks = preparation.begin(item("same", 2))
+        assertEquals(
+            2,
+            preparation.rollback(item("same", 1), tracks).audioTracks.single { it.selected }.id,
+        )
+    }
+
+    @Test
+    fun `rejected LOAD retains its rollback tracks and preserves a later subtitle selection`() {
+        val preparation = CastAudioPreparation()
+        preparation.begin(item("same", 0))
+        preparation.begin(item("same", 1))
+        val rollbackTracks = preparation.begin(item("same", 2))
+        preparation.clear() // Submission ends shared prep state, not the LOAD's rollback snapshot.
+        val newerSubtitle = Track(9, null, null, null, true, true)
+        val latest = item("same", 2).copy(subtitleTracks = listOf(newerSubtitle))
+
+        val restored = preparation.rollback(latest, rollbackTracks)
+
+        assertEquals(0, restored.audioTracks.single { it.selected }.id)
+        assertEquals(listOf(newerSubtitle), restored.subtitleTracks)
     }
 
     private fun item(id: String, selected: Int) =

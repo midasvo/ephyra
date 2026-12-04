@@ -217,7 +217,14 @@ class CastPlayerControllerSeekTest {
         assertFalse(latest.isCompleted)
         assertNotNull(pendingLoad())
         assertEquals(2, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+        val newerSubtitle = Track(9, null, null, null, true, true)
+        controller.setTestState(
+            requireNotNull(controller.currentItem.value)
+                .copy(subtitleTracks = listOf(newerSubtitle)),
+            controller.playerState.value,
+        )
         latest.cancel()
+        assertEquals(listOf(newerSubtitle), controller.currentItem.value?.subtitleTracks)
         assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
         assertNull(pendingLoad())
         // Track 1 must still be selectable: neither preparation reached the receiver.
@@ -225,6 +232,40 @@ class CastPlayerControllerSeekTest {
         assertFalse(audioJob().isCompleted)
         audioJob().cancel()
         assertEquals(0, controller.currentItem.value?.audioTracks?.single { it.selected }?.id)
+    }
+
+    @Test
+    fun `failed preparation restarts only a proven replaced receiver visit`() {
+        val otherItem = "11111111111111111111111111111111".toItemId()
+        val scenarios =
+            listOf(
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(8, itemA), true),
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(7, itemA), false),
+                Triple(null, ReceiverQueueItem(8, itemA), false),
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(0, itemA), false),
+                Triple(ReceiverQueueItem(7, itemA), ReceiverQueueItem(9, otherItem), false),
+            )
+        controller.ioDispatcher = UnconfinedTestDispatcher()
+        for ((initial, receiver, replaced) in scenarios) {
+            setPlayback(positionMs = 45_000L, status = CastPlaybackStatus.PLAYING)
+            val visit = CastQueueVisit(itemA, initial, { receiver }, { true }, MutableStateFlow(0))
+            val heldQueueJob = Job()
+            controller.javaClass.getDeclaredField("queueVisit").apply {
+                isAccessible = true
+                set(controller, visit)
+            }
+            controller.javaClass.getDeclaredField("queueJob").apply {
+                isAccessible = true
+                set(controller, heldQueueJob)
+            }
+            val before = queueRefills
+
+            controller.setAudioTrack(Track(1, null, null, null, false, true), itemA)
+
+            assertEquals(before + if (replaced) 1 else 0, queueRefills)
+            assertEquals(replaced, heldQueueJob.isCancelled)
+            heldQueueJob.cancel()
+        }
     }
 
     private fun audioJob(): Job =

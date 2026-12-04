@@ -130,6 +130,7 @@ constructor(
     private var audioTrackJob: Job? = null
     private val audioPreparation = CastAudioPreparation()
     private var queueJob: Job? = null
+    private var queueVisit: CastQueueVisit? = null
     private val receiverQueueChanges = MutableStateFlow(0)
     private var restoreJob: Job? = null
 
@@ -387,6 +388,7 @@ constructor(
     }
 
     private fun forgetPlaylist() {
+        queueVisit = null
         audioPreparation.clear()
         itemCache.clear()
         reporter.forget()
@@ -887,17 +889,18 @@ constructor(
                     playlistManager ?: playlistManagers.get().also { playlistManager = it }
                 val visit =
                     CastQueueVisit(
-                        itemId,
-                        initialReceiverItem,
-                        current = { remoteMediaClient?.mediaStatus?.receiverQueueItem() },
-                        active = {
-                            isActive &&
-                                playlistManager === manager &&
-                                _currentItem.value?.item?.itemId == itemId
-                        },
-                        changes = receiverQueueChanges,
-                        bindingAllowed = { !loadPending },
-                    )
+                            itemId,
+                            initialReceiverItem,
+                            current = { remoteMediaClient?.mediaStatus?.receiverQueueItem() },
+                            active = {
+                                isActive &&
+                                    playlistManager === manager &&
+                                    _currentItem.value?.item?.itemId == itemId
+                            },
+                            changes = receiverQueueChanges,
+                            bindingAllowed = { !loadPending },
+                        )
+                        .also { queueVisit = it }
                 manager.loadQueue()
 
                 val neighboursLoaded =
@@ -1092,17 +1095,19 @@ constructor(
         if (current.audioTracks.firstOrNull { it.selected }?.id == track.id) return
         val currentItemId = current.item.itemId
 
-        audioPreparation.begin(current)
+        val rollbackTracks = audioPreparation.begin(current)
         _currentItem.value = current.withAudio(track.id)
 
         val load = beginLoad()
         audioTrackJob?.cancel()
         audioTrackJob = scope.launch {
             fun revert() {
-                if (loadCount != load || _currentItem.value?.item?.itemId != currentItemId) return
+                val latest = _currentItem.value ?: return
+                if (loadCount != load || latest.item.itemId != currentItemId) return
                 if (pendingLoad == load) pendingLoad = null
-                _currentItem.value = audioPreparation.rollback(current)
+                _currentItem.value = audioPreparation.rollback(latest, rollbackTracks)
                 receiverQueueChanges.update { it + 1 }
+                if (queueVisit?.hasReceiverReplacement() == true) manageQueue(currentItemId)
             }
 
             val client = remoteMediaClient

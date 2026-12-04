@@ -22,6 +22,7 @@ class CastQueueVisitTest {
             val changes = MutableStateFlow(0)
             val visit = CastQueueVisit(item, initial, { current }, { true }, changes)
             assertTrue(visit.isCurrent()) // Local Next availability does not wait for status.
+            assertFalse(visit.hasReceiverReplacement())
             val insertion = async { visit.awaitReceiver() }
             runCurrent()
             assertFalse(insertion.isCompleted)
@@ -40,6 +41,7 @@ class CastQueueVisitTest {
             assertTrue(insertion.await())
             current = ReceiverQueueItem(13, item)
             assertFalse(visit.isCurrent()) // A bound anchor never switches to a new same-item LOAD.
+            assertTrue(visit.hasReceiverReplacement())
             assertFalse(visit.awaitReceiver())
         }
     }
