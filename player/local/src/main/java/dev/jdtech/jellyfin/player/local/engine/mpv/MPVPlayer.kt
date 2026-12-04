@@ -1688,6 +1688,7 @@ class MPVPlayer(
      */
     private fun startNewLoad(index: Int?) {
         clearSeekCompletion()
+        seekCompletion.newLoad()
         loadState.newLoad(index)
         itemLeftPosition.clear()
         handler.removeCallbacks(loadErrorHoldTimeout)
@@ -1711,7 +1712,7 @@ class MPVPlayer(
      * sent (#453), and mpv opens it at the position instead of seeking there.
      */
     private fun reloadAfterError(index: Int) {
-        val positionMs = currentPosition
+        val positionMs = seekCompletion.retryPositionMs(currentPosition)
         val uri = "${internalMediaItems[index].localConfiguration?.uri}"
         Timber.d("mpv: loading item $index again at $positionMs ms after the error")
         // mpv keeps its speed for the new file; mpv sends no change for it, so keep it here too.
@@ -1923,6 +1924,7 @@ class MPVPlayer(
         if (playerError != null) {
             if (mediaItemIndex == currentMediaItemIndex) {
                 // #474: mpv holds the broken file; prepare() loads it again from here.
+                seekCompletion.newLoad()
                 val seekTo = if (positionMs != C.TIME_UNSET) positionMs else 0L
                 currentPositionMs = seekTo
                 initialSeekTo = seekTo
@@ -1947,6 +1949,12 @@ class MPVPlayer(
                 DISCONTINUITY_REASON_SEEK,
             )
         } else {
+            initialSeekTo =
+                pendingSeekOnItemChange(
+                    initialSeekTo,
+                    positionMs.takeUnless { it == C.TIME_UNSET },
+                    mediaItemIndex in internalMediaItems.indices,
+                )
             prepareMediaItem(mediaItemIndex)
             // prepareMediaItem is a no-op for an index outside the playlist; nothing moved then.
             if (internalMediaItems.getOrNull(mediaItemIndex) != null) {

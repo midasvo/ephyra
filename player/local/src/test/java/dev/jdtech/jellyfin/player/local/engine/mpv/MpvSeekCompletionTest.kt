@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.engine.mpv
 
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
@@ -34,5 +35,31 @@ class MpvSeekCompletionTest {
     @Test
     fun `a load without corrective seek does not expire`() {
         assertFalse(completion.timedOut(200L))
+    }
+
+    @Test
+    fun `retry after a rejected correction opens at zero instead of the retained start`() {
+        completion.awaitRestart(10L)
+        assertTrue(completion.timedOut(110L))
+        // failPlayback clears the pending callback while keeping the actual playback position.
+        completion.clear()
+        assertEquals(0L, completion.retryPositionMs(378_542L))
+    }
+
+    @Test
+    fun `ordinary retry keeps its position and a new load forgets the correction failure`() {
+        assertEquals(120_000L, completion.retryPositionMs(120_000L))
+        completion.awaitRestart(10L)
+        assertTrue(completion.timedOut(110L))
+        completion.newLoad()
+        assertEquals(120_000L, completion.retryPositionMs(120_000L))
+    }
+
+    @Test
+    fun `a completed correction does not change a later retry position`() {
+        completion.awaitRestart(10L)
+        completion.clear()
+        assertFalse(completion.timedOut(110L))
+        assertEquals(30_000L, completion.retryPositionMs(30_000L))
     }
 }
