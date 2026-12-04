@@ -279,18 +279,28 @@ class CastPlaylistOrderTest {
     }
 
     @Test
-    fun `cancelling the second lookup preserves the first handoff for a later job`() = runBlocking {
+    fun `next is published before the second lookup can cancel`() = runBlocking {
         val order = CastPlaylistOrder()
         var nextHandedOut = false
         val next: suspend () -> PlayerItem? = {
             if (nextHandedOut) null else episode3.also { nextHandedOut = true }
         }
         val cancellation = CancellationException("previous lookup cancelled")
+        val published = mutableListOf<PlayerItem?>()
 
         assertSame(
             cancellation,
             assertFailsWith<CancellationException> {
-                order.loadNeighbours(episode2.itemId, next, { throw cancellation }, { true })
+                order.loadNeighbours(
+                    episode2.itemId,
+                    next,
+                    previous = {
+                        assertEquals(listOf<PlayerItem?>(episode3), published)
+                        throw cancellation
+                    },
+                    isCurrentPlaylist = { true },
+                    onNextLoaded = { published += order.next(episode2.itemId) },
+                )
             },
         )
         assertSame(episode3, order.next(episode2.itemId))
@@ -318,6 +328,7 @@ class CastPlaylistOrderTest {
                     episode1
                 },
                 isCurrentPlaylist = { false },
+                onNextLoaded = { error("A stale next result must not be published") },
             )
         )
         assertFalse(previousCalled)
@@ -343,6 +354,74 @@ class CastPlaylistOrderTest {
         )
         assertNull(order.next(episode2.itemId))
         assertNull(order.previous(episode2.itemId))
+    }
+
+    @Test
+    fun `publishing next does not repeat it when previous is inserted`() = runBlocking {
+        val order = CastPlaylistOrder()
+        order.add(episode2)
+        val queue = mutableListOf(ReceiverQueueItem(7, episode2.itemId))
+        val currentQueueItemId = 7
+        order.loadNeighbours(
+            episode2.itemId,
+            next = { episode3 },
+            previous = {
+                // Next reached the receiver before Previous was requested.
+                assertEquals(listOf(episode2.itemId, episode3.itemId), queue.map { it.itemId })
+                episode1
+            },
+            isCurrentPlaylist = { true },
+            onNextLoaded = {
+                assertEquals(
+                    QueueInsert.AtEnd,
+                    queueInsertPosition(
+                        queue,
+                        currentQueueItemId,
+                        episode2.itemId,
+                        episode3.itemId,
+                        false,
+                    ),
+                )
+                queue += ReceiverQueueItem(8, episode3.itemId)
+            },
+        )
+        assertEquals(
+            QueueInsert.Before(currentQueueItemId),
+            queueInsertPosition(queue, currentQueueItemId, episode2.itemId, episode1.itemId, true),
+        )
+        queue.add(0, ReceiverQueueItem(9, episode1.itemId))
+        assertEquals(
+            QueueInsert.Skip,
+            queueInsertPosition(queue, currentQueueItemId, episode2.itemId, episode3.itemId, false),
+        )
+        assertEquals(
+            listOf(episode1.itemId, episode2.itemId, episode3.itemId),
+            queue.map { it.itemId },
+        )
+    }
+
+    @Test
+    fun `a playlist replaced while publishing next does not request previous`() = runBlocking {
+        val order = CastPlaylistOrder()
+        var current = true
+        var previousCalled = false
+        assertFalse(
+            order.loadNeighbours(
+                episode2.itemId,
+                next = { episode3 },
+                previous = {
+                    previousCalled = true
+                    episode1
+                },
+                isCurrentPlaylist = { current },
+                onNextLoaded = {
+                    order.restart(movie)
+                    current = false
+                },
+            )
+        )
+        assertFalse(previousCalled)
+        assertNull(order.next(episode2.itemId))
     }
 
     private fun item(name: String) =

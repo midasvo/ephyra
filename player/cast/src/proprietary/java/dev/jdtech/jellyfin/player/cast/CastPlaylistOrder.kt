@@ -47,10 +47,13 @@ internal class CastPlaylistOrder {
         next: suspend () -> PlayerItem?,
         previous: suspend () -> PlayerItem?,
         isCurrentPlaylist: () -> Boolean,
+        onNextLoaded: suspend () -> Unit = {},
     ): Boolean {
         val nextItem = next()
         if (!isCurrentPlaylist()) return false
         setNeighbours(itemId, next = nextItem, previous = null)
+        onNextLoaded()
+        if (!isCurrentPlaylist()) return false
         val previousItem = previous()
         if (!isCurrentPlaylist()) return false
         setNeighbours(itemId, next = null, previous = previousItem)

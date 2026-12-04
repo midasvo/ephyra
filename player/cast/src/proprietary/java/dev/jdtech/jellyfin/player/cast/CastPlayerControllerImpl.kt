@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -871,11 +872,18 @@ constructor(
      */
     private fun manageQueue(itemId: ItemId) {
         queueJob?.cancel()
+        val load = loadCount
         queueJob = scope.launch {
             try {
                 val manager =
                     playlistManager ?: playlistManagers.get().also { playlistManager = it }
                 manager.loadQueue()
+                val isCurrentVisit = {
+                    isActive &&
+                        playlistManager === manager &&
+                        loadCount == load &&
+                        _currentItem.value?.item?.itemId == itemId
+                }
 
                 val neighboursLoaded =
                     playlist.loadNeighbours(
@@ -883,17 +891,19 @@ constructor(
                         next = { manager.getNextPlayerItem(itemId) },
                         previous = { manager.getPreviousPlayerItem(itemId) },
                         isCurrentPlaylist = { playlistManager === manager },
+                        onNextLoaded = {
+                            if (isCurrentVisit()) {
+                                val next = playlist.next(itemId)
+                                _playerState.update { it.copy(hasNextItem = next != null) }
+                                next?.let { queueItem(itemId, it, before = false, isCurrentVisit) }
+                            }
+                        },
                     )
-                if (!neighboursLoaded || _currentItem.value?.item?.itemId != itemId) return@launch
+                if (!neighboursLoaded || !isCurrentVisit()) return@launch
 
-                val next = playlist.next(itemId)
                 val previous = playlist.previous(itemId)
-                _playerState.update {
-                    it.copy(hasNextItem = next != null, hasPreviousItem = previous != null)
-                }
-
-                next?.let { queueItem(current = itemId, item = it, before = false) }
-                previous?.let { queueItem(current = itemId, item = it, before = true) }
+                _playerState.update { it.copy(hasPreviousItem = previous != null) }
+                previous?.let { queueItem(itemId, it, before = true, isCurrentVisit) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -928,13 +938,28 @@ constructor(
         )
 
     /** Puts [item] in the receiver's queue right [before] or after [current], unless it is in. */
-    private suspend fun queueItem(current: ItemId, item: PlayerItem, before: Boolean) {
+    private suspend fun queueItem(
+        current: ItemId,
+        item: PlayerItem,
+        before: Boolean,
+        isCurrentVisit: () -> Boolean,
+    ) {
+        if (!isCurrentVisit()) return
         val statusBefore = remoteMediaClient?.mediaStatus ?: return
         if (queueInsert(statusBefore, current, item, before) == QueueInsert.Skip) return
 
-        val built = buildMedia(item) ?: return
+        val built =
+            try {
+                buildMedia(item) ?: return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to build queue item")
+                return
+            }
 
         queueMutex.withLock {
+            if (!isCurrentVisit()) return
             val client = remoteMediaClient ?: return
             val status = client.mediaStatus ?: return
             // Asked again: building the item took a request to the server.
