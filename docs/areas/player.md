@@ -47,8 +47,12 @@ sequenceDiagram
         end
         Resolve-->>Q: Sources for the first item
     end
-    Q-->>List: Pass item and prefetched sources to conversion
+    Q->>List: Invoke conversion with item and prefetched sources
     List->>Resolve: Pick a playable source
+    Resolve-->>List: Resolved stream
+    List-->>Q: Conversion returns PlayerItem
+    Q->>Q: Mark item handed out
+    Q-->>List: start returns PlayerItem
     List-->>VM: PlayerItem
     VM->>Player: Set media and start position, prepare, play
     VM->>List: Load queue while the player buffers

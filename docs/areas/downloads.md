@@ -35,13 +35,17 @@ sequenceDiagram
     Server-->>D: Source and metadata
     D->>D: Check storage and allocate a download ID
     D->>E: Start transfer to partial path
-    E->>Disk: Write .download file
-    D->>Store: Record item, partial source and user data
-    D-->>Q: Return download ID
-    loop Poll progress through Downloader
-        Q->>D: Read transfer progress
-        D->>E: Read engine status
-        D-->>Q: Return status and byte counts
+    E-->>D: Transfer launched
+    par Transfer job
+        E->>Disk: Write .download file
+    and Record and monitor the download
+        D->>Store: Record item, partial source and user data
+        D-->>Q: Return download ID
+        loop Poll progress through Downloader
+            Q->>D: Read transfer progress
+            D->>E: Read engine status
+            D-->>Q: Return status and byte counts
+        end
     end
     Q->>D: Finalize after engine success
     D->>Disk: Rename partial file to final path
