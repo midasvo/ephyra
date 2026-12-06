@@ -18,6 +18,43 @@ A change goes to the row first and is marked `toBeSynced` in the same transactio
 
 Playback reports are the other flow: [playback-reporting](playback-reporting.md). Its progress and stop write user data through the same `reportUserData`; a stop becomes a `PlayState` through `PlayStop.of`, with the server's resume thresholds (#637).
 
+## Syncing a change made while the server is away
+
+WorkManager can retry a failed sync. When the app confirms the server is reachable and rows are pending, `UserDataSync` can also restart work that is waiting. The worker uses the stored credentials for each affected account.
+
+```mermaid
+sequenceDiagram
+    participant Repo as MediaRepository
+    participant Store as Room user-data stores
+    participant Server as Server ports
+    participant Work as UserDataSync and WorkManager
+    participant Worker as SyncWorker
+    Repo->>Store: Write downloaded item's state and mark it pending
+    Repo->>Server: Report the change
+    Server-->>Repo: Server unreachable
+    Repo->>Work: Request unique sync work
+    Work->>Worker: Run when network is available
+    Worker->>Store: Read pending rows for AccountKey
+    Worker->>Server: Read play session and current user data
+    alt Read succeeds
+        Worker->>Worker: Merge local and server PlayState
+        alt Server has newer progress
+            opt Local favourite change still needs to be sent
+                Worker->>Server: Send favourite change
+            end
+            Worker->>Store: Apply server progress if row still matches
+        else Send local state
+            Worker->>Server: Write merged user data
+            Server-->>Worker: Success
+            Worker->>Store: Clear pending mark if row still matches
+        end
+    else Server still unreachable
+        Worker-->>Work: Retry with pending rows intact
+    end
+```
+
+The worker also ends a stale play session for this device before applying the merged state. A newer local write that lands during sync keeps its pending mark.
+
 ## Where the code is
 
 | Path | What |

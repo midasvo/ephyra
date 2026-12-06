@@ -15,6 +15,43 @@ Status: built and in use on phones; the TV app has no downloads. The queue decid
 
 A download keeps an item (a movie or an episode) on the device so it plays without the server. A home video or a music video is a `Movie` with its own `Movie.kind` ([#1068](https://github.com/midasvo/ephyra/issues/1068), [#1076](https://github.com/midasvo/ephyra/issues/1076)): `MovieEntity.kind` keeps it (schema 22), and the Downloads screen, its storage bar, Favorites and the stored libraries list each kind apart (`movieSection` in `modes/film`). A row stored before schema 22 is a movie until `getMovie` reads it from the server, which corrects its kind (`StoredItems.correctMovieKind`). The user picks a quality in `DownloadQualityDialog`. `DownloadQueue` schedules the downloads and runs a few at a time. `MediaDownloadEngine` writes each file over OkHttp and can resume a cut-off transfer. A file is written as `<path>.download` and renamed when it is done: the name says whether it is finished (`DownloadState`). Smart downloads keep the next episodes of a show ready and remove the ones you have watched. There is no offline mode ([#281](https://github.com/midasvo/ephyra/issues/281)): when the server fails or takes over 3 s, the repository shows the Room copy of a downloaded item (`StoredFallback.kt`), and playback picks a finished download before it asks the server. While the server is away, Home, Media, Favorites and search show what is downloaded ([#775](https://github.com/midasvo/ephyra/issues/775), [#1054](https://github.com/midasvo/ephyra/issues/1054); see [the home and library guide](home-and-library.md)).
 
+## Starting and finishing a download
+
+The queue schedules the transfer. `DownloaderImpl` prepares the source and records it in Room, while `MediaDownloadEngine` writes the bytes.
+
+```mermaid
+sequenceDiagram
+    participant UI as Download action
+    participant Q as DownloadQueue
+    participant D as DownloaderImpl
+    participant Server as MediaRepository
+    participant E as MediaDownloadEngine
+    participant Disk as Files
+    participant Store as Room stores
+    UI->>Q: Enqueue item and quality cap
+    Q->>Q: Wait for an eligible slot
+    Q->>D: Start through Downloader
+    D->>Server: Resolve download URL and metadata
+    Server-->>D: Source and metadata
+    D->>D: Check storage and allocate a download ID
+    D->>E: Start transfer to partial path
+    E->>Disk: Write .download file
+    D->>Store: Record item, partial source and user data
+    D-->>Q: Return download ID
+    loop Poll progress through Downloader
+        Q->>D: Read transfer progress
+        D->>E: Read engine status
+        D-->>Q: Return status and byte counts
+    end
+    Q->>D: Finalize after engine success
+    D->>Disk: Rename partial file to final path
+    D->>Store: Record final path and completion time
+    D-->>Q: Finalization succeeded
+    Q->>Q: Mark entry completed
+```
+
+This shows a fresh video download. A retry resolves a fresh URL with the stored quality cap. A direct download can resume its partial file, while a transcode starts its transfer over. External subtitles can finish after the video.
+
 ## Where the code is
 
 | Path | What |
