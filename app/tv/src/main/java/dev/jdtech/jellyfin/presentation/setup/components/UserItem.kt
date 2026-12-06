@@ -43,8 +43,8 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
 import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraMotion
 import dev.jdtech.jellyfin.core.presentation.ephyra.reducedMotion
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.hasPin
+import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.model.hasPin
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 

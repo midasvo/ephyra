@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.settings.domain
 
-import dev.jdtech.jellyfin.repository.NetworkTimeouts
+import dev.jdtech.jellyfin.application.server.port.NetworkTimeouts
 
 object Constants {
     // Player - Media Segments

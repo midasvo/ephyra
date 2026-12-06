@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.asString
 
 /**
  * The URL of the thumbnail the server extracted for chapter [chapterIndex] of [itemId], on the

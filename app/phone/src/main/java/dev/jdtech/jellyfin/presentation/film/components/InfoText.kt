@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.randomItemId
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.PersonKind
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.PersonKind
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.utils.copyOnLongClick
@@ -138,7 +138,7 @@ private fun InfoTextPreview() {
             name = name,
             type = PersonKind.DIRECTOR,
             role = "",
-            image = dev.jdtech.jellyfin.models.ItemPersonImage(null, null),
+            image = dev.jdtech.jellyfin.domain.catalog.model.ItemPersonImage(null, null),
         )
     FindroidTheme {
         InfoText(

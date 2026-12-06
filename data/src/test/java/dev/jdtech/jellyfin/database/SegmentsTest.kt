@@ -3,10 +3,10 @@ package dev.jdtech.jellyfin.database
 import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.models.SegmentEntity
-import dev.jdtech.jellyfin.models.SegmentType
-import dev.jdtech.jellyfin.models.toItemId
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.junit.After

@@ -45,15 +45,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.film.domain.MediaInfo
 import dev.jdtech.jellyfin.film.domain.MediaInfoNumbers
 import dev.jdtech.jellyfin.film.domain.MediaInfoTrack
 import dev.jdtech.jellyfin.film.domain.toMediaInfo
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.toMediaSourceId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import java.util.Locale

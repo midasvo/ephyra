@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.CurrentAccount
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 
 /**
  * The signed-in [user] of the tests, or none when it is null: [getUserId] then throws as the

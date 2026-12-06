@@ -1,7 +1,12 @@
 package dev.jdtech.jellyfin.models
 
 import androidx.room3.Entity
-import dev.jdtech.jellyfin.domain.userdata.PlayState
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import java.time.LocalDateTime
 import java.time.ZoneId
 

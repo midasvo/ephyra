@@ -121,3 +121,46 @@ emulator's software rendering and shared CPU dominate both startup and frame tim
 frame numbers are not meaningful at all. What is left for the Xiaomi box (32-bit ARM, the slowest
 device the app runs on): the same benchmark there, `timeToInitialDisplayMs` and frame timing with
 and without the profile, and cold `am start -W` times of a sideloaded release with and without it.
+
+### #1005: both profiles regenerated after the architecture round, emulators only (2026-12-06)
+
+The architecture round (#733) renamed and split classes, so the committed profiles named classes
+that no longer exist. Both profiles were recorded again on `main` after #971. A script that looks
+up every `Ldev/jdtech/jellyfin/…;` class name of the four files in the source tree (generated
+names such as lambdas, Hilt factories and Room migrations checked through the class they come
+from) found 26 names that match nothing before, and none after. It checks class names, not
+methods.
+
+Both emulators use software rendering on a desktop shared with other sessions, and both were
+signed in to the local test server. `benchmarkRelease` builds, 10 iterations each. "Before" is the
+profile committed before this change, "after" the new one. These numbers only show a direction.
+No phone was available, so the OPPO numbers of #249 were not measured again.
+
+Phone: `ce_phone` (Pixel 6 profile, Android 14 `google_apis`, x86_64). The journey opens Home and
+a show, but the first card it finds on the show screen is the title, so it never reaches a season.
+The old profile had no season screen either.
+
+| Metric                               | Before, `None`      | After, `None`       | Before, profile     | After, profile      |
+| ------------------------------------ | ------------------- | ------------------- | ------------------- | ------------------- |
+| `timeToInitialDisplayMs` median      | 468.9 (429–569)     | 455.2 (394–538)     | 487.2 (444–555)     | 480.7 (446–525)     |
+| `frameDurationCpuMs` P50 / P90 / P99 | 48.1 / 56.1 / 288.8 | 47.9 / 56.0 / 303.4 | 47.3 / 54.1 / 344.7 | 48.1 / 56.1 / 366.3 |
+| `frameOverrunMs` P90                 | 67.2                | 66.9                | 62.1                | 70.4                |
+
+TV: `ce_tv_1080p` (Android TV 14, x86). On the test server the last Home row ("Latest Real
+Shows") now starts with an episode, so the journey goes Home, season, episode and skips the show
+screen. The benchmark failed twice with "Observed no renderthread slices in trace" when the
+emulator ran with `-no-window`, and it worked once the emulator had a window. One more run
+failed with "No RT frame slice associated with UI thread frame slice", and the `None` test was
+run again on its own. In the "before" `None` run, 8 of the 10 iterations returned a result.
+Each iteration recorded about 2 frames, so the TV frame numbers say nothing.
+
+| Metric                               | Before, `None`       | After, `None`       | Before, profile     | After, profile       |
+| ------------------------------------ | -------------------- | ------------------- | ------------------- | -------------------- |
+| `timeToInitialDisplayMs` median      | 329.3 (301–374)      | 353.0 (334–379)     | 347.2 (321–360)     | 375.6 (355–389)      |
+| `frameDurationCpuMs` P50 / P90 / P99 | 95.9 / 105.1 / 106.6 | 37.0 / 64.8 / 189.9 | 32.2 / 53.3 / 185.5 | 97.9 / 110.2 / 112.4 |
+| `frameOverrunMs` P90                 | 147.3                | 74.8                | 60.0                | 142.0                |
+
+Neither emulator shows a difference that the profile could explain. The ranges overlap, and on TV
+the `None` runs, which do not use the profile, moved by as much as the profile runs did. The new
+profiles matter because they name the classes that exist now. A gain in speed, if any, has to be
+measured on a phone and on the Xiaomi box.

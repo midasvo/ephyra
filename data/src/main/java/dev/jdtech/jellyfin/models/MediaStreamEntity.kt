@@ -3,6 +3,11 @@ package dev.jdtech.jellyfin.models
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.VideoRangeType
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.MediaStreamId
 
 @Entity(tableName = "mediastreams", indices = [Index("sourceId")])
 data class MediaStreamEntity(

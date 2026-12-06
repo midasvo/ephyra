@@ -2,11 +2,11 @@ package dev.jdtech.jellyfin.film.presentation.show
 
 import android.content.SharedPreferences
 import androidx.lifecycle.viewModelScope
+import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.repository.DownloadDeleter
-import dev.jdtech.jellyfin.repository.DownloadQueuePort
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.ContractLibrary
 import dev.jdtech.jellyfin.testing.FakeLibrary

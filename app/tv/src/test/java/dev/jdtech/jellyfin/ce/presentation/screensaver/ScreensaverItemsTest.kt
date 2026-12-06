@@ -1,14 +1,14 @@
 package dev.jdtech.jellyfin.ce.presentation.screensaver
 
 import android.app.Application
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.SortBy
-import dev.jdtech.jellyfin.models.SortOrder
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.SortBy
+import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID

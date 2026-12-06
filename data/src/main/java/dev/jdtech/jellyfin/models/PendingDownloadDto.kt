@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.models
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * Persisted record of a queued download waiting for a free slot. When the app is killed while items

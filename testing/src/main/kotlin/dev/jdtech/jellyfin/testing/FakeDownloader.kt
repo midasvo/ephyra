@@ -3,10 +3,10 @@ package dev.jdtech.jellyfin.testing
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 

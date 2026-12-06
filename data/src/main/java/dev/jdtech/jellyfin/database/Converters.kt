@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.database
 
 import androidx.room3.ColumnTypeConverter
-import dev.jdtech.jellyfin.models.Chapter
+import dev.jdtech.jellyfin.domain.catalog.model.Chapter
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.serialization.json.Json

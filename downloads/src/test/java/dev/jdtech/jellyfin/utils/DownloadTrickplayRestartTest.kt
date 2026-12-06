@@ -7,37 +7,38 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadFailureNotification
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadPumpStarter
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadQueueTextsImpl
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.ItemTrickplayInfo
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.models.Episode
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.models.EpisodeEntity
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
 import dev.jdtech.jellyfin.models.ItemSourceEntity
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.ItemTrickplayInfo
-import dev.jdtech.jellyfin.models.Season
 import dev.jdtech.jellyfin.models.SeasonEntity
-import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.ShowEntity
-import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.models.toItemTrickplayInfo
 import dev.jdtech.jellyfin.models.toItemTrickplayInfoEntity
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.CurrentAccount
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.TestCurrentServerId
@@ -556,7 +557,8 @@ class DownloadTrickplayRestartTest {
     }
 
     private fun serverEpisode(
-        trickplayInfo: Map<dev.jdtech.jellyfin.models.MediaSourceId, ItemTrickplayInfo>?
+        trickplayInfo:
+            Map<dev.jdtech.jellyfin.domain.common.model.MediaSourceId, ItemTrickplayInfo>?
     ) =
         Episode(
             id = episodeId,

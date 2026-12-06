@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.film.presentation.season
 
-import dev.jdtech.jellyfin.models.EpisodeField
+import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 

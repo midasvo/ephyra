@@ -28,11 +28,11 @@ class DomainPurityTest {
     }
 
     /**
-     * R5 for `application` (#896): the same, and nothing that `data` declares either (its entities
-     * share the package `dev.jdtech.jellyfin.models` with domain's models, so a package prefix
-     * would not catch them). A wildcard import of a package `data` declares something in is a
-     * violation too, `dev.jdtech.jellyfin.models.*` included: import domain's models by name. The
-     * ports the features use stay free of the Room adapter.
+     * R5 for `application` (#896): the same, and nothing that `data` declares either. Its entities
+     * are in `dev.jdtech.jellyfin.models`, which until #971 was also the package of domain's
+     * models, so the rule goes by the declared names and not by a package prefix. A wildcard import
+     * of a package `data` declares something in is a violation too, `dev.jdtech.jellyfin.models.*`
+     * included. The ports the features use stay free of the Room adapter.
      */
     @Test
     fun `R5 the application module imports nothing from Android, the SDK, Room or data`() {

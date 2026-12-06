@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.film.domain.homerows
 
-import dev.jdtech.jellyfin.models.Library
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.repository.StoredServers
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.application.server.port.StoredServers
+import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.models.Preference
 import javax.inject.Inject

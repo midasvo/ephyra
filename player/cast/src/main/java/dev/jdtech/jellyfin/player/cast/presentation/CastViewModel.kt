@@ -4,11 +4,15 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.SegmentType
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.application.settings.port.MediaSegmentSettings
+import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.player.cast.CastPlayerController
 import dev.jdtech.jellyfin.player.cast.CastSessionManager
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
@@ -21,10 +25,6 @@ import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.PlayerDevice
 import dev.jdtech.jellyfin.player.local.R as PlayerLocalR
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
-import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

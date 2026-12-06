@@ -3,10 +3,10 @@ package dev.jdtech.jellyfin.setup.presentation.addresses
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.ServerAddressId
-import dev.jdtech.jellyfin.models.ServerId
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.AddressRejected
 import dev.jdtech.jellyfin.setup.domain.LocalNetworkAccess

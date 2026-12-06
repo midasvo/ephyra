@@ -19,9 +19,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * CE (#618): the episodes revealed by a press and hold while "Hide spoilers" is on. They stay

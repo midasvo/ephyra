@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.work
 
-import dev.jdtech.jellyfin.domain.ports.ServerUserData
-import dev.jdtech.jellyfin.domain.userdata.PlayState
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId

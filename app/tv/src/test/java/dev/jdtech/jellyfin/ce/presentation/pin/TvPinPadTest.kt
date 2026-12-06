@@ -10,7 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt
 import java.util.UUID

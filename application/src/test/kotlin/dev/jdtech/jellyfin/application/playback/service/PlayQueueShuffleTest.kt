@@ -1,16 +1,16 @@
 package dev.jdtech.jellyfin.application.playback.service
 
-import dev.jdtech.jellyfin.models.Chapter
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.domain.catalog.model.Chapter
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.kotlinName

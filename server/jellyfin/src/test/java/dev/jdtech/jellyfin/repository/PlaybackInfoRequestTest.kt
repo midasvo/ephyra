@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.repository
 
 import android.app.Application
-import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.PlayerEngineId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull

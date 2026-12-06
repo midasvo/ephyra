@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
+import dev.jdtech.jellyfin.application.downloads.port.DownloadProgress
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.UserId
 
 data class ActiveDownload(
     val item: Item,

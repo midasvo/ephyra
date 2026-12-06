@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.player.cast
 
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi

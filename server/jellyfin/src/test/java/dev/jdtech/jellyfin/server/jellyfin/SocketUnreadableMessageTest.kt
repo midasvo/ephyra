@@ -3,11 +3,11 @@ package dev.jdtech.jellyfin.server.jellyfin
 import android.app.Application
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.api.SafeSocketConnectionFactory
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.models.ServerType
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.repository.StandInServer
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger

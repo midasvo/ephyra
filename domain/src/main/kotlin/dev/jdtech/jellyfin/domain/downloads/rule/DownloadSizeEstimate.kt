@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.Ticks
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
 
 /**
  * Estimates the size in bytes of a download transcoded down to a quality cap.

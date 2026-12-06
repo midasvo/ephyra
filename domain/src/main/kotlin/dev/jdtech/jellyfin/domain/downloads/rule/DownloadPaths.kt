@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.MediaStreamId
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.MediaStreamId
+import dev.jdtech.jellyfin.domain.common.model.asString
 
 // The names of the files a download writes (ADR 0003 step 8). `DownloaderImpl` in `downloads` puts
 // them under the storage it picked, with the `.download` suffix of `DownloadFiles` while they are

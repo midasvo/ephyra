@@ -1,16 +1,16 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.Playable
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
+import dev.jdtech.jellyfin.domain.catalog.model.Playable
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.player.cast.CastPlayerController
 import dev.jdtech.jellyfin.player.cast.CastSessionManager
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

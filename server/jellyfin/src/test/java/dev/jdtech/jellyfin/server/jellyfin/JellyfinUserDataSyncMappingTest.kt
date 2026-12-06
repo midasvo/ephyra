@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.domain.ports.ServerUserData
+import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.test.assertEquals

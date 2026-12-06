@@ -1,13 +1,13 @@
 package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.PlayerEngineId
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
 import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.asItemIdOrNull

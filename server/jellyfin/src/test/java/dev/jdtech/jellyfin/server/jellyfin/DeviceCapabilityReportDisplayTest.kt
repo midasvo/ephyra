@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.server.jellyfin
 import android.app.Application
 import android.hardware.display.DisplayManager
 import android.view.Display
-import dev.jdtech.jellyfin.domain.ports.snapshot
+import dev.jdtech.jellyfin.domain.playback.port.snapshot
 import dev.jdtech.jellyfin.player.DeviceCodecProbe
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

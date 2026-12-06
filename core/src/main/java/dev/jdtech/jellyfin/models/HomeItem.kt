@@ -1,5 +1,9 @@
 package dev.jdtech.jellyfin.models
 
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+
 sealed class HomeItem {
     data object OfflineCard : HomeItem() {
         override val id: ItemId = "dbfef8a9-7ff0-4c36-9e36-81dfd65fdd46".toItemId()

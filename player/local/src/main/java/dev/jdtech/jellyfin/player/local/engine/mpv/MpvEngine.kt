@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 import android.app.Application
 import android.os.Build
 import androidx.media3.common.Player
-import dev.jdtech.jellyfin.models.PlayerEngineId
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.player.local.engine.EngineDefaults
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine

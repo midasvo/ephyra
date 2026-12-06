@@ -6,9 +6,10 @@ import kotlin.test.assertTrue
 
 /**
  * R10 (#773). Ids are the domain's own (`ItemId`, `UserId`, `ServerId`, `MediaSourceId` in
- * `domain/.../models/Ids.kt`), not `java.util.UUID`: that is how the Jellyfin SDK names them, and
- * another server names them otherwise. Only the Jellyfin adapter (`server/jellyfin`) converts
- * between the two, so no other production file imports or names `java.util.UUID`.
+ * `domain/.../domain/common/model/Ids.kt`), not `java.util.UUID`: that is how the Jellyfin SDK
+ * names them, and another server names them otherwise. Only the Jellyfin adapter
+ * (`server/jellyfin`) converts between the two, so no other production file imports or names
+ * `java.util.UUID`.
  *
  * A text check, as R1: a file can name the class by its full name without an import, or import
  * `java.util.*` and say `UUID`. Comments do not count.

@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.player.cast
 
 import com.google.android.gms.cast.MediaInfo
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull

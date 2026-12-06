@@ -42,16 +42,16 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.ephyra.ephyraScreenTransition
-import dev.jdtech.jellyfin.models.BoxSet
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Folder
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Library
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.domain.catalog.model.BoxSet
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Folder
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
 import dev.jdtech.jellyfin.presentation.cast.CastHost

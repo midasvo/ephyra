@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
 import dev.jdtech.jellyfin.domain.playback.model.AutoPlayNextSetting
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
-import dev.jdtech.jellyfin.settings.ports.PlayerSettings
-import dev.jdtech.jellyfin.utils.NetworkConnectivity
 
 /**
  * The player settings of the tests, with the defaults of the app's preferences (#970). The caps are

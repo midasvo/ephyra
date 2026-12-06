@@ -1,16 +1,16 @@
 package dev.jdtech.jellyfin.film.presentation.season
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.catalog.port.ItemExtras
+import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
+import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.DownloadDeleter
-import dev.jdtech.jellyfin.repository.DownloadQueuePort
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.ItemExtras
-import dev.jdtech.jellyfin.repository.UserDataUpdates
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.fakeProxy

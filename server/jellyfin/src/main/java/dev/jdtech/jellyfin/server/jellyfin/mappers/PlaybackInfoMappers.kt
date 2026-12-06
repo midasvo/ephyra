@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
-import dev.jdtech.jellyfin.models.Chapter
-import dev.jdtech.jellyfin.models.ItemTrickplayInfo
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.SegmentType
-import dev.jdtech.jellyfin.models.Ticks
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.Chapter
+import dev.jdtech.jellyfin.domain.catalog.model.ItemTrickplayInfo
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType

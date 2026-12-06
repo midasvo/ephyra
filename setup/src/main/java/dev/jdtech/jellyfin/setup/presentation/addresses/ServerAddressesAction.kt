@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.setup.presentation.addresses
 
-import dev.jdtech.jellyfin.models.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
 
 sealed interface ServerAddressesAction {
     data class OnServerClick(val addressId: ServerAddressId) : ServerAddressesAction

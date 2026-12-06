@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.setup.presentation.login
 
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.serverExceptionOrNull
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.utils.LoadErrorText
 

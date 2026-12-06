@@ -3,6 +3,11 @@ package dev.jdtech.jellyfin.models
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.ServerType
 
 /** The Room row of a [Server] (#899: the entity was `Server` before the domain had the model). */
 @Entity(tableName = "servers")

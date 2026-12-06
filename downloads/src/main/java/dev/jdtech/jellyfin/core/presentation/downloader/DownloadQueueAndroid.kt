@@ -11,12 +11,12 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadFailureNotice
 import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueLog
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueTexts
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import dev.jdtech.jellyfin.downloads.R as DownloadsR
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.utils.download.DownloadTexts
 import dev.jdtech.jellyfin.utils.download.failureText
 import timber.log.Timber

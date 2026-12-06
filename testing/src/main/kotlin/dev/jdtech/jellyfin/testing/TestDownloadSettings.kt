@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.repository.CurrentServerId
-import dev.jdtech.jellyfin.repository.DownloadSettings
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSettings
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 
 /** The download settings of the tests, with the defaults of the app's preferences. */
 class TestDownloadSettings(

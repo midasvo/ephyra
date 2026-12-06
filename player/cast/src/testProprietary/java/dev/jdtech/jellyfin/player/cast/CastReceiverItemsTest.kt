@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.player.cast
 
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import java.util.UUID
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test

@@ -5,8 +5,8 @@ Status: built (ADR 0001 and ADR 0002); Jellyfin is the only server adapter. As o
 ## Start here
 
 - This guide is the "how do I make this change" part. What was built and why is [`docs/architecture/README.md`](../architecture/README.md); the rules are [`rules.md`](../architecture/rules.md), the modules [`modules.md`](../architecture/modules.md). Both are generated: never edit them by hand.
-- Server ports are in `domain/.../domain/ports/` (`MediaServer` with `ServerSession`, the catalog by role since #967 (`ItemPort`, `ItemListPort`, `ItemExtrasPort`, `ServerInfoPort`), `UserDataPort`, `PlaybackPort`; `ServerConnector`; `UserDataSyncPort`). The Jellyfin adapter is `server/jellyfin`, bound in `JellyfinServerModule`.
-- Store ports are in `application/.../repository/` (`PendingUserDataStore`, and since #967 the roles of the server store, `StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`, and of the download store, `DownloadList`, `DownloadedItemRows`, `DownloadSources`, `DownloadMediaStreams`, `DownloadSegmentsAndTrickplay`, `DownloadUserData`, `QueuedDownloads`; since #966 the reads of the repository's stored fallback, `StoredItems`, `StoredItemSources`, `StoredItemLists`, and `StoredTrackPreferences`), implemented over Room in `data/.../database/` and bound in `DatabaseModule`. The downloaded files the repository reads are `DownloadedFiles` (`DownloadedFilesOnDisk` in `data`).
+- Server ports are in `domain/.../domain/<area>/port/` (`MediaServer` with `ServerSession`, the catalog by role since #967 (`ItemPort`, `ItemListPort`, `ItemExtrasPort`, `ServerInfoPort`), `UserDataPort`, `PlaybackPort`; `ServerConnector`; `UserDataSyncPort`). The Jellyfin adapter is `server/jellyfin`, bound in `JellyfinServerModule`.
+- Store ports are in `application/.../application/<area>/port/` (`PendingUserDataStore`, and since #967 the roles of the server store, `StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`, and of the download store, `DownloadList`, `DownloadedItemRows`, `DownloadSources`, `DownloadMediaStreams`, `DownloadSegmentsAndTrickplay`, `DownloadUserData`, `QueuedDownloads`; since #966 the reads of the repository's stored fallback, `StoredItems`, `StoredItemSources`, `StoredItemLists`, and `StoredTrackPreferences`), implemented over Room in `data/.../database/` and bound in `DatabaseModule`. The downloaded files the repository reads are `DownloadedFiles` (`DownloadedFilesOnDisk` in `data`).
 - The rules are tests in `architecture/` (`./gradlew :architecture:test`). When one fails, fix the code. Never add a line to `architecture/baseline/` to get past it.
 - The fakes and the contract suites are in `testing/` (`FakeMediaServer`, `FakeServerConnector`, `ItemContract`, …). The fake and the Jellyfin adapter pass the same suites. `FakeDownloader` is the fake of the `Downloader` port in `application` (#970); the download queue's tests use it.
 - Test fast: `./gradlew :domain:test :application:test :architecture:test` (seconds, no Android), then `./gradlew :testing:test`.
@@ -15,32 +15,72 @@ Status: built (ADR 0001 and ADR 0002); Jellyfin is the only server adapter. As o
 
 The apps (`app/phone`, `app/tv`) are the composition root. Features take the roles of the repository they use (`ItemCatalog`, `ItemLists`, `PlaybackMedia`, …, #967) or a port. `domain` and `application` are pure Kotlin and hold the ports. Four adapter modules implement them: `server/jellyfin` (the only module with the Jellyfin SDK), `data` (Room and nothing else, R20), `ratings/mdblist` and `device` (what asks Android about the device). Only the apps depend on an adapter; Hilt wires the ports to them there. Gradle is the boundary and the rule tests hold what Gradle cannot say (ADR 0001, decision 6).
 
+## Workflow diagrams
+
+- [Starting local playback](player.md#starting-local-playback)
+- [Starting and finishing a download](downloads.md#starting-and-finishing-a-download)
+- [Switching to a saved profile](profiles.md#switching-to-a-saved-profile)
+- [Syncing a change made while the server is away](user-data.md#syncing-a-change-made-while-the-server-is-away)
+
 ## Where the code is
 
 | Path | What |
 |---|---|
-| [`domain/.../domain/ports/`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/) | The server ports, `ActiveServer`, `DeviceCodecs` |
+| [`domain/.../domain/<area>/port/`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/) | The server ports, `ActiveServer`, `DeviceCodecs` |
 | [`http/.../http/`](../../http/src/main/kotlin/dev/jdtech/jellyfin/http/) | `MediaHttpClient`, the API's OkHttp client that ExoPlayer streams media over (mpv: subtitle files only), provided by `server/jellyfin` (#964). Its own module because it names a library type, which no port may |
-| [`application/.../repository/`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/) | The roles of the repository (`CurrentAccount`, `ItemCatalog`, `ItemLists`, `ItemExtras`, `UserDataUpdates`, `SeriesTrackPreferences`, `PlaybackMedia`, `PlaybackReports`), the store ports, the download ports (`DownloadQueuePort`, `DownloadDeleter`, `SmartDownloadChecker`), the settings ports (`DownloadSettings`, `CurrentServerId`, `NetworkTimeouts`, …) |
+| [`application/.../application/<area>/port/`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/) | The roles of the repository (`CurrentAccount`, `ItemCatalog`, `ItemLists`, `ItemExtras`, `UserDataUpdates`, `SeriesTrackPreferences`, `PlaybackMedia`, `PlaybackReports`), the store ports, the download ports (`DownloadQueuePort`, `DownloadDeleter`, `SmartDownloadChecker`), the settings ports (`DownloadSettings`, `CurrentServerId`, `NetworkTimeouts`, …) |
 | [`application/.../application/downloads/`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/) | The download queue as a service (`service/DownloadQueue.kt`, ADR 0003 step 6) and the ports it calls (`port/`: `Downloader`, and `DownloadPump`, `DownloadFailureNotice`, `DownloadQueueTexts` and `DownloadQueueLog`, which `downloads` implements in `DownloadQueueAndroid.kt`). Its rules are in `domain/.../domain/downloads/` (the state machine, `nextDownloads`) |
 | [`server/jellyfin/.../server/jellyfin/`](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/) | `JellyfinMediaServer`, `JellyfinCatalog`, `JellyfinUserData`, `JellyfinPlayback`, `JellyfinServerConnector`; `mappers/`; `SdkIds.kt`, `SdkEnums.kt`, `SdkErrors.kt`, `JellyfinCalls.kt` |
 | [`server/jellyfin/.../di/JellyfinServerModule.kt`](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/di/JellyfinServerModule.kt) | What the adapter provides; the maps keyed by `ServerTypeKey` |
 | [`core/.../di/ServerModule.kt`](../../core/src/main/java/dev/jdtech/jellyfin/di/ServerModule.kt), [`core/.../core/server/`](../../core/src/main/java/dev/jdtech/jellyfin/core/server/) | `CurrentMediaServer` (picks the adapter by type), `ServerConnectors`, `UnsupportedMediaServer` |
 | [`data/.../database/`](../../data/src/main/java/dev/jdtech/jellyfin/database/) | `ServerDatabase`, `ServerDatabaseDao`, `RoomServerStore`, `RoomDownloadStore` (with `RoomStoredLists` and `RoomStoredRows`, #966), `RoomPendingUserDataStore`; the entities are in `data/.../models/` |
 | [`data/.../data/di/`](../../data/src/main/java/dev/jdtech/jellyfin/data/di/) | `DatabaseModule` (Room, the stores, `DownloadedFiles`) |
-| [`application/.../repository/MediaRepositoryImpl.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt), [`core/.../di/MediaRepositoryModule.kt`](../../core/src/main/java/dev/jdtech/jellyfin/di/MediaRepositoryModule.kt) | The repository (#966: pure Kotlin over the server's ports and the store roles; logs through `AppLog`, the log port of `application`), bound as each of its roles in `core`, which also passes it `Dispatchers.IO` and the system clock (#1104, R26) |
+| [`application/.../application/catalog/service/MediaRepositoryImpl.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt), [`core/.../di/MediaRepositoryModule.kt`](../../core/src/main/java/dev/jdtech/jellyfin/di/MediaRepositoryModule.kt) | The repository (#966: pure Kotlin over the server's ports and the store roles; logs through `AppLog`, the log port of `application`), bound as each of its roles in `core`, which also passes it `Dispatchers.IO` and the system clock (#1104, R26) |
 | [`device/`](../../device/src/main/java/dev/jdtech/jellyfin/) | The adapters over the device (#965): `DeviceCodecProbe` with `DeviceCodec` and `CodecHelpers` (`DeviceCodecs`, what the device profiles are built from), `NetworkConnectivityImpl` (`NetworkConnectivity`), `NetworkSignalsImpl` (`NetworkSignals`), `RuntimePermissionsImpl` (`RuntimePermissions`, #998), `StorageVolumesImpl` (`StorageVolumes`, #969); bound in [`DeviceModule`](../../device/src/main/java/dev/jdtech/jellyfin/device/di/DeviceModule.kt) |
-| [`core/.../di/AppPreferencesPorts.kt`](../../core/src/main/java/dev/jdtech/jellyfin/di/AppPreferencesPorts.kt) | The settings ports of `application`, over `AppPreferences`: the adapters' (#918) and, since #969, the view models' (`application/.../settings/ports/`, `CurrentServerSelection`) |
+| [`core/.../di/AppPreferencesPorts.kt`](../../core/src/main/java/dev/jdtech/jellyfin/di/AppPreferencesPorts.kt) | The settings ports of `application`, over `AppPreferences`: the adapters' (#918) and, since #969, the view models' (`application/.../application/settings/port/`, `CurrentServerSelection`) |
 | [`testing/.../testing/`](../../testing/src/main/kotlin/dev/jdtech/jellyfin/testing/) | The fakes, `ContractLibrary`, the contract suites, `ProxyCalls.kt`, `FakeRoles.kt` (a Proxy fake of the roles a test needs) |
 | [`server/jellyfin/.../contract/`](../../server/jellyfin/src/test/java/dev/jdtech/jellyfin/server/jellyfin/contract/) | The adapter against the suites (`JellyfinContractTests.kt`), `ContractServer`, `LiveServer`, `ContractRecordingsTest` |
 | [`architecture/.../architecture/`](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/) | The rule tests, `ProjectTree`, `BuildFileDependencies`, `Baseline`, and `GeneratedDocsTest.kt` with `ArchitectureModel` |
 | [`docs/architecture/model/`](../architecture/model/) | The LikeC4 model: `modules.generated.c4` is generated, the other `.c4` files are written by hand |
 
+## Packages of `domain` and `application`
+
+A file's package says its layer, its area and what it is (#971, R29):
+`dev.jdtech.jellyfin.domain.<area>.<kind>` and `dev.jdtech.jellyfin.application.<area>.<kind>`, in
+the folder of that package. A test is in the package of the file it tests.
+
+| Kind | Module | What goes there |
+|---|---|---|
+| `model` | `domain` | A type: `Item`, `ItemSource`, `Server`, `PlayState`, `DownloadState` |
+| `rule` | `domain` | A decision over those types: `SyncMerge`, `WatchRows`, `PlaybackStartGate`, `Ticks` |
+| `port` | `domain` | What a server adapter implements, with the types it speaks: `ItemPort`, `PlaybackPort`, `ServerConnector` |
+| `port` | `application` | A role of the repository, a store or a setting, with the types it speaks: `ItemCatalog`, `StoredItems`, `PlayerSettings` |
+| `service` | `application` | What composes ports: `MediaRepositoryImpl`, `DownloadQueue`, `PlaybackReporter`, `ProfileLock` |
+
+| Area | What |
+|---|---|
+| `catalog` | Items, libraries, people, sources and streams, and reading them |
+| `userdata` | Played, favourite, resume position, and the sync of them |
+| `playback` | Play requests and reports, the play queue, track choices, codecs |
+| `downloads` | The download queue, its states and files |
+| `server` | Servers, addresses, users, the server session and setup |
+| `profiles` | The profile lock (PIN and pattern) |
+| `ratings` | External ratings |
+| `settings` | The settings the view models read |
+| `device` | What the app asks the device: networks, permissions, storage |
+| `log` | The app log |
+| `common` | What every area uses: the ids (`Ids.kt`) and `Ticks` |
+
+`MediaRepositoryImpl` implements roles of three areas and is in `application.catalog.service`,
+with most of what it does. A new area is a line in `PackageLayoutTest`. The other modules keep
+their packages (ADR 0002, Q2), so `core` and `data` still have `dev.jdtech.jellyfin.models` and
+`dev.jdtech.jellyfin.repository` of their own.
+
 ## Recipe 1: an operation on a port, or a new port
 
 An operation on an existing server port (say `ItemListPort`):
 
-1. Declare it in the port's file in `domain/.../domain/ports/`. Use our own types only: models of `domain`, ids as `ItemId`, `UserId`, `ServerId`, `MediaSourceId`. Say in the KDoc how it fails. Forgotten: R5 fails on an Android or SDK import, R10 on an id typed as `String`.
+1. Declare it in the port's file in `domain/.../domain/<area>/port/`. Use our own types only: models of `domain`, ids as `ItemId`, `UserId`, `ServerId`, `MediaSourceId`. Say in the KDoc how it fails. Forgotten: R5 fails on an Android or SDK import, R10 on an id typed as `String`.
 2. Implement it in the adapter class (`JellyfinCatalog`, `JellyfinUserData`, `JellyfinPlayback`). Run the request inside the class's `call { … }`, which is `pinnedCall` from `JellyfinCalls.kt`: it holds the request to one `ActiveServer` and turns the SDK's failures into `ServerException` (`asServerException` in `SdkErrors.kt`). Map SDK types in `mappers/`, ids through `SdkIds.kt`, enums through `SdkEnums.kt`. Forgotten: the adapter does not compile. An SDK type in the port's signature fails R1.
 3. Implement it in every other implementation. The compiler names them: `FakeMediaServer` in `testing`, `UnsupportedMediaServer` in `core` (it throws), `UnansweredServer` in `data`'s tests, and test doubles such as those in `CurrentMediaServerTest`. In `FakeMediaServer`, go through its private `call(name)` so that `failWith`, `stall` and the `calls` list work for the new operation.
 4. Add tests to the port's contract suite in `testing` (`ItemContract`, `ItemListContract`, `ItemExtrasContract`, `ServerInfoContract`, `UserDataContract`, `PlaybackContract`, `ServerConnectorContract`): what it returns for `ContractLibrary`, and its line in the suite's failure tests (a failing, an unreachable and a stalling server). `./gradlew :testing:test` runs them on the fake.
@@ -50,7 +90,7 @@ An operation on an existing server port (say `ItemListPort`):
 
 A new port:
 
-1. A new interface in `domain/.../domain/ports/`, with failures as `ServerException`.
+1. A new interface in `domain/.../domain/<area>/port/`, with failures as `ServerException`.
 2. If it is part of one server, add it as a property of `MediaServer`. Then `JellyfinMediaServer` builds it with its `pin`, `CurrentMediaServer` gets a getter that delegates to `current()`, and `UnsupportedMediaServer`, `FakeMediaServer` and `UnansweredServer` get one too. The compiler names each.
 3. If it stands apart (as `ServerConnector` and `UserDataSyncPorts` do), provide it in `JellyfinServerModule` with `@IntoMap` and `@ServerTypeKey(ServerType.JELLYFIN)`, and select by type in `core` (`ServerModule`, `ServerConnectors`). Forgotten: Hilt reports a missing binding when an app is built.
 4. A new abstract suite in `testing` that extends `MediaServerContract`, a subclass for the fake in `FakeMediaServerContractTest.kt` and one for the adapter in `JellyfinContractTests.kt`. Nothing fails when the suite is missing: the reviewer checks it.
@@ -58,7 +98,7 @@ A new port:
 
 ## Recipe 2: a store port over Room
 
-1. Declare the interface in `application/.../repository/`. Types of `domain` only. State of one user takes an `AccountKey` (`serverId`, `userId`), as `PendingUserDataStore` does. Forgotten: R5 fails on any import of Android, Room or something `data` declares. A wildcard import of `dev.jdtech.jellyfin.models.*` fails too, because `data`'s entities share that package: import the models by name.
+1. Declare the interface in `application/.../application/<area>/port/`. Types of `domain` only. State of one user takes an `AccountKey` (`serverId`, `userId`), as `PendingUserDataStore` does. Forgotten: R5 fails on any import of Android, Room or something `data` declares. A wildcard import of a package `data` declares something in fails too (`dev.jdtech.jellyfin.models.*` is `data`'s entities since #971).
 2. Add the entity in `data/.../models/` and list it in `entities` of `ServerDatabase`; add the queries to `ServerDatabaseDao`.
 3. If the schema changes, raise `version` in `ServerDatabase` and add an `AutoMigration(from, to)` (with a spec when a table or column goes). A migration written by hand, like `MIGRATION_6_7`, is also added in `DatabaseModule` and to `MIGRATIONS` in `ServerDatabaseMigrationTest`. The build writes the new schema to `data/schemas/` (`room3 { schemaDirectory(…) }` in `data/build.gradle.kts`): commit that file. Forgotten: in `ServerDatabaseMigrationTest`, `every exported schema migrates to the current one` and `a fresh database has the schema of a migrated one` fail. In the app a missing migration blocks startup for a supported schema.
 4. Never change an existing file in `data/schemas/`. An entity changed without a new version makes KSP rewrite the current JSON in place, and the build passes. `released schemas are unchanged` catches it for the released versions it pins; for the current one, read the diff.
@@ -67,7 +107,7 @@ A new port:
 7. Test it against a real in-memory database, as `RoomServerStoreTest` does. A feature's test may build the real store too: `testImplementation(projects.data)` is allowed in every module.
 8. Callers inject the port. Forgotten: R4 fails on an import of `ServerDatabaseDao` outside `data`, R9 on a production dependency on `data` outside the apps.
 
-A port for a setting is not a store over Room: declare it in `application` and implement it in `AppPreferencesPorts.kt` in `core` (R17). `FakeResumeThresholdsStore` in `testing` is the example of a fake for one. A setting a view model reads goes on the port of its area in `application/.../settings/ports/` (R23, #969); a test of the view model can build the `core` implementation over an `AppPreferences` of test preferences, as `CastAndCrewPreferenceTest` does.
+A port for a setting is not a store over Room: declare it in `application` and implement it in `AppPreferencesPorts.kt` in `core` (R17). `FakeResumeThresholdsStore` in `testing` is the example of a fake for one. A setting a view model reads goes on the port of its area in `application/.../application/settings/port/` (R23, #969); a test of the view model can build the `core` implementation over an `AppPreferences` of test preferences, as `CastAndCrewPreferenceTest` does.
 
 A PR with a Room migration that no review bot read gets an independent review before it merges (`AGENTS.md`).
 

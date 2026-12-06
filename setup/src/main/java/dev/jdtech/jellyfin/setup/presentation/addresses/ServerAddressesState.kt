@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.setup.presentation.addresses
 
-import dev.jdtech.jellyfin.models.ServerAddress
-import dev.jdtech.jellyfin.models.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.server.model.ServerAddress
 import dev.jdtech.jellyfin.models.UiText
 
 data class ServerAddressesState(

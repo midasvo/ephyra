@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.core.presentation.ephyra
 
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.test.assertEquals

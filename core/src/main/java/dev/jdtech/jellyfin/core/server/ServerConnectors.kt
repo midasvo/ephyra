@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.core.server
 
-import dev.jdtech.jellyfin.domain.ports.ResolvedServer
-import dev.jdtech.jellyfin.domain.ports.ServerConnectException
-import dev.jdtech.jellyfin.domain.ports.ServerConnector
-import dev.jdtech.jellyfin.domain.ports.ServerIssue
-import dev.jdtech.jellyfin.domain.ports.UnsupportedServerTypeException
-import dev.jdtech.jellyfin.models.DiscoveredServer
-import dev.jdtech.jellyfin.models.ServerType
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ResolvedServer
+import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
+import dev.jdtech.jellyfin.domain.server.port.ServerConnector
+import dev.jdtech.jellyfin.domain.server.port.ServerIssue
+import dev.jdtech.jellyfin.domain.server.port.UnsupportedServerTypeException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
 

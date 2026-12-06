@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.film.presentation.search
 
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.application.catalog.port.ItemsResult
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.CurrentAccount
-import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.repository.ItemsResult
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID

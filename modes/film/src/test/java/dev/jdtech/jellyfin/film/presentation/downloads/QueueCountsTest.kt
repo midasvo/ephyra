@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
+import dev.jdtech.jellyfin.application.downloads.port.DownloadProgress
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import kotlin.test.assertEquals

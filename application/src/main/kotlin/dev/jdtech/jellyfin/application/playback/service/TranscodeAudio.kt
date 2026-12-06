@@ -1,18 +1,18 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
 import dev.jdtech.jellyfin.domain.playback.rule.normalizeLanguage
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import kotlinx.coroutines.CancellationException
 
 /**

@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.log.port.AppLog
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
 import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.FakeRoles

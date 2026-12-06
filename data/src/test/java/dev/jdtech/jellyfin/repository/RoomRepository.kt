@@ -1,11 +1,18 @@
 package dev.jdtech.jellyfin.repository
 
 import android.content.Context
+import dev.jdtech.jellyfin.application.catalog.port.NextUpMaxDays
+import dev.jdtech.jellyfin.application.catalog.port.StoredLibraryNames
+import dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImpl
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
+import dev.jdtech.jellyfin.application.server.port.KnownServerState
+import dev.jdtech.jellyfin.application.userdata.port.ResumeThresholdsStore
+import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.domain.ports.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import kotlinx.coroutines.Dispatchers
 
 /**

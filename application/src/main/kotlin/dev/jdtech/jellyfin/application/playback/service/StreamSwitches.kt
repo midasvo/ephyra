@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
-import dev.jdtech.jellyfin.models.ItemId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

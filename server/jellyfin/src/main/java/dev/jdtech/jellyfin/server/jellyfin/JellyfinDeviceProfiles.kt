@@ -20,11 +20,11 @@
  */
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.PlayerEngineId
-import dev.jdtech.jellyfin.player.DeviceDecoders
-import dev.jdtech.jellyfin.player.DolbyVisionLimit
-import dev.jdtech.jellyfin.player.ProbedCodecs
+import dev.jdtech.jellyfin.domain.playback.model.DeviceDecoders
+import dev.jdtech.jellyfin.domain.playback.model.DolbyVisionLimit
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
+import dev.jdtech.jellyfin.domain.playback.model.ProbedCodecs
 import dev.jdtech.jellyfin.server.jellyfin.cast.Chromecast
 import dev.jdtech.jellyfin.server.jellyfin.cast.ChromecastH265
 import org.jellyfin.sdk.model.api.CodecProfile

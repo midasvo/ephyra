@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import java.time.ZoneId
 
 /** What is known about a completed download of an episode. */

@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
+import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 

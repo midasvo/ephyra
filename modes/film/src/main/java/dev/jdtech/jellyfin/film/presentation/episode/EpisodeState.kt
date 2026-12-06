@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.film.presentation.episode
 
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.VideoMetadata
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.VideoMetadata
 
 data class EpisodeState(
     val episode: Episode? = null,

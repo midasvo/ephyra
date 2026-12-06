@@ -18,9 +18,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * #763: [ServerReachability] over its [dev.jdtech.jellyfin.domain.ports.ServerSession]: [start]
- * hands the session the watcher of the app's requests, a check asks the session's probe, and the
- * probe is given up after the session's timeout. The rules themselves are in
+ * #763: [ServerReachability] over its [dev.jdtech.jellyfin.domain.server.port.ServerSession]:
+ * [start] hands the session the watcher of the app's requests, a check asks the session's probe,
+ * and the probe is given up after the session's timeout. The rules themselves are in
  * [ServerReachabilityMonitorTest] and [ServerReachabilityTrackerTest].
  */
 @RunWith(RobolectricTestRunner::class)

@@ -21,9 +21,9 @@ import androidx.compose.ui.test.requestFocus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyPersonDetail
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyShow
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.film.presentation.person.PersonState
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import kotlin.test.assertTrue
@@ -39,12 +39,12 @@ import org.robolectric.annotation.Config
 class PersonFocusRestoreTest {
     @get:Rule val rule = createComposeRule()
 
-    private val movies: List<dev.jdtech.jellyfin.models.Movie> =
+    private val movies: List<dev.jdtech.jellyfin.domain.catalog.model.Movie> =
         (0 until 10).map {
             dummyMovie.copy(id = UUID(0, it.toLong()).toString().toItemId(), name = "Movie $it")
         }
 
-    private val shows: List<dev.jdtech.jellyfin.models.Show> =
+    private val shows: List<dev.jdtech.jellyfin.domain.catalog.model.Show> =
         (0 until 10).map {
             dummyShow.copy(id = UUID(1, it.toLong()).toString().toItemId(), name = "Show $it")
         }
@@ -52,7 +52,9 @@ class PersonFocusRestoreTest {
     private var detailOpen by mutableStateOf(false)
     private var opened: Item? = null
 
-    private fun setUpPerson(starredInShows: List<dev.jdtech.jellyfin.models.Show> = emptyList()) {
+    private fun setUpPerson(
+        starredInShows: List<dev.jdtech.jellyfin.domain.catalog.model.Show> = emptyList()
+    ) {
         rule.setContent {
             val stateHolder = rememberSaveableStateHolder()
             FindroidTheme {

@@ -5,9 +5,9 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.ui.platform.UriHandler
 import dev.jdtech.jellyfin.PlayerActivity
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.asString
 
 /**
  * CE (#332): plays a local trailer or special feature in the app's own player. The player loads an

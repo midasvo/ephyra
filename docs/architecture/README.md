@@ -55,7 +55,7 @@ app/phone, app/tv   (composition root, screens)
 - `application` (pure Kotlin): the repository's roles (#967: `CurrentAccount`, `ItemCatalog`, `ItemLists`, `ItemExtras`, `UserDataUpdates`, `SeriesTrackPreferences`, `PlaybackMedia`, `PlaybackReports`) and, since #966, their implementation `MediaRepositoryImpl`, which composes the server in use with the store roles (stored fallback, local sources, write then report; Hilt binds each role to its one instance in `MediaRepositoryModule` in `core`), the event flows, and the store ports
   of the server store (`StoredServers`, `ServerAddresses`, `StoredUsers`, `UserLocks`, keyed by `ServerId` and `UserId`), of the download store (`DownloadList`, `DownloadedItemRows`, `DownloadSources`, `DownloadMediaStreams`, `DownloadSegmentsAndTrickplay`, `DownloadUserData`, `QueuedDownloads`, and since #966 the stored fallback's reads `StoredItems`, `StoredItemSources`, `StoredItemLists`: source rows by `ServerId`, user queries by `AccountKey(serverId, userId)`), `StoredTrackPreferences`, `DownloadedFiles` (the downloaded images and trickplay sheets) and `PendingUserDataStore` (by `AccountKey`),
   and the settings the adapters read (#918), which `core` implements over `AppPreferences`.
-  Since #969 also the settings the view models read, per area in `settings/ports/`
+  Since #969 also the settings the view models read, per area in `application/.../application/settings/port/`
   (`PlayerSettings`, `StillWatchingSettings`, `MediaSegmentSettings`, `InterfaceSettings`,
   `DetailPageSettings`, `HomeSettings`, `LibrarySettings`, `SignedInUser`) and
   `CurrentServerSelection` (the current server to follow or pick), implemented in the same
@@ -92,6 +92,13 @@ The decisions: D3 (the device profile is the adapter's) and D4 (Konsist) stand, 
 5 was tested; D1 (ids) and D2 (the repository's name) were replaced by ADR 0002, which made the
 ids opaque and renamed the repository and the models at once.
 
+## Packages
+
+Since #971 the packages of `domain` and `application` are `<layer>.<area>.<kind>`: a model, a rule
+or a port of `domain`, a port or a service of `application`, per area of the glossary (`catalog`,
+`userdata`, `playback`, `downloads`, `server`, …). R29 checks it. The tables are in the
+[architecture guide](../areas/architecture.md#packages-of-domain-and-application).
+
 ## The rules
 
 `./gradlew :architecture:test` (part of `testDebugUnitTest`) runs them over the source tree. When
@@ -124,7 +131,7 @@ given in the PR.
 | R18 | No adapter (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) depends on a feature module |
 | R19 | `domain` and `application` import only Kotlin, kotlinx, the JDK and their own code, and declare no library but kotlinx (an allowlist, empty since #968 moved the library pagers to `modes/film`) |
 | R20 | `data` is Room and nothing else: of Android it imports only Room, SQLite and `android.content.Context` (an allowlist, empty since #968) |
-| R21 | No port (an interface in `domain/.../ports/` or in `application`) declares more than fifteen functions and properties, inherited ones included (#967: a wide port is split into roles) |
+| R21 | No port (an interface in `domain/.../domain/<area>/port/` or in `application`) declares more than fifteen functions and properties, inherited ones included (#967: a wide port is split into roles) |
 | R22 | No file of an adapter (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) names a port another adapter implements: what uses two adapters is in `application` (#966; no exceptions since #1012) |
 | R23 | No view model outside `settings` names `AppPreferences` or takes a `Context` (`Context`, `Application`, `@ApplicationContext`, `AndroidViewModel`): settings come through the ports of `application`, and what a `Context` was for through a port of its own (#969; no exceptions) |
 | R24 | The largest files of playback and downloads (`PlayerViewModel`, `CastPlayerControllerImpl`, `CastViewModel`, `DownloaderImpl`, `DownloadQueue`) stay under the line ceilings in `architecture/size-ceilings.txt`: a list of ceilings, not a baseline, lowered by the PRs of ADR 0003 (#970) |

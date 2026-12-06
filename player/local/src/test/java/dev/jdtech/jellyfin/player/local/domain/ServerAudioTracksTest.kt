@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
 import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 

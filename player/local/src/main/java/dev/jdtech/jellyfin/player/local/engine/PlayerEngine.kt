@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.player.local.engine
 
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import dev.jdtech.jellyfin.models.PlayerEngineId
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 

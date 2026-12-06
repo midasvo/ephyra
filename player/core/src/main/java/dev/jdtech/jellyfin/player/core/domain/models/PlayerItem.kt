@@ -2,8 +2,8 @@ package dev.jdtech.jellyfin.player.core.domain.models
 
 import android.net.Uri
 import android.os.Parcelable
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
 

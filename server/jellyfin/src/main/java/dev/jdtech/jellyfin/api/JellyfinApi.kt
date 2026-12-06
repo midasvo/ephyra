@@ -2,10 +2,10 @@ package dev.jdtech.jellyfin.api
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.domain.ports.RequestWatcher
-import dev.jdtech.jellyfin.repository.NetworkTimeouts
+import dev.jdtech.jellyfin.application.server.port.NetworkTimeouts
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
+import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import dev.jdtech.jellyfin.server.jellyfin.BuildConfig
 import dev.jdtech.jellyfin.server.jellyfin.toUserId
 import dev.jdtech.jellyfin.server.jellyfin.toUuid

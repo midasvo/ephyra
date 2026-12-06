@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.application.playback.service
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 
 /**
  * One stream of an item as [PlaybackReporter] reports it: what the player's item (`PlayerItem` in

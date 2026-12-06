@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.film.presentation.season
 
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
+import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
+import dev.jdtech.jellyfin.application.downloads.port.DownloadProgress
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.DownloadEntry
-import dev.jdtech.jellyfin.repository.DownloadText
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 

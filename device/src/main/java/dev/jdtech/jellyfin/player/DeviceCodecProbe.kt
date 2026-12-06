@@ -17,7 +17,8 @@ import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Display
-import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
+import dev.jdtech.jellyfin.domain.playback.model.ProbedCodecs
+import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
 import kotlin.math.max
 
 class DeviceCodecProbe(context: Context) : DeviceCodecs {

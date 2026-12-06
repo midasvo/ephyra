@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation.season
 
-import dev.jdtech.jellyfin.core.presentation.downloader.DownloadProgress
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Season
+import dev.jdtech.jellyfin.application.downloads.port.DownloadProgress
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 data class SeasonState(
     val season: Season? = null,

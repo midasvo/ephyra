@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.setup.domain
 
 import android.os.Build
-import dev.jdtech.jellyfin.device.RuntimePermissions
+import dev.jdtech.jellyfin.application.device.port.RuntimePermissions
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
 import java.net.InetAddress
 import java.net.URI

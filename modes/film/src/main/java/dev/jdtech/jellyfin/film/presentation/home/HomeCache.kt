@@ -2,22 +2,22 @@ package dev.jdtech.jellyfin.film.presentation.home
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.film.R as FilmR
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.Episode
 import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.Show
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.UserId
 import dev.jdtech.jellyfin.models.View
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton

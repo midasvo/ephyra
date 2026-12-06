@@ -4,9 +4,9 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.repository.DownloadDeleter
-import dev.jdtech.jellyfin.repository.DownloadQueuePort
-import dev.jdtech.jellyfin.repository.SmartDownloadChecker
+import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
+import dev.jdtech.jellyfin.application.downloads.port.SmartDownloadChecker
 import javax.inject.Singleton
 
 /**

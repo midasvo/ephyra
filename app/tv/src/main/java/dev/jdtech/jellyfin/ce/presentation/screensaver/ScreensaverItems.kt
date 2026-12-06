@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.ce.presentation.screensaver
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.SortBy
-import dev.jdtech.jellyfin.models.SortOrder
-import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.SortBy
+import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 

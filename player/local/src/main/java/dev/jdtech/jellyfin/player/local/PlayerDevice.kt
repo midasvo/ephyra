@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.player.local
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
-import dev.jdtech.jellyfin.models.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.player.local.domain.DebugSegments
 import java.io.File
 import javax.inject.Inject

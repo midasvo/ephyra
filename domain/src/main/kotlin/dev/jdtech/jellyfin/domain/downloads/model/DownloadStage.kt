@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.downloads.model
 
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * Where one download stands in the queue (#970, ADR 0003). The stages and their transitions are the
@@ -9,8 +9,8 @@ import dev.jdtech.jellyfin.models.ItemId
  * [dev.jdtech.jellyfin.domain.downloads.rule.on] applies it. A download that is not in the queue
  * has no stage (null).
  *
- * The stage does not decide [dev.jdtech.jellyfin.models.DownloadState], which is read from the
- * rows: a Queued download may be `NONE` or `DOWNLOADING`, and so may a Failed one.
+ * The stage does not decide [dev.jdtech.jellyfin.domain.downloads.model.DownloadState], which is
+ * read from the rows: a Queued download may be `NONE` or `DOWNLOADING`, and so may a Failed one.
  */
 sealed interface DownloadStage {
     /** What the download itself is, carried through every stage. */

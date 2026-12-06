@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.repository
 
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 
 // #898: the single-field user-data writes the tests set rows up with. Production code writes user
 // data only through ServerDatabaseDao.updatePlayState with a PlayState rule, so these left the DAO.

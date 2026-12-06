@@ -3,22 +3,22 @@ package dev.jdtech.jellyfin.database
 import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.ItemFilter
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.SegmentType
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.SortBy
-import dev.jdtech.jellyfin.models.SortOrder
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.StoredLibraries
-import dev.jdtech.jellyfin.repository.StoredLibraryNames
+import dev.jdtech.jellyfin.application.catalog.port.StoredLibraryNames
+import dev.jdtech.jellyfin.application.catalog.service.StoredLibraries
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.catalog.model.ItemFilter
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.catalog.model.SortBy
+import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.testing.ContractLibrary
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,12 +35,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * #966: the read roles of the stored fallback ([dev.jdtech.jellyfin.repository.StoredItems],
- * [dev.jdtech.jellyfin.repository.StoredItemSources],
- * [dev.jdtech.jellyfin.repository.StoredItemLists]), the user data writes and the segment read of
- * [RoomDownloadStore], and the track preferences of [RoomServerStore], over a real Room database.
- * What is written through the download's own roles comes back through the reads, of its own server
- * only (#718), and only a finished download counts as one (#454).
+ * #966: the read roles of the stored fallback
+ * ([dev.jdtech.jellyfin.application.catalog.port.StoredItems],
+ * [dev.jdtech.jellyfin.application.catalog.port.StoredItemSources],
+ * [dev.jdtech.jellyfin.application.catalog.port.StoredItemLists]), the user data writes and the
+ * segment read of [RoomDownloadStore], and the track preferences of [RoomServerStore], over a real
+ * Room database. What is written through the download's own roles comes back through the reads, of
+ * its own server only (#718), and only a finished download counts as one (#454).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)

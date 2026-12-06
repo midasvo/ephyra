@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.application.playback.service
 
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 
 /**
  * #970 (step 15): the stream [ResolvePlayback] found for an item. The player builds its item from

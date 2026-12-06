@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Library
 
 sealed interface HomeAction {
     data class OnItemClick(val item: Item) : HomeAction

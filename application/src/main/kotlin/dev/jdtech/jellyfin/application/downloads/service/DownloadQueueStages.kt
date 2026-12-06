@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
 import dev.jdtech.jellyfin.domain.downloads.model.view
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.repository.DownloadEntry
-import dev.jdtech.jellyfin.repository.DownloadText
 
 /*
  * #970, ADR 0003: the queue decides through the download state machine of `domain` (step 3), and

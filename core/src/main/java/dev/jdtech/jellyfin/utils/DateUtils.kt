@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.utils
 
-import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.domain.catalog.model.Show
 
 fun getShowDateString(item: Show): String {
     val dateRange: MutableList<String> = mutableListOf()

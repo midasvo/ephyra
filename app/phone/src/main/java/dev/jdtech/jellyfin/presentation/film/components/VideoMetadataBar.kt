@@ -31,10 +31,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyVideoMetadata
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyVideoMetadataRich
-import dev.jdtech.jellyfin.models.AudioCodec
-import dev.jdtech.jellyfin.models.DisplayProfile
-import dev.jdtech.jellyfin.models.SpatialAudio
-import dev.jdtech.jellyfin.models.VideoMetadata
+import dev.jdtech.jellyfin.domain.catalog.model.AudioCodec
+import dev.jdtech.jellyfin.domain.catalog.model.DisplayProfile
+import dev.jdtech.jellyfin.domain.catalog.model.SpatialAudio
+import dev.jdtech.jellyfin.domain.catalog.model.VideoMetadata
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 

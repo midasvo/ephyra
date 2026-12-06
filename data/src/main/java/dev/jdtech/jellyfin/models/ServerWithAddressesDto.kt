@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.models
 
 import androidx.room3.Embedded
 import androidx.room3.Relation
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 
 data class ServerWithAddressesDto(
     @Embedded val server: ServerEntity,

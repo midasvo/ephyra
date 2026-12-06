@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.utils
 
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.models.UiText
 import java.io.IOException
 import java.net.ConnectException

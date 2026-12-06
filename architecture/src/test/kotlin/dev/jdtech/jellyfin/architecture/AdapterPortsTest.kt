@@ -14,12 +14,12 @@ import kotlin.test.assertTrue
  * `application`, over their ports (as the repository does since #966; it was in `data`, over
  * `MediaServer` and the DAO).
  *
- * A port is an interface declared in `domain/.../domain/ports/` or in `application`, read with
- * Konsist; the adapter that implements it is the module with a class or object that has it among
- * its written parents. The parents are compared by simple name, as no two ports share one (R21
- * checks that). A port nobody implements, or one more than one adapter implements, belongs to no
- * single adapter and is left out. A file names a port when the name appears in its code, comments
- * removed.
+ * A port is an interface declared in a `port` package of `domain`
+ * (`domain/.../domain/<area>/port/`) or in `application`, read with Konsist; the adapter that
+ * implements it is the module with a class or object that has it among its written parents. The
+ * parents are compared by simple name, as no two ports share one (R21 checks that). A port nobody
+ * implements, or one more than one adapter implements, belongs to no single adapter and is left
+ * out. A file names a port when the name appears in its code, comments removed.
  *
  * No exceptions since #1012 handed `server/jellyfin` a `DeviceDecoders` value of `domain` instead
  * of `DeviceCodecs`.
@@ -75,7 +75,7 @@ class AdapterPortsTest {
         val ADAPTERS = listOf("data", "server/jellyfin", "ratings/mdblist", "device")
 
         fun isPortFile(path: String): Boolean =
-            path.startsWith("domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/") ||
+            (path.startsWith("domain/src/main/") && "/port/" in path) ||
                 path.startsWith("application/src/main/")
 
         fun adapterFiles(adapter: String): Map<String, File> =

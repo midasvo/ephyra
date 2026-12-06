@@ -1,18 +1,18 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.PlaybackPort
-import dev.jdtech.jellyfin.domain.ports.PlaybackReport
-import dev.jdtech.jellyfin.domain.ports.PlaybackRequest
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.PlayerEngineId
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.repository.ResumeThresholds
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import dev.jdtech.jellyfin.server.jellyfin.cast.toReceiverSource
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toItemSource
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toSegment
@@ -29,8 +29,8 @@ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 /**
  * [PlaybackPort] over the Jellyfin SDK (#757). No Room: the repository answers with a download
- * before it asks here. Throws [dev.jdtech.jellyfin.models.ServerException] for every failure the
- * SDK reports as one (see [asServerException]); anything else leaves as it is.
+ * before it asks here. Throws [dev.jdtech.jellyfin.domain.server.model.ServerException] for every
+ * failure the SDK reports as one (see [asServerException]); anything else leaves as it is.
  *
  * #899: with a [pin], every call and URL is of that value's server and user, whatever is switched
  * to meanwhile; without one, of the holder's value at each read.

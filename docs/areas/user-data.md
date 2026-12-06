@@ -18,23 +18,60 @@ A change goes to the row first and is marked `toBeSynced` in the same transactio
 
 Playback reports are the other flow: [playback-reporting](playback-reporting.md). Its progress and stop write user data through the same `reportUserData`; a stop becomes a `PlayState` through `PlayStop.of`, with the server's resume thresholds (#637).
 
+## Syncing a change made while the server is away
+
+WorkManager can retry a failed sync. When the app confirms the server is reachable and rows are pending, `UserDataSync` can also restart work that is waiting. The worker uses the stored credentials for each affected account.
+
+```mermaid
+sequenceDiagram
+    participant Repo as MediaRepository
+    participant Store as Room user-data stores
+    participant Server as Server ports
+    participant Work as UserDataSync and WorkManager
+    participant Worker as SyncWorker
+    Repo->>Store: Write downloaded item's state and mark it pending
+    Repo->>Server: Report the change
+    Server-->>Repo: Server unreachable
+    Repo->>Work: Request unique sync work
+    Work->>Worker: Run when network is available
+    Worker->>Store: Read pending rows for AccountKey
+    Worker->>Server: Read play session and current user data
+    alt Read succeeds
+        Worker->>Worker: Merge local and server PlayState
+        alt Server has newer progress
+            opt Local favourite change still needs to be sent
+                Worker->>Server: Send favourite change
+            end
+            Worker->>Store: Apply server progress if row still matches
+        else Send local state
+            Worker->>Server: Write merged user data
+            Server-->>Worker: Success
+            Worker->>Store: Clear pending mark if row still matches
+        end
+    else Server still unreachable
+        Worker-->>Work: Retry with pending rows intact
+    end
+```
+
+The worker also ends a stale play session for this device before applying the merged state. When the worker sends local state, it clears the pending mark only if the stored played flag, favourite flag, playback position and last played date still match the local snapshot it read before the request. A concurrent write that leaves those values unchanged can be cleared by the same sync.
+
 ## Where the code is
 
 | Path | What |
 |---|---|
-| [`domain/.../domain/userdata/PlayState.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/PlayState.kt) | `markedPlayed`, `markedUnplayed`, `afterUnplayedReport`, `withFavorite`, `progressed`, `stopped` |
-| [`domain/.../domain/userdata/PlayStop.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/PlayStop.kt), [`SyncMerge.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/SyncMerge.kt) | What a stop writes; `mergeWithServer`, `refreshedFromServer` |
-| [`domain/.../domain/userdata/WatchRows.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/WatchRows.kt) | Which downloads Home's Continue Watching and Next Up hold while the server is away, from the play states (`PlayState.hasResumePosition`, `WatchRows.continueWatching`, `WatchRows.nextUp`; [#1054](https://github.com/midasvo/ephyra/issues/1054), see [home and library](home-and-library.md)); `WatchRowsTest` |
-| [`application/.../repository/MediaRepositoryImpl.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt) | The writes, `reportUserData`, `currentUserId` |
-| [`application/.../repository/UserDataReport.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/UserDataReport.kt) | `writeAndReport`, over the role `DownloadUserData` (#966) |
-| [`application/.../repository/DownloadUserData.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/DownloadUserData.kt) | `writeAndMarkToBeSynced` (one transaction, gives `MarkedUserData`), `markToBeSynced`, `clearToBeSynced`, `updatePlayState`; Room in `RoomDownloadStore` |
+| [`domain/.../domain/userdata/model/PlayState.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/model/PlayState.kt) | `markedPlayed`, `markedUnplayed`, `afterUnplayedReport`, `withFavorite`, `progressed`, `stopped` |
+| [`domain/.../domain/userdata/model/PlayStop.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/model/PlayStop.kt), [`SyncMerge.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/rule/SyncMerge.kt) | What a stop writes; `mergeWithServer`, `refreshedFromServer` |
+| [`domain/.../domain/userdata/rule/WatchRows.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/rule/WatchRows.kt) | Which downloads Home's Continue Watching and Next Up hold while the server is away, from the play states (`PlayState.hasResumePosition`, `WatchRows.continueWatching`, `WatchRows.nextUp`; [#1054](https://github.com/midasvo/ephyra/issues/1054), see [home and library](home-and-library.md)); `WatchRowsTest` |
+| [`application/.../application/catalog/service/MediaRepositoryImpl.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt) | The writes, `reportUserData`, `currentUserId` |
+| [`application/.../application/userdata/service/UserDataReport.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/userdata/service/UserDataReport.kt) | `writeAndReport`, over the role `DownloadUserData` (#966) |
+| [`application/.../application/downloads/port/DownloadUserData.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadUserData.kt) | `writeAndMarkToBeSynced` (one transaction, gives `MarkedUserData`), `markToBeSynced`, `clearToBeSynced`, `updatePlayState`; Room in `RoomDownloadStore` |
 | [`data/.../database/ServerDatabaseDao.kt`](../../data/src/main/java/dev/jdtech/jellyfin/database/ServerDatabaseDao.kt) | `updatePlayState`, `writeAndMarkToBeSynced`, `clearUserDataToBeSynced` |
-| [`application/.../repository/PendingUserDataStore.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/PendingUserDataStore.kt) | The sync's store port; Room in [`data/.../database/RoomPendingUserDataStore.kt`](../../data/src/main/java/dev/jdtech/jellyfin/database/RoomPendingUserDataStore.kt) |
+| [`application/.../application/userdata/port/PendingUserDataStore.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/userdata/port/PendingUserDataStore.kt) | The sync's store port; Room in [`data/.../database/RoomPendingUserDataStore.kt`](../../data/src/main/java/dev/jdtech/jellyfin/database/RoomPendingUserDataStore.kt) |
 | [`core/.../work/UserDataSync.kt`](../../core/src/main/java/dev/jdtech/jellyfin/work/UserDataSync.kt) | The `UserDataSyncRequester`: unique work, restart when the server is back |
 | [`core/.../work/SyncWorker.kt`](../../core/src/main/java/dev/jdtech/jellyfin/work/SyncWorker.kt) | `doWork`, `syncUserData`, `refreshFromServer`, retry rules |
-| [`domain/.../domain/ports/UserDataPort.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/UserDataPort.kt), [`UserDataSyncPort.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/UserDataSyncPort.kt) | The server ports |
+| [`domain/.../domain/userdata/port/UserDataPort.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/port/UserDataPort.kt), [`UserDataSyncPort.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/port/UserDataSyncPort.kt) | The server ports |
 | [`server/jellyfin/.../JellyfinUserData.kt`](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinUserData.kt), [`JellyfinUserDataSync.kt`](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinUserDataSync.kt) | The Jellyfin adapters |
-| [`domain/.../models/AccountKey.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/models/AccountKey.kt) | One user on one server |
+| [`domain/.../domain/server/model/AccountKey.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/model/AccountKey.kt) | One user on one server |
 
 ## Rules
 

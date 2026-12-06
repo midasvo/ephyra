@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.ServerInfoPort
+import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 import org.junit.Test

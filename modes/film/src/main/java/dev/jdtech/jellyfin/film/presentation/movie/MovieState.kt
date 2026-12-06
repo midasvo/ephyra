@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.film.presentation.movie
 
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.VideoMetadata
 import dev.jdtech.jellyfin.film.presentation.ExternalRatingsState
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.VideoMetadata
 
 data class MovieState(
     val movie: Movie? = null,

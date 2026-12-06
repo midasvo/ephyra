@@ -3,10 +3,10 @@ package dev.jdtech.jellyfin.setup.presentation.users
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.ProfileLockType
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.profilelock.ProfileLock
-import dev.jdtech.jellyfin.profilelock.ProfileLockEntry
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLockEntry
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt

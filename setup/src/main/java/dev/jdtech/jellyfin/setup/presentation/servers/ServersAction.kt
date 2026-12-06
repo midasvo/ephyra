@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.setup.presentation.servers
 
-import dev.jdtech.jellyfin.models.ServerAddressId
-import dev.jdtech.jellyfin.models.ServerId
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 
 sealed interface ServersAction {
     data class OnServerClick(val serverId: ServerId) : ServersAction

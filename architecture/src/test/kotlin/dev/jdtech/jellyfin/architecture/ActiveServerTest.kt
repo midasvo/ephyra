@@ -109,7 +109,7 @@ class ActiveServerTest {
         const val MIN_FILES = 600
 
         const val HOLDER_FILE =
-            "domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/ActiveServer.kt"
+            "domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ActiveServer.kt"
 
         val SWITCH_FILES =
             setOf(

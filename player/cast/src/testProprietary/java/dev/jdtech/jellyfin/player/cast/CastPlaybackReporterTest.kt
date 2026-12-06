@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Ticks
-import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus.BUFFERING
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus.ENDED

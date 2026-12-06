@@ -4,10 +4,10 @@ import android.app.Application
 import android.provider.Settings
 import com.sun.net.httpserver.HttpServer
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ServerConnectException
-import dev.jdtech.jellyfin.domain.ports.ServerIssue
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
+import dev.jdtech.jellyfin.domain.server.port.ServerIssue
 import java.net.InetSocketAddress
 import java.util.Collections
 import java.util.concurrent.Executors

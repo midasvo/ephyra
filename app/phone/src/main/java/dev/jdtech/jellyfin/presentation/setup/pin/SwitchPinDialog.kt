@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.presentation.setup.pin
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import dev.jdtech.jellyfin.models.ProfileLockType
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.presentation.users.UsersAction
 import dev.jdtech.jellyfin.setup.presentation.users.UsersState

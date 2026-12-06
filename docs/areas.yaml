@@ -68,11 +68,11 @@ areas:
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStartGate.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaybackStopReport.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/PlaybackPort.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/port/PlaybackPort.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinPlayback.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt
       - player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/repository/PlaySessions.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PlaySessions.kt
     docs: [docs/mpv-checklist.md]
     rules: [R14, R12, R1, R2, R25]
     tests:
@@ -88,9 +88,9 @@ areas:
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
       - downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/models/DownloadState.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/DownloadSources.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/StoredFallback.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/model/DownloadState.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadSources.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/StoredFallback.kt
       - modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/downloads/
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/film/DownloadsScreen.kt
     docs: [docs/dev-environment.md, docs/open-decisions.md]
@@ -107,11 +107,11 @@ areas:
     summary: "Played, favourite, resume position and last played: the rules in `PlayState`, the repository's writes, and the sync of changes made while the server was away."
     keywords: [user data, userdata, played, unplayed, watched, unwatched, mark as played, mark as unplayed, mark as watched, favourite, favorite, favourites, resume position, last played, last-played date, progress bar, sync, toBeSynced, pending user data, merge, PlayState, PlayStop, SyncMerge, PendingUserDataStore, UserDataSync, SyncWorker, UserDataReport, markAsPlayed, markAsUnplayed, markAsFavorite]
     paths:
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/PlayState.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/SyncMerge.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/MediaRepositoryImpl.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/UserDataReport.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/PendingUserDataStore.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/model/PlayState.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/rule/SyncMerge.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/userdata/service/UserDataReport.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/userdata/port/PendingUserDataStore.kt
       - core/src/main/java/dev/jdtech/jellyfin/work/UserDataSync.kt
       - core/src/main/java/dev/jdtech/jellyfin/work/SyncWorker.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinUserData.kt
@@ -145,8 +145,8 @@ areas:
     paths:
       - setup/src/main/java/dev/jdtech/jellyfin/setup/data/SetupRepositoryImpl.kt
       - setup/src/main/java/dev/jdtech/jellyfin/setup/presentation/
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/ServerConnector.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/ActiveServer.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ServerConnector.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ActiveServer.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinServerConnector.kt
       - core/src/main/java/dev/jdtech/jellyfin/core/server/
       - core/src/main/java/dev/jdtech/jellyfin/core/reachability/
@@ -161,8 +161,8 @@ areas:
     summary: "The users on one device as profiles: switching between them and the PIN or pattern lock."
     keywords: [profile, profiles, profile switch, switch profile, profile picker, pin, pin code, pattern, lock, profile lock, locked, kids, ProfileLock, ProfilePinHasher, ProfilePattern, ProfilePinGateViewModel, ProfilePinSettingsViewModel, ProfileBottomSheet, UserLocks, EphyraAvatar, TvPinPad, askUserOnStart]
     paths:
-      - application/src/main/kotlin/dev/jdtech/jellyfin/profilelock/ProfileLock.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/profilelock/ProfilePinHasher.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/ProfileLock.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/ProfilePinHasher.kt
       - setup/src/main/java/dev/jdtech/jellyfin/setup/presentation/pin/
       - setup/src/main/java/dev/jdtech/jellyfin/setup/presentation/users/UsersViewModel.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/setup/pin/
@@ -186,8 +186,8 @@ areas:
       - modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/show/ShowViewModel.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/film/HomeScreen.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/film/components/ItemButtonsBar.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/ItemCatalog.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/ItemPort.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/port/ItemCatalog.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/catalog/port/ItemPort.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinCatalog.kt
     rules: [R1, R2, R4, R9, R10]
     tests:
@@ -203,8 +203,8 @@ areas:
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/film/MediaScreen.kt
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/film/components/SearchBar.kt
       - app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/film/SearchScreen.kt
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/ItemListPort.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/ItemLists.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/catalog/port/ItemListPort.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/port/ItemLists.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinCatalog.kt
       - data/src/main/java/dev/jdtech/jellyfin/database/RoomStoredLists.kt
     rules: [R1, R2, R4, R10]
@@ -224,7 +224,7 @@ areas:
       - app/tv/src/main/java/dev/jdtech/jellyfin/presentation/settings/SettingsScreen.kt
       - app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/settings/TvSettingsLayout.kt
       - core/src/main/java/dev/jdtech/jellyfin/di/AppPreferencesPorts.kt
-      - application/src/main/kotlin/dev/jdtech/jellyfin/settings/ports/
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/settings/port/
     docs: [docs/tv-research/adr/0008-tv-flag-in-shared-modules.md]
     rules: [R17, R23, R18, R1, R2, R10]
     tests:
@@ -288,8 +288,8 @@ areas:
     summary: "Ports and adapters: the modules, the ports and stores, the Konsist rules, and how to add a port, a store, a module or a rule."
     keywords: [architecture, ports and adapters, hexagonal, ddd, port, new port, store, new store, adapter, module, new module, rule, konsist, baseline, dependency, boundary, contract test, MediaServer, MediaRepository, ItemCatalog, ItemLists, PlaybackMedia, role, wide port, PortSizeTest, ServerStore, FakeMediaServer, device adapter, DeviceCodecs, DeviceCodecProbe, NetworkConnectivity, NetworkSignals, RuntimePermissions, StorageVolumes, ConnectivityManager, checkSelfPermission, view model Context, Dispatchers, dispatcher, clock, currentTimeMillis, runTest, virtual time, HiddenTimeTest]
     paths:
-      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/
-      - application/src/main/kotlin/dev/jdtech/jellyfin/repository/
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/
       - data/src/main/java/dev/jdtech/jellyfin/data/di/
       - device/src/main/java/dev/jdtech/jellyfin/device/di/DeviceModule.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/di/JellyfinServerModule.kt

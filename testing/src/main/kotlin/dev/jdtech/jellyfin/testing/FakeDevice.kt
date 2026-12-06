@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.device.NetworkSignals
-import dev.jdtech.jellyfin.device.RuntimePermissions
+import dev.jdtech.jellyfin.application.device.port.NetworkSignals
+import dev.jdtech.jellyfin.application.device.port.RuntimePermissions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
