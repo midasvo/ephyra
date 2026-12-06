@@ -15,6 +15,13 @@ Status: built (ADR 0001 and ADR 0002); Jellyfin is the only server adapter. As o
 
 The apps (`app/phone`, `app/tv`) are the composition root. Features take the roles of the repository they use (`ItemCatalog`, `ItemLists`, `PlaybackMedia`, …, #967) or a port. `domain` and `application` are pure Kotlin and hold the ports. Four adapter modules implement them: `server/jellyfin` (the only module with the Jellyfin SDK), `data` (Room and nothing else, R20), `ratings/mdblist` and `device` (what asks Android about the device). Only the apps depend on an adapter; Hilt wires the ports to them there. Gradle is the boundary and the rule tests hold what Gradle cannot say (ADR 0001, decision 6).
 
+## Workflow diagrams
+
+- [Starting local playback](player.md#starting-local-playback)
+- [Starting and finishing a download](downloads.md#starting-and-finishing-a-download)
+- [Switching to a saved profile](profiles.md#switching-to-a-saved-profile)
+- [Syncing a change made while the server is away](user-data.md#syncing-a-change-made-while-the-server-is-away)
+
 ## Where the code is
 
 | Path | What |

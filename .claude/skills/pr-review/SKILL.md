@@ -41,7 +41,7 @@ review, for example when it is rate limited: it says so in a comment, or posts n
 push with nothing new to say, it posts no review either, but its check summary says "Review
 completed"; the script counts that as reviewed.
 
-Its check passes whatever it finds: a green check only means the bot finished.
+A green CodeRabbit check means the bot finished. Review its findings before merging.
 
 The script knows the bot by its login, in `BOTS` at the top of the file. A second review bot
 goes there too.
@@ -77,8 +77,9 @@ or that the code it worries about runs once. A finding ends in one of three ways
   complete answer.
 - **It holds but is outside this PR.** File an issue (`gh issue create`) and link it in the reply.
 
-The findings that sit only in a review body get the same check. The script gives the review's id;
-read its body with:
+Read the whole review body for findings that have no inline thread. Check them against the code
+too. The script reports the review ID when it recognises a section of body-only findings. The PR's
+Conversation tab also shows the full review.
 
 ```bash
 gh api repos/midasvo/ephyra/pulls/<pr>/reviews/<review-id> --jq .body

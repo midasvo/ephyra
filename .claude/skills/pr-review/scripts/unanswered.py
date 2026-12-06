@@ -242,6 +242,43 @@ def title_of(body: str) -> str:
     return "(no text)"
 
 
+def architecture_findings(body: str) -> int:
+    lines = iter(body.splitlines())
+    if next(lines, None) != "<!-- coderabbit-ai-generated:v1 -->":
+        return 0
+    if next((line for line in lines if line.strip()), None) != "<!-- actionable-findings-layout:v1 -->":
+        return 0
+    if next((line for line in lines if line.strip()), None) != "## Actionable comments":
+        return 0
+
+    count = 0
+    fence = ""
+    for line in lines:
+        delimiter = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if delimiter and delimiter[1].startswith(fence) and not delimiter[2].strip():
+                fence = ""
+            continue
+        if delimiter:
+            fence = delimiter[1]
+            continue
+        if line == "---":
+            break
+        if line.startswith("<li><!-- actionable-architecture-row:start --><div>") and line.endswith(
+            "</div><!-- actionable-architecture-row:end --></li>"
+        ):
+            count += 1
+    return count
+
+
+def body_sections(body: str) -> dict[str, int]:
+    sections = {name: int(count) for name, count in BODY_SECTIONS.findall(body)}
+    architecture_rows = architecture_findings(body)
+    if architecture_rows:
+        sections["Architecture findings"] = architecture_rows
+    return sections
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -326,9 +363,9 @@ def main() -> int:
         for review in reversed(pr["reviews"]):
             if bot_name((review.get("author") or {}).get("login")) != key:
                 continue
-            sections = BODY_SECTIONS.findall(review.get("body") or "")
+            sections = body_sections(review.get("body") or "")
             if sections:
-                parts = ", ".join(f"{name} ({count})" for name, count in dict(sections).items())
+                parts = ", ".join(f"{name} ({count})" for name, count in sections.items())
                 commit = short((review.get("commit") or {}).get("oid") or "")
                 body_notes.append(f"  - {label} review {review['databaseId']} on {commit}: {parts}")
                 break

@@ -28,6 +28,40 @@ On a new process, `ProfileLock.isLockedOnStart` is true when the current user ha
 
 Settings → Profile lock (phone) / Settings → Profile PIN (TV, switched by `AppVariant` in `SettingsViewModel`) opens `ProfilePinScreen` / `TvProfilePinScreen` backed by `ProfilePinSettingsViewModel`. Setting a new lock asks twice (`PinStep.New`, `PinStep.Confirm`); changing, switching type, or removing asks for the current lock first (`PinStep.Current`). A forgotten lock cannot be recovered: the user must remove the profile or sign in again, which clears the lock.
 
+## Switching to a saved profile
+
+The switch uses the selected profile's stored token on the current server. The local lock opens before the profile becomes current, so navigation can return to Home without opening the start gate.
+
+```mermaid
+sequenceDiagram
+    participant UI as Profile picker
+    participant VM as UsersViewModel
+    participant Lock as ProfileLock
+    participant Repo as SetupRepositoryImpl
+    participant Store as StoredUsers
+    participant Active as ActiveServerHolder
+    UI->>VM: Select a saved profile
+    VM->>Lock: Check whether switching requires a lock entry
+    alt Profile requires its PIN or pattern
+        VM-->>UI: Show lock prompt
+        loop Until verified or dismissed
+            UI->>VM: Submit lock entry
+            VM->>Lock: Verify entry
+            Lock-->>VM: Verification result
+            opt Entry rejected
+                VM-->>UI: Keep prompt open with error
+            end
+        end
+    end
+    opt Profile switch proceeds
+        VM->>Lock: Unlock selected profile
+        VM->>Repo: setCurrentUser
+        Repo->>Store: Read saved profile and set current user
+        Repo->>Active: Replace token and user ID together
+        VM-->>UI: NavigateToHome
+    end
+```
+
 ## Where the code is
 
 | Path | What |
