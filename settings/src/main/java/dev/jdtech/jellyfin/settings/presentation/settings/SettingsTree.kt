@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.settings.presentation.settings
 
 import android.os.Build
-import dev.jdtech.jellyfin.domain.ports.CurrentServerCapabilities
-import dev.jdtech.jellyfin.models.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
 import dev.jdtech.jellyfin.settings.R
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants

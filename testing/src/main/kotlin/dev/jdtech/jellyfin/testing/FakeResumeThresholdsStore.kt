@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.repository.ResumeThresholds
-import dev.jdtech.jellyfin.repository.ResumeThresholdsStore
+import dev.jdtech.jellyfin.application.userdata.port.ResumeThresholdsStore
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 
 /**
  * #918: a [ResumeThresholdsStore] in memory, for tests that build the repository. A server is fresh

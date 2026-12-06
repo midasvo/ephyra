@@ -1,15 +1,16 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.UserDataPort
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import kotlinx.coroutines.CoroutineScope
 
 /**
  * [UserDataPort] over the app's Jellyfin client, for the current user (#757). The sync's writes for
- * any saved user are [JellyfinUserDataSync]. Throws [dev.jdtech.jellyfin.models.ServerException]
- * for every failure the SDK reports as one (see [asServerException]).
+ * any saved user are [JellyfinUserDataSync]. Throws
+ * [dev.jdtech.jellyfin.domain.server.model.ServerException] for every failure the SDK reports as
+ * one (see [asServerException]).
  *
  * #899: with a [pin], for that value's server and user, whatever is switched to meanwhile.
  */

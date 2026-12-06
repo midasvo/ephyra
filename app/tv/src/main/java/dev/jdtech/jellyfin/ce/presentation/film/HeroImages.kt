@@ -22,9 +22,9 @@ import coil3.size.Scale
 import coil3.transition.CrossfadeTransition
 import coil3.transition.Transition
 import coil3.transition.TransitionTarget
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.utils.withImageSize
 import java.util.concurrent.ConcurrentHashMap
 

@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.ce.watchnext
 
 import android.app.Application
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
-import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Test

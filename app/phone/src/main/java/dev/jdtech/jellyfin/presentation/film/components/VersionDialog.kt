@@ -16,10 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.presentation.components.BaseDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings

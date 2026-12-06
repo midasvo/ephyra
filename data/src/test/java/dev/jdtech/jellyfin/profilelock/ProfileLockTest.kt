@@ -1,12 +1,14 @@
 package dev.jdtech.jellyfin.profilelock
 
-import dev.jdtech.jellyfin.models.ProfileLockType
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.StoredUsers
-import dev.jdtech.jellyfin.repository.UserLocks
+import dev.jdtech.jellyfin.application.profiles.port.UserLocks
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLockEntry
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asUserId
 import dev.jdtech.jellyfin.testing.kotlinName

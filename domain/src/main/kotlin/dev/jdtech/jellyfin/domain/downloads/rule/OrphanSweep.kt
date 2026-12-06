@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.DownloadFiles
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.looksLikeJellyfinId
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.looksLikeJellyfinId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
 import java.io.File
 
 // The rules of the downloader's orphan sweep (#379, #848; ADR 0003 step 8). `DownloaderImpl` in

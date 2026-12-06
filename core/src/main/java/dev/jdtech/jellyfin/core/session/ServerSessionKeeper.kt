@@ -7,12 +7,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.application.server.port.StoredServers
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.domain.ports.CurrentServerCapabilities
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.repository.StoredServers
-import dev.jdtech.jellyfin.repository.StoredUsers
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
+import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import javax.inject.Singleton

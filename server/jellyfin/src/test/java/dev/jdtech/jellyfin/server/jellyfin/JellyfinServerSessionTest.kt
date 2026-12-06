@@ -3,9 +3,9 @@ package dev.jdtech.jellyfin.server.jellyfin
 import android.app.Application
 import android.provider.Settings
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.RequestWatcher
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame

@@ -4,11 +4,11 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
-import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.settings.ports.PlayerSettings
+import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
-import dev.jdtech.jellyfin.utils.NetworkConnectivity
 
 /**
  * Step 15 of #970: [ResolvePlayback] is in `application`, which has no Hilt, so it is provided

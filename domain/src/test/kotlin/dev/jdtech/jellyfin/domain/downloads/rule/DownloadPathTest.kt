@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue

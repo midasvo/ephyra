@@ -4,8 +4,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.device.RuntimePermissions
-import dev.jdtech.jellyfin.domain.ports.ServerSession
+import dev.jdtech.jellyfin.application.device.port.RuntimePermissions
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
 import dev.jdtech.jellyfin.settings.domain.models.Preference

@@ -4,12 +4,12 @@ import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.database.ServerDatabase
-import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.models.toServerId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull

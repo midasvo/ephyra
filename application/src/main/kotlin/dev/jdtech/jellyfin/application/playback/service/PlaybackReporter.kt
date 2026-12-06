@@ -1,16 +1,15 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.playback.model.PlayingSnapshot
 import dev.jdtech.jellyfin.domain.playback.rule.PlaybackStartGate
 import dev.jdtech.jellyfin.domain.playback.rule.ReportedPause
 import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Ticks
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.PlaybackEvents
-import dev.jdtech.jellyfin.repository.PlaybackReports
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

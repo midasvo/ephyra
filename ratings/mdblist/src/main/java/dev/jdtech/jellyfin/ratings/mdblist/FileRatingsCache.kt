@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.ratings.mdblist
 
-import dev.jdtech.jellyfin.domain.ratings.ExternalRating
-import dev.jdtech.jellyfin.domain.ratings.RatingSource
-import dev.jdtech.jellyfin.domain.ratings.RatingsLookup
-import dev.jdtech.jellyfin.ratings.CachedRatings
-import dev.jdtech.jellyfin.ratings.RatingsCache
+import dev.jdtech.jellyfin.application.ratings.port.CachedRatings
+import dev.jdtech.jellyfin.application.ratings.port.RatingsCache
+import dev.jdtech.jellyfin.domain.ratings.model.ExternalRating
+import dev.jdtech.jellyfin.domain.ratings.model.RatingSource
+import dev.jdtech.jellyfin.domain.ratings.model.RatingsLookup
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption

@@ -30,10 +30,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDirection
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.models.ExternalLink
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Show
-import dev.jdtech.jellyfin.models.airSchedule
+import dev.jdtech.jellyfin.domain.catalog.model.ExternalLink
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.catalog.model.airSchedule
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.utils.copyOnLongClick
 import java.time.LocalDateTime

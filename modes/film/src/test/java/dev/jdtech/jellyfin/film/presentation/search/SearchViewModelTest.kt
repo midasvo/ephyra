@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation.search
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.repository.CurrentAccount
-import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.repository.ItemsResult
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.application.catalog.port.ItemsResult
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName

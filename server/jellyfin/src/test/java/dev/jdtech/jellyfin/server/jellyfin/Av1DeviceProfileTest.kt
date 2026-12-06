@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.player.ProbedCodecs
+import dev.jdtech.jellyfin.domain.playback.model.ProbedCodecs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

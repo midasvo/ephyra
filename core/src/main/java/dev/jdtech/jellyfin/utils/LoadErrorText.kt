@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.utils
 
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.serverExceptionOrNull
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.serverExceptionOrNull
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException

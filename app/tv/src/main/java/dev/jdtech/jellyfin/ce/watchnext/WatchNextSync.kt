@@ -15,12 +15,12 @@ import androidx.work.workDataOf
 import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.repository.PlaybackEvents
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject

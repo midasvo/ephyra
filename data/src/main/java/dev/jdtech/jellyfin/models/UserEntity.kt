@@ -4,6 +4,10 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.PrimaryKey
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
+import dev.jdtech.jellyfin.domain.server.model.User
 
 /** The Room row of a [User] (#899). */
 @Entity(

@@ -1,15 +1,15 @@
 package dev.jdtech.jellyfin.setup.presentation
 
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.profilelock.ProfileLock
-import dev.jdtech.jellyfin.repository.StoredUsers
-import dev.jdtech.jellyfin.repository.UserLocks
+import dev.jdtech.jellyfin.application.profiles.port.UserLocks
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.users.UsersViewModel
 import dev.jdtech.jellyfin.testing.FakeRoles

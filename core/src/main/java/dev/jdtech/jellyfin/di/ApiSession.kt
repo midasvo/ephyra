@@ -1,15 +1,15 @@
 package dev.jdtech.jellyfin.di
 
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.ServerType
-import dev.jdtech.jellyfin.models.ServerWithAddressAndUser
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.StoredServers
+import dev.jdtech.jellyfin.application.server.port.StoredServers
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -2,8 +2,8 @@ package dev.jdtech.jellyfin.core.presentation.ephyra
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.SegmentType
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
 
 /**
  * CE (#681): a media segment's range on a seek bar, as fractions of the runtime, so the phone, TV

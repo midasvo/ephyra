@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.downloads
 
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 data class DownloadedSeason(val number: Int, val name: String?, val episodes: List<Episode>)
 

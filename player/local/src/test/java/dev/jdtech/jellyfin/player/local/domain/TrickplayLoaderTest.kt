@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.player.local.domain
 
 import android.graphics.Bitmap
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.repository.PlaybackMedia
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.io.ByteArrayOutputStream

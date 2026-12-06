@@ -3,16 +3,16 @@ package dev.jdtech.jellyfin.film.presentation.collection
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.catalog.model.SortBy
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Show
-import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.repository.ItemLists
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -3,11 +3,11 @@ package dev.jdtech.jellyfin.film.presentation.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.film.presentation.ServerAwayReload
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.repository.CurrentAccount
-import dev.jdtech.jellyfin.repository.ItemLists
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

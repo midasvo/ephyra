@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.models.EpisodeField
-import dev.jdtech.jellyfin.models.ItemFilter
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.PersonKind
-import dev.jdtech.jellyfin.models.SubtitleDeliveryMethod
-import dev.jdtech.jellyfin.models.VideoRangeType
+import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
+import dev.jdtech.jellyfin.domain.catalog.model.ItemFilter
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.PersonKind
+import dev.jdtech.jellyfin.domain.catalog.model.SubtitleDeliveryMethod
+import dev.jdtech.jellyfin.domain.catalog.model.VideoRangeType
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.jellyfin.sdk.model.api.BaseItemKind

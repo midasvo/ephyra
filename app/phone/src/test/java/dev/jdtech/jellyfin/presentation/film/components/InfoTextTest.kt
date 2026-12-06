@@ -12,10 +12,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.ItemPersonImage
-import dev.jdtech.jellyfin.models.PersonKind
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPersonImage
+import dev.jdtech.jellyfin.domain.catalog.model.PersonKind
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import org.junit.Rule

@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.film.presentation.collection
 
-import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 
 sealed interface CollectionAction {
     data class OnItemClick(val item: Item) : CollectionAction

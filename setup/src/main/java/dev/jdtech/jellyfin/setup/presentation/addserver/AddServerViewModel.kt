@@ -3,11 +3,11 @@ package dev.jdtech.jellyfin.setup.presentation.addserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.DiscoveredServer
+import dev.jdtech.jellyfin.application.server.port.CurrentServerSelection
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
 import dev.jdtech.jellyfin.models.ExceptionUiText
 import dev.jdtech.jellyfin.models.ExceptionUiTexts
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.repository.CurrentServerSelection
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.LocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.SetupRepository

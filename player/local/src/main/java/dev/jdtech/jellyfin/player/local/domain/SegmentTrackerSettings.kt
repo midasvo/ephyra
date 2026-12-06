@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.application.settings.port.MediaSegmentSettings
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.playback.model.MediaSegmentAction
 import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
-import dev.jdtech.jellyfin.models.MediaSegmentAction
-import dev.jdtech.jellyfin.models.SegmentType
 import dev.jdtech.jellyfin.settings.domain.Constants
-import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
 
 /**
  * A [SegmentTracker] built from the media segment settings: the action per segment type, how long

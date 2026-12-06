@@ -13,11 +13,11 @@ import dev.jdtech.jellyfin.core.presentation.ephyra.AvatarColors
 import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraAvatar
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.session.NoServerSession
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.hasPin
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.model.hasPin
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 
 /**

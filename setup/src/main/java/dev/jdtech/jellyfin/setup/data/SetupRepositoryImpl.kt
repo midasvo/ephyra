@@ -1,32 +1,32 @@
 package dev.jdtech.jellyfin.setup.data
 
+import dev.jdtech.jellyfin.application.server.port.ServerAddresses
+import dev.jdtech.jellyfin.application.server.port.StoredServers
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.server.ServerConnectors
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
-import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
-import dev.jdtech.jellyfin.domain.ports.ResolvedServer
-import dev.jdtech.jellyfin.domain.ports.ServerConnectException
-import dev.jdtech.jellyfin.domain.ports.ServerConnector
-import dev.jdtech.jellyfin.domain.ports.ServerIssue
-import dev.jdtech.jellyfin.models.DiscoveredServer
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.ServerAddress
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
+import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
+import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
+import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
+import dev.jdtech.jellyfin.domain.server.port.ResolvedServer
+import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
+import dev.jdtech.jellyfin.domain.server.port.ServerConnector
+import dev.jdtech.jellyfin.domain.server.port.ServerIssue
 import dev.jdtech.jellyfin.models.ExceptionUiText
 import dev.jdtech.jellyfin.models.ExceptionUiTexts
-import dev.jdtech.jellyfin.models.QuickConnectState
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerAddress
-import dev.jdtech.jellyfin.models.ServerAddressId
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.ServerType
-import dev.jdtech.jellyfin.models.ServerWithAddresses
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.repository.ServerAddresses
-import dev.jdtech.jellyfin.repository.StoredServers
-import dev.jdtech.jellyfin.repository.StoredUsers
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.AddressRejected
@@ -70,8 +70,8 @@ class SetupRepositoryImpl(
 
     /**
      * #770: the connector of the server on the client, which the login screens are about. Throws
-     * [dev.jdtech.jellyfin.domain.ports.UnsupportedServerTypeException] for a type this build has
-     * no adapter for, which the screens show as their error.
+     * [dev.jdtech.jellyfin.domain.server.port.UnsupportedServerTypeException] for a type this build
+     * has no adapter for, which the screens show as their error.
      */
     private fun clientConnector(): ServerConnector = connectors.ofStoredType(active.value.type)
 

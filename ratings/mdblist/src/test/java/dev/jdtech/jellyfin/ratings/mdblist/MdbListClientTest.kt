@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.ratings.mdblist
 
-import dev.jdtech.jellyfin.domain.ratings.ExternalIdType
-import dev.jdtech.jellyfin.domain.ratings.ExternalRating
-import dev.jdtech.jellyfin.domain.ratings.RatedKind
-import dev.jdtech.jellyfin.domain.ratings.RatingSource
-import dev.jdtech.jellyfin.domain.ratings.RatingsLookup
-import dev.jdtech.jellyfin.ratings.RatingsAnswer
+import dev.jdtech.jellyfin.application.ratings.port.RatingsAnswer
+import dev.jdtech.jellyfin.domain.ratings.model.ExternalIdType
+import dev.jdtech.jellyfin.domain.ratings.model.ExternalRating
+import dev.jdtech.jellyfin.domain.ratings.model.RatedKind
+import dev.jdtech.jellyfin.domain.ratings.model.RatingSource
+import dev.jdtech.jellyfin.domain.ratings.model.RatingsLookup
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking

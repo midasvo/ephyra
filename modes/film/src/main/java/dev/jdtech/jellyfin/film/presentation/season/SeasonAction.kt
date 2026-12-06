@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.season
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 sealed interface SeasonAction {
     data class Play(val startFromBeginning: Boolean = false) : SeasonAction

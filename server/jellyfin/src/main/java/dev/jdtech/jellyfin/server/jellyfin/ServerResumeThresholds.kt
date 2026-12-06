@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.repository.ResumeThresholds
+import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import org.jellyfin.sdk.model.api.ServerConfiguration
 
 /** CE (#637): the server's resume settings, from its configuration. */

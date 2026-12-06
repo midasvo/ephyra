@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.DiscoveredServer
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerAddress
-import dev.jdtech.jellyfin.models.toServerAddressId
-import dev.jdtech.jellyfin.models.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.ServerAddress
 
 val dummyDiscoveredServer =
     DiscoveredServer(

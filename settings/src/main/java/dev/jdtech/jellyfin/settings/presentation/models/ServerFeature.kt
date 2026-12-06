@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.settings.presentation.models
 
-import dev.jdtech.jellyfin.models.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 
 /**
  * #769: a feature that not every server has. A [Preference] or [PreferenceGroup] about one is

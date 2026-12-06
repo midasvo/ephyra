@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.isUnanswered
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.isUnanswered
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException

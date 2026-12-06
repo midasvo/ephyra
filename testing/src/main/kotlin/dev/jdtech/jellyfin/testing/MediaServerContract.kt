@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.isUnanswered
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.isUnanswered
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs

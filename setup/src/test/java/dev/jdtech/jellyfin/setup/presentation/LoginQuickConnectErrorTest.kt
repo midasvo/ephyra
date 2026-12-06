@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.setup.presentation
 
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.models.QuickConnectState
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess

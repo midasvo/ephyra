@@ -1,13 +1,13 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
-import dev.jdtech.jellyfin.domain.ports.ResolvedServer
-import dev.jdtech.jellyfin.domain.ports.ServerConnectException
-import dev.jdtech.jellyfin.domain.ports.ServerIssue
-import dev.jdtech.jellyfin.models.DiscoveredServer
-import dev.jdtech.jellyfin.models.QuickConnectState
-import dev.jdtech.jellyfin.models.ServerInfo
-import dev.jdtech.jellyfin.models.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
+import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
+import dev.jdtech.jellyfin.domain.server.port.ResolvedServer
+import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
+import dev.jdtech.jellyfin.domain.server.port.ServerIssue
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.test.assertEquals

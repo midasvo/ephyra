@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.playback.rule.SegmentDecision
 import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
 import dev.jdtech.jellyfin.domain.playback.rule.SkipTarget
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Segment
 import dev.jdtech.jellyfin.player.cast.CastPositions
 
 /**

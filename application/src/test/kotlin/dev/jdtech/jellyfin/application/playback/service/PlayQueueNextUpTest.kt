@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.application.playback.service
 
-import dev.jdtech.jellyfin.models.Chapter
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.catalog.model.Chapter
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.testing.ContractLibrary
 import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer

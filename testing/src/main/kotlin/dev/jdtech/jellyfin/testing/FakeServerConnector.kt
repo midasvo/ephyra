@@ -1,16 +1,16 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.AuthenticatedUser
-import dev.jdtech.jellyfin.domain.ports.PublicUser
-import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
-import dev.jdtech.jellyfin.domain.ports.ResolvedServer
-import dev.jdtech.jellyfin.domain.ports.ServerConnectException
-import dev.jdtech.jellyfin.domain.ports.ServerConnector
-import dev.jdtech.jellyfin.models.DiscoveredServer
-import dev.jdtech.jellyfin.models.QuickConnectState
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.ServerId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
+import dev.jdtech.jellyfin.domain.server.port.PublicUser
+import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
+import dev.jdtech.jellyfin.domain.server.port.ResolvedServer
+import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
+import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 import java.util.Collections
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow

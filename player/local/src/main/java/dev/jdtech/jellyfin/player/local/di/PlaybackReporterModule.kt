@@ -4,9 +4,9 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
-import dev.jdtech.jellyfin.repository.PlaybackEvents
-import dev.jdtech.jellyfin.repository.PlaybackReports
 import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Qualifier
 import javax.inject.Singleton

@@ -2,8 +2,8 @@ package dev.jdtech.jellyfin.core.settings
 
 import android.app.Application
 import android.content.Context
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.repository.ResumeThresholds
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull

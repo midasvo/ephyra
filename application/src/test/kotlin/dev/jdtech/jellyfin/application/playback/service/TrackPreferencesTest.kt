@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.toItemId
 import dev.jdtech.jellyfin.testing.FakeCurrentAccount
 import dev.jdtech.jellyfin.testing.FakeSeriesTrackPreferences
 import java.util.UUID

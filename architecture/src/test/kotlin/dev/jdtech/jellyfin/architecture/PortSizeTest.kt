@@ -8,12 +8,12 @@ import kotlin.test.assertTrue
 
 /**
  * R21 (#967). A port says what its callers use, so it stays small: no interface in the server ports
- * of `domain` (`domain/.../domain/ports/`) or in `application` (the repository's roles, the stores,
- * the settings ports) declares more than [MAX_MEMBERS] functions and properties. A port that needs
- * more is two roles: split it, as #967 split `MediaRepository` (52 members) into `CurrentAccount`,
- * `ItemCatalog`, `ItemLists`, `ItemExtras`, `UserDataUpdates`, `SeriesTrackPreferences`,
- * `PlaybackMedia` and `PlaybackReports`, and the server's catalog port (25) into `ItemPort`,
- * `ItemListPort`, `ItemExtrasPort` and `ServerInfoPort`.
+ * of `domain` (`domain/.../domain/<area>/port/`) or in `application` (the repository's roles, the
+ * stores, the settings ports) declares more than [MAX_MEMBERS] functions and properties. A port
+ * that needs more is two roles: split it, as #967 split `MediaRepository` (52 members) into
+ * `CurrentAccount`, `ItemCatalog`, `ItemLists`, `ItemExtras`, `UserDataUpdates`,
+ * `SeriesTrackPreferences`, `PlaybackMedia` and `PlaybackReports`, and the server's catalog port
+ * (25) into `ItemPort`, `ItemListPort`, `ItemExtrasPort` and `ServerInfoPort`.
  *
  * What is counted is what the interface declares itself: its functions and properties, with or
  * without a default body, and not those of a companion object or a nested type. A port that
@@ -38,11 +38,11 @@ class PortSizeTest {
                 PURE_MODULES.any { path.startsWith(it) }
             }
         assertTrue(files.isNotEmpty(), "No file found under $PURE_MODULES")
-        val sizes = sizesOf(files) { path -> PORT_FOLDERS.any { path.startsWith(it) } }
+        val sizes = sizesOf(files, ::isPortFile)
         assertTrue(
-            "dev.jdtech.jellyfin.repository.ItemCatalog" in sizes &&
-                "dev.jdtech.jellyfin.domain.ports.ItemListPort" in sizes &&
-                "dev.jdtech.jellyfin.models.Item" !in sizes,
+            "dev.jdtech.jellyfin.application.catalog.port.ItemCatalog" in sizes &&
+                "dev.jdtech.jellyfin.domain.catalog.port.ItemListPort" in sizes &&
+                "dev.jdtech.jellyfin.domain.catalog.model.Item" !in sizes,
             "R21 does not see ItemCatalog and ItemListPort, so it reads the wrong files: $sizes",
         )
         val wide = sizes.filterValues { it > MAX_MEMBERS }
@@ -274,8 +274,10 @@ class PortSizeTest {
                 (match.groupValues[2].ifEmpty { name.substringAfterLast('.') }) to name
             }
 
-        val PORT_FOLDERS =
-            listOf("domain/src/main/kotlin/dev/jdtech/jellyfin/domain/ports/", "application/src/")
+        /** A `port` package of `domain` (#971), or any file of `application`. */
+        fun isPortFile(path: String): Boolean =
+            (path.startsWith("domain/src/main/") && "/port/" in path) ||
+                path.startsWith("application/src/")
 
         /** Where a port's parents can be: R19 keeps the rest out of these two modules. */
         val PURE_MODULES = listOf("domain/src/main/", "application/src/main/")

@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.domain.playback.rule
 
-import dev.jdtech.jellyfin.models.MediaSegmentAction
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.SegmentType
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.playback.model.MediaSegmentAction
 
 /**
  * CE (#271): which media segment playback is in, and what the player should do about it.

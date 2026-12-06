@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.presentation.cast
 
 import androidx.compose.runtime.staticCompositionLocalOf
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 
 /**
  * CE (#626): where a Play button sends its item while a Cast receiver is connected. The screens ask

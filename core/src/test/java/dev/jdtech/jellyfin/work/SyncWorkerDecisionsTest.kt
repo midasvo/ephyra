@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.work
 
-import dev.jdtech.jellyfin.domain.userdata.PlayState
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.PendingUserData
+import dev.jdtech.jellyfin.application.userdata.port.PendingUserData
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.Season
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.Season
 
 val dummySeason =
     Season(

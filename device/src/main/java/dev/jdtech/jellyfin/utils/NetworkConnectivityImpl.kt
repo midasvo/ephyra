@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.utils
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import javax.inject.Inject
 
 /**

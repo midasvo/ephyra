@@ -57,7 +57,7 @@ class DownloadSuffixTest {
         const val MIN_FILES = 600
 
         const val DOWNLOAD_STATE_FILE =
-            "domain/src/main/kotlin/dev/jdtech/jellyfin/models/DownloadState.kt"
+            "domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/model/DownloadState.kt"
 
         val SUFFIX_LITERAL = Regex("""\.download["']""")
 

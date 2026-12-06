@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation
 
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Show
-import dev.jdtech.jellyfin.settings.ports.DetailSections
+import dev.jdtech.jellyfin.application.settings.port.DetailSections
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Show
 
 // CE (#332): an item as the detail pages show it, with the parts the settings turn off cleared.
 // The switches themselves are DetailSections, read through DetailPageSettings (#969).

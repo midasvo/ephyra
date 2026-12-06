@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus
 import kotlin.math.abs
 

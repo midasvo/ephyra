@@ -1,5 +1,11 @@
 package dev.jdtech.jellyfin.models
 
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPersonImage
+import dev.jdtech.jellyfin.domain.catalog.model.PersonKind
+import dev.jdtech.jellyfin.domain.catalog.model.mergeDuplicateRoles
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 

@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.device
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
+import dev.jdtech.jellyfin.application.device.port.RuntimePermissions
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException

@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.setup.presentation
 
-import dev.jdtech.jellyfin.models.QuickConnectState
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.ServerLocalNetworkBlock
 import dev.jdtech.jellyfin.setup.domain.SetupRepository

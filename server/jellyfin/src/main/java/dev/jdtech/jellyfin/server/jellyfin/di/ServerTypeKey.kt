@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin.di
 
 import dagger.MapKey
-import dev.jdtech.jellyfin.models.ServerType
+import dev.jdtech.jellyfin.domain.server.model.ServerType
 
 /**
  * #770: the key of what an adapter contributes to the app's maps by server type (`Map<ServerType,

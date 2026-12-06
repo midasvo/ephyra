@@ -4,11 +4,11 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.ratings.ExternalRatings
-import dev.jdtech.jellyfin.ratings.ExternalRatingsService
-import dev.jdtech.jellyfin.ratings.ExternalRatingsSettings
-import dev.jdtech.jellyfin.ratings.RatingsCache
-import dev.jdtech.jellyfin.ratings.RatingsProvider
+import dev.jdtech.jellyfin.application.ratings.port.ExternalRatings
+import dev.jdtech.jellyfin.application.ratings.port.ExternalRatingsSettings
+import dev.jdtech.jellyfin.application.ratings.port.RatingsCache
+import dev.jdtech.jellyfin.application.ratings.port.RatingsProvider
+import dev.jdtech.jellyfin.application.ratings.service.ExternalRatingsService
 import javax.inject.Singleton
 
 /**

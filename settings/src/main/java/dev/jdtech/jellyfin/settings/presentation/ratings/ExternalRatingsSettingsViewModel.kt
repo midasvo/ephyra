@@ -3,8 +3,8 @@ package dev.jdtech.jellyfin.settings.presentation.ratings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.ratings.ExternalRatings
-import dev.jdtech.jellyfin.ratings.RatingsKeyStatus
+import dev.jdtech.jellyfin.application.ratings.port.ExternalRatings
+import dev.jdtech.jellyfin.application.ratings.port.RatingsKeyStatus
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.Job

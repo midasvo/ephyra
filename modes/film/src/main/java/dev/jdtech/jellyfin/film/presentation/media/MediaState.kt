@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.media
 
-import dev.jdtech.jellyfin.models.Library
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.common.model.UserId
 
 data class MediaState(
     val libraries: List<Library> = emptyList(),

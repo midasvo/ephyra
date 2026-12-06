@@ -5,8 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.res.Resources
 import android.util.Base64
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Library
 import dev.jdtech.jellyfin.models.View
 import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime

@@ -1,15 +1,20 @@
 package dev.jdtech.jellyfin.database
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerAddress
-import dev.jdtech.jellyfin.models.ServerAddressId
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.ServerWithAddressAndUser
-import dev.jdtech.jellyfin.models.ServerWithAddresses
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.application.playback.port.StoredTrackPreferences
+import dev.jdtech.jellyfin.application.profiles.port.UserLocks
+import dev.jdtech.jellyfin.application.server.port.ServerAddresses
+import dev.jdtech.jellyfin.application.server.port.StoredServers
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.ServerAddress
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.models.toSeriesTrackPreference
 import dev.jdtech.jellyfin.models.toSeriesTrackPreferenceDto
 import dev.jdtech.jellyfin.models.toServer
@@ -20,11 +25,6 @@ import dev.jdtech.jellyfin.models.toServerWithAddressAndUser
 import dev.jdtech.jellyfin.models.toServerWithAddresses
 import dev.jdtech.jellyfin.models.toUser
 import dev.jdtech.jellyfin.models.toUserEntity
-import dev.jdtech.jellyfin.repository.ServerAddresses
-import dev.jdtech.jellyfin.repository.StoredServers
-import dev.jdtech.jellyfin.repository.StoredTrackPreferences
-import dev.jdtech.jellyfin.repository.StoredUsers
-import dev.jdtech.jellyfin.repository.UserLocks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

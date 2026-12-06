@@ -1,14 +1,14 @@
 package dev.jdtech.jellyfin.database
 
-import dev.jdtech.jellyfin.domain.userdata.PlayState
-import dev.jdtech.jellyfin.models.AccountKey
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.application.userdata.port.PendingUserData
+import dev.jdtech.jellyfin.application.userdata.port.PendingUserDataStore
+import dev.jdtech.jellyfin.application.userdata.port.SyncServer
+import dev.jdtech.jellyfin.application.userdata.port.SyncTarget
+import dev.jdtech.jellyfin.application.userdata.port.SyncUser
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.models.toPlayState
-import dev.jdtech.jellyfin.repository.PendingUserData
-import dev.jdtech.jellyfin.repository.PendingUserDataStore
-import dev.jdtech.jellyfin.repository.SyncServer
-import dev.jdtech.jellyfin.repository.SyncTarget
-import dev.jdtech.jellyfin.repository.SyncUser
 
 /** #899: [PendingUserDataStore] over the Room tables; each method is the DAO call the sync made. */
 class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : PendingUserDataStore {

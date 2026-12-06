@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.models
 
 import androidx.room3.Entity
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * CE (#693): `startTicks` is part of the key, so an item with two segments of one type (two

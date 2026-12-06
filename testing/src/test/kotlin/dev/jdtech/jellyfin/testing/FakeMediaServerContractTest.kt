@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.domain.ports.ServerConnector
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 
 // #771: the fake passes every suite, as the Jellyfin adapter does (`Jellyfin*ContractTest` in
 // server/jellyfin). The suites are what keep the fake honest. The `WithoutFeatures` classes are a

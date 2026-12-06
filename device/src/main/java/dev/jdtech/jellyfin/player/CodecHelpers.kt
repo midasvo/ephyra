@@ -10,6 +10,7 @@ package dev.jdtech.jellyfin.player
 
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaFormat
+import dev.jdtech.jellyfin.domain.playback.model.DolbyVisionLimit
 
 @Suppress("TooManyFunctions", "CyclomaticComplexMethod")
 internal object CodecHelpers {

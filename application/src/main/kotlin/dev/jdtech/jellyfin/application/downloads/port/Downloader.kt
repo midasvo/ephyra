@@ -1,10 +1,9 @@
 package dev.jdtech.jellyfin.application.downloads.port
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.repository.DownloadDeleter
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 
 /**
  * Stores the rows of a download, starts the engine, finalizes and deletes. `DownloadQueue` is its

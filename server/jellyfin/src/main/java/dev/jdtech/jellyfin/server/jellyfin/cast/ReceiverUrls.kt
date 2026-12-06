@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.server.jellyfin.cast
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLEncoder

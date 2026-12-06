@@ -30,8 +30,8 @@ import dev.jdtech.jellyfin.about.codecName
 import dev.jdtech.jellyfin.about.hdrText
 import dev.jdtech.jellyfin.about.hzText
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
-import dev.jdtech.jellyfin.player.DolbyVisionLimit
-import dev.jdtech.jellyfin.player.ProbedCodecs
+import dev.jdtech.jellyfin.domain.playback.model.DolbyVisionLimit
+import dev.jdtech.jellyfin.domain.playback.model.ProbedCodecs
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR

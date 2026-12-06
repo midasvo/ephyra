@@ -3,10 +3,10 @@ package dev.jdtech.jellyfin.setup.presentation.quickconnect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.domain.ports.QuickConnectApproval
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.serverExceptionOrNull
+import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.models.serverExceptionOrNull
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.utils.LoadErrorText

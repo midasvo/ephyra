@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.ce.presentation.settings
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jdtech.jellyfin.models.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants

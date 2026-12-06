@@ -35,3 +35,4 @@ The Konsist rules in `architecture/`, read from the names of their tests. Run th
 | R26 | domain names no dispatcher and no clock, application only as a constructor default | [HiddenTimeTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/HiddenTimeTest.kt) |
 | R27 | no file of the local player outside engine, mapping, presentation and di names media3 | [PlayerRulesMedia3Test.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/PlayerRulesMedia3Test.kt) |
 | R28 | no production file outside device and the apps asks Android about networks or permissions | [DeviceAdapterTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/DeviceAdapterTest.kt) |
+| R29 | a file of domain or application is in a package of its layer, area and kind<br>reads the package and the folder | [PackageLayoutTest.kt](../../architecture/src/test/kotlin/dev/jdtech/jellyfin/architecture/PackageLayoutTest.kt) |

@@ -7,10 +7,10 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import dev.jdtech.jellyfin.application.userdata.port.PendingUserDataStore
+import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.repository.PendingUserDataStore
-import dev.jdtech.jellyfin.repository.UserDataSyncRequester
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Provider

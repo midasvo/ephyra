@@ -2,13 +2,13 @@ package dev.jdtech.jellyfin.film.presentation.library
 
 import android.content.SharedPreferences
 import androidx.paging.testing.asSnapshot
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.di.AppPreferencesLibrarySettings
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.SortBy
-import dev.jdtech.jellyfin.models.SortOrder
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.ItemLists
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.catalog.model.SortBy
+import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull

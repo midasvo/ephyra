@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.utils
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.repository.DownloadText
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException

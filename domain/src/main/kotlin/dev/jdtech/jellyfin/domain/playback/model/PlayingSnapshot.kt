@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.playback.model
 
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * The item the server was told is playing, with the last known position and duration. Used to

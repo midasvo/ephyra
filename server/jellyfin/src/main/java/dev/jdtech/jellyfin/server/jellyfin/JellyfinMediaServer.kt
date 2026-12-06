@@ -1,17 +1,17 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.ItemExtrasPort
-import dev.jdtech.jellyfin.domain.ports.ItemListPort
-import dev.jdtech.jellyfin.domain.ports.ItemPort
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.domain.ports.PlaybackPort
-import dev.jdtech.jellyfin.domain.ports.ServerInfoPort
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.domain.ports.UserDataPort
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerType
+import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 
 /**
  * A Jellyfin server (#757): its ports, all over the app's one client.

@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.ce.watchnext
 
 import androidx.core.net.toUri
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Ticks
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import java.time.LocalDateTime
 import java.time.ZoneId
 

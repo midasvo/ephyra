@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
-import dev.jdtech.jellyfin.models.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
 import dev.jdtech.jellyfin.server.jellyfin.toModel
 import org.jellyfin.sdk.model.api.MediaStream as SdkMediaStream
 

@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.settings.presentation.ratings
 
 import android.content.SharedPreferences
-import dev.jdtech.jellyfin.ratings.ExternalRatings
-import dev.jdtech.jellyfin.ratings.RatingsKeyStatus
+import dev.jdtech.jellyfin.application.ratings.port.ExternalRatings
+import dev.jdtech.jellyfin.application.ratings.port.RatingsKeyStatus
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals

@@ -1,13 +1,13 @@
 package dev.jdtech.jellyfin.film.presentation
 
-import dev.jdtech.jellyfin.domain.ratings.ExternalRating
-import dev.jdtech.jellyfin.domain.ratings.RatedKind
-import dev.jdtech.jellyfin.domain.ratings.RatingSource
-import dev.jdtech.jellyfin.domain.ratings.RatingsLookup
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Show
-import dev.jdtech.jellyfin.ratings.ExternalRatings
+import dev.jdtech.jellyfin.application.ratings.port.ExternalRatings
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.ratings.model.ExternalRating
+import dev.jdtech.jellyfin.domain.ratings.model.RatedKind
+import dev.jdtech.jellyfin.domain.ratings.model.RatingSource
+import dev.jdtech.jellyfin.domain.ratings.model.RatingsLookup
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

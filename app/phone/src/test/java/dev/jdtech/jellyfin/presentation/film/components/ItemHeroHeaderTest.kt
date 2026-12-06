@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeState
-import dev.jdtech.jellyfin.models.ItemSourceType
 import dev.jdtech.jellyfin.presentation.film.EpisodeWideContent
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlin.test.assertFalse

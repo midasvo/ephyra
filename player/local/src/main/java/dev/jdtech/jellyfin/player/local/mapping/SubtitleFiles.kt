@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.player.local.mapping
 
 import androidx.media3.common.MimeTypes
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.SubtitleDeliveryMethod
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.SubtitleDeliveryMethod
 
 /** The image subtitle formats: pictures, not text (PGS, VobSub, DVB). */
 internal val IMAGE_SUBTITLE_TYPES =
