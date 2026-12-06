@@ -53,7 +53,7 @@ sequenceDiagram
     end
 ```
 
-The worker also ends a stale play session for this device before applying the merged state. When the worker sends local state, it clears the pending mark only if the stored played flag, favourite flag, playback position and last played date still match the values it sent. A concurrent write that leaves those values unchanged can be cleared by the same sync.
+The worker also ends a stale play session for this device before applying the merged state. When the worker sends local state, it clears the pending mark only if the stored played flag, favourite flag, playback position and last played date still match the local snapshot it read before the request. A concurrent write that leaves those values unchanged can be cleared by the same sync.
 
 ## Where the code is
 
