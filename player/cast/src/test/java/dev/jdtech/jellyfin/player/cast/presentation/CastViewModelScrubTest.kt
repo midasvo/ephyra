@@ -29,9 +29,12 @@ import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
 import dev.jdtech.jellyfin.player.local.PlayerDevice
+import dev.jdtech.jellyfin.player.local.domain.TrickplaySheetFailures
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -57,6 +60,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -73,6 +77,8 @@ class CastViewModelScrubTest {
     private val connection = MutableStateFlow(CastConnectionState.CONNECTED)
     private val seeks = mutableListOf<Long>()
     private var trickplayEnabled = true
+    private var catalogLoads = 0
+    private var catalogUnavailable = false
     private val requests = Channel<SheetRequest>(Channel.UNLIMITED)
     private lateinit var model: CastViewModel
 
@@ -112,6 +118,8 @@ class CastViewModelScrubTest {
         val metadata =
             fakeRole<ItemCatalog> { _, method, _ ->
                 check(method.kotlinName == "getItem")
+                catalogLoads++
+                if (catalogUnavailable) throw IOException("The catalog is unavailable")
                 movie()
             }
         val otherMedia =
@@ -217,6 +225,35 @@ class CastViewModelScrubTest {
         assertTrue(requests.tryReceive().isFailure)
         model.finishScrub(target)
         assertEquals(listOf(5_000L), seeks)
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(TrickplaySheetFailures.RETRY_AFTER_MS))
+        model.scrubTo(target, 7_000L)
+        assertEquals(1, catalogLoads)
+        assertNull(model.state.value.scrubPreview)
+    }
+
+    @Test
+    fun `a failed catalog request can retry after the trickplay backoff`() = runBlocking {
+        catalogUnavailable = true
+        val target = play(source = receiverSource)
+        model.scrubTo(target, 2_000L)
+        assertEquals(1, catalogLoads)
+        model.cancelScrub(target)
+
+        catalogUnavailable = false
+        ShadowSystemClock.advanceBy(Duration.ofMillis(TrickplaySheetFailures.RETRY_AFTER_MS - 1))
+        model.scrubTo(target, 4_000L)
+        assertEquals(1, catalogLoads)
+        assertNull(model.state.value.scrubPreview)
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
+        model.scrubTo(target, 6_000L)
+        val request = nextRequest()
+        assertEquals(2, catalogLoads)
+        assertEquals(receiverSource, request.sourceId)
+        request.reply.complete(sheet(request.width))
+        assertEquals(receiverLayout.width, nextPreview().width)
+        assertTrue(seeks.isEmpty())
     }
 
     @Test

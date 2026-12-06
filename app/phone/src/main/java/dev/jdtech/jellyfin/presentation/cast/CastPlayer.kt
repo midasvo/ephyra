@@ -108,6 +108,7 @@ import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.isCompactHeight
+import kotlin.math.roundToLong
 
 const val CAST_PLAYER_TAG = "cast_player"
 
@@ -541,18 +542,21 @@ private fun SeekBar(state: CastUiState, enabled: Boolean, actions: CastPlayerAct
     }
 
     val durationMs = state.player.duration
-    val positionMs = state.scrubPositionMs ?: state.player.currentPosition
-    val range = 0f..durationMs.coerceAtLeast(1L).toFloat()
-    val value = positionMs.toFloat().coerceIn(range)
+    val positionMs =
+        (state.scrubPositionMs ?: state.player.currentPosition).coerceIn(
+            0L,
+            durationMs.coerceAtLeast(0L),
+        )
+    val progress = if (durationMs > 0L) (positionMs.toDouble() / durationMs).toFloat() else 0f
     key(target) {
         Box {
             SeekSlider(
-                value = value,
+                progress = progress,
+                positionMs = positionMs,
                 durationMs = durationMs,
                 chapters = state.chapters,
                 segments = state.segments,
                 enabled = enabled,
-                range = range,
                 onScrub = { position -> target?.let { actions.onScrub(it, position) } },
                 onScrubFinished = { target?.let(actions.onScrubFinished) },
                 onScrubCancelled = { target?.let(actions.onScrubCancelled) },
@@ -563,7 +567,6 @@ private fun SeekBar(state: CastUiState, enabled: Boolean, actions: CastPlayerAct
                         val ratio = bitmap.width.toFloat() / bitmap.height
                         val width = minOf(maxWidth, 168.dp, 108.dp * ratio)
                         val height = width / ratio
-                        val progress = (value / range.endInclusive).coerceIn(0f, 1f)
                         val thumbCenter = 8.dp + (maxWidth - 16.dp) * progress
                         val x = (thumbCenter - width / 2f).coerceIn(0.dp, maxWidth - width)
                         ScrubPreview(
@@ -581,7 +584,7 @@ private fun SeekBar(state: CastUiState, enabled: Boolean, actions: CastPlayerAct
     val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
-            text = formatTime(value.toLong()),
+            text = formatTime(positionMs),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = times,
         )
@@ -605,12 +608,12 @@ private fun ScrubPreview(bitmap: Bitmap, modifier: Modifier) {
 
 @Composable
 private fun SeekSlider(
-    value: Float,
+    progress: Float,
+    positionMs: Long,
     durationMs: Long,
     chapters: List<PlayerChapter>,
     segments: List<Segment>,
     enabled: Boolean,
-    range: ClosedFloatingPointRange<Float>,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
     onScrubCancelled: () -> Unit,
@@ -623,17 +626,16 @@ private fun SeekSlider(
     // Playback progress is `primary`, and its thumb is one of the three things that glow
     // (VISION §3.4, §6).
     ThinSlider(
-        value = value,
-        onValueChange = { onScrub(it.toLong()) },
+        value = progress,
+        onValueChange = { fraction -> onScrub((fraction.toDouble() * durationMs).roundToLong()) },
         onValueChangeFinished = onScrubFinished,
         onDragCancelled = onScrubCancelled,
         modifier =
             Modifier.fillMaxWidth().semantics {
                 contentDescription = description
-                stateDescription = formatTime(value.toLong())
+                stateDescription = formatTime(positionMs)
             },
         enabled = enabled,
-        valueRange = range,
         activeColor = MaterialTheme.colorScheme.primary,
         thumbColor = MaterialTheme.colorScheme.primary,
         glow = true,
@@ -642,9 +644,8 @@ private fun SeekSlider(
                 drawContent()
                 // CE (#681): segments on the part that hasn't played; the played part stays
                 // primary (VISION §3.4).
-                val played = if (durationMs > 0L) value / durationMs else 0f
                 ranges.forEach { range ->
-                    val start = size.width * maxOf(range.start, played)
+                    val start = size.width * maxOf(range.start, progress)
                     val end = size.width * range.end
                     if (end > start) {
                         drawRect(
@@ -797,7 +798,6 @@ private fun ThinSlider(
     modifier: Modifier = Modifier,
     trackModifier: Modifier = Modifier,
     enabled: Boolean = true,
-    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     glow: Boolean = false,
     onDragCancelled: (() -> Unit)? = null,
 ) {
@@ -808,9 +808,8 @@ private fun ThinSlider(
         )
     val glowOn = glow && enabled && glowEnabled(MaterialTheme.colorScheme.surface)
     val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = EphyraColor.glow.alpha)
-    // Material 3 1.5 takes a custom thumb and track only with a SliderState. The value stays the
-    // caller's: the state follows it, and a new range (the duration arriving) makes a new state.
-    val sliderState = key(valueRange) { rememberSliderState(value, 0, valueRange) }
+    // Both sliders use fractions so duration corrections do not replace the active gesture.
+    val sliderState = rememberSliderState(value)
     val interactions = remember(sliderState) { MutableInteractionSource() }
     var changedWhileDragging by remember(sliderState) { mutableStateOf(false) }
     if (onDragCancelled != null) {

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
+import android.os.SystemClock
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
@@ -11,6 +12,7 @@ import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
+import dev.jdtech.jellyfin.player.local.domain.TrickplaySheetFailures
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -40,6 +42,7 @@ internal class CastScrubbing(
     }
 
     private var trickplayLoad: Deferred<CastTrickplay?>? = null
+    private var trickplayRetryAtMs: Long? = null
     private var activeTrickplay: CastTrickplay? = null
     private var previewJob: Job? = null
     private var previewTile: Long? = null
@@ -69,6 +72,7 @@ internal class CastScrubbing(
         cancelPreview()
         trickplayLoad?.cancel()
         trickplayLoad = null
+        trickplayRetryAtMs = null
         activeTrickplay?.loader?.release()
         activeTrickplay = null
     }
@@ -85,6 +89,7 @@ internal class CastScrubbing(
         state.update { it.copy(scrubPositionMs = position) }
         val source = target.sourceId ?: return
         if (!playerSettings.trickplay) return
+        if (trickplayRetryAtMs?.let { SystemClock.elapsedRealtime() < it } == true) return
         val activeTile = activeTrickplay?.tileIndex(position)
         if (activeTile != null && activeTile == previewTile) return
 
@@ -128,8 +133,13 @@ internal class CastScrubbing(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
                 Timber.w(e, "Could not read the Cast source's trickplay layout")
-                null
+                // Cache a successful lookup without a layout, but retry a transient failure.
+                trickplayRetryAtMs =
+                    SystemClock.elapsedRealtime() + TrickplaySheetFailures.RETRY_AFTER_MS
+                trickplayLoad = null
+                return null
             } ?: return null
         if (
             info.interval <= 0 ||
