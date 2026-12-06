@@ -1,20 +1,16 @@
 package dev.jdtech.jellyfin.player.cast.presentation
 
-import android.net.Uri
 import android.os.SystemClock
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.Segment
 import dev.jdtech.jellyfin.models.SegmentType
 import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.player.cast.CastPlayerController
 import dev.jdtech.jellyfin.player.cast.CastSessionManager
-import dev.jdtech.jellyfin.player.cast.models.CastAvailability
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus
 import dev.jdtech.jellyfin.player.cast.models.CastPlayerState
@@ -25,8 +21,10 @@ import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.PlayerDevice
 import dev.jdtech.jellyfin.player.local.R as PlayerLocalR
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
+import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.settings.ports.MediaSegmentSettings
+import dev.jdtech.jellyfin.settings.ports.PlayerSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -43,70 +41,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-/** What the receiver plays, or played last, as the Cast surfaces show it. */
-data class CastNowPlaying(
-    val itemId: ItemId,
-    val kind: ItemKind,
-    /** The film's or the episode's own name. */
-    val title: String,
-    val seriesName: String? = null,
-    /** `S03E01`, or `S03E01-E02` for a double episode. */
-    val episodeCode: String? = null,
-    val artwork: Uri? = null,
-)
-
-/** Where the device sheet stands with finding receivers. */
-enum class CastDiscovery {
-    IDLE,
-    SEARCHING,
-
-    /** The search ran its time. With no devices, that is the "nothing found" state. */
-    DONE,
-}
-
-data class CastUiState(
-    val availability: CastAvailability = CastAvailability.NOT_IN_BUILD,
-    val connectionState: CastConnectionState = CastConnectionState.DISCONNECTED,
-    val discovery: CastDiscovery = CastDiscovery.IDLE,
-    val devices: List<Device> = emptyList(),
-    /** The receiver that is connected, connecting or reconnecting. */
-    val device: Device? = null,
-    /** The receiver the last attempt to connect failed on, until the next attempt. */
-    val connectFailedDevice: String? = null,
-    val nowPlaying: CastNowPlaying? = null,
-    /** What ended when the queue ran out, for "play again". */
-    val finished: CastNowPlaying? = null,
-    /** The receiver could not play what it was given, until something plays again. */
-    val playbackFailed: Boolean = false,
-    /** What failed, when the receiver got as far as knowing it. */
-    val failedItem: CastNowPlaying? = null,
-    val canRetry: Boolean = false,
-    /** Something was sent to the receiver and has not started, or failed, yet. */
-    val isStarting: Boolean = false,
-    /** What is starting, when it is something that was shown before (a retry, "play again"). */
-    val startingItem: CastNowPlaying? = null,
-    val player: CastPlayerState = CastPlayerState(),
-    val chapters: List<PlayerChapter> = emptyList(),
-    /** CE (#681): every segment of the item, for the seek bar. */
-    val segments: List<Segment> = emptyList(),
-    val segment: Segment? = null,
-    @param:StringRes val skipSegmentLabel: Int = PlayerLocalR.string.player_controls_skip_intro,
-    val audioTracks: List<Track> = emptyList(),
-    val subtitleTracks: List<Track> = emptyList(),
-) {
-    val isConnected: Boolean
-        get() = connectionState == CastConnectionState.CONNECTED
-
-    /** A session that was up lost its receiver and is trying to get it back. */
-    val isReconnecting: Boolean
-        get() = connectionState == CastConnectionState.CONNECTING && nowPlaying != null
-}
-
-sealed interface CastEvent {
-    /** The session ended without the user ending it here. */
-    data class Disconnected(val deviceName: String) : CastEvent
-}
-
 /**
  * CE (#626): the state of every Cast surface: the top bar button, the device sheet, the mini player
  * and the player. One instance per activity, so they all show the same thing.
@@ -118,7 +52,9 @@ constructor(
     private val sessionManager: CastSessionManager,
     private val playerController: CastPlayerController,
     private val media: PlaybackMedia,
+    catalog: ItemCatalog,
     private val segmentSettings: MediaSegmentSettings,
+    playerSettings: PlayerSettings,
     private val device: PlayerDevice,
 ) : ViewModel() {
 
@@ -141,6 +77,17 @@ constructor(
         )
     val state: StateFlow<CastUiState> = _state.asStateFlow()
 
+    private val scrubbing =
+        CastScrubbing(
+            viewModelScope,
+            sessionManager,
+            playerController,
+            media,
+            catalog,
+            playerSettings,
+            _state,
+        )
+
     private val _events = Channel<CastEvent>(Channel.BUFFERED)
     val events: Flow<CastEvent> = _events.receiveAsFlow()
 
@@ -155,7 +102,6 @@ constructor(
     private var segmentsItemId: ItemId? = null
     private var segmentsJob: Job? = null
     private var discoveryJob: Job? = null
-
     private var lastRequest: PlayRequest? = null
     /** What played last, for the failure that takes the item away before it is reported. */
     private var lastPlaying: CastNowPlaying? = null
@@ -180,6 +126,7 @@ constructor(
             .onEach { device ->
                 if (device != null) lastDeviceName = device.name
                 _state.update { it.copy(device = device) }
+                scrubbing.updateSeekTarget()
             }
             .launchIn(viewModelScope)
 
@@ -194,12 +141,14 @@ constructor(
                             it.failedItem.takeIf { player.status != CastPlaybackStatus.PLAYING },
                     )
                 }
+                scrubbing.updateSeekTarget()
                 updateSegment(player)
             }
             .launchIn(viewModelScope)
 
         playerController.currentItem
             .onEach { item ->
+                scrubbing.updateSeekTarget()
                 _state.update {
                     it.copy(
                         subtitleTracks = item?.subtitleTracks.orEmpty(),
@@ -221,11 +170,13 @@ constructor(
                         canRetry = canRetry(),
                     )
                 }
+                scrubbing.updateSeekTarget()
             }
             .launchIn(viewModelScope)
     }
 
     private fun onConnectionState(connection: CastConnectionState) {
+        scrubbing.updateSeekTarget()
         when (connection) {
             CastConnectionState.CONNECTED -> {
                 wasConnected = true
@@ -561,6 +512,17 @@ constructor(
     fun seekTo(positionMs: Long) {
         segmentSkipper?.onUserSeek(positionMs)
         playerController.seekTo(positionMs)
+    }
+
+    fun scrubTo(target: CastSeekTarget, positionMs: Long) = scrubbing.scrubTo(target, positionMs)
+
+    fun finishScrub(target: CastSeekTarget) = scrubbing.finishScrub(target, ::seekTo)
+
+    fun cancelScrub(target: CastSeekTarget) = scrubbing.cancelScrub(target)
+
+    override fun onCleared() {
+        scrubbing.release()
+        super.onCleared()
     }
 
     fun seekBy(deltaMs: Long) {

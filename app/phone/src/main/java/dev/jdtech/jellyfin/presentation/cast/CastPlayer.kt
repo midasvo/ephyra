@@ -1,10 +1,14 @@
 package dev.jdtech.jellyfin.presentation.cast
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,12 +23,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -48,13 +54,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +73,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -90,6 +100,7 @@ import dev.jdtech.jellyfin.models.ItemKind
 import dev.jdtech.jellyfin.models.Segment
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus
 import dev.jdtech.jellyfin.player.cast.presentation.CastNowPlaying
+import dev.jdtech.jellyfin.player.cast.presentation.CastSeekTarget
 import dev.jdtech.jellyfin.player.cast.presentation.CastUiState
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.Track
@@ -125,6 +136,9 @@ class CastPlayerActions(
     val onSubtitleTrack: (Track?) -> Unit,
     val onRetry: () -> Unit,
     val onPlayAgain: () -> Unit,
+    val onScrub: (CastSeekTarget, Long) -> Unit = { _, _ -> },
+    val onScrubFinished: (CastSeekTarget) -> Unit = {},
+    val onScrubCancelled: (CastSeekTarget) -> Unit = {},
 )
 
 /**
@@ -446,14 +460,7 @@ private fun Controls(
     val player = state.player
 
     Spacer(Modifier.height(MaterialTheme.spacings.medium))
-    SeekBar(
-        positionMs = player.currentPosition,
-        durationMs = player.duration,
-        chapters = state.chapters,
-        segments = state.segments,
-        enabled = enabled && player.duration > 0L,
-        onSeek = actions.onSeek,
-    )
+    SeekBar(state = state, enabled = enabled && state.seekTarget != null, actions = actions)
 
     Spacer(Modifier.height(MaterialTheme.spacings.small))
     Transport(state, enabled, actions)
@@ -526,18 +533,88 @@ private fun Notice(text: String, isError: Boolean = false, trailing: @Composable
 }
 
 @Composable
-private fun SeekBar(
-    positionMs: Long,
+private fun SeekBar(state: CastUiState, enabled: Boolean, actions: CastPlayerActions) {
+    val target = state.seekTarget
+    val cancel by rememberUpdatedState(actions.onScrubCancelled)
+    if (enabled && target != null) {
+        DisposableEffect(target) { onDispose { cancel(target) } }
+    }
+
+    val durationMs = state.player.duration
+    val positionMs = state.scrubPositionMs ?: state.player.currentPosition
+    val range = 0f..durationMs.coerceAtLeast(1L).toFloat()
+    val value = positionMs.toFloat().coerceIn(range)
+    key(target) {
+        Box {
+            SeekSlider(
+                value = value,
+                durationMs = durationMs,
+                chapters = state.chapters,
+                segments = state.segments,
+                enabled = enabled,
+                range = range,
+                onScrub = { position -> target?.let { actions.onScrub(it, position) } },
+                onScrubFinished = { target?.let(actions.onScrubFinished) },
+                onScrubCancelled = { target?.let(actions.onScrubCancelled) },
+            )
+            if (enabled) {
+                state.scrubPreview?.let { bitmap ->
+                    BoxWithConstraints(Modifier.matchParentSize()) {
+                        val ratio = bitmap.width.toFloat() / bitmap.height
+                        val width = minOf(maxWidth, 168.dp, 108.dp * ratio)
+                        val height = width / ratio
+                        val progress = (value / range.endInclusive).coerceIn(0f, 1f)
+                        val thumbCenter = 8.dp + (maxWidth - 16.dp) * progress
+                        val x = (thumbCenter - width / 2f).coerceIn(0.dp, maxWidth - width)
+                        ScrubPreview(
+                            bitmap,
+                            Modifier.offset(x, -height)
+                                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                                .size(width, height),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            text = formatTime(value.toLong()),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = times,
+        )
+        Text(
+            text = if (durationMs > 0L) formatTime(durationMs) else "",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = times,
+        )
+    }
+}
+
+@Composable
+private fun ScrubPreview(bitmap: Bitmap, modifier: Modifier) {
+    Image(
+        bitmap = remember(bitmap) { bitmap.asImageBitmap() },
+        contentDescription = null,
+        modifier = modifier.clip(MaterialTheme.shapes.extraSmall),
+        contentScale = ContentScale.Fit,
+    )
+}
+
+@Composable
+private fun SeekSlider(
+    value: Float,
     durationMs: Long,
     chapters: List<PlayerChapter>,
     segments: List<Segment>,
     enabled: Boolean,
-    onSeek: (Long) -> Unit,
+    range: ClosedFloatingPointRange<Float>,
+    onScrub: (Long) -> Unit,
+    onScrubFinished: () -> Unit,
+    onScrubCancelled: () -> Unit,
 ) {
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
-    val range = 0f..durationMs.coerceAtLeast(1L).toFloat()
-    val value = if (dragging) dragValue else positionMs.toFloat().coerceIn(range)
     val description = stringResource(PlayerR.string.player_controls_progress)
     val gap = MaterialTheme.colorScheme.surfaceContainerLow
     val scheme = MaterialTheme.colorScheme
@@ -547,14 +624,9 @@ private fun SeekBar(
     // (VISION §3.4, §6).
     ThinSlider(
         value = value,
-        onValueChange = {
-            dragging = true
-            dragValue = it
-        },
-        onValueChangeFinished = {
-            onSeek(dragValue.toLong())
-            dragging = false
-        },
+        onValueChange = { onScrub(it.toLong()) },
+        onValueChangeFinished = onScrubFinished,
+        onDragCancelled = onScrubCancelled,
         modifier =
             Modifier.fillMaxWidth().semantics {
                 contentDescription = description
@@ -598,20 +670,6 @@ private fun SeekBar(
                 }
             },
     )
-
-    val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            text = formatTime(value.toLong()),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = times,
-        )
-        Text(
-            text = if (durationMs > 0L) formatTime(durationMs) else "",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = times,
-        )
-    }
 }
 
 @Composable
@@ -741,6 +799,7 @@ private fun ThinSlider(
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     glow: Boolean = false,
+    onDragCancelled: (() -> Unit)? = null,
 ) {
     val colors =
         SliderDefaults.colors(
@@ -752,13 +811,37 @@ private fun ThinSlider(
     // Material 3 1.5 takes a custom thumb and track only with a SliderState. The value stays the
     // caller's: the state follows it, and a new range (the duration arriving) makes a new state.
     val sliderState = key(valueRange) { rememberSliderState(value, 0, valueRange) }
+    val interactions = remember(sliderState) { MutableInteractionSource() }
+    var changedWhileDragging by remember(sliderState) { mutableStateOf(false) }
+    if (onDragCancelled != null) {
+        val finish by rememberUpdatedState(onValueChangeFinished)
+        val cancel by rememberUpdatedState(onDragCancelled)
+        // Material calls onValueChangeFinished even when a drag is cancelled. Only use it
+        // for taps and accessibility/keyboard adjustments, which have no drag interaction.
+        LaunchedEffect(interactions) {
+            interactions.interactions.collect { interaction ->
+                when (interaction) {
+                    is DragInteraction.Stop -> finish()
+                    is DragInteraction.Cancel -> cancel()
+                    else -> Unit
+                }
+            }
+        }
+    }
     SideEffect { if (sliderState.value != value) sliderState.value = value }
     Slider(
         state = sliderState,
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
+        onValueChange = {
+            changedWhileDragging = sliderState.isDragging
+            onValueChange(it)
+        },
+        onValueChangeFinished = {
+            if (onDragCancelled == null || !changedWhileDragging) onValueChangeFinished()
+            changedWhileDragging = false
+        },
         modifier = modifier,
         enabled = enabled,
+        interactionSource = interactions,
         colors = colors,
         thumb = {
             Box(

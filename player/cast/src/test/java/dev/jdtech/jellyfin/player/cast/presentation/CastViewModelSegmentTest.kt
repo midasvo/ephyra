@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.player.cast.presentation
 
 import android.content.SharedPreferences
 import dev.jdtech.jellyfin.di.AppPreferencesMediaSegmentSettings
+import dev.jdtech.jellyfin.di.AppPreferencesPlayerSettings
 import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.MediaSourceId
 import dev.jdtech.jellyfin.models.Segment
@@ -21,6 +22,7 @@ import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.AndroidPlayerDevice
+import dev.jdtech.jellyfin.repository.ItemCatalog
 import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.fakeRole
@@ -87,7 +89,9 @@ class CastViewModelSegmentTest {
             sessionManager = FakeSession(),
             playerController = controller,
             media = media(),
+            catalog = fakeRole<ItemCatalog> { _, _, _ -> null },
             segmentSettings = AppPreferencesMediaSegmentSettings(AppPreferences(prefs)),
+            playerSettings = AppPreferencesPlayerSettings(AppPreferences(prefs)),
             device = AndroidPlayerDevice(RuntimeEnvironment.getApplication()),
         )
     }

@@ -188,7 +188,7 @@ features:
   - id: chromecast
     area: cast
     title: Google Cast
-    text: Pick a Chromecast from the top bar and cast from any item. A mini player and a remote control player (seek, previous and next, volume, audio and subtitle tracks, skip segments) take over.
+    text: Pick a Chromecast from the top bar and cast from any item. A mini player and a remote control player (seek with thumbnail previews when available, previous and next, volume, audio and subtitle tracks, skip segments) take over.
     on: [phone, tablet]
     setting: Only in the proprietary variant, which needs Google Play services
 

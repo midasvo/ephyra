@@ -140,10 +140,16 @@ fun CastHost(
     val actions =
         remember(viewModel) {
             CastPlayerActions(
-                onClose = { playerOpen = false },
+                onClose = {
+                    viewModel.state.value.seekTarget?.let(viewModel::cancelScrub)
+                    playerOpen = false
+                },
                 onOpenDevices = { devicesOpen = true },
                 onTogglePlay = viewModel::togglePlayPause,
                 onSeek = viewModel::seekTo,
+                onScrub = viewModel::scrubTo,
+                onScrubFinished = viewModel::finishScrub,
+                onScrubCancelled = viewModel::cancelScrub,
                 onSeekBy = viewModel::seekBy,
                 onPrevious = viewModel::previous,
                 onNext = viewModel::next,
