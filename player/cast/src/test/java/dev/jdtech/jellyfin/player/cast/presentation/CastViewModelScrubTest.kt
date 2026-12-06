@@ -38,6 +38,7 @@ import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -189,6 +190,32 @@ class CastViewModelScrubTest {
         assertNull(model.state.value.scrubPreview)
         assertNull(model.state.value.scrubPositionMs)
     }
+
+    @Test
+    fun `a shorter duration clamps the scrub and refreshes the tile without seeking`() =
+        runBlocking {
+            val target = play(source = phoneSource)
+            model.scrubTo(target, 16_000L)
+            val request = nextRequest()
+            request.reply.complete(sheet(request.width))
+            val secondTile = nextPreview()
+            assertEquals(Color.BLUE, secondTile.getPixel(8, 4))
+
+            player.update { it.copy(duration = 12_000L) }
+            assertEquals(12_000L, model.state.value.scrubPositionMs)
+            assertSame(secondTile, model.state.value.scrubPreview)
+
+            player.update { it.copy(duration = 5_000L) }
+            assertEquals(target, model.state.value.seekTarget)
+            assertEquals(5_000L, model.state.value.scrubPositionMs)
+            val firstTile = nextPreview()
+            assertEquals(Color.RED, firstTile.getPixel(8, 4))
+            assertTrue(requests.tryReceive().isFailure)
+            assertTrue(seeks.isEmpty())
+
+            model.finishScrub(target)
+            assertEquals(listOf(5_000L), seeks)
+        }
 
     @Test
     fun `a source change clears the old drag and requests the actual receiver layout`() =

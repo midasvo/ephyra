@@ -46,6 +46,7 @@ internal class CastScrubbing(
     private var activeTrickplay: CastTrickplay? = null
     private var previewJob: Job? = null
     private var previewTile: Long? = null
+    private var displayedTile: Long? = null
 
     private fun currentSeekTarget(): CastSeekTarget? {
         if (sessionManager.connectionState.value != CastConnectionState.CONNECTED) return null
@@ -63,7 +64,18 @@ internal class CastScrubbing(
 
     fun updateSeekTarget() {
         val target = currentSeekTarget()
-        if (target == state.value.seekTarget) return
+        val ui = state.value
+        if (target == ui.seekTarget) {
+            val duration = playerController.playerState.value.duration
+            if (target != null && ui.scrubPositionMs?.let { it > duration } == true) {
+                if (displayedTile != activeTrickplay?.tileIndex(duration)) {
+                    displayedTile = null
+                    state.update { it.copy(scrubPreview = null) }
+                }
+                scrubTo(target, duration)
+            }
+            return
+        }
         release()
         state.update { it.copy(seekTarget = target, scrubPositionMs = null, scrubPreview = null) }
     }
@@ -81,6 +93,7 @@ internal class CastScrubbing(
         previewJob?.cancel()
         previewJob = null
         previewTile = null
+        displayedTile = null
     }
 
     fun scrubTo(target: CastSeekTarget, positionMs: Long) {
@@ -92,6 +105,11 @@ internal class CastScrubbing(
         if (trickplayRetryAtMs?.let { SystemClock.elapsedRealtime() < it } == true) return
         val activeTile = activeTrickplay?.tileIndex(position)
         if (activeTile != null && activeTile == previewTile) return
+        if (activeTile != null && activeTile == displayedTile) {
+            previewJob?.cancel()
+            previewTile = activeTile
+            return
+        }
 
         val item = playerController.currentItem.value?.item ?: return
         val data =
@@ -103,10 +121,21 @@ internal class CastScrubbing(
         previewJob?.cancel()
         previewJob = scope.launch {
             val preview = data.await() ?: return@launch
-            previewTile = preview.tileIndex(position)
+            val tile = preview.tileIndex(position)
+            previewTile = tile
             val bitmap = preview.loader.tileAt(position)
             ensureActive()
-            if (target != currentSeekTarget()) return@launch
+            val activePosition = state.value.scrubPositionMs
+            val duration = playerController.playerState.value.duration
+            if (
+                target != currentSeekTarget() ||
+                    activePosition == null ||
+                    preview.tileIndex(activePosition.coerceAtMost(duration)) != tile
+            ) {
+                previewTile = null
+                return@launch
+            }
+            displayedTile = tile.takeIf { bitmap != null }
             if (bitmap == null) previewTile = null
             state.update { it.copy(scrubPreview = bitmap) }
         }
