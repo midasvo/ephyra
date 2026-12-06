@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Library
-import dev.jdtech.jellyfin.models.Person
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.ServerInfo
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.catalog.model.Person
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 
 /**
  * What a [FakeMediaServer] and a [FakeServerConnector] hold (#771). [ContractLibrary] is the one

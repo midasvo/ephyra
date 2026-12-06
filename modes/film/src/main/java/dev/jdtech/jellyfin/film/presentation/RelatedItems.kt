@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.film.presentation
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.repository.ItemExtras
+import dev.jdtech.jellyfin.application.catalog.port.ItemExtras
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

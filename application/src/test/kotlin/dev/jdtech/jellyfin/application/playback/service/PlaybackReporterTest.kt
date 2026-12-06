@@ -1,15 +1,14 @@
 package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
+import dev.jdtech.jellyfin.application.catalog.service.ReloadPolicy
 import dev.jdtech.jellyfin.application.log.port.AppLog
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.repository.DataChangeEvents
-import dev.jdtech.jellyfin.repository.PlaybackEvents
-import dev.jdtech.jellyfin.repository.PlaybackReports
-import dev.jdtech.jellyfin.repository.ReloadPolicy
+import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.ItemTrickplayInfo
+import dev.jdtech.jellyfin.domain.catalog.model.ItemTrickplayInfo
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 

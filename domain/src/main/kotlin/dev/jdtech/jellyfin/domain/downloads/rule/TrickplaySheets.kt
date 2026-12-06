@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.ItemTrickplayInfo
+import dev.jdtech.jellyfin.domain.catalog.model.ItemTrickplayInfo
 
 /**
  * CE (#849): how many trickplay sheets [info] has: [ItemTrickplayInfo.thumbnailCount] thumbnails,

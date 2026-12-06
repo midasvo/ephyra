@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.models.HomeItem
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
 
 data class HomeState(
     val server: Server? = null,

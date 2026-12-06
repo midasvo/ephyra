@@ -2,8 +2,8 @@ package dev.jdtech.jellyfin.repository
 
 import android.app.Application
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinDeviceProfiles
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinMediaServer
 import dev.jdtech.jellyfin.server.jellyfin.toUuid

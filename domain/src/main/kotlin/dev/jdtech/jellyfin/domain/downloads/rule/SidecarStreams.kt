@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 
 // Which streams a download keeps as files of their own next to the video (#573; ADR 0003 step 8).
 

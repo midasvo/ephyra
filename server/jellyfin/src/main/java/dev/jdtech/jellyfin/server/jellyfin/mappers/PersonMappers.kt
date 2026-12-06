@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
 import android.net.Uri
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.ItemPersonImage
-import dev.jdtech.jellyfin.models.Person
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPersonImage
+import dev.jdtech.jellyfin.domain.catalog.model.Person
 import dev.jdtech.jellyfin.server.jellyfin.toItemId
 import dev.jdtech.jellyfin.server.jellyfin.toModel
 import org.jellyfin.sdk.model.api.BaseItemDto

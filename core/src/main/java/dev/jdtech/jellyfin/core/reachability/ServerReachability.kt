@@ -4,10 +4,10 @@ import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import dev.jdtech.jellyfin.device.NetworkSignals
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.repository.KnownServerState
-import dev.jdtech.jellyfin.repository.ServerAvailability
+import dev.jdtech.jellyfin.application.device.port.NetworkSignals
+import dev.jdtech.jellyfin.application.server.port.KnownServerState
+import dev.jdtech.jellyfin.application.server.port.ServerAvailability
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import javax.inject.Singleton

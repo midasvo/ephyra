@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.player.cast
 
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull

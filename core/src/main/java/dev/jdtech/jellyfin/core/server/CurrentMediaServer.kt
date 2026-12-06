@@ -1,16 +1,16 @@
 package dev.jdtech.jellyfin.core.server
 
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.domain.ports.ItemExtrasPort
-import dev.jdtech.jellyfin.domain.ports.ItemListPort
-import dev.jdtech.jellyfin.domain.ports.ItemPort
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.domain.ports.PlaybackPort
-import dev.jdtech.jellyfin.domain.ports.ServerInfoPort
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.domain.ports.UserDataPort
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerType
+import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 
 /**
  * #770: the [MediaServer] of the server in use. Delegates every port to the adapter for that
@@ -23,7 +23,7 @@ import dev.jdtech.jellyfin.models.ServerType
  *
  * A server of a type this build has no adapter for gets [UnsupportedMediaServer]: no features, no
  * session, and every request fails with
- * [dev.jdtech.jellyfin.domain.ports.UnsupportedServerTypeException].
+ * [dev.jdtech.jellyfin.domain.server.port.UnsupportedServerTypeException].
  */
 class CurrentMediaServer(
     private val servers: Map<ServerType, MediaServer>,

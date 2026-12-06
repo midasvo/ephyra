@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.repository
 
 import android.app.Application
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.SubtitleDeliveryMethod
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.SubtitleDeliveryMethod
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull

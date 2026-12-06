@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.work
 
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import java.util.UUID
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

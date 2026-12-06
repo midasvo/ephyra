@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.setup.presentation.pin
 
-import dev.jdtech.jellyfin.models.ProfileLockType
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 
 /** CE (#299): why the last PIN (or, #330, pattern) was not taken. */
 enum class PinError {

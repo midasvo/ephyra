@@ -88,7 +88,7 @@ Paths are under `player/local/src/main/java/dev/jdtech/jellyfin/player/local/` u
 | [JellyfinDeviceProfiles.kt](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinDeviceProfiles.kt), [device/.../CodecHelpers.kt](../../device/src/main/java/dev/jdtech/jellyfin/player/CodecHelpers.kt) | The device profile that decides direct play or transcode: ExoPlayer gets the one built from the probed decoders (`DeviceCodecProbe`, `CodecHelpers` maps their profiles and levels), mpv the permissive one. About → Export device profile shows both |
 | [JellyfinPlayback.kt](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinPlayback.kt) | `trickplayTile` and `trickplayVersion` (the `mediaSourceId` of a tile request) |
 | [PlaybackInfoMappers.kt](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/mappers/PlaybackInfoMappers.kt) | `toItemTrickplayInfo`, `preferredTrickplayInfo`: the width the player gets |
-| [PlaybackMedia.kt](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/PlaybackMedia.kt) | `getTrickplayData(itemId, width, sheetIndex, mediaSourceId)` |
+| [PlaybackMedia.kt](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/port/PlaybackMedia.kt) | `getTrickplayData(itemId, width, sheetIndex, mediaSourceId)` |
 | [player/core/.../models/](../../player/core/src/main/java/dev/jdtech/jellyfin/player/core/domain/models/) | `PlayerItem`, `Trickplay`, `TrickplayInfo` |
 
 ## Rules

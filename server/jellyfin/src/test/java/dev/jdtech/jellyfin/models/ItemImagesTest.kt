@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.models
 
 import android.app.Application
 import android.net.Uri
+import dev.jdtech.jellyfin.domain.catalog.model.localImagePath
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toItemImages
 import dev.jdtech.jellyfin.server.jellyfin.toItemId
 import java.util.UUID

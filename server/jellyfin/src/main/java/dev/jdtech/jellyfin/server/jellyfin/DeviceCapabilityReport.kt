@@ -22,11 +22,11 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
-import dev.jdtech.jellyfin.domain.ports.DeviceReportSource
-import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.PlayerEngineId
-import dev.jdtech.jellyfin.player.DeviceDecoders
-import dev.jdtech.jellyfin.player.ProbedCodecs
+import dev.jdtech.jellyfin.domain.playback.model.DeviceDecoders
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
+import dev.jdtech.jellyfin.domain.playback.model.ProbedCodecs
+import dev.jdtech.jellyfin.domain.playback.port.DeviceReportSource
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

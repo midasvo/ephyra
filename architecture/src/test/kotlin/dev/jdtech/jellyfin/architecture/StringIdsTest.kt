@@ -6,11 +6,11 @@ import kotlin.test.assertTrue
 
 /**
  * R10, second half (#902). A server id is a `ServerId` and a media source id a `MediaSourceId`
- * (`domain/.../models/Ids.kt`), not the `String` they wrap. The way back is quiet: a parameter or
- * property `serverId: String` compiles, and code then hands the id on as text where the type would
- * have stopped a mix-up with a user id or an address. So no production file outside the Jellyfin
- * adapter (`server/jellyfin`, which maps the SDK's strings) declares one of these names with a
- * `String` type.
+ * (`domain/.../domain/common/model/Ids.kt`), not the `String` they wrap. The way back is quiet: a
+ * parameter or property `serverId: String` compiles, and code then hands the id on as text where
+ * the type would have stopped a mix-up with a user id or an address. So no production file outside
+ * the Jellyfin adapter (`server/jellyfin`, which maps the SDK's strings) declares one of these
+ * names with a `String` type.
  *
  * No exceptions. The serialized forms that once kept the id as text (the navigation routes, the
  * Cast receiver's custom data) hold the typed id since #918: the ids are `@Serializable` and write

@@ -2,12 +2,12 @@ package dev.jdtech.jellyfin.server.jellyfin
 
 import androidx.annotation.VisibleForTesting
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.RequestWatcher
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.domain.ports.UserImage
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.UserImage
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow

@@ -1,18 +1,18 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.ItemSourceType
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
-import dev.jdtech.jellyfin.repository.PlaybackMedia
 import dev.jdtech.jellyfin.testing.FakeCurrentAccount
 import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
 import dev.jdtech.jellyfin.testing.FakePlayerSettings
@@ -61,7 +61,7 @@ class TranscodeAudioTest {
     private val episode = episode()
 
     private suspend fun choose(
-        item: dev.jdtech.jellyfin.models.Item = episode,
+        item: dev.jdtech.jellyfin.domain.catalog.model.Item = episode,
         transcodes: Boolean = true,
         playing: StoredChoice? = null,
         picked: Int? = null,

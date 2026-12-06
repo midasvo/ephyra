@@ -2,8 +2,8 @@ package dev.jdtech.jellyfin.film.presentation
 
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Test

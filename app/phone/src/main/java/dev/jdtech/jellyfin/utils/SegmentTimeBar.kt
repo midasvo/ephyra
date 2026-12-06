@@ -11,7 +11,7 @@ import androidx.media3.ui.R as Media3R
 import dev.jdtech.jellyfin.core.presentation.ephyra.SeekBarSegment
 import dev.jdtech.jellyfin.core.presentation.ephyra.seekBarSegmentColor
 import dev.jdtech.jellyfin.core.presentation.ephyra.seekBarSegments
-import dev.jdtech.jellyfin.models.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.presentation.theme.darkScheme
 import kotlin.math.max
 

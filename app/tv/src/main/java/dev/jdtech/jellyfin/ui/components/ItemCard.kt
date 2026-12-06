@@ -27,11 +27,11 @@ import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 

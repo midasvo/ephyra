@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.firstTagline
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.firstTagline
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.server.jellyfin.toItemId
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind

@@ -29,13 +29,13 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeName
 import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerImage
-import dev.jdtech.jellyfin.models.BoxSet
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Folder
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.domain.catalog.model.BoxSet
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Folder
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 enum class Direction {

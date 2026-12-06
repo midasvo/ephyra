@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin.device
 import android.app.Application
 import android.os.Environment
 import android.os.StatFs
+import dev.jdtech.jellyfin.application.device.port.StorageVolume
+import dev.jdtech.jellyfin.application.device.port.StorageVolumes
 import java.io.File
 import javax.inject.Inject
 

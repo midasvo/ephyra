@@ -2,9 +2,9 @@ package dev.jdtech.jellyfin.film.presentation
 
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.Movie
 import dev.jdtech.jellyfin.models.UiText
 
 /**

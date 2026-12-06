@@ -3,8 +3,8 @@ package dev.jdtech.jellyfin.setup.presentation
 import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.SetupRepository

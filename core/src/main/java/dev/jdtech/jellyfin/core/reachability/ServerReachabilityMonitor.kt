@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.core.reachability
 
-import dev.jdtech.jellyfin.domain.ports.RequestWatcher
+import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

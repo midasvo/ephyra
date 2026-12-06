@@ -2,13 +2,13 @@ package dev.jdtech.jellyfin.server.jellyfin
 
 import android.app.Application
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.domain.ports.ActiveServerHolder
-import dev.jdtech.jellyfin.domain.ports.ItemExtrasPort
-import dev.jdtech.jellyfin.models.ServerType
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toServerId
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.repository.StandInServer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit

@@ -1,14 +1,14 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.DownloadText
 import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.TestDownloadSettings
-import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

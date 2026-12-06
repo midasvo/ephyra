@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.ItemPersonImage
-import dev.jdtech.jellyfin.models.Person
-import dev.jdtech.jellyfin.models.PersonKind
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPersonImage
+import dev.jdtech.jellyfin.domain.catalog.model.Person
+import dev.jdtech.jellyfin.domain.catalog.model.PersonKind
 
 val dummyPerson =
     ItemPerson(

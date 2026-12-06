@@ -5,15 +5,15 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.device.NetworkSignals
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.device.port.NetworkSignals
+import dev.jdtech.jellyfin.application.device.port.RuntimePermissions
+import dev.jdtech.jellyfin.application.device.port.StorageVolumes
 import dev.jdtech.jellyfin.device.NetworkSignalsImpl
-import dev.jdtech.jellyfin.device.RuntimePermissions
 import dev.jdtech.jellyfin.device.RuntimePermissionsImpl
-import dev.jdtech.jellyfin.device.StorageVolumes
 import dev.jdtech.jellyfin.device.StorageVolumesImpl
-import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
+import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
 import dev.jdtech.jellyfin.player.DeviceCodecProbe
-import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import dev.jdtech.jellyfin.utils.NetworkConnectivityImpl
 import javax.inject.Singleton
 

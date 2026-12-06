@@ -2,8 +2,8 @@ package dev.jdtech.jellyfin.server.jellyfin.contract
 
 import android.app.Application
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.domain.ports.ServerConnector
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 import dev.jdtech.jellyfin.repository.StandInServer
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinDeviceProfiles
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinMediaServer

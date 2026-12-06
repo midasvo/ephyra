@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
-import dev.jdtech.jellyfin.models.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess

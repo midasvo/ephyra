@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.film.presentation.person
 
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Person
-import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Person
+import dev.jdtech.jellyfin.domain.catalog.model.Show
 
 data class PersonState(
     val person: Person? = null,

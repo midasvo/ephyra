@@ -42,11 +42,11 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.R
+import dev.jdtech.jellyfin.application.profiles.service.ProfilePinHasher
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.ephyra.errorShake
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.profilelock.ProfilePinHasher
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt

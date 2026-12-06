@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.search
 
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.UserId
 
 data class SearchState(
     /** The query [items] and [error] belong to. */

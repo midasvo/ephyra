@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import kotlin.uuid.Uuid
 
 // Ids for the previews' dummy items and users (#773): random, in the form a Jellyfin server's ids

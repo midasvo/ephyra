@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.setup.presentation.users
 
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt
 
 data class UsersState(

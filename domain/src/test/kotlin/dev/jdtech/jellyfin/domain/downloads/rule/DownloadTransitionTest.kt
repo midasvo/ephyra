@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.CallDownloader
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.CancelDownload
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.CancelUnfinished
@@ -42,7 +43,6 @@ import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage.Queued
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage.Running
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
-import dev.jdtech.jellyfin.models.toItemId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

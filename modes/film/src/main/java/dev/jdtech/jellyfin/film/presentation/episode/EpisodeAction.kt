@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.episode
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 
 sealed interface EpisodeAction {
     data class Play(

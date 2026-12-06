@@ -2,9 +2,9 @@ package dev.jdtech.jellyfin.server.jellyfin
 
 import android.app.Application
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.repository.StandInServer
 import java.io.Closeable
 import java.net.InetAddress

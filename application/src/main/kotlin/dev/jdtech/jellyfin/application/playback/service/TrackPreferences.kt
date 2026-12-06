@@ -1,15 +1,15 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
 import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.repository.CurrentAccount
-import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

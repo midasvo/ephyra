@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.film.presentation
 
-import dev.jdtech.jellyfin.domain.ports.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 
 /**
  * CE (#775): when a list that falls back to the downloads (Favorites, Media, search) loads again
@@ -9,11 +9,11 @@ import dev.jdtech.jellyfin.domain.ports.ServerSession
  * The screen hands every change of state to [onServerAway]; the view model calls [begin] when a
  * load starts. A change loads again only when the list on screen was loaded with the other state,
  * and a load that is running already for the current state is not started twice, which is what
- * keeps this, [ReloadPolicy][dev.jdtech.jellyfin.repository.ReloadPolicy] and the retry of the
- * error page from loading the same list twice.
+ * keeps this, [ReloadPolicy][dev.jdtech.jellyfin.application.catalog.service.ReloadPolicy] and the
+ * retry of the error page from loading the same list twice.
  *
  * CE (#779): whether a list holds the downloads only is what the repository answered
- * ([dev.jdtech.jellyfin.repository.ItemsResult.fromStore]), not decided here.
+ * ([dev.jdtech.jellyfin.application.catalog.port.ItemsResult.fromStore]), not decided here.
  *
  * CE (#1054): synchronized, because Home's load runs off the main thread and asks
  * [retriesAfterStore] from there.

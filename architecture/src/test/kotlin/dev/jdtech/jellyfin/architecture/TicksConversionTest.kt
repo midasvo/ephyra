@@ -6,10 +6,10 @@ import kotlin.test.assertTrue
 
 /**
  * R12 (#900). Ticks (100 ns, as Jellyfin and Emby count) are converted by `Ticks` in
- * `domain/.../models/Ticks.kt` and nowhere else: no other production file declares a constant named
- * `TICKS_PER…`, and none multiplies or divides a value whose name contains `ticks` by one of the
- * tick literals (10,000, 10,000,000, 600,000,000, written with or without underscores, `L` or
- * `.0`). No baseline: it starts at zero.
+ * `domain/.../domain/common/rule/Ticks.kt` and nowhere else: no other production file declares a
+ * constant named `TICKS_PER…`, and none multiplies or divides a value whose name contains `ticks`
+ * by one of the tick literals (10,000, 10,000,000, 600,000,000, written with or without
+ * underscores, `L` or `.0`). No baseline: it starts at zero.
  *
  * The second check goes by names, so it is honest about its reach: `positionMs * 10_000L` has no
  * `ticks` in it and is not found. The first check and the names are what keep a new local constant
@@ -92,7 +92,8 @@ class TicksConversionTest {
         /** About 900 today; far fewer means the tree was not found. */
         const val MIN_FILES = 600
 
-        const val TICKS_FILE = "domain/src/main/kotlin/dev/jdtech/jellyfin/models/Ticks.kt"
+        const val TICKS_FILE =
+            "domain/src/main/kotlin/dev/jdtech/jellyfin/domain/common/rule/Ticks.kt"
 
         const val LITERAL = """(?:10_?000_?000|600_?000_?000|10_?000)(?:\.0)?L?(?![\w.])"""
 

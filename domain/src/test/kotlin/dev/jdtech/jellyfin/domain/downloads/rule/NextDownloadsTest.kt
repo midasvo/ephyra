@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFacts
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
-import dev.jdtech.jellyfin.models.ItemId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

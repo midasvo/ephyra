@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
-import dev.jdtech.jellyfin.models.BoxSet
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.Folder
-import dev.jdtech.jellyfin.models.Library
+import dev.jdtech.jellyfin.domain.catalog.model.BoxSet
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.catalog.model.Folder
+import dev.jdtech.jellyfin.domain.catalog.model.Library
 import dev.jdtech.jellyfin.server.jellyfin.toItemId
 import org.jellyfin.sdk.model.api.BaseItemDto
 

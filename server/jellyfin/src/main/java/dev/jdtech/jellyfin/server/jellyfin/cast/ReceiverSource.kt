@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.server.jellyfin.cast
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.server.jellyfin.mappers.MapperContext
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toItemSource
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -11,9 +11,9 @@ import org.jellyfin.sdk.model.api.MediaSourceInfo
  * CE (#767): this source as a Cast receiver fetches it. A receiver has no session with the server,
  * so every URL it gets must carry what it needs: [ItemSource.path] is the server's transcoding URL
  * (which has the token in it), else the file with [accessToken] added; a subtitle's
- * [path][dev.jdtech.jellyfin.models.MediaStream.path] is its delivery URL when that is on the
- * server ([receiverUrl]), null otherwise. The token is added here and nowhere else: these URLs are
- * not logged.
+ * [path][dev.jdtech.jellyfin.domain.catalog.model.MediaStream.path] is its delivery URL when that
+ * is on the server ([receiverUrl]), null otherwise. The token is added here and nowhere else: these
+ * URLs are not logged.
  */
 internal suspend fun MediaSourceInfo.toReceiverSource(
     context: MapperContext,

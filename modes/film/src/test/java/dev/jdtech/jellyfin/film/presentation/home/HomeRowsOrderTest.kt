@@ -1,14 +1,14 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
-import dev.jdtech.jellyfin.models.CollectionType
+import dev.jdtech.jellyfin.application.catalog.service.StoredLibraries
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
-import dev.jdtech.jellyfin.models.ItemId
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.View
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.StoredLibraries
 import java.util.UUID
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test

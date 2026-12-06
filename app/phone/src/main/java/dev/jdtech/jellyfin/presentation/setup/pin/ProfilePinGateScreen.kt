@@ -27,14 +27,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.jdtech.jellyfin.application.profiles.service.ProfilePinHasher
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
-import dev.jdtech.jellyfin.models.ProfileLockType
-import dev.jdtech.jellyfin.models.User
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.presentation.components.UserAvatar
 import dev.jdtech.jellyfin.presentation.setup.components.RootLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.profilelock.ProfilePinHasher
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt

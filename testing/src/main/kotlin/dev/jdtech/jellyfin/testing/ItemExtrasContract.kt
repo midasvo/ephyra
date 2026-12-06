@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.ItemExtrasPort
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull

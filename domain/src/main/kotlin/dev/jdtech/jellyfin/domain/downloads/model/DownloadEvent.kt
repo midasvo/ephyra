@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.downloads.model
 
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * What happens to one download: the user's actions, what the downloader and the engine report, the

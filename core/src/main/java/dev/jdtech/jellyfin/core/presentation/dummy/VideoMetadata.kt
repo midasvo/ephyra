@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.core.presentation.dummy
 
-import dev.jdtech.jellyfin.models.AudioChannel
-import dev.jdtech.jellyfin.models.AudioCodec
-import dev.jdtech.jellyfin.models.DisplayProfile
-import dev.jdtech.jellyfin.models.Resolution
-import dev.jdtech.jellyfin.models.SpatialAudio
-import dev.jdtech.jellyfin.models.VideoCodec
-import dev.jdtech.jellyfin.models.VideoMetadata
+import dev.jdtech.jellyfin.domain.catalog.model.AudioChannel
+import dev.jdtech.jellyfin.domain.catalog.model.AudioCodec
+import dev.jdtech.jellyfin.domain.catalog.model.DisplayProfile
+import dev.jdtech.jellyfin.domain.catalog.model.Resolution
+import dev.jdtech.jellyfin.domain.catalog.model.SpatialAudio
+import dev.jdtech.jellyfin.domain.catalog.model.VideoCodec
+import dev.jdtech.jellyfin.domain.catalog.model.VideoMetadata
 
 val dummyVideoMetadata =
     VideoMetadata(

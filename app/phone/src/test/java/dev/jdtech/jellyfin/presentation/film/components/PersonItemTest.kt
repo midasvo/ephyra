@@ -13,8 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyPerson
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.ItemPersonImage
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPersonImage
 import java.io.File
 import kotlin.test.assertEquals
 import org.junit.Rule

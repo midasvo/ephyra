@@ -4,7 +4,7 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Window
-import dev.jdtech.jellyfin.settings.ports.PlayerSettings
+import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
 import java.lang.ref.WeakReference
 import timber.log.Timber
 

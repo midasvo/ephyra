@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ServerUserData
-import dev.jdtech.jellyfin.domain.ports.UserDataSyncPort
-import dev.jdtech.jellyfin.domain.ports.UserDataSyncPorts
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
+import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort
+import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
 import kotlinx.coroutines.CancellationException
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi

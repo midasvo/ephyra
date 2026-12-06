@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.domain.playback.rule
 
-import dev.jdtech.jellyfin.models.Ticks
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
 
 /**
  * The playback stop to send for an item: [positionTicks] for the server, and the [playedPercentage]

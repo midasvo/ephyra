@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.presentation.cast
 
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.SegmentType
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.player.cast.models.CastAvailability
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.cast.models.CastPlaybackStatus

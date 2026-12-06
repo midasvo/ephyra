@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.core.settings
 
 import android.content.SharedPreferences
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.repository.ResumeThresholds
-import dev.jdtech.jellyfin.repository.ResumeThresholdsStore
+import dev.jdtech.jellyfin.application.userdata.port.ResumeThresholdsStore
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import java.util.concurrent.ConcurrentHashMap
 
 /**

@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.film.presentation.home
 
-import dev.jdtech.jellyfin.models.Server
-import dev.jdtech.jellyfin.models.ServerInfo
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.Server
+import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 
 /**
  * CE (#543): this server with the name it now reports, or null when there is nothing to change.

@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.film.presentation.show
 
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.film.presentation.ExternalRatingsState
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemPerson
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.Show
 
 data class SeasonDownloadInfo(
     val downloadedCount: Int = 0,

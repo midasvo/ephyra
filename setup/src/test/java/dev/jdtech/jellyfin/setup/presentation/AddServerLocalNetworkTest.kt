@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.setup.presentation
 import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
-import dev.jdtech.jellyfin.models.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
 import dev.jdtech.jellyfin.models.ExceptionUiText
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences

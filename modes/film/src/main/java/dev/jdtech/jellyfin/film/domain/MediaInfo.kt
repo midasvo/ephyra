@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.film.domain
 
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.MediaStream
-import dev.jdtech.jellyfin.models.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import java.text.NumberFormat
 import java.util.Locale
 

@@ -2,13 +2,13 @@ package dev.jdtech.jellyfin.server.jellyfin
 
 import android.app.Application
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ServerUserData
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toUserId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.repository.StandInServer
 import java.time.LocalDateTime
 import java.util.UUID

@@ -1,14 +1,14 @@
 package dev.jdtech.jellyfin.film.presentation.media
 
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.Library
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toUserId
-import dev.jdtech.jellyfin.repository.CurrentAccount
-import dev.jdtech.jellyfin.repository.ItemLists
-import dev.jdtech.jellyfin.repository.ItemsResult
+import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.application.catalog.port.ItemsResult
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID

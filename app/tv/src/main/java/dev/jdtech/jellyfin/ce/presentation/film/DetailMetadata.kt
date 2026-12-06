@@ -46,11 +46,11 @@ import dev.jdtech.jellyfin.ce.ui.focus.FocusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraMotion
-import dev.jdtech.jellyfin.domain.ratings.ExternalRating
-import dev.jdtech.jellyfin.domain.ratings.RatingSource
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.ratings.model.ExternalRating
+import dev.jdtech.jellyfin.domain.ratings.model.RatingSource
 import dev.jdtech.jellyfin.film.presentation.ExternalRatingsState
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.asString
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard

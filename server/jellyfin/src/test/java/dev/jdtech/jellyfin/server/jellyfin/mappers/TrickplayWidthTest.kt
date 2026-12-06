@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

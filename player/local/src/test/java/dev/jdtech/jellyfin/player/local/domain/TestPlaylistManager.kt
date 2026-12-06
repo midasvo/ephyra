@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
-import dev.jdtech.jellyfin.repository.ItemCatalog
-import dev.jdtech.jellyfin.repository.PlaybackMedia
-import dev.jdtech.jellyfin.repository.SeriesTrackPreferences
 import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
 import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.FakeRoles

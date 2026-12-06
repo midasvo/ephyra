@@ -1,7 +1,8 @@
 package dev.jdtech.jellyfin.repository
 
 import android.app.Application
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImpl
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.After

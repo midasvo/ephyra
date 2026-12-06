@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.domain.ports.ActiveServer
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.server.jellyfin.mappers.MapperContext
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -33,7 +33,7 @@ internal suspend fun <T> call(block: suspend CoroutineScope.() -> T): T =
 /**
  * #899: [call] with [pin] as the client's value for the whole call ([JellyfinApi.pinnedTo]): the
  * ports of a server `CurrentMediaServer` handed a value
- * ([dev.jdtech.jellyfin.domain.ports.MediaServer.at]) run each call this way.
+ * ([dev.jdtech.jellyfin.domain.server.port.MediaServer.at]) run each call this way.
  */
 internal suspend fun <T> JellyfinApi.pinnedCall(
     pin: ActiveServer?,

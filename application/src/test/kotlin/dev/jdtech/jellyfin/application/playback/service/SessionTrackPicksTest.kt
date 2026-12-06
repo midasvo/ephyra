@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.application.playback.service
 
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
-import dev.jdtech.jellyfin.models.SeriesTrackPreference
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toUserId
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

@@ -3,11 +3,11 @@ package dev.jdtech.jellyfin.presentation.film.components
 import android.content.Context
 import android.content.Intent
 import dev.jdtech.jellyfin.PlayerActivity
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.asString
 
 /** Whether [playDownloadedItem] can start [item] directly. */
 fun canPlayDirectly(item: Item): Boolean = item is Movie || item is Episode

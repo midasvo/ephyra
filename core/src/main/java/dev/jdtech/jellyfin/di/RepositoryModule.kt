@@ -5,17 +5,17 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.application.catalog.port.StoredLibraryNames
+import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.server.port.KnownServerState
+import dev.jdtech.jellyfin.application.server.port.ServerAvailability
+import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
-import dev.jdtech.jellyfin.domain.ports.CurrentServerCapabilities
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.repository.DataChangeEvents
-import dev.jdtech.jellyfin.repository.KnownServerState
-import dev.jdtech.jellyfin.repository.PlaybackEvents
-import dev.jdtech.jellyfin.repository.ServerAvailability
-import dev.jdtech.jellyfin.repository.StoredLibraryNames
-import dev.jdtech.jellyfin.repository.UserDataSyncRequester
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.work.UserDataSync
 import javax.inject.Singleton
 

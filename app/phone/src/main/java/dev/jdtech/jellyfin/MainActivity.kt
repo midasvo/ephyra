@@ -17,12 +17,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.core.presentation.database.DatabaseStartupError
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloadPumpService
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.Spoilers
-import dev.jdtech.jellyfin.domain.ports.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.utils.KeyboardShortcuts
 import dev.jdtech.jellyfin.presentation.utils.LocalNotificationPermissionRequest
@@ -30,8 +32,6 @@ import dev.jdtech.jellyfin.presentation.utils.LocalServerStatus
 import dev.jdtech.jellyfin.presentation.utils.LocalSideBackdrop
 import dev.jdtech.jellyfin.presentation.utils.ProvideLocalNetworkBlock
 import dev.jdtech.jellyfin.presentation.utils.ServerStatusUi
-import dev.jdtech.jellyfin.repository.DataChangeEvents
-import dev.jdtech.jellyfin.repository.PlaybackEvents
 import dev.jdtech.jellyfin.utils.LocalPlaybackStopped
 import dev.jdtech.jellyfin.utils.shouldRequestNotificationPermission
 import dev.jdtech.jellyfin.viewmodels.MainViewModel

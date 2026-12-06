@@ -32,9 +32,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.presentation.theme.OutfitFamily
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.looksLikeJellyfinId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.looksLikeJellyfinId
 import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.abs

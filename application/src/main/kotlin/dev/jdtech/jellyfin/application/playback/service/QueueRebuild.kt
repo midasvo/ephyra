@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.application.playback.service
 
-import dev.jdtech.jellyfin.models.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 
 /**
  * The items of [queue] with new streams, as [recreate] makes them, for a quality or audio switch.

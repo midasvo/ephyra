@@ -1,11 +1,11 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.ItemPort
-import dev.jdtech.jellyfin.models.BoxSet
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.Show
+import dev.jdtech.jellyfin.domain.catalog.model.BoxSet
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

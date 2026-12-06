@@ -2,9 +2,9 @@ package dev.jdtech.jellyfin.player.cast
 
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaStatus
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.looksLikeJellyfinId
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.looksLikeJellyfinId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first

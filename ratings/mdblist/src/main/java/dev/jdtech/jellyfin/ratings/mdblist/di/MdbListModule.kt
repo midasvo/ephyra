@@ -6,8 +6,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.ratings.RatingsCache
-import dev.jdtech.jellyfin.ratings.RatingsProvider
+import dev.jdtech.jellyfin.application.ratings.port.RatingsCache
+import dev.jdtech.jellyfin.application.ratings.port.RatingsProvider
 import dev.jdtech.jellyfin.ratings.mdblist.FileRatingsCache
 import dev.jdtech.jellyfin.ratings.mdblist.MdbListClient
 import java.io.File

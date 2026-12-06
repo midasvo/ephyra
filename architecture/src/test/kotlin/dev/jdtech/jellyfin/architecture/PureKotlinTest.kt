@@ -81,7 +81,7 @@ class PureKotlinTest {
             import kotlinx.serialization.Serializable as KSerializable
             import java.time.LocalDateTime
             import javax.crypto.SecretKeyFactory
-            import dev.jdtech.jellyfin.domain.ports.ActiveServer
+            import dev.jdtech.jellyfin.domain.server.port.ActiveServer
             import okhttp3.OkHttpClient
             import okhttp3.*
             import `androidx`.paging.PagingData

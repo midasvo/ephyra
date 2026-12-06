@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin.models
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.PrimaryKey
+import dev.jdtech.jellyfin.domain.catalog.model.ItemTrickplayInfo
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 
 @Entity(
     tableName = "trickplayInfos",

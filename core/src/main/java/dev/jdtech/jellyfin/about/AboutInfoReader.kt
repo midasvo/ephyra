@@ -6,7 +6,7 @@ import android.os.Build
 import android.os.Process
 import android.view.Display
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jdtech.jellyfin.domain.ports.DeviceCodecs
+import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
 import javax.inject.Inject
 import timber.log.Timber
 

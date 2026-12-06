@@ -1,6 +1,10 @@
 package dev.jdtech.jellyfin.models
 
 import android.app.Application
+import dev.jdtech.jellyfin.domain.catalog.model.ExternalIds
+import dev.jdtech.jellyfin.domain.catalog.model.ExternalLink
+import dev.jdtech.jellyfin.domain.catalog.model.Trailer
+import dev.jdtech.jellyfin.domain.catalog.model.airSchedule
 import dev.jdtech.jellyfin.server.jellyfin.mappers.MapperContext
 import dev.jdtech.jellyfin.server.jellyfin.mappers.externalLinks
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toEpisode

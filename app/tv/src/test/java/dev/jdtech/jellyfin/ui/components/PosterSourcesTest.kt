@@ -5,7 +5,7 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyShow
-import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import kotlin.test.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

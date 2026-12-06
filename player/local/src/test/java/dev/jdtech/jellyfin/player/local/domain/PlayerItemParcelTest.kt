@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.player.local.domain
 
 import android.os.Parcel
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.models.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import kotlin.test.assertEquals
 import org.junit.Test

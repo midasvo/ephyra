@@ -1,47 +1,47 @@
 package dev.jdtech.jellyfin.testing
 
-import dev.jdtech.jellyfin.domain.ports.ItemExtrasPort
-import dev.jdtech.jellyfin.domain.ports.ItemListPort
-import dev.jdtech.jellyfin.domain.ports.ItemListPort.Companion.SEARCH_LIMIT
-import dev.jdtech.jellyfin.domain.ports.ItemListPort.Companion.SEARCH_LIMIT_PER_KIND
-import dev.jdtech.jellyfin.domain.ports.ItemPort
-import dev.jdtech.jellyfin.domain.ports.ItemQuery
-import dev.jdtech.jellyfin.domain.ports.MediaServer
-import dev.jdtech.jellyfin.domain.ports.PlaybackPort
-import dev.jdtech.jellyfin.domain.ports.PlaybackReport
-import dev.jdtech.jellyfin.domain.ports.PlaybackRequest
-import dev.jdtech.jellyfin.domain.ports.RequestWatcher
-import dev.jdtech.jellyfin.domain.ports.ServerInfoPort
-import dev.jdtech.jellyfin.domain.ports.ServerSession
-import dev.jdtech.jellyfin.domain.ports.UserDataPort
-import dev.jdtech.jellyfin.domain.ports.UserImage
-import dev.jdtech.jellyfin.domain.userdata.PlayStop
-import dev.jdtech.jellyfin.models.BoxSet
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.EpisodeField
-import dev.jdtech.jellyfin.models.Item
-import dev.jdtech.jellyfin.models.ItemFilter
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ItemKind
-import dev.jdtech.jellyfin.models.ItemSource
-import dev.jdtech.jellyfin.models.Library
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.Movie
-import dev.jdtech.jellyfin.models.Person
-import dev.jdtech.jellyfin.models.PlaybackTarget
-import dev.jdtech.jellyfin.models.Season
-import dev.jdtech.jellyfin.models.Segment
-import dev.jdtech.jellyfin.models.ServerCapabilities
-import dev.jdtech.jellyfin.models.ServerException
-import dev.jdtech.jellyfin.models.ServerInfo
-import dev.jdtech.jellyfin.models.ServerType
-import dev.jdtech.jellyfin.models.Show
-import dev.jdtech.jellyfin.models.SortBy
-import dev.jdtech.jellyfin.models.SortOrder
-import dev.jdtech.jellyfin.models.UserId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.repository.ItemsPage
-import dev.jdtech.jellyfin.repository.ResumeThresholds
+import dev.jdtech.jellyfin.domain.catalog.model.BoxSet
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
+import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.model.ItemFilter
+import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemsPage
+import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.model.Person
+import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.catalog.model.Segment
+import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.catalog.model.SortBy
+import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
+import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort.Companion.SEARCH_LIMIT
+import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort.Companion.SEARCH_LIMIT_PER_KIND
+import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
+import dev.jdtech.jellyfin.domain.catalog.port.ItemQuery
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
+import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
+import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
+import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.UserImage
+import dev.jdtech.jellyfin.domain.userdata.model.PlayStop
+import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
+import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import java.time.LocalDateTime
 import java.util.Collections
 import kotlin.uuid.Uuid
@@ -530,7 +530,8 @@ class FakeMediaServer(
         ): ByteArray? =
             call("trickplayTile") {
                 val item = stored(itemId) ?: notFound()
-                val info = (item as? dev.jdtech.jellyfin.models.Playable)?.trickplayInfo
+                val info =
+                    (item as? dev.jdtech.jellyfin.domain.catalog.model.Playable)?.trickplayInfo
                 // #860: a version has the images of its own entry; without one, any entry.
                 val entries =
                     if (mediaSourceId == null) info?.values

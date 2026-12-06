@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.data.files
 
 import android.content.Context
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.MediaSourceId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.repository.DownloadedFiles
+import dev.jdtech.jellyfin.application.downloads.port.DownloadedFiles
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import java.io.File
 
 /**

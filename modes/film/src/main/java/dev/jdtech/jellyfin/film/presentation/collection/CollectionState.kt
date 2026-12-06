@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.film.presentation.collection
 
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.models.CollectionSection
-import dev.jdtech.jellyfin.models.UserId
 
 data class CollectionState(
     val sections: List<CollectionSection> = emptyList(),

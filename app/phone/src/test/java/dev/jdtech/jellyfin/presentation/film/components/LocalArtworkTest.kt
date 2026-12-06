@@ -7,9 +7,9 @@ import coil3.ImageLoader
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.localImagePath
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.catalog.model.localImagePath
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

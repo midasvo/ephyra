@@ -1,16 +1,16 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFacts
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
-import dev.jdtech.jellyfin.models.Episode
-import dev.jdtech.jellyfin.models.ItemImages
-import dev.jdtech.jellyfin.models.toItemId
-import dev.jdtech.jellyfin.repository.DownloadEntry
-import dev.jdtech.jellyfin.repository.DownloadText
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

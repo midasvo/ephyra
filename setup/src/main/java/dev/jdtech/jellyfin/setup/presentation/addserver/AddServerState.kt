@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.setup.presentation.addserver
 
-import dev.jdtech.jellyfin.models.DiscoveredServer
+import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
 import dev.jdtech.jellyfin.models.UiText
 
 data class AddServerState(

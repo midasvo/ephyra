@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.utils.download
 
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.di.DownloadHttpClient
 import dev.jdtech.jellyfin.domain.downloads.rule.shouldPauseTransfer
-import dev.jdtech.jellyfin.utils.NetworkConnectivity
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile

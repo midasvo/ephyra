@@ -48,9 +48,9 @@ split. Use this table to say in the ledger where an upstream change would land:
 
 | Upstream (Findroid) | Ephyra |
 |---|---|
-| `data/.../models/Findroid*.kt` | `domain/.../models/`, renamed (below); the mapping from SDK types is in `server/jellyfin/.../mappers/` |
+| `data/.../models/Findroid*.kt` | `domain/.../domain/<area>/model/`, renamed (below); the mapping from SDK types is in `server/jellyfin/.../mappers/` |
 | `data/.../models/Findroid*Dto.kt` | `data/.../models/*Entity.kt` (Room) |
-| `data/.../repository/JellyfinRepository.kt` | split by role (#967): `application/.../repository/ItemCatalog.kt`, `ItemLists.kt`, `PlaybackMedia.kt`, `PlaybackReports.kt`, … (the method keeps its name; find the role with `git grep "fun <name>(" application/`) |
+| `data/.../repository/JellyfinRepository.kt` | split by role (#967): `application/.../application/catalog/port/ItemCatalog.kt`, `ItemLists.kt`, `PlaybackMedia.kt`, `PlaybackReports.kt`, … (the method keeps its name; find the role with `git grep "fun <name>(" application/`) |
 | `data/.../repository/JellyfinRepositoryImpl.kt` | split: `data/.../repository/MediaRepositoryImpl.kt` (Room, stored fallback) over the ports, the SDK calls in `server/jellyfin` (`JellyfinCatalog`, `JellyfinPlayback`, `JellyfinUserData`, …) |
 | `data/.../repository/JellyfinRepositoryOfflineImpl.kt` | gone (#281, no offline mode) |
 | `data/.../api/JellyfinApi.kt` | `server/jellyfin/.../api/JellyfinApi.kt` |
@@ -70,7 +70,7 @@ stored, the `*Entity` column and a Room migration.
 `FindroidMovie` is `Movie`, `FindroidSource` is `ItemSource`, `FindroidCollection` is `Library`,
 `FindroidSources` is `Playable`, `FindroidMediaStream` is `MediaStream`, the Room `Findroid*Dto` are
 `*Entity`; the full map is in #774). Ids are value classes, not `UUID`: `ItemId`, `UserId`,
-`ServerId`, `MediaSourceId` (`domain/.../models/Ids.kt`, #773, #902). A Findroid change that names
+`ServerId`, `MediaSourceId` (`domain/.../domain/common/model/Ids.kt`, #773, #902). A Findroid change that names
 an old type or a `UUID` id is re-applied with the new name and type. `FindroidTheme` kept its name.
 
 **Re-applied by hand most often.** `PlayerViewModel.kt` (split into `player/local/.../domain/` and

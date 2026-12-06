@@ -3,9 +3,9 @@ package dev.jdtech.jellyfin.setup.presentation.servers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.ServerAddressId
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.repository.CurrentServerSelection
+import dev.jdtech.jellyfin.application.server.port.CurrentServerSelection
+import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel

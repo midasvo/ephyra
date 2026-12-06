@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.server.jellyfin.contract
 
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.repository.StandInServer.Request
 import dev.jdtech.jellyfin.repository.StandInServer.Response
 import dev.jdtech.jellyfin.testing.ContractLibrary

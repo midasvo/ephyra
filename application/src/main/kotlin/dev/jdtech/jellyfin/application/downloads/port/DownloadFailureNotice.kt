@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.application.downloads.port
 
-import dev.jdtech.jellyfin.models.Item
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 
 /**
  * Tells the user that the download of an item failed for good (#970, ADR 0003 step 6): the queue

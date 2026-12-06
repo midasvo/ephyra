@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
-import dev.jdtech.jellyfin.models.ExternalIds
-import dev.jdtech.jellyfin.models.ExternalLink
-import dev.jdtech.jellyfin.models.Trailer
+import dev.jdtech.jellyfin.domain.catalog.model.ExternalIds
+import dev.jdtech.jellyfin.domain.catalog.model.ExternalLink
+import dev.jdtech.jellyfin.domain.catalog.model.Trailer
 import java.time.DayOfWeek
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind

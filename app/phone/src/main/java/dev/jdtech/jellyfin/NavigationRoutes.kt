@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin
 
 import androidx.navigation3.runtime.NavKey
-import dev.jdtech.jellyfin.models.CollectionType
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.ServerId
+import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import kotlinx.serialization.Serializable
 
 @Serializable data object WelcomeRoute : NavKey

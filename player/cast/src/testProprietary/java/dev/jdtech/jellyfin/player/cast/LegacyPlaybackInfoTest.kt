@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.player.cast
 
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

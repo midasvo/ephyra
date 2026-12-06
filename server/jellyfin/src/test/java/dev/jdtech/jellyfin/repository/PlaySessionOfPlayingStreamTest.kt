@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.repository
 
 import android.app.Application
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toItemId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import java.util.Collections
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

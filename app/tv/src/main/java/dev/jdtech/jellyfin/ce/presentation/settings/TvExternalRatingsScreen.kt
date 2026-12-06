@@ -36,6 +36,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.application.ratings.port.RatingsKeyStatus
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
@@ -44,7 +45,6 @@ import dev.jdtech.jellyfin.ce.ui.rememberTvTextFieldEditing
 import dev.jdtech.jellyfin.ce.ui.tvTextFieldEditing
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import dev.jdtech.jellyfin.ratings.RatingsKeyStatus
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.presentation.ratings.ExternalRatingsSettingsAction
 import dev.jdtech.jellyfin.settings.presentation.ratings.ExternalRatingsSettingsState

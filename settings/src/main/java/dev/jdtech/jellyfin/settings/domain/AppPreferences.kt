@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.settings.domain
 
 import android.content.SharedPreferences
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
-import dev.jdtech.jellyfin.models.ServerId
-import dev.jdtech.jellyfin.models.asString
-import dev.jdtech.jellyfin.models.toServerId
 import dev.jdtech.jellyfin.settings.domain.models.Preference
 import javax.inject.Inject
 import kotlinx.coroutines.channels.awaitClose

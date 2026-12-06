@@ -4,7 +4,7 @@ Status: saved users on a server as profiles with avatars (#245) and an optional 
 
 ## Start here
 
-- Lock rules, pattern geometry, and PBKDF2 hashing live in `application/.../profilelock/`: `ProfileLock` (process-wide singleton bound in `data`'s `DatabaseModule`), `ProfilePinHasher`, `ProfilePattern`, and `ProfileLockEntry`.
+- Lock rules, pattern geometry, and PBKDF2 hashing live in `application/.../application/profiles/service/`: `ProfileLock` (process-wide singleton bound in `data`'s `DatabaseModule`), `ProfilePinHasher`, `ProfilePattern`, and `ProfileLockEntry`.
 - Switching and PIN/pattern prompts live in `setup/.../presentation/`: `UsersViewModel`, `ProfilePinGateViewModel`, `ProfilePinSettingsViewModel`, and `PinPrompt`.
 - Phone UI lives in `app/phone/.../presentation/setup/pin/` (`ProfilePinGateScreen`, `ProfilePinScreen`, `PinDialog`, `PatternGrid`, `PatternDialog`, `SwitchPinDialog`) and `ProfileBottomSheet` (`app/phone/.../presentation/film/components/ProfileBottomSheet.kt`). TV UI lives in `app/tv/.../ce/presentation/pin/` (`TvProfilePinGateScreen`, `TvProfilePinScreen`, `TvPinDialog`, `TvPinPad`, `TvSwitchPinDialog`) and `app/tv/.../presentation/setup/users/UsersScreen.kt`.
 - Start-up gating (`MainState.profileLocked` and `MainState.askUserOnStart`) is derived in `MainViewModel` (`core/.../viewmodels/MainViewModel.kt`) and enforced in both `NavigationRoot`s before Home renders.
@@ -66,10 +66,10 @@ sequenceDiagram
 
 | Path | What |
 |---|---|
-| [`domain/.../models/User.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/models/User.kt) | `User`, `ProfileLockType` (`PIN`, `PATTERN`), `User.hasPin`, `User.profileLockType` |
-| [`application/.../profilelock/ProfileLock.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/profilelock/ProfileLock.kt) | Process unlock state, `setPin`, `setPattern`, `clearPin`, `verify`, `needsPinToSwitch`, `isLockedOnStart` |
-| [`application/.../profilelock/ProfilePinHasher.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/profilelock/ProfilePinHasher.kt) | PBKDF2-HMAC-SHA256 hashing (`ProfilePinHasher`), [`ProfilePattern`](../../application/src/main/kotlin/dev/jdtech/jellyfin/profilelock/ProfilePattern.kt), [`ProfileLockEntry`](../../application/src/main/kotlin/dev/jdtech/jellyfin/profilelock/ProfileLockEntry.kt) |
-| [`application/.../repository/UserLocks.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/repository/UserLocks.kt) | Store port for writing `pinHash`, `pinSalt`, `lockType`, and `pinOnStart` |
+| [`domain/.../domain/server/model/User.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/model/User.kt) | `User`, `ProfileLockType` (`PIN`, `PATTERN`), `User.hasPin`, `User.profileLockType` |
+| [`application/.../application/profiles/service/ProfileLock.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/ProfileLock.kt) | Process unlock state, `setPin`, `setPattern`, `clearPin`, `verify`, `needsPinToSwitch`, `isLockedOnStart` |
+| [`application/.../application/profiles/service/ProfilePinHasher.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/ProfilePinHasher.kt) | PBKDF2-HMAC-SHA256 hashing (`ProfilePinHasher`), [`ProfilePattern`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/ProfilePattern.kt), [`ProfileLockEntry`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/ProfileLockEntry.kt) |
+| [`application/.../application/profiles/port/UserLocks.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/UserLocks.kt) | Store port for writing `pinHash`, `pinSalt`, `lockType`, and `pinOnStart` |
 | [`data/.../database/RoomServerStore.kt`](../../data/src/main/java/dev/jdtech/jellyfin/database/RoomServerStore.kt) | Room `UserLocks` implementation over [`ServerDatabaseDao`](../../data/src/main/java/dev/jdtech/jellyfin/database/ServerDatabaseDao.kt) and [`UserEntity`](../../data/src/main/java/dev/jdtech/jellyfin/models/UserEntity.kt); singleton `ProfileLock` bound in [`DatabaseModule`](../../data/src/main/java/dev/jdtech/jellyfin/data/di/DatabaseModule.kt) |
 | [`setup/.../presentation/pin/`](../../setup/src/main/java/dev/jdtech/jellyfin/setup/presentation/pin/) | `ProfilePinGateViewModel`, `ProfilePinSettingsViewModel` (`PinStep`), `PinPrompt` (`PinError`) |
 | [`setup/.../presentation/users/UsersViewModel.kt`](../../setup/src/main/java/dev/jdtech/jellyfin/setup/presentation/users/UsersViewModel.kt) | Profile switching, public user refresh, switch lock prompt |
@@ -87,7 +87,7 @@ sequenceDiagram
 - **R4**: no production file outside `data` imports `ServerDatabaseDao`. `ProfileLock` reads users through `StoredUsers` and writes locks through `UserLocks`.
 - **R9**: only the apps depend on `data`; `setup`, `settings`, and `core` never depend on `data` (`DatabaseModule` in `data` provides `UserLocks` and the singleton `ProfileLock` to Hilt).
 - **R10**: `UserId` and `ServerId` are value classes (`Ids.kt`), never `String` or `java.util.UUID` in production signatures outside the adapter.
-- **R19**: `application/.../profilelock/` stays pure Kotlin (`ProfilePinHasher` uses only JDK `javax.crypto`, `java.security`, and `java.util.Base64`).
+- **R19**: `application/.../application/profiles/service/` stays pure Kotlin (`ProfilePinHasher` uses only JDK `javax.crypto`, `java.security`, and `java.util.Base64`).
 - **Translations**: all CE profile/lock strings (`ce_profile_*`, `ce_users_*`, `ce_settings_profile_*`) must be added to `strings_ce.xml` in all 36 languages and pass `check-translations.py`.
 
 ## How to test it

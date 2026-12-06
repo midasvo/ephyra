@@ -22,7 +22,7 @@ import androidx.compose.ui.test.requestFocus
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyCollections
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
-import dev.jdtech.jellyfin.models.asString
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

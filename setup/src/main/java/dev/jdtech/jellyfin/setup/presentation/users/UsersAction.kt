@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.setup.presentation.users
 
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 
 sealed interface UsersAction {
     data class OnUserClick(val userId: UserId) : UsersAction

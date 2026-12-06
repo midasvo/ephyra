@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
 import android.net.Uri
-import dev.jdtech.jellyfin.models.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ImageType
 

@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
-import dev.jdtech.jellyfin.models.ItemId
-import dev.jdtech.jellyfin.models.UserId
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import java.util.UUID
 
 // The one place where the Jellyfin SDK's `UUID` ids meet the domain's ids (#773), and the only

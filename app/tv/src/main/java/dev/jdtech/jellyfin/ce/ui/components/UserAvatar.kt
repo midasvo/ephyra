@@ -8,8 +8,8 @@ import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.presentation.ephyra.AvatarColors
 import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraAvatar
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
-import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.hasPin
+import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.model.hasPin
 
 /**
  * A user's avatar in the TV theme. The picture comes from the server of [LocalServerSession], the

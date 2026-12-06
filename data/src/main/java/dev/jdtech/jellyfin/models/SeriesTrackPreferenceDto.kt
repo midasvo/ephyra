@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.models
 
 import androidx.room3.Entity
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 
 /**
  * The audio or subtitle track a user last picked by hand in a series, so the next episodes start
