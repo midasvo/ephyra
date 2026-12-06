@@ -16,6 +16,50 @@ Status: works on both engines, phone and TV. As of 2026-11-29. Trickplay preview
 
 ExoPlayer is the default engine, mpv the other (`AppPreferences.playerBackend`, which `PlayerViewModel` reads through `PlayerSettings.backend`, #969); `EngineModule` binds both. `PlayQueue` builds the queue of a movie or an episode series, `PlaylistManager` turns its items into `PlayerItem`s, and `NeighbourLoader` adds the neighbours to the player's playlist once the item is ready. `ResolvePlayback` asks the server how to play (direct, a transcode under the chosen cap, or a finished download). A version, quality or audio switch asks for the whole queue again and swaps it in (`StreamSwitches`, `rebuildQueue`; the latest switch wins, #726). `PlaybackService` keeps the media session; with background audio on, `PlaybackSessionStore` keeps the view model alive without the activity. `NetworkRecovery` waits for the network when a stream breaks (#450); `DisplayRefreshRateManager` votes for a refresh rate (#338).
 
+## Starting local playback
+
+For a movie or episode, `PlayQueue` fetches the item and its playback sources in parallel. The episode list can load while the first item buffers.
+
+```mermaid
+sequenceDiagram
+    participant VM as PlayerViewModel
+    participant List as PlaylistManager
+    participant Q as PlayQueue
+    participant Resolve as ResolvePlayback
+    participant Repo as MediaRepository
+    participant Server as PlaybackPort
+    participant Player as Engine player
+    VM->>List: getInitialItem
+    List->>Q: start
+    par Item details
+        Q->>Repo: Read movie or episode
+        Repo-->>Q: Item with saved progress
+    and Playback sources
+        Q->>Resolve: sources
+        Resolve->>Repo: getPlaybackSources with target and bitrate cap
+        Repo->>Repo: Look up finished downloads for this server
+        alt Finished download matches the version request
+            Repo-->>Resolve: Local sources
+        else Server sources needed
+            Repo->>Server: Request playback sources
+            Server-->>Repo: Direct or transcoded sources
+            Repo-->>Resolve: Available sources
+        end
+        Resolve-->>Q: Sources for the first item
+    end
+    Q->>List: Invoke conversion with item and prefetched sources
+    List->>Resolve: Pick a playable source
+    Resolve-->>List: Resolved stream
+    List-->>Q: Conversion returns PlayerItem
+    Q->>Q: Mark item handed out
+    Q-->>List: start returns PlayerItem
+    List-->>VM: PlayerItem
+    VM->>Player: Set media and start position, prepare, play
+    VM->>List: Load queue while the player buffers
+```
+
+If there is no playable first item, the view model emits a start error. The [playback reporting guide](playback-reporting.md) covers the reports that follow.
+
 ## Where the code is
 
 Paths are under `player/local/src/main/java/dev/jdtech/jellyfin/player/local/` unless they start with `app/`, `server/` or another module.
