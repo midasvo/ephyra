@@ -247,7 +247,7 @@ class ItemMapperGoldenTest {
                     value.entries.joinToString("\n", prefix = "{\n", postfix = "\n$indent}") {
                         "$indent  ${print(it.key)}: ${print(it.value, "$indent  ")}"
                     }
-            value.javaClass.name.startsWith("dev.jdtech.jellyfin.models.") -> {
+            value.javaClass.name.startsWith("dev.jdtech.jellyfin.domain.") -> {
                 val fields =
                     value.javaClass.declaredFields.filter {
                         !Modifier.isStatic(it.modifiers) && !it.isSynthetic
