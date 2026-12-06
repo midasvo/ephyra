@@ -1,5 +1,6 @@
-package dev.jdtech.jellyfin.domain.server.model
+package dev.jdtech.jellyfin.domain.server.rule
 
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import java.io.IOException
 
 /** How many causes are looked at, so a cause chain with a loop ends. */

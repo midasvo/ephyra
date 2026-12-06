@@ -1,5 +1,6 @@
-package dev.jdtech.jellyfin.domain.server.model
+package dev.jdtech.jellyfin.domain.server.rule
 
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import java.io.IOException
 import java.net.ConnectException
 import javax.net.ssl.SSLHandshakeException

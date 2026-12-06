@@ -1,10 +1,10 @@
 package dev.jdtech.jellyfin.testing
 
 import dev.jdtech.jellyfin.domain.server.model.ServerException
-import dev.jdtech.jellyfin.domain.server.model.isUnanswered
 import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
 import dev.jdtech.jellyfin.domain.server.port.ServerConnector
+import dev.jdtech.jellyfin.domain.server.rule.isUnanswered
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse

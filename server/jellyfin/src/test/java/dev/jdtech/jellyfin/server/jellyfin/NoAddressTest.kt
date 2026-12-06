@@ -5,7 +5,7 @@ import android.provider.Settings
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.server.model.ServerException
-import dev.jdtech.jellyfin.domain.server.model.isUnanswered
+import dev.jdtech.jellyfin.domain.server.rule.isUnanswered
 import java.util.UUID
 import kotlin.test.assertIs
 import kotlin.test.assertTrue

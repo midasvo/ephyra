@@ -17,7 +17,7 @@ import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
-import dev.jdtech.jellyfin.domain.server.model.serverExceptionOrNull
+import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort

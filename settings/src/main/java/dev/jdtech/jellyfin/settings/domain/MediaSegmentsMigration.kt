@@ -5,7 +5,7 @@ package dev.jdtech.jellyfin.settings.domain
  * it is tested without SharedPreferences; [AppPreferences.migrateMediaSegmentActions] runs it once.
  *
  * The values are the names of `dev.jdtech.jellyfin.domain.playback.model.MediaSegmentAction` and
- * `SegmentType`, which live in the data module, a module this one can't see.
+ * `SegmentType` of `domain`, as the preferences store them.
  */
 object MediaSegmentsMigration {
     const val SKIP = "SKIP"

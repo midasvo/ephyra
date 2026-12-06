@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.application.catalog.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
-import dev.jdtech.jellyfin.domain.server.model.isUnanswered
+import dev.jdtech.jellyfin.domain.server.rule.isUnanswered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 

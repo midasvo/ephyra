@@ -7,30 +7,30 @@
 model {
   extend ephyra.domain {
     mediaServer = port 'MediaServer' {
-      description 'One server: session, the catalog by role (items, itemLists, itemExtras, info), userData, playback. domain/ports/MediaServer.kt'
+      description 'One server: session, the catalog by role (items, itemLists, itemExtras, info), userData, playback. domain/server/port/MediaServer.kt'
       link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/MediaServer.kt 'Source'
     }
     playbackPort = port 'PlaybackPort' {
-      description 'Playback info, stream URLs, reports to the server. domain/ports/PlaybackPort.kt'
+      description 'Playback info, stream URLs, reports to the server. domain/playback/port/PlaybackPort.kt'
       link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/port/PlaybackPort.kt 'Source'
     }
     serverConnector = port 'ServerConnector' {
-      description 'Finding a server and signing in, before there is a session. domain/ports/ServerConnector.kt'
+      description 'Finding a server and signing in, before there is a session. domain/server/port/ServerConnector.kt'
       link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ServerConnector.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/setup-and-servers/ 'Guide: setup and servers'
     }
     activeServer = component 'ActiveServerHolder' {
-      description 'The server in use as one ActiveServer (type, address, token, user), switched whole (rule R16). domain/ports/ActiveServer.kt'
+      description 'The server in use as one ActiveServer (type, address, token, user), switched whole (rule R16). domain/server/port/ActiveServer.kt'
       link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ActiveServer.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/setup-and-servers/ 'Guide: setup and servers'
     }
     downloadState = component 'DownloadState' {
-      description 'Whether a source is a finished download; the only place that names the .download suffix (rule R13). models/DownloadState.kt'
+      description 'Whether a source is a finished download; the only place that names the .download suffix (rule R13). domain/downloads/model/DownloadState.kt'
       link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/model/DownloadState.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
     playState = component 'PlayState' {
-      description 'Played, favourite, resume position, the sync merge (rule R14). domain/userdata/PlayState.kt'
+      description 'Played, favourite, resume position, the sync merge (rule R14). domain/userdata/model/PlayState.kt'
       link https://github.com/midasvo/ephyra/blob/main/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/userdata/model/PlayState.kt 'Source'
     }
 
@@ -79,57 +79,57 @@ model {
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadPump.kt 'Source'
     }
     mediaRepositoryImpl = component 'MediaRepositoryImpl' {
-      description 'The server in use with the stores (#966: in application): stored fallback, local sources, write then report. repository/MediaRepositoryImpl.kt'
+      description 'The server in use with the stores (#966: in application): stored fallback, local sources, write then report. application/catalog/service/MediaRepositoryImpl.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt 'Source'
     }
     itemCatalog = port 'ItemCatalog' {
-      description 'A role of the repository (#967): one item, the seasons and episodes of a show, people. repository/ItemCatalog.kt'
+      description 'A role of the repository (#967): one item, the seasons and episodes of a show, people. application/catalog/port/ItemCatalog.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/port/ItemCatalog.kt 'Source'
     }
     itemLists = port 'ItemLists' {
-      description 'A role of the repository (#967): libraries, library items, favourites, search, the rows of Home. repository/ItemLists.kt'
+      description 'A role of the repository (#967): libraries, library items, favourites, search, the rows of Home. application/catalog/port/ItemLists.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/port/ItemLists.kt 'Source'
     }
     playbackMedia = port 'PlaybackMedia' {
-      description 'A role of the repository (#967): sources, segments, trickplay, chapter images. repository/PlaybackMedia.kt'
+      description 'A role of the repository (#967): sources, segments, trickplay, chapter images. application/playback/port/PlaybackMedia.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/port/PlaybackMedia.kt 'Source'
     }
     playbackReports = port 'PlaybackReports' {
-      description 'A role of the repository (#967): the play session, start, progress and stop. repository/PlaybackReports.kt'
+      description 'A role of the repository (#967): the play session, start, progress and stop. application/playback/port/PlaybackReports.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/port/PlaybackReports.kt 'Source'
     }
     seriesTrackPreferences = port 'SeriesTrackPreferences' {
-      description 'A role of the repository (#967): the tracks picked by hand per series. repository/SeriesTrackPreferences.kt'
+      description 'A role of the repository (#967): the tracks picked by hand per series. application/playback/port/SeriesTrackPreferences.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/port/SeriesTrackPreferences.kt 'Source'
     }
     storedUsers = port 'StoredUsers' {
-      description 'A role of the server store (#967): the saved users and the current one, in Room. repository/StoredUsers.kt'
+      description 'A role of the server store (#967): the saved users and the current one, in Room. application/server/port/StoredUsers.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/server/port/StoredUsers.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/setup-and-servers/ 'Guide: setup and servers'
     }
     downloadedItemRows = port 'DownloadedItemRows' {
-      description 'A role of the download store (#967): the item rows a download writes, in Room. repository/DownloadedItemRows.kt'
+      description 'A role of the download store (#967): the item rows a download writes, in Room. application/downloads/port/DownloadedItemRows.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadedItemRows.kt 'Source'
       link https://midasvo.nl/ephyra/dev/areas/downloads/ 'Guide: downloads'
     }
     pendingUserDataStore = port 'PendingUserDataStore' {
-      description 'User data written while the server was away, waiting for the sync. repository/PendingUserDataStore.kt'
+      description 'User data written while the server was away, waiting for the sync. application/userdata/port/PendingUserDataStore.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/userdata/port/PendingUserDataStore.kt 'Source'
     }
     downloadSettings = port 'DownloadSettings' {
-      description 'The download settings, implemented over AppPreferences in core. repository/DownloadSettings.kt'
+      description 'The download settings, implemented over AppPreferences in core. application/downloads/port/DownloadSettings.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadSettings.kt 'Source'
     }
     downloadQueuePort = port 'DownloadQueuePort' {
-      description 'The download queue boundary for ViewModels; implemented in downloads and bound as no-op in app/tv. repository/DownloadQueuePort.kt'
+      description 'The download queue boundary for ViewModels; implemented in downloads and bound as no-op in app/tv. application/downloads/port/DownloadQueuePort.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadQueuePort.kt 'Source'
     }
     downloadDeleter = port 'DownloadDeleter' {
-      description 'Deletes a downloaded item source; implemented by Downloader in downloads and bound as no-op in app/tv. repository/DownloadDeleter.kt'
+      description 'Deletes a downloaded item source; implemented by Downloader in downloads and bound as no-op in app/tv. application/downloads/port/DownloadDeleter.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/DownloadDeleter.kt 'Source'
     }
     smartDownloadChecker = port 'SmartDownloadChecker' {
-      description 'Runs smart-download checks after sync; implemented by SmartDownloads in downloads and bound as no-op in app/tv. repository/SmartDownloadChecker.kt'
+      description 'Runs smart-download checks after sync; implemented by SmartDownloads in downloads and bound as no-op in app/tv. application/downloads/port/SmartDownloadChecker.kt'
       link https://github.com/midasvo/ephyra/blob/main/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/port/SmartDownloadChecker.kt 'Source'
     }
   }

@@ -21,7 +21,7 @@ import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.User
-import dev.jdtech.jellyfin.domain.server.model.isUnanswered
+import dev.jdtech.jellyfin.domain.server.rule.isUnanswered
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowConfig
 import dev.jdtech.jellyfin.film.domain.homerows.HomeRowType
