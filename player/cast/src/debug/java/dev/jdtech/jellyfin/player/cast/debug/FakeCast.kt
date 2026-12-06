@@ -7,6 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
@@ -289,6 +291,15 @@ internal class FakeCastPlayerController(
             _currentItem.value =
                 CastMediaItem(
                     item = loaded,
+                    source =
+                        ItemSource(
+                            id = loaded.mediaSourceId,
+                            name = "",
+                            type = ItemSourceType.REMOTE,
+                            path = "",
+                            size = 0L,
+                            mediaStreams = emptyList(),
+                        ),
                     audioTracks =
                         listOf(
                             Track(1, "English", "eng", "aac", true, true, channelLayout = "stereo"),

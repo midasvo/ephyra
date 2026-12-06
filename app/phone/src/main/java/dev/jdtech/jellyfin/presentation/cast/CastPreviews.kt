@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.player.cast.models.CastPlayerState
 import dev.jdtech.jellyfin.player.cast.models.Device
 import dev.jdtech.jellyfin.player.cast.presentation.CastDiscovery
 import dev.jdtech.jellyfin.player.cast.presentation.CastNowPlaying
+import dev.jdtech.jellyfin.player.cast.presentation.CastSeekTarget
 import dev.jdtech.jellyfin.player.cast.presentation.CastUiState
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.Track
@@ -36,11 +37,14 @@ internal object CastPreviews {
     val playing =
         connected.copy(
             nowPlaying = episode,
+            seekTarget =
+                CastSeekTarget(episode.itemId, sourceId = null, load = 0, deviceId = tv.id),
             player =
                 CastPlayerState(
                     status = CastPlaybackStatus.PLAYING,
                     currentPosition = 754_000L,
                     duration = 2_280_000L,
+                    positionItemId = episode.itemId,
                     volume = 0.6f,
                     hasNextItem = true,
                 ),

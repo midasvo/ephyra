@@ -18,6 +18,8 @@ In `proprietary` builds, `CastSessionManagerImpl` wraps the Play Services `CastC
 
 `CastSegmentSkipper` (`src/main/`) applies `SegmentTracker` (`domain/.../playback/rule/`) to receiver position updates: auto-skipping segments configured to skip (seeking to `endTicks`, capped at `durationMs - END_MARGIN_MS` when `durationMs > 0L`; no seek occurs when the capped target is not ahead of the playback position) and showing the skip button for "ask" segments, while guarding against stale positions after a load or seek, foreign item reports, and the end-of-item position-0 report (#994).
 
+The expanded player shows trickplay thumbnails above the seek bar while scrubbing (#852), using the phone player's `TrickplayLoader` and Trickplay setting. The receiver's source ID selects the sheet layout and the sheets. If the receiver plays a different version from the prepared `PlayerItem`, `CastViewModel` reads that version's layout from the item catalog. A failed catalog request can retry after 30 seconds. A successful answer without a layout is kept for the receiver load. The slider uses a fixed fractional range so a duration correction during a drag preserves capture and cancellation. Releasing the seek bar sends one seek. Cancelling the drag, changing the receiver load or leaving the player clears the preview.
+
 In `libre` builds, `CastSessionManagerImpl` and `CastPlayerControllerImpl` are no-op stubs with `CastAvailability.NOT_IN_BUILD`, and `CastHost` renders its `content` directly without adding any Cast UI.
 
 ## Where the code is
@@ -27,6 +29,7 @@ In `libre` builds, `CastSessionManagerImpl` and `CastPlayerControllerImpl` are n
 | [`player/cast/build.gradle.kts`](../../player/cast/build.gradle.kts) | `libre` and `proprietary` flavours; `proprietaryImplementation` for Cast Framework and MediaRouter |
 | [`player/cast/src/main/.../CastSessionManager.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/CastSessionManager.kt), [`CastPlayerController.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/CastPlayerController.kt) | Shared interfaces for session discovery/connection and remote playback control |
 | [`player/cast/src/main/.../presentation/CastViewModel.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/presentation/CastViewModel.kt) | Single `@HiltViewModel` per activity driving all Cast surfaces (`CastUiState`, `CastEvent`) |
+| [`player/cast/src/main/.../presentation/CastScrubbing.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/presentation/CastScrubbing.kt) | Owns the current drag and its trickplay loader for the view model (#852) |
 | [`player/cast/src/main/.../presentation/CastSegmentSkipper.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/presentation/CastSegmentSkipper.kt), [`CastPositions.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/CastPositions.kt) | Segment auto-skip/button logic over receiver reports (#994); `CastPositions.ranOut` |
 | [`player/cast/src/main/.../di/CastModule.kt`](../../player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/di/CastModule.kt) | Provides `CastSessionManager` and `CastPlayerController`, using `CastStandIn` when active |
 | [`player/cast/src/proprietary/.../CastPlayerControllerImpl.kt`](../../player/cast/src/proprietary/java/dev/jdtech/jellyfin/player/cast/CastPlayerControllerImpl.kt), [`CastSessionManagerImpl.kt`](../../player/cast/src/proprietary/java/dev/jdtech/jellyfin/player/cast/CastSessionManagerImpl.kt) | Real Cast SDK implementation (`RemoteMediaClient`, `CastContext`, `MediaRouter`) |
@@ -52,7 +55,7 @@ In `libre` builds, `CastSessionManagerImpl` and `CastPlayerControllerImpl` are n
 ```
 
 Unit tests in `player/cast`:
-- `src/test/`: `CastSegmentSkipperTest`, `CastViewModelSegmentTest` (runs in both `libre` and `proprietary` flavours using Robolectric and fakes).
+- `src/test/`: `CastSegmentSkipperTest`, `CastViewModelSegmentTest`, `CastViewModelScrubTest` (runs in both `libre` and `proprietary` flavours using Robolectric and fakes).
 - `src/testProprietary/`: `CastCustomDataTest`, `CastMediaIdentityTest`, `CastAudioPreparationTest`, `CastItemIdTest`, `CastPlaybackReporterTest`, `CastPlayerControllerSeekTest`, `CastReportSendingTest`, `CastPlaylistOrderTest`, `CastQueueVisitTest`, `CastReceiverItemsTest`, `CastTracksTest`, `CastUrlsTest`, `LegacyPlaybackInfoTest`.
 
 On an emulator (`proprietary` debug build only): emulators find no real Cast receivers. Set the system property to enable the debug stand-in (`FakeCast.kt`):
@@ -62,6 +65,8 @@ adb shell setprop debug.ephyra.cast fake   # restart the app afterwards
 ```
 
 Supported scenarios via `debug.ephyra.cast`: `fake` (normal connected devices), `fake:none` (no devices found), `fake:connectfail`, `fake:fail`, `fake:error`, `fake:drop`, `fake:lost`, `fake:end`, `fake:unavailable` (no Play Services).
+
+For trickplay, cast an item with generated thumbnails and drag the expanded seek bar. Check that the thumbnail moves with the thumb, keeps its aspect ratio, disappears on release, and that playback jumps to the final position. An item without thumbnails should still seek on release.
 
 **What cannot be tested without a real Cast receiver:**
 - Actual device discovery, Cast session connection/reconnection, and standby behaviour (`onStandbyStateChanged`, #851).
