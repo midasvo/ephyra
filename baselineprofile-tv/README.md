@@ -13,17 +13,18 @@ the `android-tv` emulator image (Android 14, a production build).
 ## The journey
 
 `Journey.kt` drives the app with the D-pad only (TV has no touch) and waits after every key until
-focus or the text on screen changes, because the screens have no test tags and text is translated.
+focus or the text on screen changes, because text is translated and changes with the server. The
+one test tag it reads is the show screen's seasons row, `ce_show_seasons` (`ShowScreen.kt`,
+exposed as a resource id), #1159.
 
-- **Logged in:** along Home's first row and back, down every row, open the focused card of the
-  last row, down to the row under its buttons and open that card, down its list, then Back to Home.
+- **Logged in:** along Home's first row and back, down every row, then open the cards of the last
+  row, and of the rows above it, one by one until one is a show: Down on its screen reaches the
+  seasons row. Open the first season, down its episodes, then Back to Home. A card that is not a
+  show (a movie, an episode) is left with one Back, and its screen is profiled too.
 - **Not logged in:** only the welcome screen is profiled.
 
-The full journey (Home → a show → a season → back) needs **a shows row as the last row on Home**,
-which is the case on a server whose shows library comes last (the local test server: "Latest
-Shows"). With a movie or anything else there, the journey opens that card and at most the first
-card below its buttons, goes back the same number of steps and ends on Home: the run passes, it
-just profiles less.
+With no show among the first 12 cards it tries, the run still ends on Home: it passes, it just
+profiles less.
 
 ## Sign in once
 
@@ -90,3 +91,6 @@ its numbers only show a direction (see `docs/performance.md`):
 ```
 
 Results are in `baselineprofile-tv/build/outputs/connected_android_test_additional_output/`.
+
+Start the emulator with a window. On an emulator started with `-no-window` the benchmark fails
+with "Observed no renderthread slices in trace"; after a cold boot with a window it runs (#1158).
