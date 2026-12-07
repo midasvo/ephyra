@@ -19,6 +19,10 @@ tasks.test {
     // changes anywhere, and when a baseline or the size ceilings (R24) change.
     inputs.dir(layout.projectDirectory.dir("baseline"))
     inputs.file(layout.projectDirectory.file("size-ceilings.txt"))
+    // ComposeStabilityConfigTest reads the Compose stability config (#1157).
+    inputs
+        .file(rootProject.file("compose_stability.conf"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs
         .files(
             rootProject.fileTree(rootProject.projectDir) {
