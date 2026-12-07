@@ -32,8 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
@@ -206,6 +209,9 @@ fun ShowScreen(
         onDeleteShowDownloads = { viewModel.deleteShowDownloads() },
     )
 }
+
+/** The seasons row, found by the profile journey as a resource id (#1159). */
+private const val SHOW_SEASONS_TAG = "ce_show_seasons"
 
 @Composable
 private fun ShowScreenLayout(
@@ -425,7 +431,12 @@ private fun ShowScreenLayout(
                     }
                     LazyRow(
                         contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(MaterialTheme.spacings.default),
+                        // #1159: the baseline profile journey finds the seasons by this tag.
+                        modifier =
+                            Modifier.semantics { testTagsAsResourceId = true }
+                                .testTag(SHOW_SEASONS_TAG),
                     ) {
                         items(items = state.seasons, key = { item -> item.id }) { season ->
                             ItemCard(

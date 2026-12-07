@@ -10,10 +10,12 @@ Generation never runs as part of a normal build (`automaticGenerationDuringBuild
 ## The journey
 
 `Journey.kt` starts the app and drives it by structure (the scrollable list, its clickable cards),
-because the screens have no test tags and text is translated.
+because text is translated and changes with the server. The one test tag it reads is the show
+screen's seasons row, `ce_show_seasons` (`ShowScreen.kt`, exposed as a resource id), #1159.
 
-- **Logged in:** Home rows, scroll down and up, open the first card, open the first card on that
-  screen (a season, when the first card was a show), back to Home.
+- **Logged in:** Home rows, scroll down and up, then open Home's cards one by one until one is a
+  show (its screen has the seasons row), open its first season, back to Home. Every screen opened
+  on the way is profiled too. With no show among the first cards the run still ends on Home.
 - **Not logged in:** only the welcome / setup screens are profiled (app start plus a scroll).
 
 A Gradle managed device starts with an empty app, so it only records the second case. **For a

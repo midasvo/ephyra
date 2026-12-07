@@ -44,8 +44,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -468,10 +471,15 @@ private fun ShowScreenContent(
                                         PaddingValues(
                                             horizontal = MaterialTheme.spacings.default * 2
                                         ),
+                                    // #1159: the baseline profile journey finds the seasons by
+                                    // this tag.
                                     modifier =
-                                        Modifier.focusRestorer().onFocusChanged {
-                                            if (it.hasFocus) scrollToRow(ROW_SEASONS)
-                                        },
+                                        Modifier.focusRestorer()
+                                            .onFocusChanged {
+                                                if (it.hasFocus) scrollToRow(ROW_SEASONS)
+                                            }
+                                            .semantics { testTagsAsResourceId = true }
+                                            .testTag(SHOW_SEASONS_TAG),
                                 ) {
                                     itemsIndexed(state.seasons, key = { _, season -> season.id }) {
                                         index,
@@ -629,6 +637,9 @@ private const val ROW_SEASONS = 1
 private const val ROW_CAST = 2
 private const val ROW_EXTRAS = 3
 private const val ROW_SIMILAR = 4
+
+/** The seasons row, found by the profile journey as a resource id (#1159). */
+private const val SHOW_SEASONS_TAG = "ce_show_seasons"
 
 @Preview(device = "id:tv_1080p")
 @Composable

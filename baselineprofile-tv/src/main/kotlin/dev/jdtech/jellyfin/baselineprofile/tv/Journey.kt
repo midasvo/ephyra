@@ -11,17 +11,22 @@ private const val SCREEN_TIMEOUT_MS = 15_000L
 private const val FOCUS_TIMEOUT_MS = 3_000L
 private const val POLL_MS = 100L
 
+/** The show screen's seasons row (`ShowScreen.kt`), seen as a resource id. */
+private const val SEASONS_TAG = "ce_show_seasons"
+
+/** How many Home cards the journey opens at most to find a show. */
+private const val MAX_CARDS = 12
+
 /**
  * Starts the TV app and drives it with the D-pad as far as the device's state allows.
  *
- * TV has no touch and the screens carry no test tags, so the journey only moves focus and waits for
- * the screen to change, instead of finding things by text, which is translated and depends on the
- * server.
- * - Logged in: Home's hero and first row, down every row, open the focused card of the last row,
- *   down to its seasons, open the first season, down its episodes, and back to Home. The show and
- *   season screens are only reached when Home's last row holds shows (a shows library listed last
- *   on the server); with anything else the journey opens that card (and at most the first card
- *   below its buttons) and goes back.
+ * TV has no touch, so the journey only moves focus and waits for the screen to change, instead of
+ * finding things by text, which is translated and depends on the server. The one thing it looks for
+ * is a test tag: the show screen's seasons row.
+ * - Logged in: Home's hero and first row, down every row, then open the cards of the last row (and
+ *   of the rows above it) one by one until one is a show. On the show: down to its seasons, open
+ *   the first season, down its episodes, and back to Home. When no card is a show the run still
+ *   ends on Home; it just profiles less.
  * - Not logged in: the welcome screen only.
  *
  * Returns true when Home was reached.
@@ -45,23 +50,43 @@ fun MacrobenchmarkScope.appJourney(): Boolean {
     var rows = 0
     while (rows < 12 && device.dpad { pressDPadDown() }) rows++
 
-    // The focused card -> its screen, where focus lands on the first button. Count the screens
-    // opened, so the way back to Home is the same number of Back presses whatever was opened.
-    var opened = 0
-    if (device.dpad { pressDPadCenter() }) {
-        opened++
-        // Down to the row under the buttons: a show's seasons. Open the first one and walk its
-        // episodes. Any other card (a movie: its cast or related items, or no row at all) is not
-        // walked further: the run still ends cleanly on Home, it just profiles less.
-        if (device.dpad { pressDPadDown() } && device.dpad { pressDPadCenter() }) {
-            opened++
-            repeat(3) { device.dpad { pressDPadDown() } }
+    // Open the cards in turn, along the last row and then the rows above it, until one is a show:
+    // a screen with a seasons row. Every other screen opened on the way (a movie, an episode) is
+    // profiled too, and left with one Back.
+    for (attempt in 0 until MAX_CARDS) {
+        if (device.dpad { pressDPadCenter() }) {
+            if (device.openFirstSeason()) {
+                // Down the season's episodes, then Back to the show and to Home.
+                repeat(3) { device.dpad { pressDPadDown() } }
+                repeat(2) { device.dpad { pressBack() } }
+                break
+            }
+            // Not back on Home: stop, so the keys below don't open cards on that screen.
+            if (!device.dpad { pressBack() }) break
         }
+        // The next card, or the row above at its end.
+        if (!device.dpad { pressDPadRight() } && !device.dpad { pressDPadUp() }) break
     }
-    repeat(opened) { device.dpad { pressBack() } }
     device.waitForIdle()
     return true
 }
+
+/**
+ * On the screen of the card just opened, where focus is on the first button: moves down until focus
+ * is in the seasons row and opens the first season. False when focus never gets there (not a show),
+ * with the screen still open.
+ */
+private fun UiDevice.openFirstSeason(): Boolean {
+    var downs = 0
+    while (!hasObject(seasonsFocused)) {
+        if (downs == 3 || !dpad { pressDPadDown() }) return false
+        downs++
+    }
+    return dpad { pressDPadCenter() }
+}
+
+/** The show screen's seasons row (`ShowScreen.kt`, a resource id), holding the focus. */
+private val seasonsFocused = By.res(SEASONS_TAG).hasDescendant(By.focused(true))
 
 /**
  * Presses a key and waits for the screen to change: the focused element or the text on screen.
