@@ -61,7 +61,8 @@ fun MacrobenchmarkScope.appJourney(): Boolean {
                 repeat(2) { device.dpad { pressBack() } }
                 break
             }
-            device.dpad { pressBack() }
+            // Not back on Home: stop, so the keys below don't open cards on that screen.
+            if (!device.dpad { pressBack() }) break
         }
         // The next card, or the row above at its end.
         if (!device.dpad { pressDPadRight() } && !device.dpad { pressDPadUp() }) break
