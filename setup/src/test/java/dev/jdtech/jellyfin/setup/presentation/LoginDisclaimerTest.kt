@@ -14,15 +14,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#375): the server's login disclaimer is HTML. It showed its tags, such as `<br/>`, as text.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class LoginDisclaimerTest {
     private fun AnnotatedString.links() =
@@ -157,7 +158,8 @@ class LoginDisclaimerTest {
         assertNull(loginDisclaimerText("<img src=\"https://x/y.png\">"))
     }
 
-    @Test(timeout = 10_000)
+    @Test
+    @Timeout(10)
     fun `a very long disclaimer does not hang`() {
         val unit = "<b>Line</b> &amp; <a href=\"https://jellyfin.org\">link</a><br/>"
         val html = unit.repeat(10_000 / unit.length + 1).take(10_000)

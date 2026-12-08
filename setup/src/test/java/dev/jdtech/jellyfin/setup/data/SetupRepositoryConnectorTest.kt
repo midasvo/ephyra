@@ -40,18 +40,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #761: the repository keeps the bookkeeping in Room and talks to the server through the connector.
  * The messages for a refused address are the ones the SDK's issues gave, calls go to the address
  * the client uses, and the client is switched where it was before.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SetupRepositoryConnectorTest {
     private val context: Context by lazy { RuntimeEnvironment.getApplication() }
