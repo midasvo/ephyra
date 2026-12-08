@@ -60,4 +60,5 @@ dependencies {
     testImplementation(projects.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.junit.platform)
 }

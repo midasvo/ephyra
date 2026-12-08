@@ -44,4 +44,5 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     // CE (#425): the repository and ViewModel tests need a Context for the preferences.
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.junit.platform)
 }

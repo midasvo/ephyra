@@ -46,6 +46,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.junit.platform)
     // #896: PlaylistManagerNextUpTest builds the real MediaRepositoryImpl. Tests only (rule R9).
     testImplementation(projects.data)
     // #771: FakeMediaServer.
