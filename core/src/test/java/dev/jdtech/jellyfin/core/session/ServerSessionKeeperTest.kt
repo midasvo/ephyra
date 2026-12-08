@@ -32,14 +32,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowToast
 
@@ -50,7 +50,7 @@ import org.robolectric.shadows.ShadowToast
  * failed check; the sign-out only happens while the token is still the current one in Room and on
  * the client.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ServerSessionKeeperTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -90,7 +90,7 @@ class ServerSessionKeeperTest {
         return run.getCompletionExceptionOrNull()
     }
 
-    @Before
+    @BeforeEach
     fun setUp() = runBlocking {
         // The clock of a device that has been on for a while: the first check is not held back.
         ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
@@ -114,7 +114,7 @@ class ServerSessionKeeperTest {
         )
     }
 
-    @After fun tearDown() = room.close()
+    @AfterEach fun tearDown() = room.close()
 
     private suspend fun assertSignedIn() {
         assertNotNull(database.getServerCurrentUser(SERVER.toServerId()))

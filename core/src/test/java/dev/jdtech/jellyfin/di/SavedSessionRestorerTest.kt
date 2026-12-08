@@ -22,12 +22,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #763: the session the client starts with, as the Hilt provider of the client set it up before it
@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
  * from Room when the copy was behind and nothing changed the session meanwhile, and the copy
  * follows Room.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SavedSessionRestorerTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -50,7 +50,7 @@ class SavedSessionRestorerTest {
     private val session = FakeServerSession()
     private val restorer = SavedSessionRestorer(preferences, RoomServerStore(database))
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     private fun storeServer(token: String = TOKEN, type: String = "jellyfin") = runBlocking {
         database.insertServer(

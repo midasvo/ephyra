@@ -10,12 +10,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.awaitCancellation
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #763: [ServerReachability] over its [dev.jdtech.jellyfin.domain.server.port.ServerSession]:
@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
  * and the probe is given up after the session's timeout. The rules themselves are in
  * [ServerReachabilityMonitorTest] and [ServerReachabilityTrackerTest].
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ServerReachabilitySessionTest {
     private val context: Context = RuntimeEnvironment.getApplication()
