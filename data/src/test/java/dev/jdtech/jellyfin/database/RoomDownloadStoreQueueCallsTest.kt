@@ -11,7 +11,7 @@ import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * #970, ADR 0003 step 6: the two calls the download queue makes to the download store, on the Room

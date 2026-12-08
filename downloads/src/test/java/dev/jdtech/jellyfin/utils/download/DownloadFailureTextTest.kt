@@ -5,7 +5,7 @@ import dev.jdtech.jellyfin.downloads.R as DownloadsR
 import dev.jdtech.jellyfin.models.UiText
 import java.io.IOException
 import kotlin.test.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * #970, ADR 0003 step 5: the downloader gives a reason and the queue makes the words. Each reason

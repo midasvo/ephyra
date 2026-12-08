@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.server.jellyfin.contract
 
 import java.io.File
 import kotlin.test.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * #771: the recordings under `src/test/resources/contract/` hold nothing of the test server's: no

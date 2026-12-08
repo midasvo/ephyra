@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import kotlin.test.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * #847: mpv's buffered position is an absolute time, and Media3's total buffered duration is the

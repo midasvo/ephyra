@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.di
 import dev.jdtech.jellyfin.domain.playback.model.AutoPlayNextSetting
 import dev.jdtech.jellyfin.settings.domain.Constants
 import kotlin.test.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** #970: the stored "Play next episode automatically" value as [AutoPlayNextSetting]. */
 class AutoPlayNextSettingTest {

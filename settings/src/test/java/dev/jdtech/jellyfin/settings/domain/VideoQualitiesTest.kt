@@ -1,9 +1,9 @@
 package dev.jdtech.jellyfin.settings.domain
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import org.junit.jupiter.api.Test
 
 class VideoQualitiesTest {
     @Test

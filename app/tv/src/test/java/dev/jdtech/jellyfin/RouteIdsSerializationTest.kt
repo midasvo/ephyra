@@ -12,10 +12,10 @@ import androidx.savedstate.serialization.encodeToSavedState
 import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import kotlin.test.assertEquals
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
-import org.junit.Assert.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
@@ -151,7 +151,7 @@ internal object RouteSavedState {
                 places++
                 oldState
             }
-        assertEquals("the route's places in the saved back stack", 1, places)
+        assertEquals(1, places, message = "the route's places in the saved back stack")
         assertEquals(listOf<NavKey>(new), decodeFromSavedState(backStack, oldStack).toList())
         assertEquals(listOf<NavKey>(new), decodeFromSavedState(backStack, stack).toList())
     }

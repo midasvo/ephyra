@@ -3,8 +3,8 @@ package dev.jdtech.jellyfin
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * #1071: the Servers and Add server screens open the Users screen with [navigateOrReuse], as the
