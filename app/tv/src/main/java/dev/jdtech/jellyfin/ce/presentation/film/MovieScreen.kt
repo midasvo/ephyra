@@ -43,8 +43,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -177,7 +180,13 @@ private fun MovieScreenContent(
     // Null while closed; otherwise whether the chosen version starts from the beginning.
     var versionDialogStartFromBeginning by remember { mutableStateOf<Boolean?>(null) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // #1164: the baseline profile journey finds the movie screen by this tag.
+    Box(
+        modifier =
+            Modifier.fillMaxSize()
+                .semantics { testTagsAsResourceId = true }
+                .testTag(MOVIE_SCREEN_TAG)
+    ) {
         // CE (#544): an if, not movie?.let { } ?: run { }. That let ended with the version
         // dialog's ?.let, null while the dialog is closed, so the spinner showed over the page.
         val movie = state.movie
@@ -640,6 +649,9 @@ private const val ROW_CAST = 1
 private const val ROW_EXTRAS = 2
 private const val ROW_COLLECTIONS = 3
 private const val ROW_SIMILAR = 4
+
+/** The movie screen, found by the profile journey as a resource id (#1164). */
+private const val MOVIE_SCREEN_TAG = "ce_movie_screen"
 
 @Preview(device = "id:tv_1080p")
 @Composable

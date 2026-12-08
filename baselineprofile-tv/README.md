@@ -13,18 +13,25 @@ the `android-tv` emulator image (Android 14, a production build).
 ## The journey
 
 `Journey.kt` drives the app with the D-pad only (TV has no touch) and waits after every key until
-focus or the text on screen changes, because text is translated and changes with the server. The
-one test tag it reads is the show screen's seasons row, `ce_show_seasons` (`ShowScreen.kt`,
-exposed as a resource id), #1159.
+focus or the text on screen changes, because text is translated and changes with the server. It
+reads two test tags, both exposed as resource ids: the show screen's seasons row,
+`ce_show_seasons` (`ShowScreen.kt`, #1159), and the movie screen, `ce_movie_screen`
+(`MovieScreen.kt`, #1164).
 
-- **Logged in:** along Home's first row and back, down every row, then open the cards of the last
-  row, and of the rows above it, one by one until one is a show: Down on its screen reaches the
-  seasons row. Open the first season, down its episodes, then Back to Home. A card that is not a
-  show (a movie, an episode) is left with one Back, and its screen is profiled too.
+- **Logged in:** along Home's first row and back, down every row, then open cards one by one,
+  starting with the last row, until it has seen a movie and a show. On the first movie: Down
+  twice, then Back. On the first show (Down on its screen reaches the seasons row): open the first
+  season, down its episodes, then Back twice to Home. Any other card (an episode, a second movie
+  or show) is left with one Back, and its screen is profiled too. Home's "Latest" rows each hold
+  one kind of item, so after the first movie or show the journey goes up a row; after any other card it goes
+  right, or up at the end of the row. It waits for each screen to settle before it presses a key
+  there, and it stops when a Back does not bring it back to Home, so that no key reaches a Play
+  button.
 - **Not logged in:** only the welcome screen is profiled.
 
-With no show among the first 12 cards it tries, the run still ends on Home: it passes, it just
-profiles less.
+With no movie or no show among the first 12 cards it tries, the run still ends on Home: it
+passes, it just profiles less. The user the app is signed in as needs a movie library and a show
+library, so that Home has a "Latest" row of each.
 
 ## Sign in once
 
