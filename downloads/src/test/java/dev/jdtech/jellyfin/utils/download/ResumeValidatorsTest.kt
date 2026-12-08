@@ -10,14 +10,14 @@ import kotlin.test.assertTrue
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** CE (#850): the validators a resume is checked with, and where they are kept. */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ResumeValidatorsTest {
     private val file = File("/downloads/Movie (2024)/Movie (2024).mkv.download")

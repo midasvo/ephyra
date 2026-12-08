@@ -45,12 +45,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
@@ -58,7 +58,7 @@ import org.robolectric.shadows.ShadowEnvironment
  * stored replaces that copy whole (rows and files), so nothing is left behind under the other
  * server's name; a download of the server's own copy, or of an item nobody stored, touches nothing.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class OtherServersCopyTest {
     private val userA = "00000000-0000-0000-0000-0000000000a1".toUserId()
@@ -109,7 +109,7 @@ class OtherServersCopyTest {
         )
     }
 
-    @After
+    @AfterEach
     fun close() {
         room.close()
         dir.deleteRecursively()

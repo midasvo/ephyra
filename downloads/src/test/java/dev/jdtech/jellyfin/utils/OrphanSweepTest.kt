@@ -30,12 +30,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
@@ -43,7 +43,7 @@ import org.robolectric.shadows.ShadowEnvironment
  * The sweep now removes what no row refers to once it is a day old, and nothing when the database
  * cannot be read.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class OrphanSweepTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -53,7 +53,7 @@ class OrphanSweepTest {
     private val trackedId = UUID.randomUUID().toString().toItemId()
     private val orphanId = UUID.randomUUID().toString().toItemId()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
         val external = context.getExternalFilesDirs(null).first()
