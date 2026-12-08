@@ -7,7 +7,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** #771: what the fake does beyond the contract, as the Jellyfin client does it. */
 class FakeMediaServerTest {

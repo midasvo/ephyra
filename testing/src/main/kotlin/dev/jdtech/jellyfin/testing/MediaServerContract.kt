@@ -17,7 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.junit.Assume.assumeTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /**
  * What the contract suites of the ports of a [MediaServer] share (#771): how a subclass builds the
@@ -42,7 +42,7 @@ abstract class MediaServerContract {
     protected val library = ContractLibrary
 
     protected fun assumeOnServer(part: Part) =
-        assumeTrue("the server has no ${part.name.lowercase()}", part !in notOnServer)
+        assumeTrue(part !in notOnServer, "the server has no ${part.name.lowercase()}")
 
     /** [call] fails with an error status, the server's answer. */
     protected suspend fun assertErrorStatus(call: suspend () -> Any?) {

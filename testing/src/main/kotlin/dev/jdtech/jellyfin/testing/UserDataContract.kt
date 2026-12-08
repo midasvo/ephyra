@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.testing
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * The contract of [UserDataPort] (#771): the marks it sets are what the catalog gives back. Each
