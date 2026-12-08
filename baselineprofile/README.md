@@ -17,8 +17,8 @@ record on a phone in portrait, not on a tablet.
 
 - **Logged in:** Home rows, scroll down and up, then open the first card of each Home row (the
   hero, then each row's leftmost card) until it has seen a movie and a show. When the rows on
-  screen are done it scrolls down once and goes on with the rows in the lower half. On the first
-  movie it scrolls the page once. On the first show (its screen has the seasons row) it opens the
+  screen are done it scrolls down once and goes on with the rows below the last one it opened. On
+  the first movie it waits for the movie to load, then scrolls the page once. On the first show (its screen has the seasons row) it opens the
   first season. It goes back to Home after each card, and stops if a Back ever leaves the app.
   Every other screen opened on the way is profiled too. With no movie or no show among the first
   8 cards, the run still ends on Home. The user the app is signed in as needs a movie library and

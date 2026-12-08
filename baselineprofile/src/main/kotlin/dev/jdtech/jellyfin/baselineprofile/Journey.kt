@@ -68,25 +68,32 @@ fun MacrobenchmarkScope.appJourney(): Boolean {
 
     // The first card of each Home row in turn (the hero, then a movie, an episode or a show) until
     // it has seen a movie and a show with its first season. Every other card's screen is profiled
-    // on the way. When the rows on screen are done, scroll down once and go on with the rows in the
-    // lower half: the upper half was on screen before.
+    // on the way. When the rows on screen are done, scroll down once and go on with the rows below
+    // the last one opened.
     var movieSeen = false
     var showSeen = false
     var index = 0
     var top = 0
+    var swiped = false
     var opened = 0
     while (opened < MAX_CARDS && !(movieSeen && showSeen)) {
         if (!openHomeCard(index, top)) {
-            if (top > 0) break
+            if (swiped) break
+            // The swipe moves the list up by half the screen. Rows below the last one opened,
+            // including one that was too clipped at the bottom to count, now start lower than
+            // where that row lands; half a card of margin covers the swipe's touch slop.
+            val lastTop = homeCards(top = 0).lastOrNull()?.visibleBounds?.top ?: 0
             swipeVertical(up = true)
-            top = device.displayHeight / 2
+            top = lastTop - device.displayHeight / 2 + minCardPx() / 2
+            swiped = true
             index = 0
             continue
         }
         opened++
         index++
         if (device.wait(Until.hasObject(By.res(MOVIE_TAG)), MOVIE_TIMEOUT_MS)) {
-            if (!movieSeen) {
+            // The tag is there while the movie still loads; its page scrolls once it has loaded.
+            if (!movieSeen && device.wait(Until.hasObject(movieLoaded), SCREEN_TIMEOUT_MS)) {
                 swipeVertical(up = true)
                 movieSeen = true
             }
@@ -139,17 +146,27 @@ private fun MacrobenchmarkScope.waitUntilStill() {
  * on screen; false if there is none. Only the app's own list: never a list of the launcher.
  */
 private fun MacrobenchmarkScope.openHomeCard(index: Int, top: Int): Boolean = clickRetrying {
+    homeCards(top).getOrNull(index)
+}
+
+/**
+ * The first card of each Home row on screen that starts at or below [top], top to bottom. Empty
+ * when the tree changed while it looked.
+ */
+private fun MacrobenchmarkScope.homeCards(top: Int): List<UiObject2> {
     // Home's list is the tallest of its scrollables: each row and the hero scroll sideways.
     val lists = By.pkg(PACKAGE_NAME).scrollable(true)
-    if (!device.wait(Until.hasObject(lists), SCREEN_TIMEOUT_MS)) return@clickRetrying null
-    val list = device.findObjects(lists).maxByOrNull { it.visibleBounds.height() }
-    val cards =
+    if (!device.wait(Until.hasObject(lists), SCREEN_TIMEOUT_MS)) return emptyList()
+    return try {
+        val list = device.findObjects(lists).maxByOrNull { it.visibleBounds.height() }
         list?.findObjects(By.clickable(true))?.filter {
             isCard(it) &&
                 it.visibleBounds.left < device.displayWidth / 4 &&
                 it.visibleBounds.top >= top
-        }
-    cards?.getOrNull(index)
+        } ?: emptyList()
+    } catch (_: StaleObjectException) {
+        emptyList()
+    }
 }
 
 /**
@@ -186,9 +203,15 @@ private fun MacrobenchmarkScope.seasonsOnScreen(): Boolean =
  * enough.
  */
 private fun MacrobenchmarkScope.isCard(node: UiObject2): Boolean {
-    val min = CARD_MIN_DP * device.displayWidth / device.displaySizeDp.x
+    val min = minCardPx()
     return node.visibleBounds.height() > min && node.visibleBounds.width() > min
 }
+
+private fun MacrobenchmarkScope.minCardPx(): Int =
+    CARD_MIN_DP * device.displayWidth / device.displaySizeDp.x
+
+/** The movie screen once its movie has loaded: the page scrolls. */
+private val movieLoaded = By.res(MOVIE_TAG).hasDescendant(By.scrollable(true))
 
 /**
  * Clicks what [find] returns, again when the tree changed under it. False when it found nothing.
