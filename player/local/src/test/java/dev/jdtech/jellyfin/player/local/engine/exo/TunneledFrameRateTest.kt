@@ -12,16 +12,16 @@ import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #1024: a tunneled stream whose video format has no frame rate (an mkv) gets the server's, so that
  * ExoPlayer votes for it on the surface; everything else reads what it read before.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class TunneledFrameRateTest {
 
