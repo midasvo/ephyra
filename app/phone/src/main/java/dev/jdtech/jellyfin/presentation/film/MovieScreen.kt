@@ -29,8 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -180,6 +183,9 @@ fun MovieScreen(
     )
 }
 
+/** The movie screen, found by the profile journey as a resource id (#1164). */
+private const val MOVIE_SCREEN_TAG = "ce_movie_screen"
+
 @Composable
 private fun MovieScreenLayout(
     state: MovieState,
@@ -223,7 +229,13 @@ private fun MovieScreenLayout(
 
     var downloadQualityDialogOpen by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // #1164: the baseline profile journey finds the movie screen by this tag.
+    Box(
+        modifier =
+            Modifier.fillMaxSize()
+                .semantics { testTagsAsResourceId = true }
+                .testTag(MOVIE_SCREEN_TAG)
+    ) {
         state.movie?.let { movie ->
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState)) {
                 ItemHeader(
