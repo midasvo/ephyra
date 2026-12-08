@@ -33,25 +33,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #969: each settings page has its own view model. What moved there from the one view model: the
  * rows of the page, the bounds on load and save, the dependencies, the storage options, Smart
  * Downloads' start date, Clear cache, and the rows that open other pages and screens.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SettingsPagesTest {
     private lateinit var context: Context
     private lateinit var appPreferences: AppPreferences
 
-    @Before
+    @BeforeEach
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         appPreferences =

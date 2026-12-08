@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -14,10 +15,10 @@ import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.ce.ui.personCardTag
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
@@ -31,21 +32,18 @@ import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import kotlin.test.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * Down from the buttons of the TV movie and show pages reaches the next row, also while that row is
  * below the screen, and moving along the buttons keeps the title on screen (#514).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp-television")
 class DetailDownToRowTest {
-    @get:Rule val rule = createComposeRule()
-
     private val actors =
         (0 until 6).map {
             dummyPerson.copy(id = UUID(2, it.toLong()).toString().toItemId(), name = "Actor $it")
@@ -89,113 +87,115 @@ class DetailDownToRowTest {
         }
 
     @OptIn(ExperimentalFoundationApi::class)
-    private fun setTvContent(content: @Composable () -> Unit) {
-        rule.setContent {
+    private fun ComposeUiTest.setTvContent(content: @Composable () -> Unit) {
+        setContent {
             CompositionLocalProvider(LocalBringIntoViewSpec provides tvPivot) {
                 FindroidTheme { content() }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
-    private fun setMovie(movie: Movie) = setTvContent {
+    private fun ComposeUiTest.setMovie(movie: Movie) = setTvContent {
         MovieScreenLayout(state = MovieState(movie = movie, actors = actors), onAction = {})
     }
 
-    private fun press(key: Key) {
-        rule.onNode(isFocused()).performKeyInput { pressKey(key) }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
+    private fun ComposeUiTest.press(key: Key) {
+        onNode(isFocused()).performKeyInput { pressKey(key) }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
     }
 
-    private fun assertCastCardFocused(index: Int) {
-        rule
-            .onNode(isFocused() and hasParent(hasTestTag(personCardTag(actors[index].id))))
+    private fun ComposeUiTest.assertCastCardFocused(index: Int) {
+        onNode(isFocused() and hasParent(hasTestTag(personCardTag(actors[index].id))))
             .assertExists()
     }
 
-    private fun assertOnScreen(text: String) {
-        val bounds = rule.onNodeWithText(text).getUnclippedBoundsInRoot()
+    private fun ComposeUiTest.assertOnScreen(text: String) {
+        val bounds = onNodeWithText(text).getUnclippedBoundsInRoot()
         assertTrue(bounds.top >= 0.dp, message = "$text is above the screen: $bounds")
     }
 
     @Test
-    fun `Down from Play focuses the first cast card while the row is below the screen`() {
-        setMovie(tallMovie)
-        rule.onNodeWithText("Play").assertIsFocused()
+    fun `Down from Play focuses the first cast card while the row is below the screen`() =
+        runComposeUiTest {
+            setMovie(tallMovie)
+            onNodeWithText("Play").assertIsFocused()
 
-        press(Key.DirectionDown)
+            press(Key.DirectionDown)
 
-        assertCastCardFocused(0)
-    }
-
-    @Test
-    fun `Down from Play focuses the first cast card while the row is on screen`() {
-        setMovie(shortMovie)
-
-        press(Key.DirectionDown)
-
-        assertCastCardFocused(0)
-    }
+            assertCastCardFocused(0)
+        }
 
     @Test
-    fun `moving along the buttons keeps the title on screen`() {
+    fun `Down from Play focuses the first cast card while the row is on screen`() =
+        runComposeUiTest {
+            setMovie(shortMovie)
+
+            press(Key.DirectionDown)
+
+            assertCastCardFocused(0)
+        }
+
+    @Test
+    fun `moving along the buttons keeps the title on screen`() = runComposeUiTest {
         setMovie(tallMovie)
 
         press(Key.DirectionRight)
-        rule.onNodeWithText("Mark as played").assertIsFocused()
+        onNodeWithText("Mark as played").assertIsFocused()
         press(Key.DirectionRight)
-        rule.onNodeWithText("Add to favorites").assertIsFocused()
+        onNodeWithText("Add to favorites").assertIsFocused()
 
         assertOnScreen(tallMovie.name)
     }
 
     @Test
-    fun `Up from the cast returns to the button that was left and scrolls back to the top`() {
-        setMovie(tallMovie)
+    fun `Up from the cast returns to the button that was left and scrolls back to the top`() =
+        runComposeUiTest {
+            setMovie(tallMovie)
 
-        press(Key.DirectionRight)
-        press(Key.DirectionDown)
-        assertCastCardFocused(0)
-        press(Key.DirectionUp)
+            press(Key.DirectionRight)
+            press(Key.DirectionDown)
+            assertCastCardFocused(0)
+            press(Key.DirectionUp)
 
-        rule.onNodeWithText("Mark as played").assertIsFocused()
-        assertOnScreen(tallMovie.name)
-    }
+            onNodeWithText("Mark as played").assertIsFocused()
+            assertOnScreen(tallMovie.name)
+        }
 
     @Test
-    fun `Down from Play on the show page focuses the first season while it is below the screen`() {
-        val seasons =
-            (0 until 3).map {
-                dummySeason.copy(
-                    id = UUID(3, it.toLong()).toString().toItemId(),
-                    name = "Season card $it",
+    fun `Down from Play on the show page focuses the first season while it is below the screen`() =
+        runComposeUiTest {
+            val seasons =
+                (0 until 3).map {
+                    dummySeason.copy(
+                        id = UUID(3, it.toLong()).toString().toItemId(),
+                        name = "Season card $it",
+                    )
+                }
+            setTvContent {
+                ShowScreenLayout(
+                    state =
+                        ShowState(
+                            show =
+                                dummyShow.copy(
+                                    overview = longOverview,
+                                    genres = listOf("Comedy", "Romance", "Crime"),
+                                    studios = studios,
+                                ),
+                            seasons = seasons,
+                            actors = actors,
+                            director = actors[0],
+                            writers = actors,
+                        ),
+                    onAction = {},
                 )
             }
-        setTvContent {
-            ShowScreenLayout(
-                state =
-                    ShowState(
-                        show =
-                            dummyShow.copy(
-                                overview = longOverview,
-                                genres = listOf("Comedy", "Romance", "Crime"),
-                                studios = studios,
-                            ),
-                        seasons = seasons,
-                        actors = actors,
-                        director = actors[0],
-                        writers = actors,
-                    ),
-                onAction = {},
-            )
+            onNodeWithText("Play").assertIsFocused()
+
+            press(Key.DirectionDown)
+
+            onNode(isFocused() and hasParent(hasAnyDescendant(hasText("Season card 0"))))
+                .assertExists()
         }
-        rule.onNodeWithText("Play").assertIsFocused()
-
-        press(Key.DirectionDown)
-
-        rule
-            .onNode(isFocused() and hasParent(hasAnyDescendant(hasText("Season card 0"))))
-            .assertExists()
-    }
 }

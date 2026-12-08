@@ -2,12 +2,13 @@ package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
 import dev.jdtech.jellyfin.domain.catalog.model.Season
 import dev.jdtech.jellyfin.domain.common.model.toItemId
@@ -16,25 +17,22 @@ import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import kotlin.test.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** A TV season without episodes says so instead of a spinner, and its chip takes focus (#505). */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp-television")
 class SeasonEmptyTest {
-    @get:Rule val rule = createComposeRule()
-
     private val seasons: List<Season> =
         (1..3).map {
             dummySeason.copy(id = UUID(4, it.toLong()).toString().toItemId(), name = "Season $it")
         }
 
-    private fun setSeason(state: SeasonState) {
-        rule.setContent {
+    private fun ComposeUiTest.setSeason(state: SeasonState) {
+        setContent {
             FindroidTheme {
                 SeasonScreenLayout(
                     state = state,
@@ -49,31 +47,30 @@ class SeasonEmptyTest {
                 )
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
-    private fun spinnerCount(): Int =
-        rule
-            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+    private fun ComposeUiTest.spinnerCount(): Int =
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .fetchSemanticsNodes()
             .size
 
     @Test
-    fun `a loaded season without episodes says so and focuses its chip`() {
+    fun `a loaded season without episodes says so and focuses its chip`() = runComposeUiTest {
         setSeason(SeasonState(season = seasons[2], seriesSeasons = seasons, isLoading = false))
 
-        rule.onNodeWithTag(SEASON_EMPTY_TAG).assertExists()
-        rule.onNodeWithText("Nothing here yet").assertExists()
+        onNodeWithTag(SEASON_EMPTY_TAG).assertExists()
+        onNodeWithText("Nothing here yet").assertExists()
         assertEquals(0, spinnerCount())
-        rule.onNode(isFocused()).assertExists()
-        rule.onNodeWithText("Season 3").assertIsFocused()
+        onNode(isFocused()).assertExists()
+        onNodeWithText("Season 3").assertIsFocused()
     }
 
     @Test
-    fun `a season still loading shows the spinner`() {
+    fun `a season still loading shows the spinner`() = runComposeUiTest {
         setSeason(SeasonState(season = seasons[2], seriesSeasons = seasons, isLoading = true))
 
-        rule.onNodeWithTag(SEASON_EMPTY_TAG).assertDoesNotExist()
+        onNodeWithTag(SEASON_EMPTY_TAG).assertDoesNotExist()
         assertEquals(1, spinnerCount())
     }
 }

@@ -5,10 +5,10 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#1045): the merged manifest of the TV app holds what the TV app uses and nothing a library
@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
  * entry. If it does, add it here with the reason. If not, remove it in
  * `app/tv/src/main/AndroidManifest.xml` with `tools:node="remove"`.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class TvManifestTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()

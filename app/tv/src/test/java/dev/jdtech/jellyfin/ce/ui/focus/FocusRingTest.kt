@@ -9,14 +9,15 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocusable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.test.core.app.ApplicationProvider
 import androidx.tv.material3.MaterialTheme
 import com.mikepenz.aboutlibraries.Libs
@@ -37,24 +38,21 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * The Ephyra focus ring (VISION §6) on the controls that had tv-material's default look or a white
  * border (#540), and the About buttons inside the bottom safe area when focused (#539). At mdpi one
  * dp is one pixel.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp")
 class FocusRingTest {
-    @get:Rule val rule = createComposeRule()
-
     private var primary = Color.Unspecified
 
     private fun isRing(color: Color): Boolean =
@@ -76,14 +74,14 @@ class FocusRingTest {
         return found
     }
 
-    private fun bounds(tag: String): Rect {
-        val box = rule.onNode(hasTestTag(tag) and isFocusable()).getBoundsInRoot()
+    private fun ComposeUiTest.bounds(tag: String): Rect {
+        val box = onNode(hasTestTag(tag) and isFocusable()).getBoundsInRoot()
         return Rect(box.left.value, box.top.value, box.right.value, box.bottom.value)
     }
 
     @Test
-    fun theFocusedRetryButtonHasTheRing() {
-        rule.setContent {
+    fun theFocusedRetryButtonHasTheRing() = runComposeUiTest {
+        setContent {
             FindroidTheme {
                 primary = MaterialTheme.colorScheme.primary
                 Box(Modifier.fillMaxSize()) {
@@ -95,34 +93,34 @@ class FocusRingTest {
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
         val retry = hasTestTag(TV_LOAD_ERROR_RETRY_TAG) and isFocusable()
-        rule.onNode(retry).assertIsFocused()
+        onNode(retry).assertIsFocused()
 
-        val pixels = rule.onRoot().captureToImage().toPixelMap()
+        val pixels = onRoot().captureToImage().toPixelMap()
         val ring = pixels.count(bounds(TV_LOAD_ERROR_RETRY_TAG).inflate(12f), ::isRing)
         assertTrue(ring > 100, message = "$ring ring-coloured pixels around Retry")
     }
 
     @Test
-    fun theFocusedLicenseTextHasTheRingNotAWhiteBorder() {
+    fun theFocusedLicenseTextHasTheRingNotAWhiteBorder() = runComposeUiTest {
         val library =
             Libs.Builder()
                 .withJson(ApplicationProvider.getApplicationContext(), R.raw.aboutlibraries)
                 .build()
                 .libraries
                 .first()
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 primary = MaterialTheme.colorScheme.primary
                 LicenseScreen(uniqueId = library.uniqueId)
             }
         }
-        rule.waitForIdle()
-        rule.onNodeWithTag(LICENSE_TEXT_TAG).assertIsFocused()
+        waitForIdle()
+        onNodeWithTag(LICENSE_TEXT_TAG).assertIsFocused()
 
         val box = bounds(LICENSE_TEXT_TAG)
-        val pixels = rule.onRoot().captureToImage().toPixelMap()
+        val pixels = onRoot().captureToImage().toPixelMap()
         // The left edge of the box, 3 px wide, half its height.
         val edge = Rect(box.left, box.center.y - 50f, box.left + 3f, box.center.y + 50f)
         assertEquals(300, pixels.count(edge, ::isRing))
@@ -134,8 +132,8 @@ class FocusRingTest {
     }
 
     @Test
-    fun theFocusedAboutButtonsStayInsideTheSafeArea() {
-        rule.setContent {
+    fun theFocusedAboutButtonsStayInsideTheSafeArea() = runComposeUiTest {
+        setContent {
             FindroidTheme {
                 primary = MaterialTheme.colorScheme.primary
                 AboutScreenLayout(
@@ -145,11 +143,11 @@ class FocusRingTest {
                 )
             }
         }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ABOUT_LICENSES_TAG).assertIsFocused()
+        waitForIdle()
+        onNodeWithTag(ABOUT_LICENSES_TAG).assertIsFocused()
 
         val button = bounds(ABOUT_LICENSES_TAG)
-        val pixels = rule.onRoot().captureToImage().toPixelMap()
+        val pixels = onRoot().captureToImage().toPixelMap()
         val ring = pixels.count(button.inflate(12f), ::isRing)
         assertTrue(ring > 100, message = "$ring ring-coloured pixels around Open-source licenses")
 

@@ -6,10 +6,11 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -43,21 +44,18 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.resume
 import kotlin.test.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#660): the TV season page left open while the TV sleeps loads again when it wakes, if it is
  * out of date: the season (the cards) first, then the details panel, each once.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp-television")
 class SeasonWakeReloadTest {
-    @get:Rule val rule = createComposeRule()
-
     private val season =
         dummySeason.copy(id = UUID(6, 1).toString().toItemId(), name = "Season 1", indexNumber = 1)
     private val season2 =
@@ -99,7 +97,7 @@ class SeasonWakeReloadTest {
     private val dataChanges = DataChangeEvents()
     private val app = TestLifecycleOwner()
 
-    private fun setPage() {
+    private fun ComposeUiTest.setPage() {
         val repository = repository()
         val seasonViewModel =
             SeasonViewModel(
@@ -120,7 +118,7 @@ class SeasonWakeReloadTest {
                 videoMetadataParser = VideoMetadataParser,
                 dataChanges = dataChanges,
             )
-        rule.setContent {
+        setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides app) {
                 FindroidTheme {
                     SeasonScreen(
@@ -135,7 +133,7 @@ class SeasonWakeReloadTest {
             }
         }
         // The panel loads once focus has rested on the card.
-        rule.waitUntil(timeoutMillis = 5_000) { "episode" in calls }
+        waitUntil(timeoutMillis = 5_000) { "episode" in calls }
         // A wake reloads the panel only when there is one, so it must be on the page, not only
         // asked for.
         idleUntil { episodeViewModel.state.value.episode != null }
@@ -146,17 +144,17 @@ class SeasonWakeReloadTest {
      * thread's message queue and the page goes on in coroutines, so one waitForIdle() is not always
      * enough (seen in CI).
      */
-    private fun idleUntil(condition: () -> Boolean) {
+    private fun ComposeUiTest.idleUntil(condition: () -> Boolean) {
         repeat(IDLE_ROUNDS) {
-            rule.waitForIdle()
+            waitForIdle()
             if (condition()) return
         }
         throw AssertionError("Still not there after $IDLE_ROUNDS rounds of waitForIdle()")
     }
 
     /** The TV goes to standby (or the screensaver starts) and comes back. */
-    private fun sleepAndWake() {
-        rule.runOnIdle {
+    private fun ComposeUiTest.sleepAndWake() {
+        runOnIdle {
             for (event in
                 listOf(
                     Lifecycle.Event.ON_PAUSE,
@@ -167,21 +165,21 @@ class SeasonWakeReloadTest {
                 app.registry.handleLifecycleEvent(event)
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `the page loads once on entry`() {
+    fun `the page loads once on entry`() = runComposeUiTest {
         setPage()
 
         assertEquals(listOf("season", "episode"), calls)
-        rule.onNodeWithText("Resume").assertExists()
+        onNodeWithText("Resume").assertExists()
         // Part of the episode's info line ("S1 E1 · … · 8 mins left · Ends at …").
-        rule.onNodeWithText("8 mins left", substring = true).assertExists()
+        onNodeWithText("8 mins left", substring = true).assertExists()
     }
 
     @Test
-    fun `a wake with the page up to date loads nothing`() {
+    fun `a wake with the page up to date loads nothing`() = runComposeUiTest {
         setPage()
         calls.clear()
 
@@ -191,84 +189,91 @@ class SeasonWakeReloadTest {
     }
 
     @Test
-    fun `a wake with the page out of date loads the season, then the panel, once each`() {
-        setPage()
-        calls.clear()
+    fun `a wake with the page out of date loads the season, then the panel, once each`() =
+        runComposeUiTest {
+            setPage()
+            calls.clear()
 
-        // Finished on another device while the TV slept. Something else in the app changed too,
-        // so the page is out of date (as it is after 60 s).
-        serverEpisodes = serverEpisodes.mapIndexed { i, e ->
-            if (i == 0) e.copy(playbackPositionTicks = 0, played = true) else e
+            // Finished on another device while the TV slept. Something else in the app changed too,
+            // so the page is out of date (as it is after 60 s).
+            serverEpisodes = serverEpisodes.mapIndexed { i, e ->
+                if (i == 0) e.copy(playbackPositionTicks = 0, played = true) else e
+            }
+            dataChanges.onChanged()
+            holdSeason = true
+            sleepAndWake()
+
+            // The panel waits for the season: loaded alongside it, it would land first with a
+            // played
+            // mark its card doesn't have yet, and the page would load the season a second time.
+            assertEquals(listOf("season"), calls)
+            releaseSeason()
+
+            idleUntil { calls.size >= 2 }
+            assertEquals(listOf("season", "episode"), calls)
+            idleUntil { onAllNodesWithText("Play").fetchSemanticsNodes().isNotEmpty() }
         }
-        dataChanges.onChanged()
-        holdSeason = true
-        sleepAndWake()
-
-        // The panel waits for the season: loaded alongside it, it would land first with a played
-        // mark its card doesn't have yet, and the page would load the season a second time.
-        assertEquals(listOf("season"), calls)
-        releaseSeason()
-
-        idleUntil { calls.size >= 2 }
-        assertEquals(listOf("season", "episode"), calls)
-        idleUntil { rule.onAllNodesWithText("Play").fetchSemanticsNodes().isNotEmpty() }
-    }
 
     @Test
-    fun `a second wake while the first is still loading gets one panel, after its own season`() {
-        setPage()
-        calls.clear()
+    fun `a second wake while the first is still loading gets one panel, after its own season`() =
+        runComposeUiTest {
+            setPage()
+            calls.clear()
 
-        serverEpisodes = serverEpisodes.mapIndexed { i, e ->
-            if (i == 0) e.copy(playbackPositionTicks = 0, played = true) else e
+            serverEpisodes = serverEpisodes.mapIndexed { i, e ->
+                if (i == 0) e.copy(playbackPositionTicks = 0, played = true) else e
+            }
+            dataChanges.onChanged()
+            holdSeason = true
+            sleepAndWake()
+            // Another pause and resume before the first season load has answered: its own season
+            // load replaces the first one.
+            sleepAndWake()
+            assertEquals(listOf("season", "season"), calls)
+
+            // The first load's requests end, as a cancelled request does at once. The first wake
+            // must
+            // not go on to the panel now: the second season load is still on its way.
+            releaseFirst(heldPerLoad)
+            assertEquals(listOf("season", "season"), calls)
+
+            releaseSeason()
+            idleUntil { calls.size >= 3 }
+            assertEquals(listOf("season", "season", "episode"), calls)
         }
-        dataChanges.onChanged()
-        holdSeason = true
-        sleepAndWake()
-        // Another pause and resume before the first season load has answered: its own season
-        // load replaces the first one.
-        sleepAndWake()
-        assertEquals(listOf("season", "season"), calls)
-
-        // The first load's requests end, as a cancelled request does at once. The first wake must
-        // not go on to the panel now: the second season load is still on its way.
-        releaseFirst(heldPerLoad)
-        assertEquals(listOf("season", "season"), calls)
-
-        releaseSeason()
-        idleUntil { calls.size >= 3 }
-        assertEquals(listOf("season", "season", "episode"), calls)
-    }
 
     @Test
-    fun `a season picked during the wake's reload gets no panel from the season it left`() {
-        setPage()
-        calls.clear()
+    fun `a season picked during the wake's reload gets no panel from the season it left`() =
+        runComposeUiTest {
+            setPage()
+            calls.clear()
 
-        serverEpisodes = serverEpisodes.mapIndexed { i, e ->
-            if (i == 0) e.copy(playbackPositionTicks = 0, played = true) else e
+            serverEpisodes = serverEpisodes.mapIndexed { i, e ->
+                if (i == 0) e.copy(playbackPositionTicks = 0, played = true) else e
+            }
+            dataChanges.onChanged()
+            holdSeason = true
+            sleepAndWake()
+            assertEquals(listOf("season"), calls)
+
+            // Season 2, picked before season 1 has answered: its load replaces the wake's.
+            // The chip's click, as OK on it does (a test key press doesn't reach a tv-material
+            // chip).
+            onNodeWithText("Season 2").performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            // Season 1's request ends first, as a cancelled request does at once, while season 2's
+            // is
+            // still on its way and season 1's cards are still on screen.
+            releaseSeason(season.id)
+            assertEquals(listOf("season", "season 2"), calls)
+            releaseSeason()
+            // The panel follows focus to season 2's episode once it has rested there.
+            waitUntil(timeoutMillis = 5_000) { "episode 2.1" in calls }
+
+            // Not season 1's episode 1, whose card was still on screen: with a played mark the card
+            // didn't have yet, it would have loaded season 1 again over season 2.
+            assertEquals(listOf("season", "season 2", "episode 2.1"), calls)
         }
-        dataChanges.onChanged()
-        holdSeason = true
-        sleepAndWake()
-        assertEquals(listOf("season"), calls)
-
-        // Season 2, picked before season 1 has answered: its load replaces the wake's.
-        // The chip's click, as OK on it does (a test key press doesn't reach a tv-material chip).
-        rule.onNodeWithText("Season 2").performSemanticsAction(SemanticsActions.OnClick)
-        rule.waitForIdle()
-        // Season 1's request ends first, as a cancelled request does at once, while season 2's is
-        // still on its way and season 1's cards are still on screen.
-        releaseSeason(season.id)
-        assertEquals(listOf("season", "season 2"), calls)
-        releaseSeason()
-        // The panel follows focus to season 2's episode once it has rested there.
-        rule.waitUntil(timeoutMillis = 5_000) { "episode 2.1" in calls }
-
-        // Not season 1's episode 1, whose card was still on screen: with a played mark the card
-        // didn't have yet, it would have loaded season 1 again over season 2.
-        assertEquals(listOf("season", "season 2", "episode 2.1"), calls)
-    }
 
     /**
      * While true, the season's answers wait for [releaseSeason]: a server slow to list a season,
@@ -283,21 +288,21 @@ class SeasonWakeReloadTest {
     private val heldPerLoad = 2
 
     /** Answers the first [count] held calls, in the order they were made. */
-    private fun releaseFirst(count: Int) {
+    private fun ComposeUiTest.releaseFirst(count: Int) {
         val answers = heldSeason.take(count)
         heldSeason.removeAll(answers)
-        rule.runOnIdle { answers.forEach { it.second() } }
-        rule.waitForIdle()
+        runOnIdle { answers.forEach { it.second() } }
+        waitForIdle()
     }
 
     /** Answers the held calls for season [only], or for every season. */
-    private fun releaseSeason(only: ItemId? = null) {
+    private fun ComposeUiTest.releaseSeason(only: ItemId? = null) {
         while (true) {
             val answers = heldSeason.filter { only == null || it.first == only }
             if (answers.isEmpty()) break
             heldSeason.removeAll(answers)
-            rule.runOnIdle { answers.forEach { it.second() } }
-            rule.waitForIdle()
+            runOnIdle { answers.forEach { it.second() } }
+            waitForIdle()
         }
     }
 

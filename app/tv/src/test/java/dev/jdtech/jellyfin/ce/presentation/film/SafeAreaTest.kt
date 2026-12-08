@@ -8,8 +8,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -25,18 +25,15 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.flowOf
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** #423: text stays above the bottom of the TV safe area (5 %, 27 dp) on a 960 x 540 dp screen. */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp")
 class SafeAreaTest {
-    @get:Rule val rule = createComposeRule()
-
     private val safeBottom: Dp = 540.dp - TvSafeArea.vertical
 
     private val title = "The Great St. Louis Bank Robbery"
@@ -58,8 +55,8 @@ class SafeAreaTest {
      * line at 501 dp; at font scale 1.3, 534 and 507 dp).
      */
     @Test
-    fun homeCardTitleIsOneLine() {
-        rule.setContent {
+    fun homeCardTitleIsOneLine() = runComposeUiTest {
+        setContent {
             FindroidTheme {
                 HomeScreenLayout(
                     state =
@@ -76,14 +73,13 @@ class SafeAreaTest {
                 )
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
         val card = hasAnyAncestor(hasTestTag(homeCardTag(movies[0].id)))
-        rule.onNode(card and isFocusable()).assertIsFocused()
+        onNode(card and isFocusable()).assertIsFocused()
 
         // The poster without an image shows the name too: the title is the one below it.
         val title =
-            rule
-                .onAllNodes(card and hasText("$title 0"), useUnmergedTree = true)
+            onAllNodes(card and hasText("$title 0"), useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .maxBy { it.boundsInRoot.bottom }
         val layouts = mutableListOf<TextLayoutResult>()
@@ -92,8 +88,8 @@ class SafeAreaTest {
     }
 
     @Test
-    fun libraryCounterStaysInTheSafeArea() {
-        rule.setContent {
+    fun libraryCounterStaysInTheSafeArea() = runComposeUiTest {
+        setContent {
             FindroidTheme {
                 LibraryScreenLayout(
                     libraryName = "Movies",
@@ -102,8 +98,8 @@ class SafeAreaTest {
                 )
             }
         }
-        rule.waitForIdle()
-        val counter = rule.onNodeWithText("1 / ${movies.size}")
+        waitForIdle()
+        val counter = onNodeWithText("1 / ${movies.size}")
         assertAboveSafeBottom(counter.getBoundsInRoot().bottom, "The position counter")
     }
 }
