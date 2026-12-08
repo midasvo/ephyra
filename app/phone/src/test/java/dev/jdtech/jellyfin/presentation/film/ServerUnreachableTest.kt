@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import androidx.paging.PagingData
@@ -58,21 +59,18 @@ import java.net.ConnectException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.flowOf
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#281): while the server does not answer, the screens say so in a banner that leads to
  * Downloads, instead of "Error loading data" and no way on. Nothing is blocked by it.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h914dp")
 class ServerUnreachableTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-
     private var status by mutableStateOf(ServerStatusUi())
     private var homeState by mutableStateOf(HomeState())
     private var error: Exception by mutableStateOf(ConnectException("Failed to connect"))
@@ -81,12 +79,12 @@ class ServerUnreachableTest {
     private var checks = 0
     private var retries = 0
 
-    private fun string(id: Int) = rule.activity.getString(id)
+    private fun AndroidComposeUiTest<ComponentActivity>.string(id: Int) = activity!!.getString(id)
 
-    private val unreachableText
+    private val AndroidComposeUiTest<ComponentActivity>.unreachableText
         get() = string(CoreR.string.download_error_server_unreachable)
 
-    private val downloadsLine
+    private val AndroidComposeUiTest<ComponentActivity>.downloadsLine
         get() = string(CoreR.string.ce_server_unreachable_downloads)
 
     private fun unreachable(confirmed: Boolean = true, hasDownloads: Boolean = true) =
@@ -105,8 +103,8 @@ class ServerUnreachableTest {
             isLoading = false,
         )
 
-    private fun setContent(content: @Composable () -> Unit) {
-        rule.setContent {
+    private fun AndroidComposeUiTest<ComponentActivity>.setScreen(content: @Composable () -> Unit) {
+        setContent {
             FindroidTheme {
                 CompositionLocalProvider(
                     LocalServerStatus provides status,
@@ -120,14 +118,14 @@ class ServerUnreachableTest {
         settle()
     }
 
-    private fun settle() {
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
+    private fun AndroidComposeUiTest<ComponentActivity>.settle() {
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
     }
 
-    private fun setHome(initial: HomeState) {
+    private fun AndroidComposeUiTest<ComponentActivity>.setHome(initial: HomeState) {
         homeState = initial
-        setContent {
+        setScreen {
             HomeScreenLayout(
                 state = homeState,
                 onAction = { if (it is HomeAction.OnRetryClick) retries++ },
@@ -135,296 +133,322 @@ class ServerUnreachableTest {
         }
     }
 
-    private fun setErrorState() = setContent {
+    private fun AndroidComposeUiTest<ComponentActivity>.setErrorState() = setScreen {
         ErrorState(error = error, onRetryClick = { retries++ })
     }
 
-    private fun assertAbsent(text: String) = rule.onAllNodes(hasText(text)).assertCountEquals(0)
+    private fun AndroidComposeUiTest<ComponentActivity>.assertAbsent(text: String) =
+        onAllNodes(hasText(text)).assertCountEquals(0)
 
     // Home
 
     @Test
-    fun homeShowsNoBannerWhileTheServerAnswers() {
-        setHome(loaded)
+    fun homeShowsNoBannerWhileTheServerAnswers() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setHome(loaded)
 
-        assertAbsent(unreachableText)
-    }
-
-    @Test
-    fun homeShowsTheBannerWithoutAnyFailedLoad() {
-        status = unreachable()
-        setHome(loaded)
-
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onNodeWithText(downloadsLine).assertIsDisplayed()
-        // The rows stay: nothing is taken away.
-        rule.onNodeWithText("Stable Demo").assertIsDisplayed()
-    }
+            assertAbsent(unreachableText)
+        }
 
     @Test
-    fun theBannerLeadsToDownloadsAndRetries() {
-        status = unreachable()
-        setHome(loaded)
+    fun homeShowsTheBannerWithoutAnyFailedLoad() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded)
 
-        rule.onNodeWithText(string(CoreR.string.title_download)).performClick()
-        assertEquals(1, downloadsOpened)
-
-        rule.onNodeWithText(string(CoreR.string.retry)).performClick()
-        // Retry asks the server again and loads the screen again.
-        assertEquals(1, checks)
-        assertEquals(1, retries)
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onNodeWithText(downloadsLine).assertIsDisplayed()
+            // The rows stay: nothing is taken away.
+            onNodeWithText("Stable Demo").assertIsDisplayed()
+        }
 
     @Test
-    fun theBannerStandsInForTheRedCardWhenTheLoadFailedForThatReason() {
-        status = unreachable()
-        setHome(loaded.copy(error = ConnectException("Failed to connect")))
+    fun theBannerLeadsToDownloadsAndRetries() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded)
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertAbsent(string(CoreR.string.error_loading_data))
-    }
+            onNodeWithText(string(CoreR.string.title_download)).performClick()
+            assertEquals(1, downloadsOpened)
 
-    @Test
-    fun anAnswerWithAServerErrorKeepsTheRedCard() {
-        // HTTP 500 came from somewhere: that is an error to show, not "can't reach".
-        status = unreachable()
-        setHome(loaded.copy(error = ServerException.HttpStatus(500)))
-
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
-        assertAbsent(unreachableText)
-    }
+            onNodeWithText(string(CoreR.string.retry)).performClick()
+            // Retry asks the server again and loads the screen again.
+            assertEquals(1, checks)
+            assertEquals(1, retries)
+        }
 
     @Test
-    fun withoutDownloadsTheBannerOnlySaysSoAndOffersRetry() {
-        status = unreachable(hasDownloads = false)
-        setHome(loaded)
+    fun theBannerStandsInForTheRedCardWhenTheLoadFailedForThatReason() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded.copy(error = ConnectException("Failed to connect")))
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.retry)).assertIsDisplayed()
-        assertAbsent(downloadsLine)
-        assertAbsent(string(CoreR.string.title_download))
-    }
-
-    @Test
-    fun theRowsStartUnderTheBanner() {
-        status = unreachable()
-        setHome(loaded)
-
-        val bannerBottom =
-            rule.onNodeWithText(string(CoreR.string.title_download)).getBoundsInRoot().bottom
-        val rowTop = rule.onNodeWithText("Continue watching").getBoundsInRoot().top
-        assertTrue(rowTop > bannerBottom, message = "rows at $rowTop, banner ends at $bannerBottom")
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertAbsent(string(CoreR.string.error_loading_data))
+        }
 
     @Test
-    fun theBannerGoesWhenTheServerAnswersAndHomeLoadsAgainOnce() {
-        status = unreachable()
-        setHome(loaded.copy(error = ConnectException("Failed to connect")))
-        assertEquals(0, retries)
+    fun anAnswerWithAServerErrorKeepsTheRedCard() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // HTTP 500 came from somewhere: that is an error to show, not "can't reach".
+            status = unreachable()
+            setHome(loaded.copy(error = ServerException.HttpStatus(500)))
 
-        status = ServerStatusUi()
-        settle()
-
-        assertAbsent(unreachableText)
-        assertEquals(1, retries)
-
-        // The reload failed for another reason: that error shows, and nothing retries again.
-        homeState = loaded.copy(error = ServerException.HttpStatus(500))
-        settle()
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
-        assertEquals(1, retries)
-    }
+            onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+            assertAbsent(unreachableText)
+        }
 
     @Test
-    fun aBannerWithNothingFailedReloadsNothingWhenTheServerReturns() {
-        status = unreachable()
-        setHome(loaded)
+    fun withoutDownloadsTheBannerOnlySaysSoAndOffersRetry() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable(hasDownloads = false)
+            setHome(loaded)
 
-        status = ServerStatusUi()
-        settle()
-
-        assertEquals(0, retries)
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.retry)).assertIsDisplayed()
+            assertAbsent(downloadsLine)
+            assertAbsent(string(CoreR.string.title_download))
+        }
 
     @Test
-    fun anEmptyHomeThatFailedShowsOnePageNotTheBannerToo() {
-        status = unreachable()
-        setHome(
-            HomeState(
-                server = dummyServer,
-                isLoading = false,
-                error = ConnectException("Failed to connect"),
+    fun theRowsStartUnderTheBanner() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded)
+
+            val bannerBottom =
+                onNodeWithText(string(CoreR.string.title_download)).getBoundsInRoot().bottom
+            val rowTop = onNodeWithText("Continue watching").getBoundsInRoot().top
+            assertTrue(
+                rowTop > bannerBottom,
+                message = "rows at $rowTop, banner ends at $bannerBottom",
             )
-        )
-
-        // The Home cache is off or empty: the page says it once, with the way to Downloads.
-        rule.onAllNodes(hasText(unreachableText)).assertCountEquals(1)
-        rule.onNodeWithText(downloadsLine).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.title_download)).performClick()
-        assertEquals(1, downloadsOpened)
-    }
+        }
 
     @Test
-    fun theLocalNetworkPermissionKeepsItsOwnCard() {
-        // Android 17 with local network access off (#571): that card names the permission.
-        localNetworkBlocked = true
-        status = unreachable()
-        setHome(loaded.copy(error = ConnectException("Failed to connect")))
+    fun theBannerGoesWhenTheServerAnswersAndHomeLoadsAgainOnce() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded.copy(error = ConnectException("Failed to connect")))
+            assertEquals(0, retries)
 
-        rule.onNodeWithText(string(SetupR.string.ce_local_network_off)).assertIsDisplayed()
-        assertAbsent(unreachableText)
-    }
+            status = ServerStatusUi()
+            settle()
+
+            assertAbsent(unreachableText)
+            assertEquals(1, retries)
+
+            // The reload failed for another reason: that error shows, and nothing retries again.
+            homeState = loaded.copy(error = ServerException.HttpStatus(500))
+            settle()
+            onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+            assertEquals(1, retries)
+        }
+
+    @Test
+    fun aBannerWithNothingFailedReloadsNothingWhenTheServerReturns() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded)
+
+            status = ServerStatusUi()
+            settle()
+
+            assertEquals(0, retries)
+        }
+
+    @Test
+    fun anEmptyHomeThatFailedShowsOnePageNotTheBannerToo() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(
+                HomeState(
+                    server = dummyServer,
+                    isLoading = false,
+                    error = ConnectException("Failed to connect"),
+                )
+            )
+
+            // The Home cache is off or empty: the page says it once, with the way to Downloads.
+            onAllNodes(hasText(unreachableText)).assertCountEquals(1)
+            onNodeWithText(downloadsLine).assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.title_download)).performClick()
+            assertEquals(1, downloadsOpened)
+        }
+
+    @Test
+    fun theLocalNetworkPermissionKeepsItsOwnCard() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Android 17 with local network access off (#571): that card names the permission.
+            localNetworkBlocked = true
+            status = unreachable()
+            setHome(loaded.copy(error = ConnectException("Failed to connect")))
+
+            onNodeWithText(string(SetupR.string.ce_local_network_off)).assertIsDisplayed()
+            assertAbsent(unreachableText)
+        }
 
     // Favorites
 
-    private fun setFavorites(state: CollectionState) = setContent {
-        CollectionScreenLayout(
-            collectionName = "Favorites",
-            state = state,
-            onAction = { if (it is CollectionAction.OnRetryClick) retries++ },
-            emptyTitle = "No favorites",
-            showNavigationIcon = false,
-            serverBanner = true,
-            downloadsOnlyEmptyTitle = noneDownloadedText,
-            downloadsOnlyEmptyBody = string(CoreR.string.ce_favorites_none_downloaded_body),
-        )
-    }
+    private fun AndroidComposeUiTest<ComponentActivity>.setFavorites(state: CollectionState) =
+        setScreen {
+            CollectionScreenLayout(
+                collectionName = "Favorites",
+                state = state,
+                onAction = { if (it is CollectionAction.OnRetryClick) retries++ },
+                emptyTitle = "No favorites",
+                showNavigationIcon = false,
+                serverBanner = true,
+                downloadsOnlyEmptyTitle = noneDownloadedText,
+                downloadsOnlyEmptyBody = string(CoreR.string.ce_favorites_none_downloaded_body),
+            )
+        }
 
-    private val noneDownloadedText
+    private val AndroidComposeUiTest<ComponentActivity>.noneDownloadedText
         get() = string(CoreR.string.ce_favorites_none_downloaded)
 
     // Favorites with none of them downloaded (#775)
 
     @Test
-    fun favoritesWithNoneDownloadedSaySoUnderTheBanner() {
-        // The server is away and Room has no favourites: an answer, not a failed load.
-        status = dismissible()
-        setFavorites(CollectionState(isLoading = false, downloadsOnly = true))
+    fun favoritesWithNoneDownloadedSaySoUnderTheBanner() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // The server is away and Room has no favourites: an answer, not a failed load.
+            status = dismissible()
+            setFavorites(CollectionState(isLoading = false, downloadsOnly = true))
 
-        rule.onNodeWithText(noneDownloadedText).assertIsDisplayed()
-        rule
-            .onNodeWithText(string(CoreR.string.ce_favorites_none_downloaded_body))
-            .assertIsDisplayed()
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertAbsent("No favorites")
-        assertAbsent(string(CoreR.string.error_loading_data))
-        // The page says it, so the line under the title does not too.
-        assertAbsent(downloadsOnlyText)
-    }
-
-    @Test
-    fun favoritesWithNoneDownloadedLetTheBannerBePutAway() {
-        status = dismissible()
-        setFavorites(CollectionState(isLoading = false, downloadsOnly = true))
-
-        rule.onNodeWithContentDescription(closeText).performClick()
-        settle()
-
-        assertAbsent(unreachableText)
-        rule.onNodeWithText(noneDownloadedText).assertIsDisplayed()
-        rule.onNodeWithContentDescription(indicatorText).assertIsDisplayed()
-    }
+            onNodeWithText(noneDownloadedText).assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.ce_favorites_none_downloaded_body))
+                .assertIsDisplayed()
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertAbsent("No favorites")
+            assertAbsent(string(CoreR.string.error_loading_data))
+            // The page says it, so the line under the title does not too.
+            assertAbsent(downloadsOnlyText)
+        }
 
     @Test
-    fun favoritesBackOnlineWithNoneShowTheUsualEmptyPage() {
-        setFavorites(CollectionState(isLoading = false, downloadsOnly = false))
+    fun favoritesWithNoneDownloadedLetTheBannerBePutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setFavorites(CollectionState(isLoading = false, downloadsOnly = true))
 
-        rule.onNodeWithText("No favorites").assertIsDisplayed()
-        assertAbsent(noneDownloadedText)
-    }
+            onNodeWithContentDescription(closeText).performClick()
+            settle()
 
-    @Test
-    fun favoritesWithNothingInThemStillSayTheServerIsAway() {
-        status = unreachable()
-        setFavorites(CollectionState(isLoading = false))
-
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onNodeWithText("No favorites").assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.title_download)).performClick()
-        assertEquals(1, downloadsOpened)
-    }
+            assertAbsent(unreachableText)
+            onNodeWithText(noneDownloadedText).assertIsDisplayed()
+            onNodeWithContentDescription(indicatorText).assertIsDisplayed()
+        }
 
     @Test
-    fun favoritesThatFailedWithNothingToShowSayItOnce() {
-        status = unreachable()
-        setFavorites(CollectionState(isLoading = false, error = ConnectException("Failed")))
+    fun favoritesBackOnlineWithNoneShowTheUsualEmptyPage() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setFavorites(CollectionState(isLoading = false, downloadsOnly = false))
 
-        rule.onAllNodes(hasText(unreachableText)).assertCountEquals(1)
-    }
+            onNodeWithText("No favorites").assertIsDisplayed()
+            assertAbsent(noneDownloadedText)
+        }
+
+    @Test
+    fun favoritesWithNothingInThemStillSayTheServerIsAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setFavorites(CollectionState(isLoading = false))
+
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onNodeWithText("No favorites").assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.title_download)).performClick()
+            assertEquals(1, downloadsOpened)
+        }
+
+    @Test
+    fun favoritesThatFailedWithNothingToShowSayItOnce() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setFavorites(CollectionState(isLoading = false, error = ConnectException("Failed")))
+
+            onAllNodes(hasText(unreachableText)).assertCountEquals(1)
+        }
 
     // The error page of the other screens
 
     @Test
-    fun theErrorPageLeadsToDownloadsWhileTheServerIsAway() {
-        status = unreachable()
-        setErrorState()
+    fun theErrorPageLeadsToDownloadsWhileTheServerIsAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setErrorState()
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onNodeWithText(downloadsLine).assertIsDisplayed()
-        assertAbsent(string(CoreR.string.show_stacktrace))
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onNodeWithText(downloadsLine).assertIsDisplayed()
+            assertAbsent(string(CoreR.string.show_stacktrace))
 
-        rule.onNodeWithText(string(CoreR.string.title_download)).performClick()
-        assertEquals(1, downloadsOpened)
+            onNodeWithText(string(CoreR.string.title_download)).performClick()
+            assertEquals(1, downloadsOpened)
 
-        rule.onNodeWithText(string(CoreR.string.retry)).performClick()
-        assertEquals(1, checks)
-        assertEquals(1, retries)
-    }
-
-    @Test
-    fun theErrorPageWithoutDownloadsOffersRetryOnly() {
-        status = unreachable(hasDownloads = false)
-        setErrorState()
-
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.retry)).assertIsDisplayed()
-        assertAbsent(string(CoreR.string.title_download))
-        assertAbsent(downloadsLine)
-    }
+            onNodeWithText(string(CoreR.string.retry)).performClick()
+            assertEquals(1, checks)
+            assertEquals(1, retries)
+        }
 
     @Test
-    fun theErrorPageOnTheDownloadsTabDoesNotPointAtItself() {
-        status = unreachable().copy(openDownloads = null)
-        setErrorState()
+    fun theErrorPageWithoutDownloadsOffersRetryOnly() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable(hasDownloads = false)
+            setErrorState()
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertAbsent(string(CoreR.string.title_download))
-    }
-
-    @Test
-    fun theErrorPageIsTheUsualOneWhileTheServerAnswers() {
-        setErrorState()
-
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.show_stacktrace)).assertIsDisplayed()
-        assertAbsent(string(CoreR.string.title_download))
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.retry)).assertIsDisplayed()
+            assertAbsent(string(CoreR.string.title_download))
+            assertAbsent(downloadsLine)
+        }
 
     @Test
-    fun anErrorTheServerSentKeepsTheUsualPageWhileTheBannerIsUp() {
-        status = unreachable()
-        error = ServerException.HttpStatus(500)
-        setErrorState()
+    fun theErrorPageOnTheDownloadsTabDoesNotPointAtItself() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable().copy(openDownloads = null)
+            setErrorState()
 
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.show_stacktrace)).assertIsDisplayed()
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertAbsent(string(CoreR.string.title_download))
+        }
 
     @Test
-    fun theErrorPageLoadsAgainOnceWhenTheServerReturns() {
-        status = unreachable()
-        setErrorState()
-        assertEquals(0, retries)
+    fun theErrorPageIsTheUsualOneWhileTheServerAnswers() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setErrorState()
 
-        status = ServerStatusUi()
-        settle()
-        assertEquals(1, retries)
+            onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.show_stacktrace)).assertIsDisplayed()
+            assertAbsent(string(CoreR.string.title_download))
+        }
 
-        // Still failing, for whatever reason: the usual page, and no loop.
-        settle()
-        assertEquals(1, retries)
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
-    }
+    @Test
+    fun anErrorTheServerSentKeepsTheUsualPageWhileTheBannerIsUp() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            error = ServerException.HttpStatus(500)
+            setErrorState()
+
+            onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+            onNodeWithText(string(CoreR.string.show_stacktrace)).assertIsDisplayed()
+        }
+
+    @Test
+    fun theErrorPageLoadsAgainOnceWhenTheServerReturns() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setErrorState()
+            assertEquals(0, retries)
+
+            status = ServerStatusUi()
+            settle()
+            assertEquals(1, retries)
+
+            // Still failing, for whatever reason: the usual page, and no loop.
+            settle()
+            assertEquals(1, retries)
+            onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+        }
 
     // Dismissing the banner (#775)
 
@@ -441,211 +465,225 @@ class ServerUnreachableTest {
                 },
             )
 
-    private val closeText
+    private val AndroidComposeUiTest<ComponentActivity>.closeText
         get() = string(CoreR.string.close)
 
-    private val indicatorText
+    private val AndroidComposeUiTest<ComponentActivity>.indicatorText
         get() = string(CoreR.string.ce_server_banner_show)
 
-    private val downloadsOnlyText
+    private val AndroidComposeUiTest<ComponentActivity>.downloadsOnlyText
         get() = string(CoreR.string.ce_downloads_only)
 
     private fun hasAnyCustomAction() = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
 
-    private fun assertNoIndicator() =
-        rule.onAllNodes(hasContentDescription(indicatorText)).assertCountEquals(0)
+    private fun AndroidComposeUiTest<ComponentActivity>.assertNoIndicator() =
+        onAllNodes(hasContentDescription(indicatorText)).assertCountEquals(0)
 
     @Test
-    fun closingTheBannerHidesItAndTheRowsMoveUp() {
-        status = dismissible()
-        setHome(loaded)
-        val rowTopWithBanner = rule.onNodeWithText("Continue watching").getBoundsInRoot().top
+    fun closingTheBannerHidesItAndTheRowsMoveUp() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setHome(loaded)
+            val rowTopWithBanner = onNodeWithText("Continue watching").getBoundsInRoot().top
 
-        rule.onNodeWithContentDescription(closeText).performClick()
-        settle()
+            onNodeWithContentDescription(closeText).performClick()
+            settle()
 
-        assertAbsent(unreachableText)
-        val rowTop = rule.onNodeWithText("Continue watching").getBoundsInRoot().top
-        assertTrue(
-            rowTop < rowTopWithBanner,
-            message = "rows at $rowTop, were at $rowTopWithBanner",
-        )
-    }
-
-    @Test
-    fun aSwipeSidewaysPutsTheBannerAway() {
-        status = dismissible()
-        setHome(loaded)
-
-        rule.onNodeWithText(unreachableText).performTouchInput { swipeRight() }
-        settle()
-
-        assertAbsent(unreachableText)
-        assertTrue(status.bannerDismissed)
-    }
-
-    @Test
-    fun aShortDragLeavesTheBannerWhereItIs() {
-        status = dismissible()
-        setHome(loaded)
-
-        rule.onNodeWithText(unreachableText).performTouchInput {
-            swipe(start = centerLeft, end = centerLeft + Offset(width * 0.1f, 0f))
+            assertAbsent(unreachableText)
+            val rowTop = onNodeWithText("Continue watching").getBoundsInRoot().top
+            assertTrue(
+                rowTop < rowTopWithBanner,
+                message = "rows at $rowTop, were at $rowTopWithBanner",
+            )
         }
-        settle()
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertTrue(!status.bannerDismissed)
-    }
+    @Test
+    fun aSwipeSidewaysPutsTheBannerAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setHome(loaded)
+
+            onNodeWithText(unreachableText).performTouchInput { swipeRight() }
+            settle()
+
+            assertAbsent(unreachableText)
+            assertTrue(status.bannerDismissed)
+        }
+
+    @Test
+    fun aShortDragLeavesTheBannerWhereItIs() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setHome(loaded)
+
+            onNodeWithText(unreachableText).performTouchInput {
+                swipe(start = centerLeft, end = centerLeft + Offset(width * 0.1f, 0f))
+            }
+            settle()
+
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertTrue(!status.bannerDismissed)
+        }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun theScreenReaderCanPutTheBannerAway() {
-        status = dismissible()
-        setHome(loaded)
+    fun theScreenReaderCanPutTheBannerAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setHome(loaded)
 
-        rule
-            .onNode(hasText(unreachableText, substring = true) and hasAnyCustomAction())
-            .performCustomAccessibilityActionWithLabel(closeText)
-        settle()
+            onNode(hasText(unreachableText, substring = true) and hasAnyCustomAction())
+                .performCustomAccessibilityActionWithLabel(closeText)
+            settle()
 
-        assertAbsent(unreachableText)
-    }
-
-    @Test
-    fun theBannerWithoutDownloadsCanBeClosedToo() {
-        // The one-row layout: Retry and the close button.
-        status = dismissible(hasDownloads = false)
-        setHome(loaded)
-
-        rule.onNodeWithContentDescription(closeText).performClick()
-        settle()
-
-        assertAbsent(unreachableText)
-    }
+            assertAbsent(unreachableText)
+        }
 
     @Test
-    fun theIndicatorShowsOnlyWhileAwayAndPutAway() {
-        setHome(loaded)
-        assertNoIndicator()
+    fun theBannerWithoutDownloadsCanBeClosedToo() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // The one-row layout: Retry and the close button.
+            status = dismissible(hasDownloads = false)
+            setHome(loaded)
 
-        status = dismissible()
-        settle()
-        // The banner is up: no icon as well.
-        assertNoIndicator()
+            onNodeWithContentDescription(closeText).performClick()
+            settle()
 
-        rule.onNodeWithContentDescription(closeText).performClick()
-        settle()
-        rule.onNodeWithContentDescription(indicatorText).assertIsDisplayed()
-
-        // The server answers: neither the banner nor the icon.
-        status = status.copy(unreachable = false, confirmedUnreachable = false)
-        settle()
-        assertNoIndicator()
-        assertAbsent(unreachableText)
-    }
+            assertAbsent(unreachableText)
+        }
 
     @Test
-    fun theIndicatorBringsTheBannerBack() {
-        status = dismissible().copy(bannerDismissed = true)
-        setHome(loaded)
-        assertAbsent(unreachableText)
+    fun theIndicatorShowsOnlyWhileAwayAndPutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setHome(loaded)
+            assertNoIndicator()
 
-        rule.onNodeWithContentDescription(indicatorText).performClick()
-        settle()
+            status = dismissible()
+            settle()
+            // The banner is up: no icon as well.
+            assertNoIndicator()
 
-        assertEquals(1, bannerShows)
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertNoIndicator()
-    }
+            onNodeWithContentDescription(closeText).performClick()
+            settle()
+            onNodeWithContentDescription(indicatorText).assertIsDisplayed()
 
-    @Test
-    fun theErrorPageCannotBePutAway() {
-        status = dismissible().copy(bannerDismissed = true)
-        setErrorState()
-
-        // Still the page that says the server is away, with no close button.
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
-    }
+            // The server answers: neither the banner nor the icon.
+            status = status.copy(unreachable = false, confirmedUnreachable = false)
+            settle()
+            assertNoIndicator()
+            assertAbsent(unreachableText)
+        }
 
     @Test
-    fun anEmptyHomeThatFailedShowsNoIndicatorOverItsPage() {
-        status = dismissible().copy(bannerDismissed = true)
-        setHome(
-            HomeState(
-                server = dummyServer,
-                isLoading = false,
-                error = ConnectException("Failed to connect"),
+    fun theIndicatorBringsTheBannerBack() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible().copy(bannerDismissed = true)
+            setHome(loaded)
+            assertAbsent(unreachableText)
+
+            onNodeWithContentDescription(indicatorText).performClick()
+            settle()
+
+            assertEquals(1, bannerShows)
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertNoIndicator()
+        }
+
+    @Test
+    fun theErrorPageCannotBePutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible().copy(bannerDismissed = true)
+            setErrorState()
+
+            // Still the page that says the server is away, with no close button.
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
+        }
+
+    @Test
+    fun anEmptyHomeThatFailedShowsNoIndicatorOverItsPage() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible().copy(bannerDismissed = true)
+            setHome(
+                HomeState(
+                    server = dummyServer,
+                    isLoading = false,
+                    error = ConnectException("Failed to connect"),
+                )
             )
-        )
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertNoIndicator()
-    }
-
-    @Test
-    fun theRedCardForAnotherErrorHasNoCloseButton() {
-        status = dismissible()
-        setHome(loaded.copy(error = ServerException.HttpStatus(500)))
-
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
-        rule.onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertNoIndicator()
+        }
 
     @Test
-    fun aConnectionErrorStaysQuietWithTheBannerPutAway() {
-        // The banner stood in for the red card; put away, nothing takes its place.
-        status = dismissible().copy(bannerDismissed = true)
-        setHome(loaded.copy(error = ConnectException("Failed to connect")))
+    fun theRedCardForAnotherErrorHasNoCloseButton() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setHome(loaded.copy(error = ServerException.HttpStatus(500)))
 
-        assertAbsent(unreachableText)
-        assertAbsent(string(CoreR.string.error_loading_data))
-        rule.onNodeWithContentDescription(indicatorText).assertIsDisplayed()
-    }
+            onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+            onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
+        }
+
+    @Test
+    fun aConnectionErrorStaysQuietWithTheBannerPutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // The banner stood in for the red card; put away, nothing takes its place.
+            status = dismissible().copy(bannerDismissed = true)
+            setHome(loaded.copy(error = ConnectException("Failed to connect")))
+
+            assertAbsent(unreachableText)
+            assertAbsent(string(CoreR.string.error_loading_data))
+            onNodeWithContentDescription(indicatorText).assertIsDisplayed()
+        }
 
     // "Showing downloads only" (#775)
 
     @Test
-    fun homeDoesNotSayDownloadsOnly() {
-        status = unreachable()
-        setHome(loaded)
+    fun homeDoesNotSayDownloadsOnly() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setHome(loaded)
 
-        assertAbsent(downloadsOnlyText)
-    }
-
-    @Test
-    fun favoritesLoadedWhileAwaySayTheyAreTheDownloadsOnly() {
-        status = dismissible()
-        setFavorites(favorites(downloadsOnly = true))
-        rule.onNodeWithText(downloadsOnlyText).assertIsDisplayed()
-
-        // Also with the banner put away, next to the icon that brings it back.
-        rule.onNodeWithContentDescription(closeText).performClick()
-        settle()
-        rule.onNodeWithText(downloadsOnlyText).assertIsDisplayed()
-        rule.onNodeWithContentDescription(indicatorText).assertIsDisplayed()
-    }
+            assertAbsent(downloadsOnlyText)
+        }
 
     @Test
-    fun favoritesFromTheServerSayNothingWhileItIsAway() {
-        // Loaded while the server answered; the reload for the outage has not come back yet.
-        status = unreachable()
-        setFavorites(favorites(downloadsOnly = false))
+    fun favoritesLoadedWhileAwaySayTheyAreTheDownloadsOnly() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setFavorites(favorites(downloadsOnly = true))
+            onNodeWithText(downloadsOnlyText).assertIsDisplayed()
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertAbsent(downloadsOnlyText)
-    }
+            // Also with the banner put away, next to the icon that brings it back.
+            onNodeWithContentDescription(closeText).performClick()
+            settle()
+            onNodeWithText(downloadsOnlyText).assertIsDisplayed()
+            onNodeWithContentDescription(indicatorText).assertIsDisplayed()
+        }
 
     @Test
-    fun aStaleFavoritesListWithAnErrorSaysNothing() {
-        // Nothing downloaded: the reload failed and the full list from before stays.
-        status = unreachable()
-        setFavorites(favorites(downloadsOnly = false).copy(error = ConnectException("Failed")))
+    fun favoritesFromTheServerSayNothingWhileItIsAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Loaded while the server answered; the reload for the outage has not come back yet.
+            status = unreachable()
+            setFavorites(favorites(downloadsOnly = false))
 
-        rule.onNodeWithText("Favorite movie").assertIsDisplayed()
-        assertAbsent(downloadsOnlyText)
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertAbsent(downloadsOnlyText)
+        }
+
+    @Test
+    fun aStaleFavoritesListWithAnErrorSaysNothing() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Nothing downloaded: the reload failed and the full list from before stays.
+            status = unreachable()
+            setFavorites(favorites(downloadsOnly = false).copy(error = ConnectException("Failed")))
+
+            onNodeWithText("Favorite movie").assertIsDisplayed()
+            assertAbsent(downloadsOnlyText)
+        }
 
     private fun favorites(downloadsOnly: Boolean) =
         CollectionState(
@@ -669,7 +707,7 @@ class ServerUnreachableTest {
             dummyCollections[1].copy(id = StoredLibraries.SHOWS),
         )
 
-    private fun setMedia(state: MediaState) = setContent {
+    private fun AndroidComposeUiTest<ComponentActivity>.setMedia(state: MediaState) = setScreen {
         MediaScreenLayout(
             state = state,
             searchState = SearchState(),
@@ -681,27 +719,29 @@ class ServerUnreachableTest {
     }
 
     @Test
-    fun mediaWithTheStoredLibrariesSaysDownloadsOnly() {
-        status = unreachable()
-        setMedia(MediaState(libraries = storedLibraries))
+    fun mediaWithTheStoredLibrariesSaysDownloadsOnly() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable()
+            setMedia(MediaState(libraries = storedLibraries))
 
-        rule.onNodeWithText(downloadsOnlyText).assertIsDisplayed()
-    }
+            onNodeWithText(downloadsOnlyText).assertIsDisplayed()
+        }
 
     @Test
-    fun mediaWithTheRealLibrariesSaysNothingWhileTheServerIsAway() {
-        // Loaded online; the quiet reload failed because nothing is downloaded.
-        status = unreachable()
-        setMedia(MediaState(libraries = dummyCollections))
+    fun mediaWithTheRealLibrariesSaysNothingWhileTheServerIsAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Loaded online; the quiet reload failed because nothing is downloaded.
+            status = unreachable()
+            setMedia(MediaState(libraries = dummyCollections))
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertAbsent(downloadsOnlyText)
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertAbsent(downloadsOnlyText)
+        }
 
-    private fun setLibrary(
+    private fun AndroidComposeUiTest<ComponentActivity>.setLibrary(
         downloadsOnly: Boolean,
         items: PagingData<Item> = PagingData.from(listOf<Item>(dummyMovie)),
-    ) = setContent {
+    ) = setScreen {
         LibraryScreenLayout(
             libraryName = "Movies",
             state = LibraryState(items = flowOf(items)),
@@ -724,142 +764,152 @@ class ServerUnreachableTest {
             )
 
     @Test
-    fun aRealLibrarySaysNothingWhileTheServerIsAway() {
-        // Its pages from the server stay in memory.
-        status = unreachable()
-        setLibrary(downloadsOnly = false)
+    fun aRealLibrarySaysNothingWhileTheServerIsAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Its pages from the server stay in memory.
+            status = unreachable()
+            setLibrary(downloadsOnly = false)
 
-        assertAbsent(downloadsOnlyText)
-    }
-
-    @Test
-    fun aStoredLibrarySaysDownloadsOnlyAlsoWithTheServerBack() {
-        setLibrary(downloadsOnly = true)
-
-        rule.onNodeWithText(downloadsOnlyText).assertIsDisplayed()
-    }
-
-    @Test
-    fun favoritesThatFailedSayNeitherDownloadsOnlyNorShowTheIcon() {
-        status = dismissible().copy(bannerDismissed = true)
-        setFavorites(CollectionState(isLoading = false, error = ConnectException("Failed")))
-
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        assertAbsent(downloadsOnlyText)
-        assertNoIndicator()
-    }
-
-    @Test
-    fun aCollectionIsNotTheDownloadsOnly() {
-        // A collection screen (not Favorites) has no banner and no line.
-        status = unreachable()
-        setContent {
-            CollectionScreenLayout(
-                collectionName = "Marvel",
-                state = CollectionState(isLoading = false),
-                onAction = {},
-            )
+            assertAbsent(downloadsOnlyText)
         }
 
-        assertAbsent(downloadsOnlyText)
-    }
+    @Test
+    fun aStoredLibrarySaysDownloadsOnlyAlsoWithTheServerBack() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setLibrary(downloadsOnly = true)
+
+            onNodeWithText(downloadsOnlyText).assertIsDisplayed()
+        }
+
+    @Test
+    fun favoritesThatFailedSayNeitherDownloadsOnlyNorShowTheIcon() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible().copy(bannerDismissed = true)
+            setFavorites(CollectionState(isLoading = false, error = ConnectException("Failed")))
+
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            assertAbsent(downloadsOnlyText)
+            assertNoIndicator()
+        }
+
+    @Test
+    fun aCollectionIsNotTheDownloadsOnly() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // A collection screen (not Favorites) has no banner and no line.
+            status = unreachable()
+            setScreen {
+                CollectionScreenLayout(
+                    collectionName = "Marvel",
+                    state = CollectionState(isLoading = false),
+                    onAction = {},
+                )
+            }
+
+            assertAbsent(downloadsOnlyText)
+        }
 
     // Only over content can the banner be put away (#775)
 
     @Test
-    fun mediaWithNothingOnScreenKeepsTheBannerEvenWhenItWasPutAway() {
-        // No downloads and nothing loaded before the server went away.
-        status = dismissible().copy(bannerDismissed = true)
-        setMedia(MediaState(error = ConnectException("Failed to connect")))
+    fun mediaWithNothingOnScreenKeepsTheBannerEvenWhenItWasPutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // No downloads and nothing loaded before the server went away.
+            status = dismissible().copy(bannerDismissed = true)
+            setMedia(MediaState(error = ConnectException("Failed to connect")))
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
-        rule.onAllNodes(hasText(unreachableText) and hasAnyCustomAction()).assertCountEquals(0)
-        assertNoIndicator()
-    }
-
-    @Test
-    fun mediaWithLibrariesLetsTheBannerBePutAway() {
-        status = dismissible()
-        setMedia(MediaState(libraries = storedLibraries))
-
-        rule.onNodeWithContentDescription(closeText).performClick()
-        settle()
-
-        assertAbsent(unreachableText)
-        rule.onNodeWithContentDescription(indicatorText).assertIsDisplayed()
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
+            onAllNodes(hasText(unreachableText) and hasAnyCustomAction()).assertCountEquals(0)
+            assertNoIndicator()
+        }
 
     @Test
-    fun aLibraryWhoseFirstLoadFailedKeepsTheBanner() {
-        status = dismissible().copy(bannerDismissed = true)
-        setLibrary(downloadsOnly = false, items = failedLibrary)
+    fun mediaWithLibrariesLetsTheBannerBePutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible()
+            setMedia(MediaState(libraries = storedLibraries))
 
-        rule.onNodeWithText(unreachableText).assertIsDisplayed()
-        rule.onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
-        assertNoIndicator()
-    }
+            onNodeWithContentDescription(closeText).performClick()
+            settle()
+
+            assertAbsent(unreachableText)
+            onNodeWithContentDescription(indicatorText).assertIsDisplayed()
+        }
 
     @Test
-    fun aLibraryWithItemsLetsTheBannerBePutAway() {
-        status = dismissible().copy(bannerDismissed = true)
-        setLibrary(downloadsOnly = false)
+    fun aLibraryWhoseFirstLoadFailedKeepsTheBanner() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible().copy(bannerDismissed = true)
+            setLibrary(downloadsOnly = false, items = failedLibrary)
 
-        assertAbsent(unreachableText)
-        rule.onNodeWithContentDescription(indicatorText).assertIsDisplayed()
-    }
+            onNodeWithText(unreachableText).assertIsDisplayed()
+            onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
+            assertNoIndicator()
+        }
+
+    @Test
+    fun aLibraryWithItemsLetsTheBannerBePutAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = dismissible().copy(bannerDismissed = true)
+            setLibrary(downloadsOnly = false)
+
+            assertAbsent(unreachableText)
+            onNodeWithContentDescription(indicatorText).assertIsDisplayed()
+        }
 
     // Local network access off while the downloads are on screen (#775, #571)
 
-    private val localNetworkOffText
+    private val AndroidComposeUiTest<ComponentActivity>.localNetworkOffText
         get() = string(SetupR.string.ce_local_network_off)
 
     @Test
-    fun favoritesFromTheDownloadsStillOfferToAllowLocalNetworkAccess() {
-        // Room answered, so no load failed: the card of #571 says what keeps the server away.
-        localNetworkBlocked = true
-        status = dismissible()
-        setFavorites(favorites(downloadsOnly = true))
+    fun favoritesFromTheDownloadsStillOfferToAllowLocalNetworkAccess() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Room answered, so no load failed: the card of #571 says what keeps the server away.
+            localNetworkBlocked = true
+            status = dismissible()
+            setFavorites(favorites(downloadsOnly = true))
 
-        rule.onNodeWithText(localNetworkOffText).assertIsDisplayed()
-        assertAbsent(unreachableText)
-        // Not something to put away, and no details of an error that is not there.
-        rule.onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
-        rule
-            .onAllNodes(hasContentDescription(string(CoreR.string.show_stacktrace)))
-            .assertCountEquals(0)
-        assertNoIndicator()
-    }
-
-    @Test
-    fun mediaMakesRoomForTheLocalNetworkCard() {
-        localNetworkBlocked = true
-        status = dismissible().copy(bannerDismissed = true)
-        setMedia(MediaState(libraries = storedLibraries))
-
-        val cardBottom = rule.onNodeWithText(localNetworkOffText).getBoundsInRoot().bottom
-        val libraryTop = rule.onNodeWithText(storedLibraries[0].name).getBoundsInRoot().top
-        assertTrue(
-            libraryTop > cardBottom,
-            message = "library at $libraryTop, card ends at $cardBottom",
-        )
-    }
+            onNodeWithText(localNetworkOffText).assertIsDisplayed()
+            assertAbsent(unreachableText)
+            // Not something to put away, and no details of an error that is not there.
+            onAllNodes(hasContentDescription(closeText)).assertCountEquals(0)
+            onAllNodes(hasContentDescription(string(CoreR.string.show_stacktrace)))
+                .assertCountEquals(0)
+            assertNoIndicator()
+        }
 
     @Test
-    fun theLocalNetworkCardRetriesAndAsksTheServerAgain() {
-        localNetworkBlocked = true
-        status = dismissible()
-        setFavorites(favorites(downloadsOnly = true))
+    fun mediaMakesRoomForTheLocalNetworkCard() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            localNetworkBlocked = true
+            status = dismissible().copy(bannerDismissed = true)
+            setMedia(MediaState(libraries = storedLibraries))
 
-        rule.onNodeWithContentDescription(string(CoreR.string.retry)).performClick()
+            val cardBottom = onNodeWithText(localNetworkOffText).getBoundsInRoot().bottom
+            val libraryTop = onNodeWithText(storedLibraries[0].name).getBoundsInRoot().top
+            assertTrue(
+                libraryTop > cardBottom,
+                message = "library at $libraryTop, card ends at $cardBottom",
+            )
+        }
 
-        assertEquals(1, checks)
-        assertEquals(1, retries)
-    }
+    @Test
+    fun theLocalNetworkCardRetriesAndAsksTheServerAgain() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            localNetworkBlocked = true
+            status = dismissible()
+            setFavorites(favorites(downloadsOnly = true))
+
+            onNodeWithContentDescription(string(CoreR.string.retry)).performClick()
+
+            assertEquals(1, checks)
+            assertEquals(1, retries)
+        }
 
     // Download and trailer buttons
 
-    private fun setButtons() = setContent {
+    private fun AndroidComposeUiTest<ComponentActivity>.setButtons() = setScreen {
         ItemButtonsBar(
             item =
                 dummyMovie.copy(
@@ -878,44 +928,44 @@ class ServerUnreachableTest {
         )
     }
 
-    private fun assertButtons(shown: Boolean) {
+    private fun AndroidComposeUiTest<ComponentActivity>.assertButtons(shown: Boolean) {
         val count = if (shown) 1 else 0
-        rule
-            .onAllNodes(hasContentDescription(string(CoreR.string.download_button_description)))
+        onAllNodes(hasContentDescription(string(CoreR.string.download_button_description)))
             .assertCountEquals(count)
-        rule
-            .onAllNodes(hasContentDescription(string(CoreR.string.trailer_button_description)))
+        onAllNodes(hasContentDescription(string(CoreR.string.trailer_button_description)))
             .assertCountEquals(count)
     }
 
     @Test
-    fun downloadAndTrailerShowWhileTheServerAnswers() {
-        setButtons()
+    fun downloadAndTrailerShowWhileTheServerAnswers() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setButtons()
 
-        assertButtons(shown = true)
-    }
-
-    @Test
-    fun oneFailedProbeAloneDoesNotTakeTheButtonsAway() {
-        // A slow server looks like this for a moment: the banner may show, the buttons stay.
-        status = unreachable(confirmed = false)
-        setButtons()
-
-        assertButtons(shown = true)
-    }
+            assertButtons(shown = true)
+        }
 
     @Test
-    fun theButtonsGoOnceTheServerIsKnownToBeAwayAndComeBack() {
-        status = unreachable(confirmed = true)
-        setButtons()
-        assertButtons(shown = false)
-        // Play stays: a download plays without the server.
-        rule
-            .onNodeWithContentDescription(string(CoreR.string.play_button_description))
-            .assertExists()
+    fun oneFailedProbeAloneDoesNotTakeTheButtonsAway() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // A slow server looks like this for a moment: the banner may show, the buttons stay.
+            status = unreachable(confirmed = false)
+            setButtons()
 
-        status = ServerStatusUi()
-        settle()
-        assertButtons(shown = true)
-    }
+            assertButtons(shown = true)
+        }
+
+    @Test
+    fun theButtonsGoOnceTheServerIsKnownToBeAwayAndComeBack() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            status = unreachable(confirmed = true)
+            setButtons()
+            assertButtons(shown = false)
+            // Play stays: a download plays without the server.
+            onNodeWithContentDescription(string(CoreR.string.play_button_description))
+                .assertExists()
+
+            status = ServerStatusUi()
+            settle()
+            assertButtons(shown = true)
+        }
 }

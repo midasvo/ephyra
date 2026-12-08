@@ -15,40 +15,38 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.core.content.getSystemService
 import dev.jdtech.jellyfin.utils.copyOnLongClick
 import kotlin.test.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #442: a text that can only be copied is not a Tab stop, so Tab on an item page moves between the
  * controls. It is still copied by a long press, and a screen reader still finds it with its copy
  * action. A text that also does something on a click (the overview that expands) stays one.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 @OptIn(ExperimentalComposeUiApi::class)
 class CopyOnLongClickFocusTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-
     private lateinit var focusManager: FocusManager
     private lateinit var inputModeManager: InputModeManager
 
-    private fun setTexts() {
-        rule.setContent {
+    private fun AndroidComposeUiTest<ComponentActivity>.setTexts() {
+        setContent {
             focusManager = LocalFocusManager.current
             inputModeManager = LocalInputModeManager.current
             Column {
@@ -58,44 +56,46 @@ class CopyOnLongClickFocusTest {
                 Button(onClick = {}) { Text("Favorite") }
             }
         }
-        rule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+        runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
     }
 
-    private fun next() {
-        rule.runOnIdle { focusManager.moveFocus(FocusDirection.Next) }
-        rule.waitForIdle()
-    }
-
-    @Test
-    fun `Tab skips a text that only copies and stops on one that does more`() {
-        setTexts()
-        rule.onNodeWithText("Play").requestFocus()
-
-        next()
-        rule.onNodeWithText("1940").assertIsNotFocused()
-        rule.onNodeWithText("Overview").assertIsFocused()
-
-        next()
-        rule.onNodeWithText("Favorite").assertIsFocused()
+    private fun AndroidComposeUiTest<ComponentActivity>.next() {
+        runOnIdle { focusManager.moveFocus(FocusDirection.Next) }
+        waitForIdle()
     }
 
     @Test
-    fun `a long press still copies the text`() {
-        setTexts()
+    fun `Tab skips a text that only copies and stops on one that does more`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setTexts()
+            onNodeWithText("Play").requestFocus()
 
-        rule.onNodeWithText("1940").performTouchInput { longClick() }
-        rule.waitForIdle()
+            next()
+            onNodeWithText("1940").assertIsNotFocused()
+            onNodeWithText("Overview").assertIsFocused()
 
-        val clipboard = rule.activity.getSystemService<ClipboardManager>()!!
-        assertEquals("1940", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
-    }
+            next()
+            onNodeWithText("Favorite").assertIsFocused()
+        }
 
     @Test
-    fun `a screen reader still finds the text and its copy action`() {
-        setTexts()
+    fun `a long press still copies the text`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setTexts()
 
-        rule
-            .onNodeWithText("1940")
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
-    }
+            onNodeWithText("1940").performTouchInput { longClick() }
+            waitForIdle()
+
+            val clipboard = activity!!.getSystemService<ClipboardManager>()!!
+            assertEquals("1940", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+
+    @Test
+    fun `a screen reader still finds the text and its copy action`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setTexts()
+
+            onNodeWithText("1940")
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        }
 }

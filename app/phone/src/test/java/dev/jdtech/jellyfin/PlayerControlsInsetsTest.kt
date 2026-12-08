@@ -4,17 +4,17 @@ import android.app.Application
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import kotlin.test.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #455: in split-screen the status bar and the taskbar stay visible over the player whatever it
  * asks. The controls were padded for the display cutout only, so the seek bar sat under the
  * taskbar.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class PlayerControlsInsetsTest {
     /** As a window reports them: a hidden bar keeps its size only ignoring visibility. */

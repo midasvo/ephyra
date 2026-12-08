@@ -8,15 +8,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.width
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyHomeSection
@@ -36,27 +37,23 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import kotlin.test.assertEquals
-import org.junit.After
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h914dp")
 class HomeScreenLayoutTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-
     private var state by mutableStateOf(HomeState())
 
-    private fun setLayout(initial: HomeState) {
+    private fun AndroidComposeUiTest<ComponentActivity>.setLayout(initial: HomeState) {
         state = initial
-        rule.setContent { FindroidTheme { HomeScreenLayout(state = state, onAction = {}) } }
-        rule.mainClock.advanceTimeBy(1_000)
+        setContent { FindroidTheme { HomeScreenLayout(state = state, onAction = {}) } }
+        mainClock.advanceTimeBy(1_000)
     }
 
-    private fun string(id: Int) = rule.activity.getString(id)
+    private fun AndroidComposeUiTest<ComponentActivity>.string(id: Int) = activity!!.getString(id)
 
     private val loaded =
         HomeState(
@@ -67,24 +64,20 @@ class HomeScreenLayoutTest {
 
     /** #391: a reload showed the pull indicator and a second spinner in the header. */
     @Test
-    fun aReloadShowsOneLoadingIndicator() {
+    fun aReloadShowsOneLoadingIndicator() = composeTest {
         setLayout(
             HomeState(server = dummyServer, resumeSection = dummyHomeSection, isLoading = true)
         )
 
-        rule
-            .onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
-            .assertCountEquals(1)
+        onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertCountEquals(1)
     }
 
     /** #391: the first load after a cold start, with nothing on screen yet, still shows one. */
     @Test
-    fun theFirstLoadShowsOneLoadingIndicator() {
+    fun theFirstLoadShowsOneLoadingIndicator() = composeTest {
         setLayout(HomeState(server = dummyServer, isLoading = true))
 
-        rule
-            .onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
-            .assertCountEquals(1)
+        onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertCountEquals(1)
     }
 
     /**
@@ -92,15 +85,15 @@ class HomeScreenLayoutTest {
      * server name to the logo and a dot. The header keeps its width; the error is a card instead.
      */
     @Test
-    fun aFailedRefreshLeavesTheServerNameItsRoom() {
+    fun aFailedRefreshLeavesTheServerNameItsRoom() = composeTest {
         setLayout(loaded)
-        val nameWidth = rule.onNodeWithText("Stable Demo").getBoundsInRoot().width
+        val nameWidth = onNodeWithText("Stable Demo").getBoundsInRoot().width
 
         state = loaded.copy(error = Exception("Failed to connect to /10.0.2.2:8096"))
-        rule.mainClock.advanceTimeBy(1_000)
+        mainClock.advanceTimeBy(1_000)
 
-        assertEquals(nameWidth, rule.onNodeWithText("Stable Demo").getBoundsInRoot().width)
-        rule.onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
+        assertEquals(nameWidth, onNodeWithText("Stable Demo").getBoundsInRoot().width)
+        onNodeWithText(string(CoreR.string.error_loading_data)).assertIsDisplayed()
     }
 
     /** #872: the client's session, whose user a switch changes without Compose seeing it. */
@@ -130,9 +123,11 @@ class HomeScreenLayoutTest {
      * Home as HomeScreen wires it, on [aliceHome] (the ViewModel has not heard of a switch yet).
      * Returns what the profile sheet's switch calls.
      */
-    private fun setHomeOfSession(session: ServerSession): () -> Unit {
+    private fun AndroidComposeUiTest<ComponentActivity>.setHomeOfSession(
+        session: ServerSession
+    ): () -> Unit {
         var recheck: () -> Unit = {}
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 CompositionLocalProvider(LocalServerSession provides session) {
                     val sessionUser = rememberSessionUser()
@@ -141,9 +136,9 @@ class HomeScreenLayoutTest {
                 }
             }
         }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText("Alice's row").assertIsDisplayed()
-        rule.mainClock.autoAdvance = false
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithText("Alice's row").assertIsDisplayed()
+        mainClock.autoAdvance = false
         return recheck
     }
 
@@ -151,19 +146,21 @@ class HomeScreenLayoutTest {
      * The tests that hold the clock let what they started (the rows' fade, the new user's list) run
      * to its end, or it is still due in the next test class on the same main looper.
      */
-    @After
-    fun letAnimationsEnd() {
-        rule.mainClock.autoAdvance = true
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
+    private fun AndroidComposeUiTest<ComponentActivity>.letAnimationsEnd() {
+        mainClock.autoAdvance = true
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
     }
 
     /** One frame after the client switched to Bob (UsersViewModel.switchTo). */
-    private fun switchClientToBob(session: SwitchableSession, recheck: (() -> Unit)?) {
+    private fun AndroidComposeUiTest<ComponentActivity>.switchClientToBob(
+        session: SwitchableSession,
+        recheck: (() -> Unit)?,
+    ) {
         session.user = bob.id
         recheck?.invoke()
         Snapshot.sendApplyNotifications()
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
     }
 
     /**
@@ -173,13 +170,13 @@ class HomeScreenLayoutTest {
      * sheet closes.
      */
     @Test
-    fun aProfileSheetSwitchHidesThePreviousUsersRowsInTheNextFrame() {
+    fun aProfileSheetSwitchHidesThePreviousUsersRowsInTheNextFrame() = composeTest {
         val session = SwitchableSession(alice.id)
         val recheck = setHomeOfSession(session)
 
         switchClientToBob(session, recheck)
 
-        rule.onAllNodes(hasText("Alice's row")).assertCountEquals(0)
+        onAllNodes(hasText("Alice's row")).assertCountEquals(0)
     }
 
     /**
@@ -188,29 +185,39 @@ class HomeScreenLayoutTest {
      * switch.
      */
     @Test
-    fun theSessionsUserAloneDoesNotRecomposeHome() {
+    fun theSessionsUserAloneDoesNotRecomposeHome() = composeTest {
         val session = SwitchableSession(alice.id)
         setHomeOfSession(session)
 
         switchClientToBob(session, recheck = null)
 
-        rule.onNodeWithText("Alice's row").assertExists()
+        onNodeWithText("Alice's row").assertExists()
     }
 
     /**
      * #392: the card keeps what #377 gave the Home error: details in words, Retry, Share, Close.
      */
     @Test
-    fun theErrorCardOpensTheErrorDetails() {
+    fun theErrorCardOpensTheErrorDetails() = composeTest {
         setLayout(loaded.copy(error = Exception("Failed to connect to /10.0.2.2:8096")))
 
-        rule.onNodeWithContentDescription(string(CoreR.string.show_stacktrace)).performClick()
-        rule.mainClock.advanceTimeBy(1_000)
+        onNodeWithContentDescription(string(CoreR.string.show_stacktrace)).performClick()
+        mainClock.advanceTimeBy(1_000)
 
-        rule.onNodeWithText(string(CoreR.string.retry)).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.share)).assertIsDisplayed()
-        rule.onNodeWithText(string(CoreR.string.close)).assertIsDisplayed()
+        onNodeWithText(string(CoreR.string.retry)).assertIsDisplayed()
+        onNodeWithText(string(CoreR.string.share)).assertIsDisplayed()
+        onNodeWithText(string(CoreR.string.close)).assertIsDisplayed()
         // No stack trace on screen: its frames name this test class.
-        rule.onAllNodes(hasText("HomeScreenLayoutTest", substring = true)).assertCountEquals(0)
+        onAllNodes(hasText("HomeScreenLayoutTest", substring = true)).assertCountEquals(0)
     }
+
+    /** Runs a test in its Compose environment and lets its animations end afterwards. */
+    private fun composeTest(block: suspend AndroidComposeUiTest<ComponentActivity>.() -> Unit) =
+        runAndroidComposeUiTest<ComponentActivity> {
+            try {
+                block()
+            } finally {
+                letAnimationsEnd()
+            }
+        }
 }

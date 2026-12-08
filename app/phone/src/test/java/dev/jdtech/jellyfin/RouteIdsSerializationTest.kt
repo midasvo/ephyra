@@ -16,10 +16,10 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 import org.junit.Assert.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * The routes carry `ItemId` and `ServerId` where they carried the id's `String` (#918). The saved
@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
  * `SavedState`, the old one read back as the route, an old back stack restored, and the same
  * `toString()` (Navigation 3 keys an entry's saved state and view models by it).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class RouteIdsSerializationTest {
 
