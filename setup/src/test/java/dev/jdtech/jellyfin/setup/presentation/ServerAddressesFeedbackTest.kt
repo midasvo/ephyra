@@ -38,13 +38,13 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#390): removing the address in use and adding an address that is already there were dropped
@@ -53,7 +53,7 @@ import org.robolectric.annotation.Config
  * `AddAddressUnwatchedTest` in `data`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ServerAddressesFeedbackTest {
     private val serverId = "server"
@@ -109,7 +109,7 @@ class ServerAddressesFeedbackTest {
     private val localNetworkAccess = FakeLocalNetworkAccess()
     private lateinit var viewModel: ServerAddressesViewModel
 
-    @Before
+    @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val application = RuntimeEnvironment.getApplication()
@@ -126,7 +126,7 @@ class ServerAddressesFeedbackTest {
         viewModel.loadAddresses(serverId.toServerId())
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }

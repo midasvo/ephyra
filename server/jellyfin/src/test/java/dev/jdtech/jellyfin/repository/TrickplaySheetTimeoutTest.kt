@@ -10,18 +10,18 @@ import dev.jdtech.jellyfin.server.jellyfin.toUuid
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#860): a trickplay sheet has a longer timeout than the other requests. Here the socket
  * timeout is 300 ms and a sheet's 3 s (10 s and 30 s in the app), and the server takes 1 s to
  * answer anything: the sheet comes, a request of another kind runs out of time.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class TrickplaySheetTimeoutTest {
     private val itemId = "8f086228-6a92-020d-0cb7-35d734765afe".toItemId()
@@ -46,7 +46,7 @@ class TrickplaySheetTimeoutTest {
         JellyfinMediaServer(api, JellyfinDeviceProfiles())
     }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
     }

@@ -19,11 +19,11 @@ import dev.jdtech.jellyfin.testing.ServerConnectorContract
 import dev.jdtech.jellyfin.testing.ServerInfoContract
 import dev.jdtech.jellyfin.testing.UserDataContract
 import java.io.Closeable
-import org.junit.After
-import org.junit.Rule
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 // #771: the Jellyfin adapter passes the contract suites of `testing`, against the recordings of
 // the Docker test server, or against that server itself with EPHYRA_TEST_SERVER (see
@@ -64,10 +64,10 @@ private class FailingServers : Closeable {
     }
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinItemContractTest : ItemContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override val notOnServer: Set<Part>
@@ -81,13 +81,13 @@ class JellyfinItemContractTest : ItemContract() {
 
     override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinItemListContractTest : ItemListContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override val notOnServer: Set<Part>
@@ -101,13 +101,13 @@ class JellyfinItemListContractTest : ItemListContract() {
 
     override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinItemExtrasContractTest : ItemExtrasContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override val notOnServer: Set<Part>
@@ -121,13 +121,13 @@ class JellyfinItemExtrasContractTest : ItemExtrasContract() {
 
     override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinServerInfoContractTest : ServerInfoContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override val notOnServer: Set<Part>
@@ -141,13 +141,13 @@ class JellyfinServerInfoContractTest : ServerInfoContract() {
 
     override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinUserDataContractTest : UserDataContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override fun server(): MediaServer = jellyfinAt(contract.baseUrl)
@@ -158,13 +158,13 @@ class JellyfinUserDataContractTest : UserDataContract() {
 
     override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinPlaybackContractTest : PlaybackContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override val notOnServer: Set<Part>
@@ -178,13 +178,13 @@ class JellyfinPlaybackContractTest : PlaybackContract() {
 
     override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinServerConnectorContractTest : ServerConnectorContract() {
-    @get:Rule val contract = ContractServer()
+    @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
 
     override fun connector(): ServerConnector =
@@ -199,5 +199,5 @@ class JellyfinServerConnectorContractTest : ServerConnectorContract() {
     override val unreachableAddress: String
         get() = servers.unreachable
 
-    @After fun stop() = servers.close()
+    @AfterEach fun stop() = servers.close()
 }

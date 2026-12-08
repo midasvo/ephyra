@@ -12,19 +12,19 @@ import dev.jdtech.jellyfin.downloads.R as DownloadsR
 import dev.jdtech.jellyfin.utils.download.TestDownloadTexts
 import java.util.UUID
 import kotlin.test.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #970, ADR 0003 step 6: the Android side of the download queue. The queue's tests in `application`
  * check which failures get a notice and which text; these check what the notice and the text become
  * on Android, as the queue made them before it moved.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class DownloadQueueAndroidTest {
     private val context = RuntimeEnvironment.getApplication()

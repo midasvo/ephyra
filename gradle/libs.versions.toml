@@ -51,7 +51,7 @@ media3-ffmpeg-decoder = "1.9.0+1"
 okhttp = "5.5.1"
 play-services-cast = "23.0.0"
 # CE-owned: JVM Compose UI tests for app/tv (focus restore, #125).
-robolectric = "4.18.1"
+robolectric = "4.19-beta-1"
 timber = "5.0.1"
 zxing = "3.5.4"
 slf4j = "2.0.20"
@@ -125,6 +125,7 @@ ktfmt-formatter = { group = "com.facebook", name = "ktfmt", version.ref = "ktfmt
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "androidx-compose" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest", version.ref = "androidx-compose" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-junit-platform = { group = "org.robolectric", name = "junit-platform", version.ref = "robolectric" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin"}
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }

@@ -53,6 +53,7 @@ dependencies {
     testImplementation(libs.junit)
     // #851: CastViewModelSegmentTest runs the view model (Context, main dispatcher, fakes).
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.junit.platform)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(projects.testing)
 }

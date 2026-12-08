@@ -42,19 +42,19 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #1109: a restore can bring back two partial rows of one item, each with its own download id. A
  * start that names its download resumes that partial; one that names none resumes the item's first.
  * The subtitle retry of an entry looks at its own partial's subtitles (#1118).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ResumeOwnPartialTest {
     private val movieId = "00000000-0000-0000-0000-000000000040".toItemId()
@@ -120,7 +120,7 @@ class ResumeOwnPartialTest {
         )
     }
 
-    @After
+    @AfterEach
     fun close() {
         room.close()
         dir.deleteRecursively()

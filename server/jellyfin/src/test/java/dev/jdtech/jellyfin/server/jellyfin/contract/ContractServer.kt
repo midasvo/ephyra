@@ -19,9 +19,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.junit.rules.TestRule
-import org.junit.runner.Description
-import org.junit.runners.model.Statement
+import org.junit.jupiter.api.extension.AfterEachCallback
+import org.junit.jupiter.api.extension.BeforeEachCallback
+import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler
 
 /**
  * #771: the server the Jellyfin adapter's contract tests talk to, a [StandInServer] for each test.
@@ -35,9 +36,13 @@ import org.junit.runners.model.Statement
  *   data of [ContractLibrary] on it. See [LiveServer] for how ids and tokens are translated.
  * - With `-Dcontract.record=true` as well, it writes what the live server answered as the test's
  *   recordings. Hand-written recordings (marked `"handwritten": true`) are kept.
+ *
+ * A JUnit Jupiter extension: a test class registers it with `@RegisterExtension`. It starts the
+ * server before the test's `@BeforeEach` methods and stops it after its `@AfterEach` methods.
  */
-class ContractServer : TestRule {
+class ContractServer : BeforeEachCallback, AfterEachCallback, TestExecutionExceptionHandler {
     private lateinit var standIn: StandInServer
+    private lateinit var file: String
     private val missing: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val exchanges: MutableList<JsonObject> = Collections.synchronizedList(mutableListOf())
     private var recordings: List<JsonObject> = emptyList()
@@ -53,25 +58,26 @@ class ContractServer : TestRule {
     private val live: LiveServer?
         get() = LiveServer.instance
 
-    override fun apply(base: Statement, description: Description): Statement =
-        object : Statement() {
-            override fun evaluate() {
-                val file = "${description.testClass.simpleName}/${fileName(description)}.json"
-                recordings = if (live == null) readRecordings(file) else emptyList()
-                live?.resetUserData()
-                standIn = StandInServer(concurrent = true, respond = ::respond)
-                try {
-                    base.evaluate()
-                } catch (e: Throwable) {
-                    if (missing.isNotEmpty()) throw AssertionError(missingMessage(file), e)
-                    throw e
-                } finally {
-                    standIn.close()
-                }
-                if (missing.isNotEmpty()) throw AssertionError(missingMessage(file))
-                if (live != null && RECORD) writeRecordings(file)
-            }
-        }
+    override fun beforeEach(context: ExtensionContext) {
+        file =
+            "${context.requiredTestClass.simpleName}/${fileName(context.requiredTestMethod.name)}.json"
+        recordings = if (live == null) readRecordings(file) else emptyList()
+        live?.resetUserData()
+        standIn = StandInServer(concurrent = true, respond = ::respond)
+    }
+
+    /** A test that failed for want of a recording says which one. */
+    override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable) {
+        if (missing.isNotEmpty()) throw AssertionError(missingMessage(file), throwable)
+        throw throwable
+    }
+
+    override fun afterEach(context: ExtensionContext) {
+        standIn.close()
+        if (context.executionException.isPresent) return
+        if (missing.isNotEmpty()) throw AssertionError(missingMessage(file))
+        if (live != null && RECORD) writeRecordings(file)
+    }
 
     private fun missingMessage(file: String) =
         "No recording in contract/$file for:\n${missing.joinToString("\n")}\n" +
@@ -219,7 +225,7 @@ class ContractServer : TestRule {
                 Regex("/Users/AuthenticateByName") to listOf("Username"),
             )
 
-        private fun fileName(description: Description): String =
-            description.methodName.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
+        private fun fileName(methodName: String): String =
+            methodName.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
     }
 }

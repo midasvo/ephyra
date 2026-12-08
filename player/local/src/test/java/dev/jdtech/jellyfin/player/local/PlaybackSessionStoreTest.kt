@@ -2,17 +2,17 @@ package dev.jdtech.jellyfin.player.local
 
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #677: exactly one of the two progress loops runs. The player screen's loop runs while the
  * activity is started; the view model's background loop whenever [PlaybackSessionStore.isUiStarted]
  * is false, which includes an activity that is stopped but kept (after Home).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class PlaybackSessionStoreTest {
 

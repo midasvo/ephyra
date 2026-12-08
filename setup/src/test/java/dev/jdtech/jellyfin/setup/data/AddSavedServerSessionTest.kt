@@ -29,18 +29,18 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#425): adding a server that is already saved keeps the API client signed in as that server's
  * current user. It used to clear the token, so every request failed with 401 until a restart. #761:
  * the server is found through a fake connector, and the client is a recording session.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class AddSavedServerSessionTest {
     private val servers = mutableMapOf<String, Server>()

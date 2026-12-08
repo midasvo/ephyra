@@ -30,14 +30,14 @@ import org.jellyfin.sdk.model.api.MediaUrl
 import org.jellyfin.sdk.model.api.NameGuidPair
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.api.Video3dFormat
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** CE (#332): the metadata the detail pages take from the item response the app already gets. */
 // Robolectric for android.net.Uri, which the image mapping uses.
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ItemMetadataTest {
     private val id = UUID.fromString("11111111-1111-1111-1111-111111111111")

@@ -8,8 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
@@ -19,23 +20,19 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #388: a mode switch resets the incoming mode's back stack while its display is not shown. The
  * entries it drops must lose their saved state and ViewModels, as a pop would, or a later entry
  * with the same key (Login) shows the password and error typed before.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ModeSwitchEntryStateTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-
     class ScreenViewModel : ViewModel() {
         var cleared = false
 
@@ -54,9 +51,8 @@ class ModeSwitchEntryStateTest {
     private lateinit var navigator: Navigator
     private lateinit var setupBackStack: NavBackStack<NavKey>
 
-    @Before
-    fun setUp() {
-        rule.setContent {
+    private fun AndroidComposeUiTest<ComponentActivity>.setUp() {
+        setContent {
             entryDecorators = rememberModeEntryDecorators()
             navigationState =
                 rememberNavigationState(
@@ -87,7 +83,7 @@ class ModeSwitchEntryStateTest {
                 )
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Composable
@@ -100,29 +96,29 @@ class ModeSwitchEntryStateTest {
         Text("$name:$text")
     }
 
-    private fun type(key: NavKey, text: String) {
-        rule.runOnIdle { typeIn.getValue(key)(text) }
-        rule.waitForIdle()
+    private fun AndroidComposeUiTest<ComponentActivity>.type(key: NavKey, text: String) {
+        runOnIdle { typeIn.getValue(key)(text) }
+        waitForIdle()
     }
 
-    private fun toSetup() {
-        rule.runOnIdle {
+    private fun AndroidComposeUiTest<ComponentActivity>.toSetup() {
+        runOnIdle {
             setupComplete = false
             restartSetup(setupBackStack, UsersRoute, entryDecorators)
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
-    private fun toMain() {
-        rule.runOnIdle {
+    private fun AndroidComposeUiTest<ComponentActivity>.toMain() {
+        runOnIdle {
             setupComplete = true
             resetMainToHome(navigator, navigationState, entryDecorators)
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun theContentKeyIsTheOneTheEntriesUse() {
+    fun theContentKeyIsTheOneTheEntriesUse() = composeTest {
         val provider =
             entryProvider<NavKey> {
                 entry<LoginRoute> {}
@@ -134,23 +130,23 @@ class ModeSwitchEntryStateTest {
     }
 
     @Test
-    fun aSetupLoginLeftForMainComesBackEmpty() {
+    fun aSetupLoginLeftForMainComesBackEmpty() = composeTest {
         toSetup()
-        rule.runOnIdle { setupBackStack.add(LoginRoute()) }
-        rule.waitForIdle()
+        runOnIdle { setupBackStack.add(LoginRoute()) }
+        waitForIdle()
         type(LoginRoute(), "wrongpw1")
-        rule.onNodeWithText("login:wrongpw1").assertExists()
+        onNodeWithText("login:wrongpw1").assertExists()
 
         // Signed in from setup Login: setup leaves with [Users, Login] on its stack.
         toMain()
-        rule.onNodeWithText("home:").assertExists()
+        onNodeWithText("home:").assertExists()
         assertTrue(!viewModels.getValue(LoginRoute()).single().cleared)
 
         // Signed out, then Add user again.
         toSetup()
-        rule.runOnIdle { setupBackStack.add(LoginRoute()) }
-        rule.waitForIdle()
-        rule.onNodeWithText("login:").assertExists()
+        runOnIdle { setupBackStack.add(LoginRoute()) }
+        waitForIdle()
+        onNodeWithText("login:").assertExists()
         val logins = viewModels.getValue(LoginRoute())
         assertEquals(2, logins.size)
         assertTrue(logins.first().cleared)
@@ -158,72 +154,79 @@ class ModeSwitchEntryStateTest {
     }
 
     @Test
-    fun aMainLoginLeftForSetupComesBackEmptyAndHomeKeepsItsState() {
+    fun aMainLoginLeftForSetupComesBackEmptyAndHomeKeepsItsState() = composeTest {
         type(HomeRoute, "scrolled")
-        rule.runOnIdle { navigator.navigate(LoginRoute()) }
-        rule.waitForIdle()
+        runOnIdle { navigator.navigate(LoginRoute()) }
+        waitForIdle()
         type(LoginRoute(), "wrongpw1")
         val home = viewModels.getValue(HomeRoute).single()
 
         // A 401 on main Login signs the app out, then the user signs in again from setup.
         toSetup()
         toMain()
-        rule.onNodeWithText("home:scrolled").assertExists()
+        onNodeWithText("home:scrolled").assertExists()
         assertEquals(listOf(home), viewModels.getValue(HomeRoute))
         assertTrue(!home.cleared)
 
-        rule.runOnIdle { navigator.navigate(LoginRoute()) }
-        rule.waitForIdle()
-        rule.onNodeWithText("login:").assertExists()
+        runOnIdle { navigator.navigate(LoginRoute()) }
+        waitForIdle()
+        onNodeWithText("login:").assertExists()
         val logins = viewModels.getValue(LoginRoute())
         assertEquals(2, logins.size)
         assertTrue(logins.first().cleared)
     }
 
     @Test
-    fun theOtherTabsKeepTheirStateAcrossASwitch() {
-        rule.runOnIdle { navigator.navigate(MediaRoute) }
-        rule.waitForIdle()
+    fun theOtherTabsKeepTheirStateAcrossASwitch() = composeTest {
+        runOnIdle { navigator.navigate(MediaRoute) }
+        waitForIdle()
         type(MediaRoute, "loaded")
 
         toSetup()
         toMain()
-        rule.runOnIdle { navigator.navigate(MediaRoute) }
-        rule.waitForIdle()
-        rule.onNodeWithText("media:loaded").assertExists()
+        runOnIdle { navigator.navigate(MediaRoute) }
+        waitForIdle()
+        onNodeWithText("media:loaded").assertExists()
         assertEquals(1, viewModels.getValue(MediaRoute).size)
     }
 
     @Test
-    fun backFromLoginStillClearsIt() {
-        rule.runOnIdle { navigator.navigate(LoginRoute()) }
-        rule.waitForIdle()
+    fun backFromLoginStillClearsIt() = composeTest {
+        runOnIdle { navigator.navigate(LoginRoute()) }
+        waitForIdle()
         type(LoginRoute(), "wrongpw1")
-        rule.runOnIdle { navigator.goBack() }
-        rule.waitForIdle()
+        runOnIdle { navigator.goBack() }
+        waitForIdle()
         assertTrue(viewModels.getValue(LoginRoute()).single().cleared)
 
-        rule.runOnIdle { navigator.navigate(LoginRoute()) }
-        rule.waitForIdle()
-        rule.onNodeWithText("login:").assertExists()
+        runOnIdle { navigator.navigate(LoginRoute()) }
+        waitForIdle()
+        onNodeWithText("login:").assertExists()
     }
 
     @Test
-    fun discardingTwiceOrAKeyWithoutStateIsHarmless() {
-        rule.runOnIdle {
+    fun discardingTwiceOrAKeyWithoutStateIsHarmless() = composeTest {
+        runOnIdle {
             entryDecorators.discardSetup(listOf(LoginRoute("nobody"), LoginRoute("nobody")))
             entryDecorators.discardMain(listOf(LoginRoute("nobody")))
         }
         // A key dropped by two resets in a row, with no state created in between.
-        rule.runOnIdle { navigator.navigate(LoginRoute()) }
-        rule.waitForIdle()
+        runOnIdle { navigator.navigate(LoginRoute()) }
+        waitForIdle()
         toSetup()
         toMain()
         toSetup()
         toMain()
-        rule.onNodeWithText("home:").assertExists()
-        rule.runOnIdle { entryDecorators.discardMain(listOf(LoginRoute(), LoginRoute())) }
-        rule.waitForIdle()
-        rule.onNodeWithText("home:").assertExists()
+        onNodeWithText("home:").assertExists()
+        runOnIdle { entryDecorators.discardMain(listOf(LoginRoute(), LoginRoute())) }
+        waitForIdle()
+        onNodeWithText("home:").assertExists()
     }
+
+    /** Runs a test in its Compose environment, on the content [setUp] sets. */
+    private fun composeTest(block: suspend AndroidComposeUiTest<ComponentActivity>.() -> Unit) =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setUp()
+            block()
+        }
 }

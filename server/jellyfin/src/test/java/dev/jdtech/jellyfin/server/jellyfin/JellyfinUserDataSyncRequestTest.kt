@@ -21,11 +21,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #762: the requests of the user data sync, as `SyncWorker` made them with the SDK before they
@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
  * session left open, and the question which item this device still plays, asked only of the app's
  * own client.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinUserDataSyncRequestTest {
     // Set on the test thread, read on the server thread.
@@ -56,7 +56,7 @@ class JellyfinUserDataSyncRequestTest {
     private val ports = JellyfinUserDataSyncPorts(api)
     private val port by lazy { ports.forUser(server.baseUrl, TOKEN, USER) }
 
-    @After fun stop() = server.close()
+    @AfterEach fun stop() = server.close()
 
     private fun JsonObject.value(name: String): String? =
         get(name)?.takeIf { it !is JsonNull }?.jsonPrimitive?.content

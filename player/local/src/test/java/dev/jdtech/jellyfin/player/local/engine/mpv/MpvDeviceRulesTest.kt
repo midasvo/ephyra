@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import kotlin.test.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * #1073: on the Pixel 11 family mpv decodes with `mediacodec-copy` where the setting says

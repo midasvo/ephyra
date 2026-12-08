@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * CE (#860): which trickplay width of a version the player gets. The mappers took the largest key

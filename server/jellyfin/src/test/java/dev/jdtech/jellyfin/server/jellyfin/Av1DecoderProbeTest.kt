@@ -7,11 +7,11 @@ import android.media.MediaFormat
 import dev.jdtech.jellyfin.player.DeviceCodecProbe
 import kotlin.test.assertEquals
 import org.jellyfin.sdk.model.api.ProfileConditionValue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.MediaCodecInfoBuilder
 import org.robolectric.shadows.ShadowMediaCodecList
 
@@ -20,7 +20,7 @@ import org.robolectric.shadows.ShadowMediaCodecList
  * conditions the device profile sends. The probe found no AV1 profiles, so the export said `"av1":
  * []` and the profile held AV1 to nothing but its range.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class Av1DecoderProbeTest {
 

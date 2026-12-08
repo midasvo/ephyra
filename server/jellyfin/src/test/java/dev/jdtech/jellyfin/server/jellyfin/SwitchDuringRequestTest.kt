@@ -19,11 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #899: the Jellyfin client while the app switches to another server during a call. The theme song
@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
  * that value for the whole call: the song is asked of server A with A's token and the URL is A's.
  * Ports without a value read the holder at each step, as the client did before, and end on B.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SwitchDuringRequestTest {
     /** Let go once the switch to B is on. */
@@ -63,7 +63,7 @@ class SwitchDuringRequestTest {
     private val api = JellyfinApi(context, activeServer = active)
     private val jellyfin = JellyfinMediaServer(api, JellyfinDeviceProfiles())
 
-    @After
+    @AfterEach
     fun stop() {
         serverA.close()
         serverB.close()

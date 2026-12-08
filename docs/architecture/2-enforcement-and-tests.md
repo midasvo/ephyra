@@ -186,10 +186,11 @@ Parts of this exist (`StoredItemFallbackTest`, `PendingUserDataSyncTest`,
 
 ### Frameworks
 
-The unit tests are JUnit 4 on the JUnit Platform (Vintage engine), with `kotlin.test` assertions
-available since #720; #699 tracks the move to Jupiter. The adapter needs an Android `Context` for
-the SDK client, so its tests need Robolectric, which has no Jupiter runner yet. The contract
-classes therefore use JUnit 4 annotations and `kotlin.test` assertions, and move with #699.
+The unit tests are JUnit Jupiter on the JUnit Platform, with `kotlin.test` assertions (#699). The
+adapter needs an Android `Context` for the SDK client, so its tests need Robolectric, whose own
+engine runs Jupiter classes with `RobolectricExtension`. The contract classes use Jupiter
+annotations and `kotlin.test` assertions, and the adapter's run registers `ContractServer` as an
+extension.
 
 33 test files fake `MediaRepository` today, 27 of them through `java.lang.reflect.Proxy`
 (`MediaRepository::class.java`), dispatching on the method name: 11 in `modes/film`, 8 in

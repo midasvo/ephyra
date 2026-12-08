@@ -62,13 +62,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowEnvironment
 import org.robolectric.shadows.ShadowStatFs
 
@@ -77,7 +77,7 @@ import org.robolectric.shadows.ShadowStatFs
  * its `trickplayInfos` row and sheets when resumed or finalized by the new process, or when started
  * from a list item whose `trickplayInfo` had not been requested.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class DownloadTrickplayRestartTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -112,7 +112,7 @@ class DownloadTrickplayRestartTest {
     @Volatile private var serverAvailable = true
     @Volatile private var failTrickplaySheetAt: Int? = null
 
-    @Before
+    @BeforeEach
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
@@ -127,7 +127,7 @@ class DownloadTrickplayRestartTest {
         File(context.filesDir, "trickplay").deleteRecursively()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         room.close()
         root.deleteRecursively()

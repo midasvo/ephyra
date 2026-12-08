@@ -2,14 +2,15 @@ package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.app.Application
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
@@ -18,18 +19,15 @@ import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlin.test.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** Resume, Restart and the time left on the TV movie page (#412). */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp")
 class MovieResumeTest {
-    @get:Rule val rule = createComposeRule()
-
     private val actions = mutableListOf<MovieAction>()
 
     // 12 minutes, 4 watched.
@@ -41,48 +39,49 @@ class MovieResumeTest {
             played = false,
         )
 
-    private fun setMovie(movie: Movie) {
-        rule.setContent {
+    private fun ComposeUiTest.setMovie(movie: Movie) {
+        setContent {
             FindroidTheme {
                 MovieScreenLayout(state = MovieState(movie = movie), onAction = { actions += it })
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     /** Focuses the button or list item with [text] and presses OK on the D-pad. */
-    private fun select(text: String) {
-        rule.onNodeWithText(text).requestFocus()
+    private fun ComposeUiTest.select(text: String) {
+        onNodeWithText(text).requestFocus()
         // The dialog has a focused element of its own, so press on this node.
-        rule.onNodeWithText(text).performKeyInput { pressKey(Key.DirectionCenter) }
-        rule.waitForIdle()
+        onNodeWithText(text).performKeyInput { pressKey(Key.DirectionCenter) }
+        waitForIdle()
     }
 
-    private fun press(key: Key) {
-        rule.onNode(isFocused()).performKeyInput { pressKey(key) }
-        rule.waitForIdle()
+    private fun ComposeUiTest.press(key: Key) {
+        onNode(isFocused()).performKeyInput { pressKey(key) }
+        waitForIdle()
     }
 
-    private fun assertAbsent(text: String) =
-        assertEquals(0, rule.onAllNodesWithText(text).fetchSemanticsNodes().size)
+    private fun ComposeUiTest.assertAbsent(text: String) =
+        assertEquals(0, onAllNodesWithText(text).fetchSemanticsNodes().size)
 
     @Test
-    fun `a partly watched movie offers Resume and Restart and says how much is left`() {
-        setMovie(partlyWatched)
+    fun `a partly watched movie offers Resume and Restart and says how much is left`() =
+        runComposeUiTest {
+            setMovie(partlyWatched)
 
-        rule.onNodeWithText("Resume").assertIsFocused()
-        rule.onNodeWithText("Restart")
-        rule.onNodeWithText("8 mins left")
-        assertAbsent("Play")
-    }
+            onNodeWithText("Resume").assertIsFocused()
+            onNodeWithText("Restart")
+            onNodeWithText("8 mins left")
+            assertAbsent("Play")
+        }
 
     @Test
-    fun `Resume plays from the position and Restart from the beginning`() {
+    fun `Resume plays from the position and Restart from the beginning`() = runComposeUiTest {
         setMovie(partlyWatched)
 
         press(Key.DirectionCenter)
         press(Key.DirectionRight)
-        rule.onNodeWithText("Restart").assertIsFocused()
+        onNodeWithText("Restart").assertIsFocused()
         press(Key.DirectionCenter)
 
         assertEquals<List<MovieAction>>(
@@ -95,26 +94,26 @@ class MovieResumeTest {
     }
 
     @Test
-    fun `a movie not started has Play only`() {
+    fun `a movie not started has Play only`() = runComposeUiTest {
         setMovie(partlyWatched.copy(playbackPositionTicks = 0))
 
-        rule.onNodeWithText("Play").assertIsFocused()
+        onNodeWithText("Play").assertIsFocused()
         assertAbsent("Resume")
         assertAbsent("Restart")
         assertAbsent("8 mins left")
     }
 
     @Test
-    fun `a movie watched to the end has Play only`() {
+    fun `a movie watched to the end has Play only`() = runComposeUiTest {
         setMovie(partlyWatched.copy(played = true))
 
-        rule.onNodeWithText("Play")
+        onNodeWithText("Play")
         assertAbsent("Resume")
         assertAbsent("Restart")
     }
 
     @Test
-    fun `the version dialog remembers that Restart opened it`() {
+    fun `the version dialog remembers that Restart opened it`() = runComposeUiTest {
         val first = partlyWatched.sources.first()
         setMovie(
             partlyWatched.copy(

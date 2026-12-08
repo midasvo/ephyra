@@ -93,11 +93,12 @@ subprojects {
         }
     }
 
-    // The unit tests run on the JUnit Platform (#699). The tests are still JUnit 4 and run through
-    // the Vintage engine; Jupiter is there for tests that move to it. The launcher is listed
-    // because Gradle 9 no longer adds it. Set here, so no module can run on the platform without
-    // the engines (and then find no tests). The assertions are kotlin.test's, which work under
-    // both engines.
+    // The unit tests run on the JUnit Platform (#699). They are JUnit Jupiter, the Robolectric ones
+    // through Robolectric's own engine (org.robolectric:junit-platform, added where Robolectric
+    // is). Vintage runs what is still JUnit 4: ServerDatabaseMigrationTest, whose Room
+    // MigrationTestHelper is a JUnit 4 rule. The launcher is listed because Gradle 9 no longer adds
+    // it. Set here, so no module can run on the platform without the engines (and then find no
+    // tests).
     listOf("com.android.application", "com.android.library").forEach { id ->
         pluginManager.withPlugin(id) {
             val libs = rootProject.libs

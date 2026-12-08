@@ -2,7 +2,7 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * #869: while mpv moves to the next entry, the player still names the item it leaves, and must

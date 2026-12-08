@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -24,12 +25,12 @@ import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotFocusable
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.ce.ui.components.TV_OVERVIEW_TAG
@@ -54,24 +55,21 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowDialog
 
 /**
  * A long overview on the TV movie, show and season pages is cut, takes focus between the page's top
  * and its buttons, and opens in full on OK (#545). A short one takes no focus.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp-television")
 class DetailOverviewTest {
-    @get:Rule val rule = createComposeRule()
-
     private val actors =
         (0 until 6).map {
             dummyPerson.copy(id = UUID(2, it.toLong()).toString().toItemId(), name = "Actor $it")
@@ -103,41 +101,41 @@ class DetailOverviewTest {
         }
 
     @OptIn(ExperimentalFoundationApi::class)
-    private fun setTvContent(content: @Composable () -> Unit) {
-        rule.setContent {
+    private fun ComposeUiTest.setTvContent(content: @Composable () -> Unit) {
+        setContent {
             CompositionLocalProvider(LocalBringIntoViewSpec provides tvPivot) {
                 FindroidTheme { content() }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
-    private fun setMovie(movie: Movie) = setTvContent {
+    private fun ComposeUiTest.setMovie(movie: Movie) = setTvContent {
         MovieScreenLayout(state = MovieState(movie = movie, actors = actors), onAction = {})
     }
 
-    private fun press(key: Key) {
-        rule.onNode(isFocused()).performKeyInput { pressKey(key) }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
+    private fun ComposeUiTest.press(key: Key) {
+        onNode(isFocused()).performKeyInput { pressKey(key) }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
     }
 
     /** OK opens the full text titled [title]; Back closes it and focus returns to the overview. */
-    private fun assertOpensInFull(title: String, text: String) {
+    private fun ComposeUiTest.assertOpensInFull(title: String, text: String) {
         press(Key.DirectionCenter)
-        rule.onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertIsFocused().assert(hasText(text))
-        rule.onNodeWithTag(TV_TEXT_DIALOG_TAG).assert(hasAnyDescendant(hasText(title)))
+        onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertIsFocused().assert(hasText(text))
+        onNodeWithTag(TV_TEXT_DIALOG_TAG).assert(hasAnyDescendant(hasText(title)))
 
         // Back on the remote, as the dialog's window gets it.
-        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
-        rule.waitForIdle()
+        runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        waitForIdle()
 
-        rule.onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertDoesNotExist()
-        rule.onNode(overview).assertIsFocused()
+        onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertDoesNotExist()
+        onNode(overview).assertIsFocused()
     }
 
-    private fun assertOnScreen(text: String) {
-        val bounds = rule.onNodeWithText(text).getUnclippedBoundsInRoot()
+    private fun ComposeUiTest.assertOnScreen(text: String) {
+        val bounds = onNodeWithText(text).getUnclippedBoundsInRoot()
         assertTrue(bounds.top >= 0.dp, message = "$text is above the screen: $bounds")
     }
 
@@ -148,41 +146,42 @@ class DetailOverviewTest {
             .reduce { a, b -> a or b }
 
     @Test
-    fun `Up from Play focuses a cut movie overview, which opens in full`() {
+    fun `Up from Play focuses a cut movie overview, which opens in full`() = runComposeUiTest {
         setMovie(longMovie)
-        rule.onNodeWithText("Play").assertIsFocused()
+        onNodeWithText("Play").assertIsFocused()
 
         press(Key.DirectionUp)
 
-        rule.onNode(overview).assertIsFocused()
+        onNode(overview).assertIsFocused()
         assertOnScreen(longMovie.name)
         assertOpensInFull(longMovie.name, longOverview)
     }
 
     @Test
-    fun `Down from the overview returns to the button that was left, then reaches the cast`() {
-        setMovie(longMovie)
+    fun `Down from the overview returns to the button that was left, then reaches the cast`() =
+        runComposeUiTest {
+            setMovie(longMovie)
 
-        press(Key.DirectionRight)
-        rule.onNodeWithText("Mark as played").assertIsFocused()
-        press(Key.DirectionUp)
-        rule.onNode(overview).assertIsFocused()
-        press(Key.DirectionDown)
-        rule.onNodeWithText("Mark as played").assertIsFocused()
+            press(Key.DirectionRight)
+            onNodeWithText("Mark as played").assertIsFocused()
+            press(Key.DirectionUp)
+            onNode(overview).assertIsFocused()
+            press(Key.DirectionDown)
+            onNodeWithText("Mark as played").assertIsFocused()
 
-        press(Key.DirectionDown)
-        rule.onNode(castFocused).assertExists()
-        press(Key.DirectionUp)
-        rule.onNodeWithText("Mark as played").assertIsFocused()
-        assertOnScreen(longMovie.name)
-    }
+            press(Key.DirectionDown)
+            onNode(castFocused).assertExists()
+            press(Key.DirectionUp)
+            onNodeWithText("Mark as played").assertIsFocused()
+            assertOnScreen(longMovie.name)
+        }
 
     /** Pixels in the ring's colour around the overview, on the page's window (not the dialog's). */
-    private fun ringPixelsAroundOverview(primary: Color): Int {
-        val box = rule.onNode(overview).getBoundsInRoot()
+    private fun ComposeUiTest.ringPixelsAroundOverview(primary: Color): Int {
+        val box = onNode(overview).getBoundsInRoot()
         val area =
             Rect(box.left.value, box.top.value, box.right.value, box.bottom.value).inflate(8f)
-        val pixels = rule.onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
+        val pixels = onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
         var found = 0
         for (x in
             area.left.roundToInt().coerceAtLeast(0) until
@@ -204,39 +203,39 @@ class DetailOverviewTest {
     }
 
     @Test
-    fun `the page's overview shows no ring while its dialog is open`() {
+    fun `the page's overview shows no ring while its dialog is open`() = runComposeUiTest {
         var primary = Color.Unspecified
         setTvContent {
             primary = MaterialTheme.colorScheme.primary
             MovieScreenLayout(state = MovieState(movie = longMovie, actors = actors), onAction = {})
         }
         press(Key.DirectionUp)
-        rule.onNode(overview).assertIsFocused()
+        onNode(overview).assertIsFocused()
         val focused = ringPixelsAroundOverview(primary)
         assertTrue(focused > 100, message = "$focused ring pixels around the focused overview")
 
         press(Key.DirectionCenter)
-        rule.onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertIsFocused()
+        onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertIsFocused()
         assertEquals(0, ringPixelsAroundOverview(primary))
 
-        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
-        rule.waitForIdle()
-        rule.onNode(overview).assertIsFocused()
+        runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        waitForIdle()
+        onNode(overview).assertIsFocused()
         assertTrue(ringPixelsAroundOverview(primary) > 100)
     }
 
     @Test
-    fun `a movie overview that fits takes no focus`() {
+    fun `a movie overview that fits takes no focus`() = runComposeUiTest {
         setMovie(longMovie.copy(overview = "Short."))
-        rule.onNode(overview).assert(isNotFocusable())
+        onNode(overview).assert(isNotFocusable())
 
         press(Key.DirectionUp)
 
-        rule.onNodeWithText("Play").assertIsFocused()
+        onNodeWithText("Play").assertIsFocused()
     }
 
     @Test
-    fun `Up from Play focuses a cut show overview, which opens in full`() {
+    fun `Up from Play focuses a cut show overview, which opens in full`() = runComposeUiTest {
         val show = dummyShow.copy(name = "Long Show", overview = longOverview)
         setTvContent {
             ShowScreenLayout(
@@ -244,11 +243,11 @@ class DetailOverviewTest {
                 onAction = {},
             )
         }
-        rule.onNodeWithText("Play").assertIsFocused()
+        onNodeWithText("Play").assertIsFocused()
 
         press(Key.DirectionUp)
 
-        rule.onNode(overview).assertIsFocused()
+        onNode(overview).assertIsFocused()
         assertOnScreen(show.name)
         assertOpensInFull(show.name, longOverview)
     }
@@ -275,7 +274,7 @@ class DetailOverviewTest {
             overview = "Short.",
         )
 
-    private fun setSeason() = setTvContent {
+    private fun ComposeUiTest.setSeason() = setTvContent {
         val state =
             SeasonState(
                 season = seasons[0],
@@ -300,35 +299,37 @@ class DetailOverviewTest {
         isFocused() and hasParent(hasAnyDescendant(hasText(name, substring = true)))
 
     @Test
-    fun `on the season page a cut episode overview sits between the buttons and the seasons`() {
-        setSeason()
-        rule.onNode(episodeCard(longEpisode.name)).assertExists()
+    fun `on the season page a cut episode overview sits between the buttons and the seasons`() =
+        runComposeUiTest {
+            setSeason()
+            onNode(episodeCard(longEpisode.name)).assertExists()
 
-        press(Key.DirectionUp)
-        rule.onNodeWithText("Play").assertIsFocused()
-        press(Key.DirectionUp)
-        rule.onNode(overview).assertIsFocused()
-        press(Key.DirectionUp)
-        rule.onNodeWithText("Season 1").assertIsFocused()
+            press(Key.DirectionUp)
+            onNodeWithText("Play").assertIsFocused()
+            press(Key.DirectionUp)
+            onNode(overview).assertIsFocused()
+            press(Key.DirectionUp)
+            onNodeWithText("Season 1").assertIsFocused()
 
-        press(Key.DirectionDown)
-        rule.onNode(overview).assertIsFocused()
-        assertOpensInFull(longEpisode.name, longOverview)
-        press(Key.DirectionDown)
-        rule.onNodeWithText("Play").assertIsFocused()
-    }
+            press(Key.DirectionDown)
+            onNode(overview).assertIsFocused()
+            assertOpensInFull(longEpisode.name, longOverview)
+            press(Key.DirectionDown)
+            onNodeWithText("Play").assertIsFocused()
+        }
 
     @Test
-    fun `moving between episodes changes whether the overview takes focus, not the focus`() {
-        setSeason()
-        rule.onNode(overview).assert(isFocusable())
+    fun `moving between episodes changes whether the overview takes focus, not the focus`() =
+        runComposeUiTest {
+            setSeason()
+            onNode(overview).assert(isFocusable())
 
-        press(Key.DirectionRight)
-        rule.onNode(episodeCard(shortEpisode.name)).assertExists()
-        rule.onNode(overview).assert(isNotFocusable()).assert(hasAnyDescendant(hasText("Short.")))
+            press(Key.DirectionRight)
+            onNode(episodeCard(shortEpisode.name)).assertExists()
+            onNode(overview).assert(isNotFocusable()).assert(hasAnyDescendant(hasText("Short.")))
 
-        press(Key.DirectionLeft)
-        rule.onNode(episodeCard(longEpisode.name)).assertExists()
-        rule.onNode(overview).assert(isFocusable())
-    }
+            press(Key.DirectionLeft)
+            onNode(episodeCard(longEpisode.name)).assertExists()
+            onNode(overview).assert(isFocusable())
+        }
 }

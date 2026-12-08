@@ -9,11 +9,11 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#728): the playback reports name the play session of the stream the player loaded, not of the
@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * The server here answers each playback info request with the next answer of [answers] and records
  * the body of each start report.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class PlaySessionOfPlayingStreamTest {
     private val itemId = "00000000-0000-0000-0000-000000000040".toItemId()
@@ -37,7 +37,7 @@ class PlaySessionOfPlayingStreamTest {
     private val starts: List<JsonObject>
         get() = server.requests.filter { it.path == "/Sessions/Playing" }.map { it.json() }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
     }

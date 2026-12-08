@@ -9,11 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraMotion
@@ -27,11 +28,10 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #393: an item that lands at the front of a Home row (something just watched joins Continue
@@ -39,11 +39,9 @@ import org.robolectric.annotation.Config
  *
  * #640: the cards animate into their new places instead of snapping there.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h914dp")
 class HomeSectionStartTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-
     private fun movie(name: String): Movie =
         dummyMovie.copy(id = UUID.randomUUID().toString().toItemId(), name = name)
 
@@ -52,9 +50,9 @@ class HomeSectionStartTest {
 
     private fun section() = HomeSection(sectionId, UiText.DynamicString("Row"), items)
 
-    private fun setRow(initial: List<Item>) {
+    private fun AndroidComposeUiTest<ComponentActivity>.setRow(initial: List<Item>) {
         items = initial
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 HomeSection(
                     section = section(),
@@ -63,13 +61,13 @@ class HomeSectionStartTest {
                 )
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     /** The row as Home shows it: an item of Home's own list, which animates its items too. */
-    private fun setRowInHome(initial: List<Item>) {
+    private fun AndroidComposeUiTest<ComponentActivity>.setRowInHome(initial: List<Item>) {
         items = initial
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 LazyColumn {
                     items(listOf(section()), key = { it.id }) { section ->
@@ -83,90 +81,95 @@ class HomeSectionStartTest {
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
-    private fun leftOf(text: String): Float =
-        rule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.x
+    private fun AndroidComposeUiTest<ComponentActivity>.leftOf(text: String): Float =
+        onNodeWithText(text).fetchSemanticsNode().positionInRoot.x
 
     @Test
-    fun aNewFirstItemShowsAtTheStart() {
-        val old = movie("Old movie")
-        setRow(listOf(old))
-        rule.onNodeWithText("Old movie").assertLeftPositionInRootIsEqualTo(24.dp)
+    fun aNewFirstItemShowsAtTheStart() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val old = movie("Old movie")
+            setRow(listOf(old))
+            onNodeWithText("Old movie").assertLeftPositionInRootIsEqualTo(24.dp)
 
-        items = listOf(movie("New movie"), old)
-        rule.waitForIdle()
+            items = listOf(movie("New movie"), old)
+            waitForIdle()
 
-        rule.onNodeWithText("New movie").assertLeftPositionInRootIsEqualTo(24.dp)
-    }
-
-    @Test
-    fun anItemAlreadyInTheRowThatMovesToTheFrontShowsAtTheStart() {
-        val a = movie("Movie A")
-        val b = movie("Movie B")
-        val c = movie("Movie C")
-        setRowInHome(listOf(a, b, c))
-        rule.onNodeWithText("Movie A").assertLeftPositionInRootIsEqualTo(24.dp)
-
-        // Watched further elsewhere: the same item, with new progress, now first.
-        items = listOf(b.copy(name = "Movie B", playbackPositionTicks = 1), a, c)
-        rule.waitForIdle()
-
-        rule.onNodeWithText("Movie B").assertLeftPositionInRootIsEqualTo(24.dp)
-    }
-
-    @Test
-    fun aNewFirstItemShowsAtTheStartOfARowInHome() {
-        val old = movie("Old movie")
-        setRowInHome(listOf(old))
-
-        items = listOf(movie("New movie"), old)
-        rule.waitForIdle()
-
-        rule.onNodeWithText("New movie").assertLeftPositionInRootIsEqualTo(24.dp)
-    }
-
-    @Test
-    fun theCardsSlideToTheirNewPlaces() {
-        val a = movie("Movie A")
-        val b = movie("Movie B")
-        setRow(listOf(a, b))
-        val start = leftOf("Movie A")
-        val next = leftOf("Movie B")
-
-        rule.mainClock.autoAdvance = false
-        items = listOf(movie("New movie"), a, b)
-        // Frame by frame: the change lands a few frames in, then the slide runs its course.
-        val frames = EphyraMotion.DURATION_MEDIUM / 2 / 16 + 3
-        repeat(frames) {
-            rule.mainClock.advanceTimeByFrame()
-            rule.waitForIdle()
+            onNodeWithText("New movie").assertLeftPositionInRootIsEqualTo(24.dp)
         }
-        val halfway = leftOf("Movie A")
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-
-        // Halfway through, the old first card is on its way to the second place, not there yet.
-        assertTrue(halfway > start, message = "$halfway should be past $start")
-        assertTrue(halfway < next, message = "$halfway should be short of $next")
-        assertEquals(next, leftOf("Movie A"), absoluteTolerance = 1f)
-        rule.onNodeWithText("New movie").assertLeftPositionInRootIsEqualTo(24.dp)
-    }
 
     @Test
-    fun aRowTheUserScrolledStaysWhereItIs() {
-        val old = (1..6).map { movie("Movie $it") }
-        setRow(old)
-        rule.onNodeWithText("Movie 1").performTouchInput { swipeLeft() }
-        rule.waitForIdle()
-        val shown = leftOf("Movie 3")
+    fun anItemAlreadyInTheRowThatMovesToTheFrontShowsAtTheStart() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val a = movie("Movie A")
+            val b = movie("Movie B")
+            val c = movie("Movie C")
+            setRowInHome(listOf(a, b, c))
+            onNodeWithText("Movie A").assertLeftPositionInRootIsEqualTo(24.dp)
 
-        items = listOf(movie("New movie")) + old
-        rule.waitForIdle()
+            // Watched further elsewhere: the same item, with new progress, now first.
+            items = listOf(b.copy(name = "Movie B", playbackPositionTicks = 1), a, c)
+            waitForIdle()
 
-        // The cards the user scrolled to stay put; the new one is off to the left, out of view.
-        assertNotEquals(0f, shown)
-        assertEquals(shown, leftOf("Movie 3"), absoluteTolerance = 1f)
-    }
+            onNodeWithText("Movie B").assertLeftPositionInRootIsEqualTo(24.dp)
+        }
+
+    @Test
+    fun aNewFirstItemShowsAtTheStartOfARowInHome() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val old = movie("Old movie")
+            setRowInHome(listOf(old))
+
+            items = listOf(movie("New movie"), old)
+            waitForIdle()
+
+            onNodeWithText("New movie").assertLeftPositionInRootIsEqualTo(24.dp)
+        }
+
+    @Test
+    fun theCardsSlideToTheirNewPlaces() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val a = movie("Movie A")
+            val b = movie("Movie B")
+            setRow(listOf(a, b))
+            val start = leftOf("Movie A")
+            val next = leftOf("Movie B")
+
+            mainClock.autoAdvance = false
+            items = listOf(movie("New movie"), a, b)
+            // Frame by frame: the change lands a few frames in, then the slide runs its course.
+            val frames = EphyraMotion.DURATION_MEDIUM / 2 / 16 + 3
+            repeat(frames) {
+                mainClock.advanceTimeByFrame()
+                waitForIdle()
+            }
+            val halfway = leftOf("Movie A")
+            mainClock.autoAdvance = true
+            waitForIdle()
+
+            // Halfway through, the old first card is on its way to the second place, not there yet.
+            assertTrue(halfway > start, message = "$halfway should be past $start")
+            assertTrue(halfway < next, message = "$halfway should be short of $next")
+            assertEquals(next, leftOf("Movie A"), absoluteTolerance = 1f)
+            onNodeWithText("New movie").assertLeftPositionInRootIsEqualTo(24.dp)
+        }
+
+    @Test
+    fun aRowTheUserScrolledStaysWhereItIs() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val old = (1..6).map { movie("Movie $it") }
+            setRow(old)
+            onNodeWithText("Movie 1").performTouchInput { swipeLeft() }
+            waitForIdle()
+            val shown = leftOf("Movie 3")
+
+            items = listOf(movie("New movie")) + old
+            waitForIdle()
+
+            // The cards the user scrolled to stay put; the new one is off to the left, out of view.
+            assertNotEquals(0f, shown)
+            assertEquals(shown, leftOf("Movie 3"), absoluteTolerance = 1f)
+        }
 }

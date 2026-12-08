@@ -14,11 +14,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#819): adding a server is not traffic of the server in use. The discovery requests of
@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
  * reachability banner and the return detector), and the base URL and token of the client in use
  * stay as they are.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class AddServerUnwatchedTest {
     private val inUse = "http://10.0.2.2:8096"

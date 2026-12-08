@@ -6,7 +6,7 @@ import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** The download queue's tests read what [FakeDownloader] records; it records what it is told. */
 class FakeDownloaderTest {

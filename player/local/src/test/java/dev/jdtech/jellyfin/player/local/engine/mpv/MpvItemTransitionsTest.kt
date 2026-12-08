@@ -8,10 +8,10 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.Clock
 import androidx.media3.common.util.ListenerSet
 import kotlin.test.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #453: picking another episode replaces MPVPlayer's playlist. The media session must hear about
@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
  * will play, or the app crashed (playing item at index 1 or later) or kept the old item's title,
  * queue and server reports (playing item at index 0).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class MpvItemTransitionsTest {
 

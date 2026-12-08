@@ -166,6 +166,14 @@ androidComponents {
 // committed under src/libreRelease/generated/baselineProfiles; it never runs as part of a build.
 baselineProfile { automaticGenerationDuringBuild = false }
 
+// #699: the Compose tests run on JUnit Jupiter with runAndroidComposeUiTest / runComposeUiTest,
+// which are still ExperimentalTestApi.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.endsWith("UnitTestKotlin")) {
+        compilerOptions.optIn.add("androidx.compose.ui.test.ExperimentalTestApi")
+    }
+}
+
 dependencies {
     baselineProfile(projects.baselineprofileTv)
     implementation(libs.androidx.profileinstaller)
@@ -226,6 +234,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(projects.testing)
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.junit.platform)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

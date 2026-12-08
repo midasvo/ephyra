@@ -23,7 +23,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** #770: [CurrentMediaServer] delegates to the adapter of the current server's type. */
 class CurrentMediaServerTest {

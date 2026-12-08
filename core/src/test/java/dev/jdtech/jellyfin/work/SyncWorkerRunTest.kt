@@ -39,19 +39,19 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #762: a whole run of [SyncWorker] against a fake [UserDataSyncPort] and an in-memory Room
  * database, one test per outcome for a row written while the server was away. The decisions alone
  * are in [SyncWorkerDecisionsTest] and [LastPlayedDateSyncTest].
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SyncWorkerRunTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -65,7 +65,7 @@ class SyncWorkerRunTest {
     private val port = FakeUserDataSyncPort()
     private val opened = mutableListOf<Triple<String, String?, UserId>>()
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     /** The saved server with its address and one user. */
     private suspend fun storeServer(type: String = ServerType.JELLYFIN.value) {

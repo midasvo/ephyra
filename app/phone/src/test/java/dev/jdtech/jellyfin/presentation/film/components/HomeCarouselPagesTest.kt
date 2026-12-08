@@ -7,11 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -23,22 +24,19 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #438: the Home carousel shows 1, 2 or 3 pages by the window's width class
  * (docs/tablet/4-design.md §12). It counted from the pager's own width, the window minus the rail
  * and the margins, so an 8 inch tablet in portrait and a fold showed a page fewer.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class HomeCarouselPagesTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-
     private val movies =
         List(5) { index ->
             dummyMovie.copy(
@@ -48,46 +46,55 @@ class HomeCarouselPagesTest {
         }
 
     @Test
-    fun `one page per width class`() {
-        assertEquals(1, carouselPageCount(WidthClass.Compact, compactHeight = false))
-        assertEquals(2, carouselPageCount(WidthClass.Medium, compactHeight = false))
-        assertEquals(3, carouselPageCount(WidthClass.Expanded, compactHeight = false))
-    }
+    fun `one page per width class`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            assertEquals(1, carouselPageCount(WidthClass.Compact, compactHeight = false))
+            assertEquals(2, carouselPageCount(WidthClass.Medium, compactHeight = false))
+            assertEquals(3, carouselPageCount(WidthClass.Expanded, compactHeight = false))
+        }
 
     @Test
-    fun `a window of compact height keeps two pages`() {
-        assertEquals(1, carouselPageCount(WidthClass.Compact, compactHeight = true))
-        assertEquals(2, carouselPageCount(WidthClass.Medium, compactHeight = true))
-        assertEquals(2, carouselPageCount(WidthClass.Expanded, compactHeight = true))
-    }
+    fun `a window of compact height keeps two pages`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            assertEquals(1, carouselPageCount(WidthClass.Compact, compactHeight = true))
+            assertEquals(2, carouselPageCount(WidthClass.Medium, compactHeight = true))
+            assertEquals(2, carouselPageCount(WidthClass.Expanded, compactHeight = true))
+        }
 
-    @Test @Config(qualifiers = "w411dp-h914dp-port") fun `a phone shows one page`() = assertPages(1)
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port")
+    fun `a phone shows one page`() = runAndroidComposeUiTest<ComponentActivity> { assertPages(1) }
 
     @Test
     @Config(qualifiers = "w914dp-h411dp-land")
-    fun `a phone in landscape shows two pages`() = assertPages(2)
+    fun `a phone in landscape shows two pages`() =
+        runAndroidComposeUiTest<ComponentActivity> { assertPages(2) }
 
     @Test
     @Config(qualifiers = "w640dp-h1024dp-port")
-    fun `an 8 inch tablet in portrait shows two pages`() = assertPages(2)
+    fun `an 8 inch tablet in portrait shows two pages`() =
+        runAndroidComposeUiTest<ComponentActivity> { assertPages(2) }
 
     @Test
     @Config(qualifiers = "w701dp-h841dp-port")
-    fun `a fold in portrait shows two pages`() = assertPages(2)
+    fun `a fold in portrait shows two pages`() =
+        runAndroidComposeUiTest<ComponentActivity> { assertPages(2) }
 
     @Test
     @Config(qualifiers = "w841dp-h701dp-land")
-    fun `a fold in landscape shows three pages`() = assertPages(3)
+    fun `a fold in landscape shows three pages`() =
+        runAndroidComposeUiTest<ComponentActivity> { assertPages(3) }
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-land")
-    fun `a 10 inch tablet in landscape shows three pages`() = assertPages(3)
+    fun `a 10 inch tablet in landscape shows three pages`() =
+        runAndroidComposeUiTest<ComponentActivity> { assertPages(3) }
 
-    private fun assertPages(expected: Int) {
+    private fun AndroidComposeUiTest<ComponentActivity>.assertPages(expected: Int) {
         // As on Home at medium width and up: the 80 dp rail beside it, 24 dp margins.
         val rail = 80.dp
         val margin = 24.dp
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 Row {
                     Spacer(Modifier.width(rail))
@@ -99,8 +106,8 @@ class HomeCarouselPagesTest {
                 }
             }
         }
-        val window = rule.onRoot().getUnclippedBoundsInRoot().width
-        val page = rule.onAllNodes(hasClickAction()).onFirst().getUnclippedBoundsInRoot().width
+        val window = onRoot().getUnclippedBoundsInRoot().width
+        val page = onAllNodes(hasClickAction()).onFirst().getUnclippedBoundsInRoot().width
         // The pages share the pager's width less the 16 dp spacing between them.
         val pager = window - rail - margin * 2
         val expectedPage: Dp = (pager - 16.dp * (expected - 1)) / expected

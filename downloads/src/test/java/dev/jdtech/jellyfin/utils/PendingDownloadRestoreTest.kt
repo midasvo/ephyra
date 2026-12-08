@@ -27,11 +27,11 @@ import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #970, ADR 0003, PR 1: row 31 of the download state machine's table, as `DownloaderImpl` does it
@@ -39,7 +39,7 @@ import org.robolectric.annotation.Config
  * for the next start, until its last write is 30 days old. A row of any kind but a movie or an
  * episode is dropped at once, without asking the server.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class PendingDownloadRestoreTest {
     private val rows = FakeQueuedDownloads()

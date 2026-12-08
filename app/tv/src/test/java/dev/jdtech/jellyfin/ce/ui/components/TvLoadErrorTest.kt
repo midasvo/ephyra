@@ -13,10 +13,10 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.jdtech.jellyfin.ce.presentation.film.FavoritesScreenLayout
 import dev.jdtech.jellyfin.ce.presentation.film.favoritesCardTag
 import dev.jdtech.jellyfin.core.Constants
@@ -30,18 +30,15 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.net.SocketTimeoutException
 import java.util.UUID
 import kotlin.test.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** The TV load error (#405): plain-words reason, Retry focused, Retry calls back. */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w1920dp-h1080dp")
 class TvLoadErrorTest {
-    @get:Rule val rule = createComposeRule()
-
     private val retry: SemanticsMatcher =
         (hasTestTag(TV_LOAD_ERROR_RETRY_TAG) or
             hasAnyAncestor(hasTestTag(TV_LOAD_ERROR_RETRY_TAG))) and isFocusable()
@@ -50,62 +47,57 @@ class TvLoadErrorTest {
         SocketTimeoutException("failed to connect to /10.0.2.2 (port 9) after 6000ms")
 
     @Test
-    fun showsThePlainReasonAndFocusesRetry() {
+    fun showsThePlainReasonAndFocusesRetry() = runComposeUiTest {
         var retries = 0
-        rule.setContent {
-            FindroidTheme { TvLoadError(error = unreachable, onRetry = { retries++ }) }
-        }
-        rule.waitForIdle()
+        setContent { FindroidTheme { TvLoadError(error = unreachable, onRetry = { retries++ }) } }
+        waitForIdle()
 
-        rule
-            .onNode(hasText("Can't reach the Jellyfin server", substring = true))
-            .assertIsDisplayed()
-        rule
-            .onNode(hasText("Check your connection and try again.", substring = true))
+        onNode(hasText("Can't reach the Jellyfin server", substring = true)).assertIsDisplayed()
+        onNode(hasText("Check your connection and try again.", substring = true))
             .assertIsDisplayed()
         // Never the exception's own text.
-        rule.onNode(hasText("10.0.2.2", substring = true)).assertDoesNotExist()
-        rule.onNode(retry).assertIsFocused()
+        onNode(hasText("10.0.2.2", substring = true)).assertDoesNotExist()
+        onNode(retry).assertIsFocused()
 
         // OK on the remote.
-        rule.onNode(retry).performKeyInput { pressKey(Key.DirectionCenter) }
+        onNode(retry).performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals(1, retries)
     }
 
     @Test
-    fun focusesRetryAgainWhenTheErrorComesBack() {
+    fun focusesRetryAgainWhenTheErrorComesBack() = runComposeUiTest {
         var showError by mutableStateOf(true)
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 if (showError) TvLoadError(error = unreachable, onRetry = {}) else Box {}
             }
         }
-        rule.waitForIdle()
-        rule.onNode(retry).assertIsFocused()
+        waitForIdle()
+        onNode(retry).assertIsFocused()
 
         // Retry: the page loads again (spinner), and that load fails too.
         showError = false
-        rule.waitForIdle()
+        waitForIdle()
         showError = true
-        rule.waitForIdle()
+        waitForIdle()
 
-        rule.onNode(retry).assertIsFocused()
+        onNode(retry).assertIsFocused()
     }
 
     @Test
-    fun favoritesFocusesTheFirstCardAfterASuccessfulRetry() {
+    fun favoritesFocusesTheFirstCardAfterASuccessfulRetry() = runComposeUiTest {
         val movies =
             (0 until 3).map { dummyMovie.copy(id = UUID(0, it.toLong()).toString().toItemId()) }
         var state by mutableStateOf(CollectionState(isLoading = false, error = unreachable))
-        rule.setContent {
+        setContent {
             FindroidTheme { FavoritesScreenLayout(state = state, onItemClick = {}, onRetry = {}) }
         }
-        rule.waitForIdle()
-        rule.onNodeWithTag(TV_LOAD_ERROR_TAG).assertIsDisplayed()
-        rule.onNode(retry).assertIsFocused()
+        waitForIdle()
+        onNodeWithTag(TV_LOAD_ERROR_TAG).assertIsDisplayed()
+        onNode(retry).assertIsFocused()
 
         state = CollectionState(isLoading = true)
-        rule.waitForIdle()
+        waitForIdle()
         state =
             CollectionState(
                 isLoading = false,
@@ -118,10 +110,9 @@ class TvLoadErrorTest {
                         )
                     ),
             )
-        rule.waitForIdle()
+        waitForIdle()
 
-        rule
-            .onNode(hasAnyAncestor(hasTestTag(favoritesCardTag(movies[0].id))) and isFocusable())
+        onNode(hasAnyAncestor(hasTestTag(favoritesCardTag(movies[0].id))) and isFocusable())
             .assertIsFocused()
     }
 }

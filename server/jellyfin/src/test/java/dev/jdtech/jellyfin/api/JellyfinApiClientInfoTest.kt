@@ -5,24 +5,24 @@ import android.provider.Settings
 import dev.jdtech.jellyfin.server.jellyfin.BuildConfig
 import kotlin.test.assertEquals
 import org.jellyfin.sdk.android.androidDevice
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#386): the server is told the version of the installed app (phone or TV, with the beta's or
  * staging build's suffix), the one Settings > About shows, not upstream's version from `buildSrc`.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinApiClientInfoTest {
     private val context = RuntimeEnvironment.getApplication()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         // The SDK names the device after it; Robolectric has none.
         Settings.Secure.putString(context.contentResolver, Settings.Secure.ANDROID_ID, "test")

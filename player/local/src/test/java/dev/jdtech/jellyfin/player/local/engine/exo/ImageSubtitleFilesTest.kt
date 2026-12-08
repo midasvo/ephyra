@@ -9,10 +9,10 @@ import androidx.media3.extractor.text.SubtitleParser
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #613: the files the test server delivers for the image tracks of "Image Subs Movie" while it
@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
  * file. Both show a white bar for 4 of every 5 seconds, from 0 to 120 s (tools/test-server/pgs.py).
  * Loaded on their own, each file reached media3's parser as one sample, which drew nothing.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class ImageSubtitleFilesTest {
 

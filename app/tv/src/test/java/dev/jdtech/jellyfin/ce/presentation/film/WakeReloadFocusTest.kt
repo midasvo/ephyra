@@ -5,14 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
@@ -26,29 +27,26 @@ import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import java.util.UUID
 import kotlin.test.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#660): when the TV wakes, a page that is out of date loads again under the D-pad focus,
  * without being composed again. Focus stays where it was, or, when its button is gone, lands on the
  * next one, so the remote keeps working.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp-television")
 class WakeReloadFocusTest {
-    @get:Rule val rule = createComposeRule()
-
-    private fun press(key: Key) {
-        rule.onNode(isFocused()).performKeyInput { pressKey(key) }
-        rule.waitForIdle()
+    private fun ComposeUiTest.press(key: Key) {
+        onNode(isFocused()).performKeyInput { pressKey(key) }
+        waitForIdle()
     }
 
-    private fun assertAbsent(text: String) =
-        assertEquals(0, rule.onAllNodesWithText(text).fetchSemanticsNodes().size)
+    private fun ComposeUiTest.assertAbsent(text: String) =
+        assertEquals(0, onAllNodesWithText(text).fetchSemanticsNodes().size)
 
     // 12 minutes, 4 watched.
     private val partlyWatchedMovie =
@@ -61,37 +59,36 @@ class WakeReloadFocusTest {
 
     private var movie by mutableStateOf(partlyWatchedMovie)
 
-    private fun setMovie() {
-        rule.setContent {
-            FindroidTheme { MovieScreenLayout(state = MovieState(movie = movie)) {} }
-        }
-        rule.waitForIdle()
+    private fun ComposeUiTest.setMovie() {
+        setContent { FindroidTheme { MovieScreenLayout(state = MovieState(movie = movie)) {} } }
+        waitForIdle()
     }
 
     @Test
-    fun `focus stays on Resume when the movie was watched further elsewhere`() {
+    fun `focus stays on Resume when the movie was watched further elsewhere`() = runComposeUiTest {
         setMovie()
-        rule.onNodeWithText("Resume").assertIsFocused()
+        onNodeWithText("Resume").assertIsFocused()
 
         movie = partlyWatchedMovie.copy(playbackPositionTicks = 10 * Ticks.PER_MINUTE)
-        rule.waitForIdle()
+        waitForIdle()
 
-        rule.onNodeWithText("2 mins left").assertExists()
-        rule.onNodeWithText("Resume").assertIsFocused()
+        onNodeWithText("2 mins left").assertExists()
+        onNodeWithText("Resume").assertIsFocused()
     }
 
     @Test
-    fun `focus on Restart moves to Play when the movie was finished elsewhere`() {
-        setMovie()
-        press(Key.DirectionRight)
-        rule.onNodeWithText("Restart").assertIsFocused()
+    fun `focus on Restart moves to Play when the movie was finished elsewhere`() =
+        runComposeUiTest {
+            setMovie()
+            press(Key.DirectionRight)
+            onNodeWithText("Restart").assertIsFocused()
 
-        movie = partlyWatchedMovie.copy(playbackPositionTicks = 0, played = true)
-        rule.waitForIdle()
+            movie = partlyWatchedMovie.copy(playbackPositionTicks = 0, played = true)
+            waitForIdle()
 
-        assertAbsent("Restart")
-        rule.onNodeWithText("Play").assertIsFocused()
-    }
+            assertAbsent("Restart")
+            onNodeWithText("Play").assertIsFocused()
+        }
 
     // Three 12-minute episodes, none started.
     private val episodes: List<Episode> =
@@ -118,8 +115,8 @@ class WakeReloadFocusTest {
     private var full by mutableStateOf<Episode?>(null)
     private val selection = EpisodeSelection(null)
 
-    private fun setSeason() {
-        rule.setContent {
+    private fun ComposeUiTest.setSeason() {
+        setContent {
             FindroidTheme {
                 SeasonScreenLayout(
                     state = season,
@@ -134,7 +131,7 @@ class WakeReloadFocusTest {
                 )
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     /** What the reload brings: [episodes] with [changed] applied to episode [index]. */
@@ -144,7 +141,7 @@ class WakeReloadFocusTest {
         )
 
     @Test
-    fun `focus stays on the episode card when the season loads again`() {
+    fun `focus stays on the episode card when the season loads again`() = runComposeUiTest {
         setSeason()
         press(Key.DirectionRight)
         assertEquals(episodes[1].id.asString(), selection.id)
@@ -152,36 +149,37 @@ class WakeReloadFocusTest {
         // Episode 1 was finished and episode 2 started on another device.
         season = reloaded(0) { it.copy(played = true) }
         season = reloaded(1) { it.copy(playbackPositionTicks = 4 * Ticks.PER_MINUTE) }
-        rule.waitForIdle()
+        waitForIdle()
 
         assertEquals(episodes[1].id.asString(), selection.id)
-        rule.onNode(isFocused()).assertExists()
+        onNode(isFocused()).assertExists()
         press(Key.DirectionRight)
         assertEquals(episodes[2].id.asString(), selection.id)
     }
 
     @Test
-    fun `focus on Restart in the details moves to Play when the episode was finished elsewhere`() {
-        val started = episodes[0].copy(playbackPositionTicks = 4 * Ticks.PER_MINUTE)
-        season = reloaded(0) { started }
-        full = started
-        setSeason()
-        press(Key.DirectionUp)
-        rule.onNodeWithText("Resume").assertIsFocused()
-        press(Key.DirectionRight)
-        rule.onNodeWithText("Restart").assertIsFocused()
+    fun `focus on Restart in the details moves to Play when the episode was finished elsewhere`() =
+        runComposeUiTest {
+            val started = episodes[0].copy(playbackPositionTicks = 4 * Ticks.PER_MINUTE)
+            season = reloaded(0) { started }
+            full = started
+            setSeason()
+            press(Key.DirectionUp)
+            onNodeWithText("Resume").assertIsFocused()
+            press(Key.DirectionRight)
+            onNodeWithText("Restart").assertIsFocused()
 
-        val finished = started.copy(playbackPositionTicks = 0, played = true)
-        season = reloaded(0) { finished }
-        full = finished
-        rule.waitForIdle()
+            val finished = started.copy(playbackPositionTicks = 0, played = true)
+            season = reloaded(0) { finished }
+            full = finished
+            waitForIdle()
 
-        assertAbsent("Restart")
-        rule.onNodeWithText("Play").assertIsFocused()
-    }
+            assertAbsent("Restart")
+            onNodeWithText("Play").assertIsFocused()
+        }
 
     @Test
-    fun `focus elsewhere stays there when Restart goes`() {
+    fun `focus elsewhere stays there when Restart goes`() = runComposeUiTest {
         val started = episodes[0].copy(playbackPositionTicks = 4 * Ticks.PER_MINUTE)
         season = reloaded(0) { started }
         full = started
@@ -189,18 +187,18 @@ class WakeReloadFocusTest {
         // Restart had focus, then the remote moved down to the episode cards.
         press(Key.DirectionUp)
         press(Key.DirectionRight)
-        rule.onNodeWithText("Restart").assertIsFocused()
+        onNodeWithText("Restart").assertIsFocused()
         press(Key.DirectionDown)
         assertEquals(episodes[0].id.asString(), selection.id)
 
         val finished = started.copy(playbackPositionTicks = 0, played = true)
         season = reloaded(0) { finished }
         full = finished
-        rule.waitForIdle()
+        waitForIdle()
 
         assertAbsent("Restart")
-        rule.onNodeWithText("Play").assertIsNotFocused()
+        onNodeWithText("Play").assertIsNotFocused()
         assertEquals(episodes[0].id.asString(), selection.id)
-        rule.onNode(isFocused()).assertExists()
+        onNode(isFocused()).assertExists()
     }
 }

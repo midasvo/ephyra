@@ -6,7 +6,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /** CE (#1076): favourites and downloads list each kind of movie in a section of its own. */
 class MovieSectionsTest {

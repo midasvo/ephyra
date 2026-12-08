@@ -5,17 +5,17 @@ import androidx.media3.common.Format
 import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
 import java.util.Locale
 import kotlin.test.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #451: the track dialogs showed raw codes ("und - mp4a.40.2" on ExoPlayer, "aac" on mpv) and a
  * different name per backend. Each case builds the [Format] each backend gives for the same track
  * and expects one readable name for both.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class TrackNamesTest {
 

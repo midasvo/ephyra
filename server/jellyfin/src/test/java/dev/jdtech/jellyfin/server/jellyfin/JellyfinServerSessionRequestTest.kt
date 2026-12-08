@@ -21,25 +21,25 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #763: the requests behind the session's checks, as `ServerSessionKeeper` and `ServerReachability`
  * made them on the client before: `/Users/Me` for the token, where only a 401 says it is gone, and
  * the probe of `/System/Info/Public`.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinServerSessionRequestTest {
     private var server: StatusServer? = null
     private val api = JellyfinApi(StandInServer.context())
     private val session = JellyfinServerSession(api)
 
-    @After fun stop() = server?.close() ?: Unit
+    @AfterEach fun stop() = server?.close() ?: Unit
 
     private fun answering(status: Int, body: String = ""): StatusServer =
         StatusServer(status, body).also {

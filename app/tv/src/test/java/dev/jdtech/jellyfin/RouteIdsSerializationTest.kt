@@ -12,14 +12,14 @@ import androidx.savedstate.serialization.encodeToSavedState
 import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import kotlin.test.assertEquals
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
-import org.junit.Assert.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * The TV routes carry `ItemId` and `MediaSourceId` where they carried the id's `String` (#918).
@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
  * after the update. As the phone app's test of the same name: each route against a copy of itself
  * with `String` ids.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class RouteIdsSerializationTest {
 
@@ -151,7 +151,7 @@ internal object RouteSavedState {
                 places++
                 oldState
             }
-        assertEquals("the route's places in the saved back stack", 1, places)
+        assertEquals(1, places, message = "the route's places in the saved back stack")
         assertEquals(listOf<NavKey>(new), decodeFromSavedState(backStack, oldStack).toList())
         assertEquals(listOf<NavKey>(new), decodeFromSavedState(backStack, stack).toList())
     }

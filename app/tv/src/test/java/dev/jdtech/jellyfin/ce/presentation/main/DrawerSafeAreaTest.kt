@@ -10,14 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
@@ -30,24 +31,21 @@ import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #539: the drawer's icons, avatar and labels start inside the TV safe area (48 dp from the left
  * edge) with the drawer collapsed and expanded, and the pages beside it still start at 80 dp. #567:
  * the profile item shows the user name over the server name, both inside the item.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp")
 class DrawerSafeAreaTest {
-    @get:Rule val rule = createComposeRule()
-
     private val iconTags =
         listOf(
             "drawer_icon_profile",
@@ -57,14 +55,14 @@ class DrawerSafeAreaTest {
             "drawer_icon_settings",
         ) + dummyCollections.map { "drawer_icon_library_${it.id.asString()}" }
 
-    private fun setUp(
+    private fun ComposeUiTest.setUp(
         user: User = dummyUser,
         server: Server = dummyServer,
         homeContent: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize().testTag("home_screen_content").focusable())
         },
     ) {
-        rule.setContent {
+        setContent {
             FindroidTheme {
                 MainScreenLayout(
                     user = user,
@@ -79,12 +77,12 @@ class DrawerSafeAreaTest {
                 )
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
-    private fun assertIconsInSafeArea(state: String) {
+    private fun ComposeUiTest.assertIconsInSafeArea(state: String) {
         for (tag in iconTags) {
-            val left = rule.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot().left
+            val left = onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot().left
             assertTrue(
                 left >= TvSafeArea.horizontal,
                 message = "$state: $tag starts at $left, in the margin (${TvSafeArea.horizontal})",
@@ -93,42 +91,42 @@ class DrawerSafeAreaTest {
     }
 
     @Test
-    fun collapsedIconsAreInsideTheSafeArea() {
+    fun collapsedIconsAreInsideTheSafeArea() = runComposeUiTest {
         setUp()
-        rule.onNodeWithTag("home_screen_content").requestFocus()
-        rule.waitForIdle()
-        rule.onNodeWithTag("home_screen_content").assertIsFocused()
+        onNodeWithTag("home_screen_content").requestFocus()
+        waitForIdle()
+        onNodeWithTag("home_screen_content").assertIsFocused()
 
         assertIconsInSafeArea("collapsed")
         // The avatar is the widest leading content: it sits on the edge.
         assertEquals(
             TvSafeArea.horizontal,
-            rule.onNodeWithTag("drawer_icon_profile", useUnmergedTree = true).getBoundsInRoot().left,
+            onNodeWithTag("drawer_icon_profile", useUnmergedTree = true).getBoundsInRoot().left,
         )
     }
 
     @Test
-    fun expandedIconsAndLabelsAreInsideTheSafeArea() {
+    fun expandedIconsAndLabelsAreInsideTheSafeArea() = runComposeUiTest {
         setUp()
-        rule.onNodeWithTag("drawer_item_home").requestFocus()
-        rule.waitForIdle()
-        rule.onNodeWithTag("drawer_item_home").assertIsFocused()
+        onNodeWithTag("drawer_item_home").requestFocus()
+        waitForIdle()
+        onNodeWithTag("drawer_item_home").assertIsFocused()
 
         assertIconsInSafeArea("expanded")
         for (label in listOf(dummyUser.name, "Search", "Home", "Settings")) {
-            val left = rule.onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot().left
+            val left = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot().left
             assertTrue(left >= TvSafeArea.horizontal, message = "The label $label starts at $left")
         }
     }
 
-    private fun bounds(tag: String) =
-        rule.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
+    private fun ComposeUiTest.bounds(tag: String) =
+        onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
 
     /** #567: the user name and the server name, each on one line, inside the profile item. */
-    private fun assertProfileLinesInsideTheItem() {
+    private fun ComposeUiTest.assertProfileLinesInsideTheItem() {
         // Past the labels' enter animation.
-        rule.mainClock.advanceTimeBy(2_000)
-        rule.waitForIdle()
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
         val item = bounds("drawer_item_profile")
         val name = bounds("drawer_profile_name")
         val server = bounds("drawer_profile_server")
@@ -151,17 +149,17 @@ class DrawerSafeAreaTest {
     }
 
     @Test
-    fun expandedProfileShowsBothLinesInsideTheItem() {
+    fun expandedProfileShowsBothLinesInsideTheItem() = runComposeUiTest {
         setUp()
-        rule.onNodeWithTag("drawer_item_profile").requestFocus()
-        rule.waitForIdle()
-        rule.onNodeWithTag("drawer_item_profile").assertIsFocused()
+        onNodeWithTag("drawer_item_profile").requestFocus()
+        waitForIdle()
+        onNodeWithTag("drawer_item_profile").assertIsFocused()
 
         assertProfileLinesInsideTheItem()
-        rule.onNodeWithText(dummyServer.name, useUnmergedTree = true).assertExists()
+        onNodeWithText(dummyServer.name, useUnmergedTree = true).assertExists()
         // The labels line up with the other items' labels.
         assertEquals(
-            rule.onNodeWithText("Search", useUnmergedTree = true).getBoundsInRoot().left,
+            onNodeWithText("Search", useUnmergedTree = true).getBoundsInRoot().left,
             bounds("drawer_profile_name").left,
         )
         assertEquals(DrawerProfileItemHeight, bounds("drawer_item_profile").height)
@@ -170,24 +168,24 @@ class DrawerSafeAreaTest {
     }
 
     @Test
-    fun longProfileNamesStayOnOneLineInsideTheItem() {
+    fun longProfileNamesStayOnOneLineInsideTheItem() = runComposeUiTest {
         setUp(
             user = dummyUser.copy(name = "A user name far too long for the drawer to show in full"),
             server = dummyServer.copy(name = "A server name far too long for the drawer as well"),
         )
-        rule.onNodeWithTag("drawer_item_profile").requestFocus()
-        rule.waitForIdle()
+        onNodeWithTag("drawer_item_profile").requestFocus()
+        waitForIdle()
 
         assertProfileLinesInsideTheItem()
     }
 
     @Test
-    fun collapsedProfileShowsNoLabels() {
+    fun collapsedProfileShowsNoLabels() = runComposeUiTest {
         setUp()
-        rule.onNodeWithTag("home_screen_content").requestFocus()
-        rule.waitForIdle()
+        onNodeWithTag("home_screen_content").requestFocus()
+        waitForIdle()
 
-        rule.onNodeWithTag("drawer_profile_name", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("drawer_profile_name", useUnmergedTree = true).assertDoesNotExist()
         assertEquals(TvSafeArea.horizontal, bounds("drawer_icon_profile").left)
     }
 
@@ -197,7 +195,7 @@ class DrawerSafeAreaTest {
      * and left focus in the drawer.
      */
     @Test
-    fun rightFromTheDrawerReachesAPosterThatEndsBeforeTheDrawerItem() {
+    fun rightFromTheDrawerReachesAPosterThatEndsBeforeTheDrawerItem() = runComposeUiTest {
         setUp(
             homeContent = {
                 Box(Modifier.fillMaxSize()) {
@@ -210,21 +208,21 @@ class DrawerSafeAreaTest {
                 }
             }
         )
-        rule.onNodeWithTag("poster").requestFocus()
-        rule.waitForIdle()
+        onNodeWithTag("poster").requestFocus()
+        waitForIdle()
 
-        rule.onNodeWithTag("poster").performKeyInput { pressKey(Key.DirectionLeft) }
-        rule.waitForIdle()
-        rule.onNodeWithTag("drawer_item_home").assertIsFocused()
+        onNodeWithTag("poster").performKeyInput { pressKey(Key.DirectionLeft) }
+        waitForIdle()
+        onNodeWithTag("drawer_item_home").assertIsFocused()
 
-        rule.onNodeWithTag("drawer_item_home").performKeyInput { pressKey(Key.DirectionRight) }
-        rule.waitForIdle()
-        rule.onNodeWithTag("poster").assertIsFocused()
+        onNodeWithTag("drawer_item_home").performKeyInput { pressKey(Key.DirectionRight) }
+        waitForIdle()
+        onNodeWithTag("poster").assertIsFocused()
     }
 
     @Test
-    fun pagesBesideTheDrawerStillStartAt80dp() {
+    fun pagesBesideTheDrawerStillStartAt80dp() = runComposeUiTest {
         setUp()
-        assertEquals(80.dp, rule.onNodeWithTag("home_screen_content").getBoundsInRoot().left)
+        assertEquals(80.dp, onNodeWithTag("home_screen_content").getBoundsInRoot().left)
     }
 }

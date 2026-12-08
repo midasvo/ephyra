@@ -12,9 +12,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
-import org.junit.Assume.assumeFalse
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 
 /**
  * The contract of [ServerConnector] (#771): finding the server of [ContractLibrary] and logging in
@@ -96,7 +96,7 @@ abstract class ServerConnectorContract {
     fun `Quick Connect starts with a code that is not yet approved`() = runTest {
         val connector = connector()
         assumeTrue(connector.capabilities.quickConnect)
-        assumeTrue("Quick Connect is off", connector.quickConnectEnabled(address))
+        assumeTrue(connector.quickConnectEnabled(address), "Quick Connect is off")
 
         val started = connector.startQuickConnect(address)
 
@@ -110,7 +110,7 @@ abstract class ServerConnectorContract {
     fun `a signed in user approves the Quick Connect code of another device`() = runTest {
         val connector = connector()
         assumeTrue(connector.capabilities.quickConnect)
-        assumeTrue("Quick Connect is off", connector.quickConnectEnabled(address))
+        assumeTrue(connector.quickConnectEnabled(address), "Quick Connect is off")
         val started = connector.startQuickConnect(address)
         val user = connector.login(address, library.USER_NAME, library.PASSWORD)
 
@@ -130,7 +130,7 @@ abstract class ServerConnectorContract {
     fun `a Quick Connect code no device waits with is unknown`() = runTest {
         val connector = connector()
         assumeTrue(connector.capabilities.quickConnect)
-        assumeTrue("Quick Connect is off", connector.quickConnectEnabled(address))
+        assumeTrue(connector.quickConnectEnabled(address), "Quick Connect is off")
         val user = connector.login(address, library.USER_NAME, library.PASSWORD)
 
         val approval = connector.authorizeQuickConnect(address, user.accessToken, UNKNOWN_CODE)

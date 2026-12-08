@@ -32,13 +32,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#849): the trickplay sheets of a download. The downloader asked the server for one sheet more
@@ -46,7 +46,7 @@ import org.robolectric.annotation.Config
  * one failed sheet moved every later one down, and the offline preview showed the wrong moment.
  * Each sheet is now stored under its own index, and a failed one is missing on its own.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class TrickplayDownloadTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -74,7 +74,7 @@ class TrickplayDownloadTest {
     /** #860: the version each sheet was asked for. */
     private val requestedVersions = CopyOnWriteArrayList<String?>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         // The source row the trickplay row belongs to, inserted by the download before it.
         runBlocking {
@@ -92,7 +92,7 @@ class TrickplayDownloadTest {
         }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         room.close()
         File(context.filesDir, "trickplay").deleteRecursively()

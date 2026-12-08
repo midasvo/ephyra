@@ -36,6 +36,14 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
+// #699: the Compose tests run on JUnit Jupiter with runAndroidComposeUiTest / runComposeUiTest,
+// which are still ExperimentalTestApi.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.endsWith("UnitTestKotlin")) {
+        compilerOptions.optIn.add("androidx.compose.ui.test.ExperimentalTestApi")
+    }
+}
+
 dependencies {
     implementation(projects.application)
     implementation(projects.domain)
@@ -74,6 +82,7 @@ dependencies {
     testImplementation(projects.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.junit.platform)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

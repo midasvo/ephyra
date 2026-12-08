@@ -15,11 +15,11 @@ import dev.jdtech.jellyfin.server.jellyfin.JellyfinMediaServer
 import dev.jdtech.jellyfin.server.jellyfin.toUuid
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #767: pins the playback info request of a Cast session and the URLs the receiver gets from the
@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
  * built itself before: the transcoding URL behind the server's address, else the static file with
  * the token, and the subtitles that are on the server.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class CastPlaybackRequestTest {
     private val itemId = "8f086228-6a92-020d-0cb7-35d734765afe".toItemId()
@@ -47,7 +47,7 @@ class CastPlaybackRequestTest {
         JellyfinMediaServer(api, JellyfinDeviceProfiles()).playback
     }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
     }

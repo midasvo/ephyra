@@ -19,7 +19,7 @@ see [What the unit tests do not cover](#what-the-unit-tests-do-not-cover).
 | Adapter tests | `server/jellyfin/src/test/` | The Jellyfin adapter: the contract suites, the requests it sends, the mapping of SDK types (`ItemMapperGoldenTest`) |
 | Room and repository | `data/src/test/` | The stores and `MediaRepositoryImpl` on an in-memory database, and the migrations (`ServerDatabaseMigrationTest`) |
 | ViewModel and logic | `modes/film`, `setup`, `settings`, `core`, `downloads`, `player/local`, `player/cast`, `ratings/mdblist`, `device` | ViewModels with fakes, the download queue, the playlist, both player engines' own logic |
-| Screens | `app/phone/src/test/`, `app/tv/src/test/` | Compose layouts and TV focus on the JVM, with Robolectric and the Compose test rule |
+| Screens | `app/phone/src/test/`, `app/tv/src/test/` | Compose layouts and TV focus on the JVM, with Robolectric and `runAndroidComposeUiTest` |
 | Guard tests | `PlayerInvariantsTest` in `player/local` | Source lines that a compile cannot catch and a device test is easy to skip |
 
 `player/core` has no tests.
@@ -27,12 +27,26 @@ see [What the unit tests do not cover](#what-the-unit-tests-do-not-cover).
 ### The libraries
 
 - Everything runs on the JUnit Platform (the root `build.gradle.kts` sets it for every
-  Android module). Most tests without Android classes use JUnit Jupiter. A test that needs
-  Robolectric is JUnit 4 and runs
-  through the Vintage engine, because Robolectric has no Jupiter runner. The contract suites in
-  `testing` are JUnit 4 for the same reason.
-- Assertions are `kotlin.test` (`assertEquals`, `assertIs`, `assertFailsWith`). They work
-  under both engines.
+  Android module), and the tests are JUnit Jupiter, the contract suites in `testing` too. A
+  test that needs Robolectric has `@ExtendWith(RobolectricExtension::class)` and
+  `@Config(sdk = [34], …)`. Robolectric's own engine (`org.robolectric:junit-platform`, still
+  marked experimental in 4.19) runs it in its sandbox. A JUnit 4 rule does nothing under
+  Jupiter, and the extension fails a class that still has one. The one JUnit 4 class left is
+  `ServerDatabaseMigrationTest`, because Room's `MigrationTestHelper` is a JUnit 4 rule. The
+  Vintage engine runs it, sharing Robolectric's sandboxes with the Jupiter tests.
+- A Compose test runs its body in `runAndroidComposeUiTest<ComponentActivity> { … }` (or
+  `runComposeUiTest`, from `androidx.compose.ui.test.v2`) instead of the JUnit 4 rule. Inside it,
+  `setContent`, `onNodeWithTag`, `mainClock` and `activity` are members of the receiver. A helper
+  that needs them takes the test as its receiver, as the helpers in `HomeScreenLayoutTest` do.
+  Don't name a helper `setContent`: the member wins. The modules with Compose tests opt in to
+  `ExperimentalTestApi` for their unit tests in their build file.
+- Two traps under Jupiter: a test function that returns a value (an expression body ending in
+  `assertNotNull`, say) is not run at all, so give it `: Unit` or a block body. And Robolectric's
+  engine cannot find a test whose name has a parenthesis in it, and then every Robolectric class
+  of the module fails. Compare the test counts per class in `build/test-results` when you move
+  tests.
+- Assertions are `kotlin.test` (`assertEquals`, `assertIs`, `assertFailsWith`), which work
+  under Jupiter and JUnit 4 alike.
 - Coroutines are tested with `kotlinx-coroutines-test`: `runTest`, and `setMain` with a test
   dispatcher for a ViewModel. A ViewModel that moves work to `Dispatchers.Default` or `IO` takes
   that dispatcher as a constructor parameter (the `@Inject` constructor passes the real one, as in
@@ -126,7 +140,7 @@ once per subclass, so more tests run than are written.
 | A store (Room behind a port of `application`) | A Robolectric test in `data/src/test/` on an in-memory database, as `RoomServerStoreTest` and `PendingUserDataSyncTest` do |
 | A new Room schema version | `ServerDatabaseMigrationTest`: its target is the highest schema in `data/schemas/`, so a version without a migration fails it. Add the rows the new version must keep |
 | A ViewModel | A test in the same module with `FakeMediaServer` or a small fake, `setMain` and `runTest`: `SearchViewModelTest`, `HomeViewModelUserSwitchTest` |
-| A phone or TV screen | A Robolectric test of the stateless layout with the Compose test rule: `HomeScreenLayoutTest`, `MainScreenTest`. For TV, test where focus lands |
+| A phone or TV screen | A Robolectric test of the stateless layout in `runAndroidComposeUiTest`: `HomeScreenLayoutTest`, `MainScreenTest`. For TV, test where focus lands |
 | The player | Unit tests in `player/local` for the logic (the `Mpv*Test` classes, `NetworkRecoveryTest`), in `application` for the queue, the switches and the reports (`PlayQueueTest`, `StreamSwitchesTest`, `PlaybackReporterTest`), then [mpv-checklist.md](mpv-checklist.md) on both backends. A line that must never come back gets a test in `PlayerInvariantsTest` |
 | Cast | `player/cast/src/testProprietary/`; compile both flavours |
 | A string | Follow the `translate-strings` skill, then `python3 .claude/skills/translate-strings/scripts/check-translations.py` |

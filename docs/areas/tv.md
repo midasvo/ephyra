@@ -62,7 +62,7 @@ Fastest unit test and compile commands:
 ./gradlew :app:tv:compileLibreDebugKotlin
 ```
 
-Unit tests in `app/tv/src/test/` run on the JVM with Robolectric and `androidx.compose.ui.test.junit4` (`isIncludeAndroidResources = true`):
+Unit tests in `app/tv/src/test/` run on the JVM with Robolectric's Jupiter extension and `runAndroidComposeUiTest` (`isIncludeAndroidResources = true`):
 - **Drawer & focus restore:** `MainScreenTest`, `MainFocusReturnTest`, `MainReturnLoadsTest`, `DrawerSafeAreaTest`, `FocusPositionTest`, `FocusRingTest`, `SafeAreaTest`, `CollectionFocusRestoreTest`, `FavoritesFocusRestoreTest`, `LibraryFocusRestoreTest`, `PersonFocusRestoreTest`, `SeasonFocusRestoreTest`, `WakeReloadFocusTest`, `LicensesFocusRestoreTest`, `UsersFocusRestoreTest`.
 - **Film & setup screens:** `HomeRowUpdateTest`, `HeroImagesTest`, `DetailDownToRowTest`, `DetailOverviewTest`, `MovieResumeTest`, `MovieSpinnerTest`, `SeasonEmptyTest`, `SeasonWakeReloadTest`, `SearchErrorTest`, `TvCreditsTest`, `TvLoadErrorTest`, `TvSortByDialogTest`, `TvPinPadTest`, `LoginKeyboardTest`, `LoginServerButtonFocusTest`.
 - **TV player:** `TvPlayerKeyHandlerTest`, `TvProgressReportsTest`, `TvResumeOnReturnTest`, `TvBufferingIndicatorTest`, `TvPlaybackProblemTest`, `TvQueueCaptionTest`, `TvTrickplayThumbnailTest`.

@@ -8,17 +8,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * Unit tests for [MpvSubtitleFiles] and the track list [MPVPlayer] makes with it: mpv fetches a
  * subtitle file when it is wanted, the dialog lists every file the server offers, and a file that
  * comes late shows without a new pick (#711).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class MpvSubtitleFilesTest {
 
@@ -102,8 +102,10 @@ class MpvSubtitleFilesTest {
         assertNull(MpvSubtitleFiles.defaultSubtitleFile(listOf(srt), null), "none")
     }
 
+    // #1134. No parentheses in the name: Robolectric 4.19-beta-1's engine selects a Jupiter test by
+    // its unique id, and a method name with "(" fails the discovery of the whole module.
     @Test
-    fun `a forced file in another language than the audio is not picked (#1134)`() {
+    fun `a forced file in another language than the audio is not picked`() {
         // Tracks Movie during a transcode: English audio, the stream's forced Dutch track as a
         // file, nothing marked default.
         val forcedDutch = srt.copy(url = "$server/4/0/Stream.srt?ApiKey=k", forced = true)

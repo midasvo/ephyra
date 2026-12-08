@@ -11,22 +11,22 @@ import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewMode
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** CE (#363): "Keep the player in landscape" shows only where the player can get a wide window. */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class KeepLandscapeSettingTest {
 
     private lateinit var context: Context
     private lateinit var appPreferences: AppPreferences
 
-    @Before
+    @BeforeEach
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         val sp = context.getSharedPreferences("keep_landscape_test", Context.MODE_PRIVATE)

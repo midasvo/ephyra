@@ -15,14 +15,14 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** #370: a cached poster was fetched again on every load, and did not load offline. */
 @OptIn(ExperimentalCoilApi::class, ExperimentalTime::class)
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 class JellyfinImageCacheStrategyTest {
     private val downloaded = Instant.parse("2026-11-10T11:00:00Z")
     private val options = Options(RuntimeEnvironment.getApplication())
