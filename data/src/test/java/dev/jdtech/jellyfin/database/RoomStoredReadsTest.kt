@@ -27,12 +27,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #966: the read roles of the stored fallback
@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
  * Room database. What is written through the download's own roles comes back through the reads, of
  * its own server only (#718), and only a finished download counts as one (#454).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class RoomStoredReadsTest {
     private val room =
@@ -56,7 +56,7 @@ class RoomStoredReadsTest {
     private val store = RoomDownloadStore(room.getServerDatabaseDao())
     private val servers = RoomServerStore(room.getServerDatabaseDao())
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     private val serverId = "server-1".toServerId()
     private val otherServer = "server-2".toServerId()

@@ -26,19 +26,19 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #899: [RoomServerStore] over a real Room database. What a caller writes through the store comes
  * back the same, field by field, so the mappers between the domain models and the Room rows lose
  * nothing; and the observing methods follow later writes.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class RoomServerStoreTest {
     private val room =
@@ -50,7 +50,7 @@ class RoomServerStoreTest {
             .build()
     private val store = RoomServerStore(room.getServerDatabaseDao())
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     private val serverId = "server-1".toServerId()
     private val address = ServerAddress(ServerAddressId.random(), serverId, "http://10.0.0.2:8096")

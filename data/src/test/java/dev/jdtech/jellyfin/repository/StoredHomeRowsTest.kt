@@ -36,12 +36,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#1054): the rows of Home the repository answers from Room while the server is away, as the
@@ -51,7 +51,7 @@ import org.robolectric.annotation.Config
  * server here never answers unless a test says so (see [StoredListsFallbackTest] for the lists
  * of #775).
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class StoredHomeRowsTest {
     private val userId = "00000000-0000-0000-0000-000000000001".toUserId()
@@ -92,7 +92,7 @@ class StoredHomeRowsTest {
         )
     }
 
-    @After
+    @AfterEach
     fun close() {
         room.close()
     }

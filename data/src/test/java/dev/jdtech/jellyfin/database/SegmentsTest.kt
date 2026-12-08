@@ -9,18 +9,18 @@ import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.models.SegmentEntity
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#693): a downloaded item keeps every segment the server has for it, also when two have the
  * same type, and a new download of the item replaces the segments of the previous one.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SegmentsTest {
     private val itemId = "00000000-0000-0000-0000-000000000005".toItemId()
@@ -35,7 +35,7 @@ class SegmentsTest {
             .build()
     private val database = room.getServerDatabaseDao()
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     private fun segment(id: ItemId, type: SegmentType, start: Long, end: Long) =
         SegmentEntity(itemId = id, type = type, startTicks = start, endTicks = end)

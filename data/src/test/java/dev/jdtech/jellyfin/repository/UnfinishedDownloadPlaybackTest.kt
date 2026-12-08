@@ -18,17 +18,17 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#454): a download that has not finished (its file still ends in `.download`) is not a
  * playback source. The server here always fails: the API client has no address.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class UnfinishedDownloadPlaybackTest {
     private val userId = "00000000-0000-0000-0000-000000000001".toUserId()

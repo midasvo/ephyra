@@ -28,12 +28,12 @@ import dev.jdtech.jellyfin.testing.FakeResumeThresholdsStore
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#718): the copies in Room serve the server that stored them, not another server with the same
@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
  * folders has them too). The server here always fails: the API client has no address, so every
  * getter falls back to Room or fails.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class StoredItemsByServerTest {
     private val userId = "00000000-0000-0000-0000-000000000001".toUserId()
@@ -71,7 +71,7 @@ class StoredItemsByServerTest {
         )
     }
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     private fun current(serverId: String) {
         currentServerId = serverId.toServerId()

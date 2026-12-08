@@ -12,19 +12,19 @@ import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #776: a downloaded video stream keeps its range type. The column stores the constant name, which
  * was read back by the server's serial name, so every value whose two names differ came back as
  * null: `UNKNOWN`, `HDR10_PLUS` and every Dolby Vision variant except plain `DOVI`.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class StoredVideoRangeTypeTest {
     private val room =
@@ -36,7 +36,7 @@ class StoredVideoRangeTypeTest {
             .build()
     private val database = room.getServerDatabaseDao()
 
-    @After fun close() = room.close()
+    @AfterEach fun close() = room.close()
 
     private fun video(range: VideoRangeType?) =
         MediaStream(
