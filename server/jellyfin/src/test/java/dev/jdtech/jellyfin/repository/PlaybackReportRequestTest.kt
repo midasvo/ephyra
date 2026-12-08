@@ -17,11 +17,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * Architecture 0.4 (#738): pins the bodies of the start, progress and stop reports, for a stream
@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
  * The progress and stop reports write the user data before they report it, so the repository gets
  * an in-memory Room database.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class PlaybackReportRequestTest {
     private val itemId = "8f086228-6a92-020d-0cb7-35d734765afe".toItemId()
@@ -50,7 +50,7 @@ class PlaybackReportRequestTest {
     private val database = room.getServerDatabaseDao()
     private val repository by lazy { server.repository(context, database, preferences) }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
         room.close()

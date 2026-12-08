@@ -12,11 +12,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * Architecture 0.4 (#738): pins what the app makes of a playback info answer
@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
  *
  * No current server is set, so no download is read or added.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class PlaybackSourceMappingTest {
     private val itemId = "8f086228-6a92-020d-0cb7-35d734765afe".toItemId()
@@ -37,7 +37,7 @@ class PlaybackSourceMappingTest {
     }
     private val repository by lazy { server.repository() }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
     }

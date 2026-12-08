@@ -35,12 +35,12 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#739): golden tests of the functions that turn the Jellyfin SDK's items into the app's own
@@ -57,16 +57,16 @@ import org.robolectric.annotation.Config
  * :server:jellyfin:testDebugUnitTest --tests "*ItemMapperGoldenTest" -Dgolden.update=true`.
  */
 // Robolectric for android.net.Uri, which the mappers build the image URLs with.
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ItemMapperGoldenTest {
     private val defaultZone = TimeZone.getDefault()
 
     // The SDK turns the server's UTC instants ("...Z") into local date-times in the default time
     // zone, so the dates in the expected files would move with the machine that runs the test.
-    @Before fun fixTimeZone() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    @BeforeEach fun fixTimeZone() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
 
-    @After fun restoreTimeZone() = TimeZone.setDefault(defaultZone)
+    @AfterEach fun restoreTimeZone() = TimeZone.setDefault(defaultZone)
 
     private val json = Json {
         ignoreUnknownKeys = true

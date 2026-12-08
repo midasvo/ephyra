@@ -37,16 +37,16 @@ import org.jellyfin.sdk.api.sockets.SocketConnectionState
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.model.api.PlaystateMessage
 import org.jellyfin.sdk.model.api.SessionsMessage
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #1011: a socket message the Jellyfin SDK's `ApiSerializer` cannot decode (unknown `MessageType`
  * or malformed field such as a non-UUID `ItemId`) must not close the socket or stop later messages.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SocketUnreadableMessageTest {
     private val sockets = FakeSockets()

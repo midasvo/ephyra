@@ -5,18 +5,18 @@ import dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImpl
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#410): the Home rows other than Suggestions ask for the overview. Jellyfin leaves `Overview`
  * out of Resume, Next Up and Latest unless `fields` names it, and the TV hero shows it for every
  * card. The server here only records each request's query and answers with an empty list.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class HomeRowFieldsTest {
     private val server = StandInServer { request ->
@@ -25,7 +25,7 @@ class HomeRowFieldsTest {
         else """{"Items":[],"TotalRecordCount":0,"StartIndex":0}"""
     }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
     }

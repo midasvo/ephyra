@@ -10,18 +10,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #748: the profile picture URL is the one `User.primaryImageUrl` built before it moved here, and
  * the session follows the client when the server or the user changes.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinServerSessionTest {
     private val context = RuntimeEnvironment.getApplication()
@@ -30,7 +30,7 @@ class JellyfinServerSessionTest {
     private lateinit var api: JellyfinApi
     private lateinit var session: JellyfinServerSession
 
-    @Before
+    @BeforeEach
     fun setUp() {
         // The SDK names the device after it; Robolectric has none.
         Settings.Secure.putString(context.contentResolver, Settings.Secure.ANDROID_ID, "test")

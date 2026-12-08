@@ -17,17 +17,17 @@ import java.util.Collections
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#756): the catalog gives the server's sources only; the repository adds the downloads after
  * them, as the mappers did before, with one lookup of downloads for a whole list.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class CatalogLocalSourcesTest {
     private val movieId = "d10943c9-a35f-58d6-1542-dc562fdabcf2".toItemId()
@@ -92,7 +92,7 @@ class CatalogLocalSourcesTest {
         )
     }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
     }

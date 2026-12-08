@@ -10,11 +10,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #769: the repository does not ask a server for what its [ServerCapabilities] say it lacks, and
@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * setting, the default resume thresholds. With [ServerCapabilities.ALL] (Jellyfin) it asks as
  * before. The player and the downloads ask through these calls, so this is their gate.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class ServerCapabilitiesGateTest {
     private val itemId = "8f086228-6a92-020d-0cb7-35d734765afe".toItemId()
@@ -43,7 +43,7 @@ class ServerCapabilitiesGateTest {
 
     private fun paths() = server.requests.map { it.path }
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
         room.close()

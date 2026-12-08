@@ -10,18 +10,18 @@ import java.util.UUID
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #758: a client without an address fails every request with [ServerException.Unreachable], which
  * counts as no answer. The repository tests in `data` stand in for such a client with
  * `UnansweredServer`, which fails the same way; before the adapter left `data`, they ran this one.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class NoAddressTest {
     private val context =

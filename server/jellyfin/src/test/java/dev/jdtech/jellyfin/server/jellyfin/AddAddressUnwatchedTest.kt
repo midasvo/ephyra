@@ -13,11 +13,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * CE (#760): checking an address for a saved server is not a request to the server in use. Its
@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * URL of the client in use stays as it is. #761: the check moved from the setup repository to
  * [JellyfinServerConnector.findAddress], which `SetupRepositoryImpl.addAddress` calls.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class AddAddressUnwatchedTest {
     private val serverId = "server"

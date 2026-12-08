@@ -12,18 +12,18 @@ import dev.jdtech.jellyfin.models.UserEntity
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #757: the profile picture tag goes to the row of the user the server answered for, the one whose
  * token went out. During a switch of user the token is updated before the id, so the session's id
  * can be the previous user's while the request already carries the next one's token.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class CurrentUserImageTest {
     private val server = StandInServer { request ->
@@ -36,7 +36,7 @@ class CurrentUserImageTest {
             .build()
     private val database = room.getServerDatabaseDao()
 
-    @After
+    @AfterEach
     fun stop() {
         server.close()
         room.close()

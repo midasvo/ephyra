@@ -15,20 +15,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #761: the connector against a local stand-in for a server. A server it finds keeps what it says
  * about itself, nothing answering is an exception without issues, and a refused Quick Connect keeps
  * its status, which tells the screens Quick Connect is off or the code expired.
  */
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class JellyfinServerConnectorRequestTest {
     private val context = RuntimeEnvironment.getApplication()
@@ -48,7 +48,7 @@ class JellyfinServerConnectorRequestTest {
     private lateinit var api: JellyfinApi
     private lateinit var connector: JellyfinServerConnector
 
-    @Before
+    @BeforeEach
     fun setUp() {
         // The SDK names the device after it; Robolectric has none.
         Settings.Secure.putString(context.contentResolver, Settings.Secure.ANDROID_ID, "test")
@@ -75,7 +75,7 @@ class JellyfinServerConnectorRequestTest {
         connector = JellyfinServerConnector(api)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         server.stop(0)
         executor.shutdownNow()
