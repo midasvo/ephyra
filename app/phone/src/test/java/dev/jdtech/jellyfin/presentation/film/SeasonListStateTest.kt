@@ -47,8 +47,7 @@ class SeasonListStateTest {
     fun `a position clamped by late insets is applied again once they arrive`() =
         runAndroidComposeUiTest<ComponentActivity> {
             // Scrolled to the very end with a 60 dp navigation bar: item 26 at 60 dp. Measured
-            // first
-            // without the bar, the list can only reach item 26 at 0.
+            // first without the bar, the list can only reach item 26 at 0.
             val state = LazyListState(26, px(60))
             mainClock.autoAdvance = false
             setContent {

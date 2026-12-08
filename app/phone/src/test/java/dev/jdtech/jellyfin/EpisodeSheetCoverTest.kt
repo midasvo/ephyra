@@ -53,8 +53,7 @@ class EpisodeSheetCoverTest {
     fun `top-row buttons under the sheet are covered, the others are not`() =
         runAndroidComposeUiTest<ComponentActivity> {
             // The tablet's top row at 1280 dp: speed, sleep timer, audio, subtitles and Episodes
-            // are
-            // under the sheet, quality reaches into it with its padding, PiP ends before it.
+            // are under the sheet, quality reaches into it with its padding, PiP ends before it.
             assertTrue(isUnderEpisodeSheet(Rect(928, 8, 984, 64), sheet)) // speed
             assertTrue(isUnderEpisodeSheet(Rect(1216, 8, 1272, 64), sheet)) // Episodes
             assertTrue(isUnderEpisodeSheet(Rect(856, 8, 912, 64), sheet)) // quality

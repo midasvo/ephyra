@@ -205,8 +205,7 @@ class MainScreenTest {
 
             pressBack()
             onNodeWithTag("drawer_item_home").assertIsFocused()
-            var finishing = false
-            finishing = activity!!.isFinishing
+            var finishing = activity!!.isFinishing
             assertFalse(finishing)
 
             pressBack()

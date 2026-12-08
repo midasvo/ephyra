@@ -153,10 +153,8 @@ class SeasonFocusRestoreTest {
             waitForIdle()
 
             // Pause the clock as the season re-enters composition so we can simulate Android's
-            // initial
-            // window focus landing on the first focusable node ("Season 1" chip) before
-            // RestoreFocus
-            // finishes waiting its frame.
+            // initial window focus landing on the first focusable node ("Season 1" chip) before
+            // RestoreFocus finishes waiting its frame.
             mainClock.autoAdvance = false
             try {
                 playerOpen = false

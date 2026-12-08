@@ -204,8 +204,8 @@ class SeasonWakeReloadTest {
             sleepAndWake()
 
             // The panel waits for the season: loaded alongside it, it would land first with a
-            // played
-            // mark its card doesn't have yet, and the page would load the season a second time.
+            // played mark its card doesn't have yet, and the page would load the season a second
+            // time.
             assertEquals(listOf("season"), calls)
             releaseSeason()
 
@@ -232,8 +232,7 @@ class SeasonWakeReloadTest {
             assertEquals(listOf("season", "season"), calls)
 
             // The first load's requests end, as a cancelled request does at once. The first wake
-            // must
-            // not go on to the panel now: the second season load is still on its way.
+            // must not go on to the panel now: the second season load is still on its way.
             releaseFirst(heldPerLoad)
             assertEquals(listOf("season", "season"), calls)
 
@@ -262,8 +261,7 @@ class SeasonWakeReloadTest {
             onNodeWithText("Season 2").performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
             // Season 1's request ends first, as a cancelled request does at once, while season 2's
-            // is
-            // still on its way and season 1's cards are still on screen.
+            // is still on its way and season 1's cards are still on screen.
             releaseSeason(season.id)
             assertEquals(listOf("season", "season 2"), calls)
             releaseSeason()

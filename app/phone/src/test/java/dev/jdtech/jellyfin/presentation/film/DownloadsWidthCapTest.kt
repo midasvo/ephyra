@@ -56,8 +56,8 @@ class DownloadsWidthCapTest {
             show()
 
             // The Downloading header's speed sits at the end of the header, the cancel button at
-            // the
-            // end of the active row, the free space at the end of the storage summary's legend.
+            // the end of the active row, the free space at the end of the storage summary's
+            // legend.
             val speed = onNodeWithText("/s", substring = true).getUnclippedBoundsInRoot()
             val cancel =
                 onNodeWithContentDescription(activity!!.getString(CoreR.string.cancel_download))
