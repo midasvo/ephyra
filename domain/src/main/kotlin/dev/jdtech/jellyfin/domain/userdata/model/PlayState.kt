@@ -24,8 +24,8 @@ data class PlayState(
         get() = positionTicks > 0
 
     /**
-     * A played mark clears the resume position (#1169) and sets the last-played date to [at]
-     * if it was unknown (#633), as Jellyfin does.
+     * A played mark clears the resume position (#1169) and sets the last-played date to [at] if it
+     * was unknown (#633), as Jellyfin does.
      */
     fun markedPlayed(at: Long): PlayState =
         copy(played = true, positionTicks = 0L, lastPlayedMillis = lastPlayedMillis ?: at)
