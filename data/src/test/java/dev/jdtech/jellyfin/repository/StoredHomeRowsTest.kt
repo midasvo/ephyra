@@ -304,6 +304,23 @@ class StoredHomeRowsTest {
         }
 
     @Test
+    fun `marking an episode played offline removes it from continue watching`() = runBlocking {
+        storeShow(1, "Show")
+        val started = storeEpisode(1, "Show", season = 1, episode = 1)
+        val following = storeEpisode(1, "Show", season = 1, episode = 2)
+        userData(started, position = 500L, lastPlayed = 1_000L)
+        knownServerState.unreachable = true
+        assertEquals(listOf(started), repository.getResumeItems().items.map { it.id })
+
+        repository.markAsPlayed(started)
+
+        val resume = repository.getResumeItems()
+        assertTrue(resume.fromStore)
+        assertTrue(resume.items.isEmpty())
+        assertEquals(listOf(following), repository.getNextUpItems().items.map { it.id })
+    }
+
+    @Test
     fun `next up is the downloaded episode after the last one played`() = runBlocking {
         storeShow(1, "Bluey")
         val e1 = storeEpisode(1, "Bluey", season = 1, episode = 1)

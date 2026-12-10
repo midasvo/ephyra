@@ -50,6 +50,13 @@ class WatchRowsTest {
     }
 
     @Test
+    fun `an unfinished rewatch is still in continue watching`() {
+        state("rewatch", played = true, positionTicks = 10L)
+
+        assertEquals(listOf("rewatch"), continueWatching("rewatch"))
+    }
+
+    @Test
     fun `next up is the episode after the last played one`() {
         state("e1", played = true)
         state("e2", played = true)

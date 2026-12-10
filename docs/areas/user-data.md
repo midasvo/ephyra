@@ -16,6 +16,8 @@ Played, favourite, resume position and last played date belong to a user and an 
 
 A change goes to the row first and is marked `toBeSynced` in the same transaction. Then the request goes out. If it reaches the server, the mark is taken off. If not, the mark stays and `UserDataSync.request` asks WorkManager for a `SyncWorker` run. The worker visits each saved server and user with marked rows, reads what the server has, lets `PlayState.mergeWithServer` decide and sends. If another device played the item later, the server's progress replaces the local one (`SyncMerge.TakeServer`); otherwise the local state is sent, with its date only when newer (`SyncMerge.SendLocal`). The worker then refreshes the rows of downloads from the server, except the item open in the player.
 
+Marking a download played clears its resume position in the same write as the played flag. A later partial rewatch can create a new resume position while the item stays marked played. [#1169](https://github.com/midasvo/ephyra/issues/1169)
+
 Playback reports are the other flow: [playback-reporting](playback-reporting.md). Its progress and stop write user data through the same `reportUserData`; a stop becomes a `PlayState` through `PlayStop.of`, with the server's resume thresholds (#637).
 
 ## Syncing a change made while the server is away

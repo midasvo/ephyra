@@ -24,11 +24,11 @@ data class PlayState(
         get() = positionTicks > 0
 
     /**
-     * A played mark at [at]. CE (#633): the last-played date is set only when unknown, as the
-     * server does for a played mark without a date. The position stays as it is.
+     * A played mark clears the resume position (#1169) and sets the last-played date to [at] if it
+     * was unknown (#633), as Jellyfin does.
      */
     fun markedPlayed(at: Long): PlayState =
-        copy(played = true, lastPlayedMillis = lastPlayedMillis ?: at)
+        copy(played = true, positionTicks = 0L, lastPlayedMillis = lastPlayedMillis ?: at)
 
     /**
      * An unplayed mark taken at [markedAt], the time before the request is sent (CE #635): a

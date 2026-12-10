@@ -96,7 +96,7 @@ Unit, Robolectric, and contract tests covering this area:
 **What unit tests do not cover:**
 - Live Jellyfin server semantics for `JellyfinCatalog` queries (e.g., `getSuggestions`, `getResumeItems`, `getNextUp`, `getLatestMedia`, `nameLessThan` sorting edge cases, `getSimilarItems`, `getExtras`, `getItemCollections`, `getThemeSongs`) beyond recorded contract fixtures.
 - Live `api.mdblist.com` responses (`MdbListClientTest` runs against mock HTTP responses).
-- Home with the server away on a device: download a movie and episodes as a user of your own, cut the server off (`iptables`, or airplane mode; see [the downloads guide](downloads.md)), and look at Home, the banner and the rows; bring it back and watch the server's rows return.
+- On a phone, download a movie and episodes, then cut off access to the server with `iptables` or airplane mode. Check the Home banner and rows. Mark a partially watched download as watched and verify it drops out of Continue Watching when you return to Home. Bring the server back and watch its rows return. See [the downloads guide](downloads.md).
 - Real device scrolling/fling smoothness, Paging 3 placeholder swaps during fast `LetterFastScroller` drags, and TV D-pad focus navigation across `TvItemsRow` and `LibraryScreen`.
 
 ## Before a PR

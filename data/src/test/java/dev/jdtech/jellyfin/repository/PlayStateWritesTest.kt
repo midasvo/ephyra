@@ -169,7 +169,7 @@ class PlayStateWritesTest {
 
         repository.markAsPlayed(movieId)
 
-        assertEquals(played, row())
+        assertEquals(played.copy(playbackPositionTicks = 0L), row())
     }
 
     @Test
