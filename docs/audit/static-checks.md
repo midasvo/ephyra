@@ -181,7 +181,7 @@ No storage permission is declared and none is needed: downloads go to `getExtern
 
 - `core/src/main/java/dev/jdtech/jellyfin/utils/NetworkConnectivity.kt:20`: "Requires API 28+ which matches minSdk." `minSdk` is 29.
 - The five dead `SDK_INT` checks in section 3 (`DownloadPumpService.kt:81,126,141,169`, `DownloadQueue.kt:776`) are stale code rather than stale comments.
-- "Fix for hiding the system bars on API < 30" (`ChapterListDialogFragment.kt:64`, `QualitySelectionDialogFragment.kt:41`, `SleepTimerDialogFragment.kt:37`, `SpeedSelectionDialogFragment.kt:38`, `StillWatchingDialogFragment.kt:74`, `TrackSelectionDialogFragment.kt:53`) is still accurate: API 29 is still supported.
+- "Fix for hiding the system bars on API < 30" (`ChapterListDialogFragment.kt:64`, `SleepTimerDialogFragment.kt:37`, `SpeedSelectionDialogFragment.kt:38`, `StillWatchingDialogFragment.kt:74`, `TrackSelectionDialogFragment.kt:53`) is still accurate: API 29 is still supported.
 - `player/core/lint.xml` is stale configuration: the issue ID it names does not exist in that module (`UnknownIssueId`).
 
 ## 6. Can lint run in CI as it is today?

@@ -39,6 +39,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -72,8 +74,8 @@ import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import dev.jdtech.jellyfin.presentation.player.ChapterListDialogFragment
 import dev.jdtech.jellyfin.presentation.player.PlayerEpisodeSheet
+import dev.jdtech.jellyfin.presentation.player.PlayerQualityPicker
 import dev.jdtech.jellyfin.presentation.player.PlayerUpNextCard
-import dev.jdtech.jellyfin.presentation.player.QualitySelectionDialogFragment
 import dev.jdtech.jellyfin.presentation.player.SleepTimerDialogFragment
 import dev.jdtech.jellyfin.presentation.player.SpeedSelectionDialogFragment
 import dev.jdtech.jellyfin.presentation.player.StillWatchingDialogFragment
@@ -91,6 +93,8 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 var isControlsLocked: Boolean = false
+
+private const val QUALITY_PICKER_OPEN = "qualityPickerOpen"
 
 @AndroidEntryPoint
 class PlayerActivity : BasePlayerActivity() {
@@ -113,6 +117,13 @@ class PlayerActivity : BasePlayerActivity() {
     private lateinit var skipSegmentButton: Button
 
     private var stillWatchingDialog: StillWatchingDialogFragment? = null
+    private var qualityPickerOpen by mutableStateOf(false)
+    private lateinit var qualityPicker: ComposeView
+    private var restoreFocusAfterQualityPicker: () -> Unit = {}
+    private val qualityPickerBackCallback =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = dismissQualityPicker()
+        }
 
     /** CE (R8): locks or unlocks the controls as their buttons do. Set in [onCreate]. */
     private var toggleLock: () -> Unit = {}
@@ -1085,9 +1096,7 @@ class PlayerActivity : BasePlayerActivity() {
             SleepTimerDialogFragment().show(supportFragmentManager, "sleeptimerdialog")
         }
 
-        qualityButton.setOnClickListener {
-            QualitySelectionDialogFragment().show(supportFragmentManager, "qualityselectiondialog")
-        }
+        qualityButton.setOnClickListener { showQualityPicker() }
 
         chaptersButton.setOnClickListener {
             ChapterListDialogFragment().show(supportFragmentManager, "chapterlistdialog")
@@ -1117,7 +1126,70 @@ class PlayerActivity : BasePlayerActivity() {
                 shuffle = shuffle,
             )
         }
+        if (savedInstanceState?.getBoolean(QUALITY_PICKER_OPEN) == true) showQualityPicker()
         hideSystemUI()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(QUALITY_PICKER_OPEN, qualityPickerOpen)
+    }
+
+    private fun showQualityPicker() {
+        if (qualityPickerOpen || isInPictureInPictureMode) return
+        if (!::qualityPicker.isInitialized) {
+            // #1132: keep the picker's input in the player window as it opens and closes.
+            qualityPicker =
+                ComposeView(this).apply {
+                    isVisible = false
+                    setContent {
+                        if (qualityPickerOpen) {
+                            FindroidTheme(darkTheme = true) {
+                                PlayerQualityPicker(
+                                    selectedBitrate = viewModel.maxBitrate,
+                                    nowPlaying = viewModel::nowPlaying,
+                                    onSelect = { bitrate ->
+                                        viewModel.selectMaxBitrate(bitrate)
+                                        dismissQualityPicker()
+                                    },
+                                    onDismiss = ::dismissQualityPicker,
+                                )
+                            }
+                        }
+                    }
+                }
+            addContentView(
+                qualityPicker,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            onBackPressedDispatcher.addCallback(this, qualityPickerBackCallback)
+        }
+        val previousFocus = currentFocus
+        val focusability = binding.root.descendantFocusability
+        val accessibility = binding.root.importantForAccessibility
+        restoreFocusAfterQualityPicker = {
+            binding.root.descendantFocusability = focusability
+            binding.root.importantForAccessibility = accessibility
+            if (previousFocus?.requestFocus() != true) parkFocusOnPlayerView(force = true)
+        }
+        binding.root.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        binding.root.importantForAccessibility =
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        qualityPickerOpen = true
+        qualityPickerBackCallback.isEnabled = true
+        qualityPicker.isVisible = true
+    }
+
+    private fun dismissQualityPicker() {
+        if (!qualityPickerOpen) return
+        qualityPickerOpen = false
+        qualityPickerBackCallback.isEnabled = false
+        qualityPicker.isVisible = false
+        restoreFocusAfterQualityPicker()
+        restoreFocusAfterQualityPicker = {}
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -1161,11 +1233,12 @@ class PlayerActivity : BasePlayerActivity() {
         }
 
         if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
-            // On the up event, as Back is. Back closes the episode sheet first, when it is open.
+            // On the up event, as Back is. Back dismisses any open player overlay first.
             if (!down && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
             return true
         }
 
+        if (qualityPickerOpen) return false
         if (!down || KeyEvent.isModifierKey(keyCode) || isSystemKey(keyCode)) return false
 
         val playerView = binding.playerView
@@ -1272,6 +1345,7 @@ class PlayerActivity : BasePlayerActivity() {
      * mode), and for the key that ends touch mode it keeps focus itself, so the key goes on.
      */
     private fun keepFocusThroughTouchMode(inTouchMode: Boolean) {
+        if (qualityPickerOpen) return
         val playerView = binding.playerView
         if (inTouchMode) {
             if (currentFocus == null) playerView.requestFocus()
@@ -1406,6 +1480,7 @@ class PlayerActivity : BasePlayerActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (
             ::binding.isInitialized &&
+                !qualityPickerOpen &&
                 !isInPictureInPictureMode &&
                 event.isFromSource(InputDevice.SOURCE_MOUSE)
         ) {
@@ -1626,6 +1701,7 @@ class PlayerActivity : BasePlayerActivity() {
         updateEpisodesButton()
         when (isInPictureInPictureMode) {
             true -> {
+                dismissQualityPicker()
                 binding.playerView.useController = false
                 skipSegmentButton.isVisible = false
 
