@@ -17,15 +17,15 @@ class PlayStateTest {
     fun `a played mark sets the date when unknown`() {
         // CE (#633): as the server does for a played mark without a date.
         assertEquals(
-            unplayed.copy(played = true, lastPlayedMillis = 5_000L),
+            unplayed.copy(played = true, positionTicks = 0L, lastPlayedMillis = 5_000L),
             unplayed.markedPlayed(at = 5_000L),
         )
     }
 
     @Test
-    fun `a played mark keeps a known date and the position`() {
+    fun `a played mark keeps a known date and clears the position`() {
         val state = unplayed.copy(lastPlayedMillis = 1_000L)
-        assertEquals(state.copy(played = true), state.markedPlayed(at = 5_000L))
+        assertEquals(state.copy(played = true, positionTicks = 0L), state.markedPlayed(at = 5_000L))
     }
 
     @Test
