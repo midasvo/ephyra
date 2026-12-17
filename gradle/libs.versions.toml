@@ -38,7 +38,7 @@ kotlinx-serialization = "1.13.0"
 ksp = "2.3.14"
 # The ktfmt Gradle plugin. 0.27.0 is the first version that finds the Kotlin sources under
 # AGP 9's built-in Kotlin: 0.26.0 checked only the .gradle.kts scripts (#661).
-ktfmt = "0.27.0"
+ktfmt = "0.29.0"
 # CE-owned: the formatter itself stays on ktfmt 0.62, set through the plugin's `ktfmt`
 # configuration in the root build.gradle.kts. The plugin's default, 0.64, formats differently
 # across the whole tree (trailing commas, call chains); upstream took it without reformatting and
