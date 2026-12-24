@@ -188,9 +188,10 @@ class SmartDownloadsTest {
         }
 
     // #1341: the user picked a version for the next episode and its start failed. The pass that
-    // wants that episode tries the user's download again; it does not put its own in its place.
+    // wants that episode leaves the user's download as it is: it does not put its own in its
+    // place, and the retry is the user's.
     @Test
-    fun `a failed download the user asked for is retried as it was asked`(): Unit = runBlocking {
+    fun `a failed download the user asked for is left as it was asked`(): Unit = runBlocking {
         val choice = EarlierVersion("360p", 360, 1_900_000)
         episodes = listOf(episode(1, played = true), watched(2), episode(3))
         stored = mapOf(episodes[1].id to listOf(download(episodes[1], "360p", like = choice)))
@@ -204,11 +205,10 @@ class SmartDownloadsTest {
 
         queueNetwork.online = false
         smart.check(seriesId, finishedRecently = true)
-        withTimeout(2_000) {
-            while (queue.entries.value.singleOrNull()?.stage is DownloadStage.Failed) delay(5)
-        }
 
-        val facts = queue.entries.value.single().stage.facts
+        val entry = queue.entries.value.single()
+        assertEquals(true, entry.stage is DownloadStage.Failed)
+        val facts = entry.stage.facts
         assertEquals(episodes[2].id, facts.itemId)
         assertEquals(picked, facts.sourceId)
         assertEquals(4_000_000, facts.maxBitrate)

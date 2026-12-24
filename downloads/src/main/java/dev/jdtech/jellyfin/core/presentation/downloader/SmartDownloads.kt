@@ -214,8 +214,11 @@ constructor(
         }
 
         val maxBitrate = if (earlier != null) earlier.downloadMaxBitrate else held?.maxBitrate
-        // #1341: a download the user asked for that failed is theirs: it is tried again as it
-        // was asked (its version, its cap), not replaced by one of Smart Downloads' own.
+        // #1341: a download the user asked for that failed is theirs. It is not replaced by one
+        // of Smart Downloads' own, which would drop its version and its cap, and it is not tried
+        // again here either: a failure that waits for the user (the version is gone, no room)
+        // would fail the same way on every pass, and one for lack of the server is tried again by
+        // the queue when the server is back.
         val failedOfUser =
             downloadQueue.entries.value
                 .filter { it.stage is DownloadStage.Failed && !it.stage.facts.smartQueued }
@@ -223,8 +226,7 @@ constructor(
                 .toSet()
         for (episode in plan.toQueue) {
             if (episode.id in failedOfUser) {
-                Timber.i("Smart Downloads: retrying the failed download of ${episode.describe()}")
-                downloadQueue.retry(episode.id)
+                Timber.i("Smart Downloads: leaving the failed download of ${episode.describe()}")
                 continue
             }
             Timber.i("Smart Downloads: queueing ${episode.describe()}")
