@@ -89,6 +89,15 @@ interface ServerConnector {
      */
     suspend fun findAddress(address: String, serverId: ServerId): String?
 
+    /**
+     * Whether the server [serverId] answers at exactly [address], asked with one request and
+     * without a token (#1338). No candidates are made from the address, so an address whose other
+     * ports do not answer is not held up by them: the check of a saved address, which was a
+     * candidate that answered when it was added. Like [findAddress] the [RequestWatcher] does not
+     * see it. False when nothing answers there or another server does.
+     */
+    suspend fun answersAt(address: String, serverId: ServerId): Boolean
+
     // Every call below names the address it is for: a connector holds no "current server".
 
     suspend fun loginDisclaimer(address: String): String?

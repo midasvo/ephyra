@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import dev.jdtech.jellyfin.domain.server.port.WatchedRequest
 import java.net.InetSocketAddress
+import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -83,6 +84,72 @@ class AddAddressUnwatchedTest {
             assertNull(connector.findAddress(stubAddress, "another server".toServerId()))
             // A second address that nobody answers: failures must stay unseen as well.
             assertNull(connector.findAddress("http://127.0.0.1:9", serverId.toServerId()))
+
+            assertEquals(0, watcher.calls.get())
+            assertEquals(inUse, jellyfinApi.api.baseUrl)
+        } finally {
+            server.stop(0)
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a saved address is asked with one request, to that address alone`() = runBlocking {
+        // #1338: the candidates the SDK makes from an address (other ports) are not asked, so one
+        // that hangs cannot hold the answer past the address fallback's limit.
+        val context: Context = RuntimeEnvironment.getApplication()
+        Settings.Secure.putString(context.contentResolver, Settings.Secure.ANDROID_ID, "test")
+        val jellyfinApi = JellyfinApi(context)
+        val watcher = CountingWatcher()
+        jellyfinApi.requestWatcher = watcher
+        jellyfinApi.api.update(baseUrl = inUse, accessToken = "secret")
+        val connector = JellyfinServerConnector(jellyfinApi)
+
+        val requests = Collections.synchronizedList(mutableListOf<String>())
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            requests +=
+                exchange.requestURI.path +
+                    " " +
+                    exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            val body =
+                """{"Id":"$serverId","ServerName":"Ephyra Test","Version":"10.11.0",""" +
+                    """"ProductName":"Jellyfin Server","StartupWizardCompleted":true}"""
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.toByteArray().size.toLong())
+            exchange.responseBody.use { it.write(body.toByteArray()) }
+        }
+        val executor = Executors.newCachedThreadPool()
+        server.executor = executor
+        server.start()
+        try {
+            val stubAddress = "http://127.0.0.1:${server.address.port}"
+            assertEquals(true, connector.answersAt(stubAddress, serverId.toServerId()))
+            assertEquals(1, requests.size)
+            assertEquals(true, requests.single().startsWith("/System/Info/Public "))
+            // The token of the server in use does not go to another address.
+            assertEquals(false, "secret" in requests.single())
+
+            // Another server answers there, or nobody does.
+            assertEquals(false, connector.answersAt(stubAddress, "another server".toServerId()))
+            assertEquals(false, connector.answersAt("http://127.0.0.1:9", serverId.toServerId()))
+
+            // A redirect is not followed: the answer has to come from the address itself.
+            val redirecting = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            redirecting.createContext("/") { exchange ->
+                exchange.responseHeaders.add("Location", "$stubAddress/System/Info/Public")
+                exchange.sendResponseHeaders(302, -1)
+                exchange.close()
+            }
+            redirecting.start()
+            try {
+                val before = requests.size
+                val elsewhere = "http://127.0.0.1:${redirecting.address.port}"
+                assertEquals(false, connector.answersAt(elsewhere, serverId.toServerId()))
+                assertEquals(before, requests.size)
+            } finally {
+                redirecting.stop(0)
+            }
 
             assertEquals(0, watcher.calls.get())
             assertEquals(inUse, jellyfinApi.api.baseUrl)

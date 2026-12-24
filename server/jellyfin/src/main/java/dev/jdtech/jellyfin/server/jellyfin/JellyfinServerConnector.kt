@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.authenticationApi
 import org.jellyfin.sdk.api.client.extensions.brandingApi
+import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
@@ -89,6 +90,23 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
             .firstOrNull { it.systemInfo.getOrNull()?.id == serverId.asString() }
             ?.address
     }
+
+    /**
+     * CE (#1338): one request to [address] itself. [findAddress] waits for every candidate the SDK
+     * makes from an address (`:8096` and `:8920` next to a default port), and one that is dropped
+     * holds it for the SDK's 3.5 s.
+     */
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val info = api.unwatchedClient(address).systemApi.getPublicSystemInfo().content
+                info.id == serverId.asString()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+        }
 
     override suspend fun loginDisclaimer(address: String): String? =
         call(address) { it.brandingApi.getBrandingOptions().content.loginDisclaimer }

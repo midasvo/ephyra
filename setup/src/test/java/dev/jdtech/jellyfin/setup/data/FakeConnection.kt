@@ -49,6 +49,8 @@ class FakeServerConnector(
         return onFindAddress(address, serverId)
     }
 
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean = unexpected()
+
     override suspend fun loginDisclaimer(address: String): String? = unexpected()
 
     override suspend fun publicUsers(address: String): List<PublicUser> {
