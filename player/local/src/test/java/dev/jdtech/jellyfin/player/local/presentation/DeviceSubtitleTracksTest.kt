@@ -274,6 +274,22 @@ class DeviceSubtitleTracksTest {
     }
 
     @Test
+    fun `a file that waited is loaded for an item without tracks to choose from`() = runTest {
+        // The view model applies no track choice for such an item, so it only says the item is
+        // there.
+        val s = setup(current = null)
+        s.files.copies["content://dutch"] = DeviceSubtitleCopy.Copied(dutch)
+        s.deviceSubtitles.load("content://dutch", movie)
+
+        s.currentItemId = movie
+        s.deviceSubtitles.onItem()
+        runCurrent()
+
+        assertTrue(s.failures.isEmpty())
+        assertEquals(listOf(dutch), s.deviceSubtitles.of(movie))
+    }
+
+    @Test
     fun `a file that waited is refused when the player comes back on another item`() = runTest {
         val s = setup(current = null)
         s.files.copies["content://dutch"] = DeviceSubtitleCopy.Copied(dutch)

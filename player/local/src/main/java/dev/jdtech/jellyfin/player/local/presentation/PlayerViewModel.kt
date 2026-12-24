@@ -1780,6 +1780,8 @@ constructor(
         val selectableTracks =
             tracks.groups.count { it.type == C.TRACK_TYPE_AUDIO || it.type == C.TRACK_TYPE_TEXT }
         val itemId = player.currentMediaItem?.mediaId
+        // #1342: also for an item with no audio or subtitle track, which ends here.
+        if (itemId != null && !tracks.isEmpty) deviceSubtitles.onItem()
         if (selectableTracks == 0 || itemId == null) return
         val choice =
             trackPreferences.onTracks(itemId, selectableTracks, currentPlayerItem()?.tracked())

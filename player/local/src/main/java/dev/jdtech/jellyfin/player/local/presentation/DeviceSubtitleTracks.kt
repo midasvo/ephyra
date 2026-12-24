@@ -47,7 +47,7 @@ internal class DeviceSubtitleTracks(
     /**
      * A file picked for an item while the player has no item yet (#1342): Android killed the app
      * behind the open picker, and the new player is still loading its queue when the pick arrives.
-     * It is loaded once the player is on an item ([onTracks]).
+     * It is loaded once the player is on an item ([onItem]).
      */
     private var waiting: Pair<String, ItemId>? = null
 
@@ -133,17 +133,24 @@ internal class DeviceSubtitleTracks(
     }
 
     /**
+     * The player lists the tracks of an item: a file that waited for the player's first item
+     * (#1342) is loaded, or refused when the player came back on another item. Also for an item
+     * without an audio or a subtitle track, which has no track choice to apply ([onTracks]).
+     */
+    fun onItem() {
+        if (currentItemId() == null) return
+        val (uri, pickedFor) = waiting ?: return
+        waiting = null
+        load(uri, pickedFor)
+    }
+
+    /**
      * The tracks changed, and the item's track choice is applied: selects the item's device file
      * when the player lists it and plays another track.
      */
     fun onTracks() {
         val itemId = currentItemId() ?: return
-        // The player has an item now: a file that waited for one is loaded, or refused when the
-        // player came back on another item.
-        waiting?.let { (uri, pickedFor) ->
-            waiting = null
-            load(uri, pickedFor)
-        }
+        onItem()
         val subtitle = chosen[itemId] ?: return
         val names = list.of(itemId).map { it.name }
         val index =
