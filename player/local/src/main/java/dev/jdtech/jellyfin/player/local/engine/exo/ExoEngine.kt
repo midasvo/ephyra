@@ -127,7 +127,7 @@ constructor(
                         buildMediaSourceFactory(
                             application,
                             config.httpClient,
-                            ::playsDolbyVisionProfile7,
+                            ::playsDolbyVisionProfile,
                         ),
                         config.subtitleDelayUsFor,
                     ),
@@ -152,14 +152,14 @@ constructor(
     }
 
     /**
-     * Whether a Dolby Vision profile 7 track plays as Dolby Vision, under the same rule the device
-     * profile direct-plays it by (`JellyfinDeviceProfiles`): the setting is on, a decoder takes
-     * profile 7 and the display takes Dolby Vision. Otherwise [DolbyVisionBaseLayer] plays its
-     * HDR10 base layer.
+     * Whether a Dolby Vision track of [profile] (7 or 8) plays as Dolby Vision, under the same rule
+     * the device profile direct-plays it by (`JellyfinDeviceProfiles`): the setting is on, a
+     * decoder takes the profile and the display takes Dolby Vision. Otherwise
+     * [DolbyVisionBaseLayer] plays its base layer.
      */
-    private fun playsDolbyVisionProfile7(): Boolean =
+    private fun playsDolbyVisionProfile(profile: Int): Boolean =
         appPreferences.getValue(appPreferences.playerDirectPlayDolbyVision) &&
-            deviceCodecs.probedCodecsSnapshot().dolbyVisionProfiles.containsKey(7) &&
+            deviceCodecs.probedCodecsSnapshot().dolbyVisionProfiles.containsKey(profile) &&
             deviceCodecs.displaySupportsDolbyVision()
 }
 

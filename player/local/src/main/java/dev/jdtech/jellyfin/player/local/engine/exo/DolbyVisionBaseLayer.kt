@@ -18,26 +18,38 @@ import androidx.media3.extractor.text.SubtitleParser
 import timber.log.Timber
 
 /**
- * Dolby Vision profile 7 is the dual-layer format of UHD Blu-ray remuxes. Its base layer is plain
- * HDR10 HEVC (`bl_signal_compatibility_id` 6, the only one profile 7 allows); the enhancement layer
- * and the RPU ride in NAL unit types 62 and 63, which an HEVC decoder skips.
+ * Dolby Vision profiles 7 and 8 carry a base layer that an HEVC decoder plays on its own.
  *
- * media3 plays the base layer of profiles 4 and 8 on an HEVC decoder when there is no Dolby Vision
- * path, but not of profile 7 (`MediaCodecUtil.getAlternativeCodecMimeType`), so on almost every
- * Android TV device the track has no decoder at all. A download then had no picture, and a stream
- * had to be converted by the server, which can stall on a large remux (#1180).
+ * Profile 7 is the dual-layer format of UHD Blu-ray remuxes. Its base layer is plain HDR10 HEVC
+ * (`bl_signal_compatibility_id` 6, the only one profile 7 allows); the enhancement layer and the
+ * RPU ride in NAL unit types 62 and 63, which an HEVC decoder skips. media3 plays the base layer of
+ * profiles 4 and 8 on an HEVC decoder when there is no Dolby Vision decoder, but not of profile 7
+ * (`MediaCodecUtil.getAlternativeCodecMimeType`), so on almost every Android TV device the track
+ * had no decoder at all. A download then had no picture, and a stream had to be converted by the
+ * server, which can stall on a large remux (#1180).
  *
- * Unless the device plays profile 7 as Dolby Vision ([playsProfile7]), the track is announced as
- * HEVC instead, as other players do, so it direct-plays as HDR10.
+ * Profile 8 is the single-layer format of most UHD Blu-ray encodes and streaming releases, with an
+ * HDR10, SDR or HLG base layer and the RPU alone in NAL unit type 62. media3 falls back to HEVC for
+ * it only when no decoder takes Dolby Vision; a device with a Dolby Vision decoder and a display
+ * without Dolby Vision would still get the Dolby Vision decoder.
+ *
+ * Unless the device plays the track's profile as Dolby Vision ([playsProfile]), the track is
+ * announced as HEVC instead, as other players do, so it direct-plays as HDR10 (or the SDR or HLG of
+ * its base layer).
  */
 @OptIn(UnstableApi::class)
 internal object DolbyVisionBaseLayer {
-    /** media3's codecs string of a profile 7 stream, `dvhe.07.06` (`DolbyVisionConfig`). */
-    private val PROFILE_7_CODECS = Regex("""^dv(he|h1)\.07\.""")
+    /**
+     * media3's codecs string of a profile 7 or 8 stream, `dvhe.07.06` or `dvh1.08.06`
+     * (`DolbyVisionConfig`).
+     */
+    private val BASE_LAYER_CODECS = Regex("""^dv(?:he|h1)\.0([78])\.""")
 
-    fun isProfile7(format: Format): Boolean =
-        format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION &&
-            format.codecs?.let(PROFILE_7_CODECS::containsMatchIn) == true
+    /** The track's Dolby Vision profile when it is 7 or 8, the profiles with a base layer. */
+    fun baseLayerProfile(format: Format): Int? {
+        if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return null
+        return format.codecs?.let(BASE_LAYER_CODECS::find)?.groupValues?.get(1)?.toInt()
+    }
 
     /**
      * The track as its HEVC base layer. The codecs string goes: it names the Dolby Vision profile,
@@ -48,12 +60,12 @@ internal object DolbyVisionBaseLayer {
         format.buildUpon().setSampleMimeType(MimeTypes.VIDEO_H265).setCodecs(null).build()
 
     /**
-     * Wraps [delegate]'s extractors. [playsProfile7] is read for each track, so a TV box moved to
-     * another TV is asked again.
+     * Wraps [delegate]'s extractors. [playsProfile] is asked about the track's Dolby Vision profile
+     * for each track, so a TV box moved to another TV is asked again.
      */
     class Factory(
         private val delegate: ExtractorsFactory,
-        private val playsProfile7: () -> Boolean,
+        private val playsProfile: (profile: Int) -> Boolean,
     ) : ExtractorsFactory {
         override fun createExtractors(): Array<Extractor> =
             delegate.createExtractors().map(::wrap).toTypedArray()
@@ -122,11 +134,14 @@ internal object DolbyVisionBaseLayer {
                 track.sampleData(data, length)
 
             override fun format(format: Format) {
-                if (isProfile7(format) && !playsProfile7()) {
+                val profile = baseLayerProfile(format)
+                if (profile != null && !playsProfile(profile)) {
                     Timber.i(
-                        "Dolby Vision profile 7 (%s) without a profile 7 path: playing the HDR10 " +
+                        "Dolby Vision profile %d (%s) without a profile %d path: playing the " +
                             "base layer",
+                        profile,
                         format.codecs,
+                        profile,
                     )
                     track.format(asBaseLayer(format))
                 } else {

@@ -34,14 +34,14 @@ private const val HTTP_READ_TIMEOUT_MS = 60_000L
  * CE (#711): a subtitle loaded as a file of its own does not hold up the video, see
  * [SubtitleFilesMediaSourceFactory].
  *
- * A Dolby Vision profile 7 track plays its HDR10 base layer unless [playsDolbyVisionProfile7], see
- * [DolbyVisionBaseLayer].
+ * A Dolby Vision profile 7 or 8 track plays its base layer unless [playsDolbyVisionProfile] holds
+ * for its profile, see [DolbyVisionBaseLayer].
  */
 @OptIn(UnstableApi::class)
 internal fun buildMediaSourceFactory(
     context: Context,
     apiClient: OkHttpClient,
-    playsDolbyVisionProfile7: () -> Boolean,
+    playsDolbyVisionProfile: (profile: Int) -> Boolean,
 ): MediaSource.Factory {
     val client =
         apiClient
@@ -60,7 +60,7 @@ internal fun buildMediaSourceFactory(
     return SubtitleFilesMediaSourceFactory(
         DefaultMediaSourceFactory(
                 dataSourceFactory,
-                DolbyVisionBaseLayer.Factory(DefaultExtractorsFactory(), playsDolbyVisionProfile7),
+                DolbyVisionBaseLayer.Factory(DefaultExtractorsFactory(), playsDolbyVisionProfile),
             )
             .setSubtitleParserFactory(subtitleParserFactory),
         dataSourceFactory,
