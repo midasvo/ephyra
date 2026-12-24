@@ -488,5 +488,41 @@ class PlayQueue(
          */
         fun startPositionMs(savedMs: Long, itemMs: Long?): Long? =
             if (savedMs == 0L) itemMs else savedMs
+
+        /**
+         * What a player starts with: [asked], unless it is a player restored after a process death
+         * whose playback had moved on to another item ([playingId], kept with the saved position).
+         * Then it starts on that item, so that the saved position is applied to the item it belongs
+         * to (#1345), and on the version of it that played ([playingSourceId]). "From the
+         * beginning" was for the item asked, so it does not go with it. Neither does a shuffle: the
+         * order drawn is gone with the process, and a start on an episode plays its season in
+         * order.
+         */
+        fun restoredStart(
+            asked: StartRequest,
+            playingId: ItemId?,
+            playingIsEpisode: Boolean,
+            playingSourceId: MediaSourceId? = null,
+        ): StartRequest =
+            if (playingId == null || playingId == asked.itemId) {
+                asked
+            } else {
+                StartRequest(
+                    itemId = playingId,
+                    kind = if (playingIsEpisode) ItemKind.EPISODE else ItemKind.MOVIE,
+                    mediaSourceId = playingSourceId,
+                    startFromBeginning = false,
+                    shuffle = false,
+                )
+            }
     }
+
+    /** What the player is asked to start with ([start]). */
+    data class StartRequest(
+        val itemId: ItemId,
+        val kind: ItemKind,
+        val mediaSourceId: MediaSourceId?,
+        val startFromBeginning: Boolean,
+        val shuffle: Boolean,
+    )
 }

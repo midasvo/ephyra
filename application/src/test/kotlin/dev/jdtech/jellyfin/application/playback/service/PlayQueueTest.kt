@@ -345,6 +345,46 @@ class PlayQueueTest {
         assertEquals(7_000L, PlayQueue.startPositionMs(savedMs = 7_000L, itemMs = null))
     }
 
+    @Test
+    fun `a restored player starts on the item that played, not on the one asked`() {
+        // #1345: the playback began with a series (or its first episode) and had moved on.
+        val series = UUID.randomUUID().toString().toItemId()
+        val playing = UUID.randomUUID().toString().toItemId()
+        val version = "1080p".toMediaSourceId()
+        val asked =
+            PlayQueue.StartRequest(
+                series,
+                ItemKind.SERIES,
+                version,
+                startFromBeginning = true,
+                shuffle = true,
+            )
+
+        assertEquals(
+            PlayQueue.StartRequest(
+                playing,
+                ItemKind.EPISODE,
+                mediaSourceId = null,
+                startFromBeginning = false,
+                shuffle = false,
+            ),
+            PlayQueue.restoredStart(asked, playing, playingIsEpisode = true),
+        )
+        // The version of the item that played goes with it, not the one asked for the series.
+        val played = "720p".toMediaSourceId()
+        assertEquals(
+            played,
+            PlayQueue.restoredStart(asked, playing, playingIsEpisode = true, played).mediaSourceId,
+        )
+        assertEquals(
+            ItemKind.MOVIE,
+            PlayQueue.restoredStart(asked, playing, playingIsEpisode = false).kind,
+        )
+        // Nothing saved (a first start), or the item asked is the one that played: as asked.
+        assertEquals(asked, PlayQueue.restoredStart(asked, null, playingIsEpisode = false))
+        assertEquals(asked, PlayQueue.restoredStart(asked, series, playingIsEpisode = true))
+    }
+
     private fun queue(episodeOverride: Episode? = null): PlayQueue {
         val all = listOf(first, second, third, nextSeason)
         val episodes = { id: Any? ->

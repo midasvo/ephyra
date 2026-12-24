@@ -81,6 +81,16 @@ internal constructor(
             )
         }
 
+    /** [getInitialItem] for a start as [PlayQueue.StartRequest] holds it (#1345). */
+    suspend fun getInitialItem(start: PlayQueue.StartRequest): PlayerItem? =
+        getInitialItem(
+            start.itemId,
+            start.kind,
+            start.mediaSourceId,
+            start.startFromBeginning,
+            start.shuffle,
+        )
+
     /** See [PlayQueue.loadQueue]. */
     suspend fun loadQueue() = queue.loadQueue()
 
