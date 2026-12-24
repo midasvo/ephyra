@@ -20,6 +20,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -213,7 +214,19 @@ constructor(
         }
 
         val maxBitrate = if (earlier != null) earlier.downloadMaxBitrate else held?.maxBitrate
+        // #1341: a download the user asked for that failed is theirs: it is tried again as it
+        // was asked (its version, its cap), not replaced by one of Smart Downloads' own.
+        val failedOfUser =
+            downloadQueue.entries.value
+                .filter { it.stage is DownloadStage.Failed && !it.stage.facts.smartQueued }
+                .map { it.id }
+                .toSet()
         for (episode in plan.toQueue) {
+            if (episode.id in failedOfUser) {
+                Timber.i("Smart Downloads: retrying the failed download of ${episode.describe()}")
+                downloadQueue.retry(episode.id)
+                continue
+            }
             Timber.i("Smart Downloads: queueing ${episode.describe()}")
             downloadQueue.enqueue(episode, maxBitrate, smartQueued = true, like = like)
         }
