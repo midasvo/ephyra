@@ -242,9 +242,21 @@ class JellyfinApi(
 
     /**
      * CE (#1338): a client at [address] without a token and without the response watcher, for one
-     * question to an address that is not the one in use. It never touches [api].
+     * question to an address that is not the one in use. It never touches [api]. A redirect is not
+     * followed, as in the SDK's discovery: the answer has to come from the address itself. Each
+     * request gets [PROBE_TIMEOUT_MS] in all, so an answer that stalls ends with the limit.
      */
-    fun unwatchedClient(address: String): ApiClient = unwatchedJellyfin.createApi(baseUrl = address)
+    fun unwatchedClient(address: String): ApiClient =
+        unwatchedJellyfin.createApi(
+            baseUrl = address,
+            httpClientOptions =
+                HttpClientOptions(
+                    followRedirects = false,
+                    requestTimeout = PROBE_TIMEOUT_MS.toDuration(DurationUnit.MILLISECONDS),
+                    connectTimeout = PROBE_TIMEOUT_MS.toDuration(DurationUnit.MILLISECONDS),
+                    socketTimeout = PROBE_TIMEOUT_MS.toDuration(DurationUnit.MILLISECONDS),
+                ),
+        )
 
     /**
      * #899: the app's client. It has no address or token of its own: each request reads them from

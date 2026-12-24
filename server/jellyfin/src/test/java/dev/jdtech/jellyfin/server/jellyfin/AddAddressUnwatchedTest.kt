@@ -134,6 +134,23 @@ class AddAddressUnwatchedTest {
             assertEquals(false, connector.answersAt(stubAddress, "another server".toServerId()))
             assertEquals(false, connector.answersAt("http://127.0.0.1:9", serverId.toServerId()))
 
+            // A redirect is not followed: the answer has to come from the address itself.
+            val redirecting = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            redirecting.createContext("/") { exchange ->
+                exchange.responseHeaders.add("Location", "$stubAddress/System/Info/Public")
+                exchange.sendResponseHeaders(302, -1)
+                exchange.close()
+            }
+            redirecting.start()
+            try {
+                val before = requests.size
+                val elsewhere = "http://127.0.0.1:${redirecting.address.port}"
+                assertEquals(false, connector.answersAt(elsewhere, serverId.toServerId()))
+                assertEquals(before, requests.size)
+            } finally {
+                redirecting.stop(0)
+            }
+
             assertEquals(0, watcher.calls.get())
             assertEquals(inUse, jellyfinApi.api.baseUrl)
         } finally {
