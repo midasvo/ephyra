@@ -751,9 +751,15 @@ constructor(
             val startItem =
                 try {
                     // #1345: a restored player starts on the item that played.
-                    val start =
-                        savedPlayback.start(itemId, itemKind, mediaSourceId, startFromBeginning)
-                    playlistManager.getInitialItem(start, shuffle)
+                    playlistManager.getInitialItem(
+                        savedPlayback.start(
+                            itemId,
+                            itemKind,
+                            mediaSourceId,
+                            startFromBeginning,
+                            shuffle,
+                        ),
+                    )
                 } catch (e: Exception) {
                     Timber.e(e)
                     failure = e

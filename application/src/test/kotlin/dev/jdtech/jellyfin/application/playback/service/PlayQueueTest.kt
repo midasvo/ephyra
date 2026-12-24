@@ -352,10 +352,22 @@ class PlayQueueTest {
         val playing = UUID.randomUUID().toString().toItemId()
         val version = "1080p".toMediaSourceId()
         val asked =
-            PlayQueue.StartRequest(series, ItemKind.SERIES, version, startFromBeginning = true)
+            PlayQueue.StartRequest(
+                series,
+                ItemKind.SERIES,
+                version,
+                startFromBeginning = true,
+                shuffle = true,
+            )
 
         assertEquals(
-            PlayQueue.StartRequest(playing, ItemKind.EPISODE, null, startFromBeginning = false),
+            PlayQueue.StartRequest(
+                playing,
+                ItemKind.EPISODE,
+                mediaSourceId = null,
+                startFromBeginning = false,
+                shuffle = false,
+            ),
             PlayQueue.restoredStart(asked, playing, playingIsEpisode = true),
         )
         assertEquals(
