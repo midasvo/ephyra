@@ -44,6 +44,13 @@ internal class DeviceSubtitleTracks(
     /** The device file that is the subtitle of each item, until the user picks another track. */
     private val chosen = HashMap<ItemId, DeviceSubtitle>()
 
+    /**
+     * A file picked for an item while the player has no item yet (#1342): Android killed the app
+     * behind the open picker, and the new player is still loading its queue when the pick arrives.
+     * It is loaded once the player is on an item ([onTracks]).
+     */
+    private var waiting: Pair<String, ItemId>? = null
+
     init {
         // Copies a player left behind when the process died.
         files.deleteAll()
@@ -60,11 +67,17 @@ internal class DeviceSubtitleTracks(
      * [pickedFor], the item that played when the picker opened: with background audio the player
      * can be on the next episode by the time the user picks a file (#1307). A file for an item the
      * player has left, or picked while nothing played, is not read, which the user hears as a file
-     * that could not be read.
+     * that could not be read. A file picked for an item while the player has none yet waits for the
+     * player's first item (#1342).
      */
     fun load(uri: String, pickedFor: ItemId?) {
         val itemId = pickedFor
-        if (itemId == null || itemId != currentItemId()) {
+        val playing = currentItemId()
+        if (itemId != null && playing == null) {
+            waiting = uri to itemId
+            return
+        }
+        if (itemId == null || itemId != playing) {
             failed(DeviceSubtitleFailure.UNREADABLE)
             return
         }
@@ -125,6 +138,12 @@ internal class DeviceSubtitleTracks(
      */
     fun onTracks() {
         val itemId = currentItemId() ?: return
+        // The player has an item now: a file that waited for one is loaded, or refused when the
+        // player came back on another item.
+        waiting?.let { (uri, pickedFor) ->
+            waiting = null
+            load(uri, pickedFor)
+        }
         val subtitle = chosen[itemId] ?: return
         val names = list.of(itemId).map { it.name }
         val index =
