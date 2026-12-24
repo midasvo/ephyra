@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 
 /**
@@ -20,13 +21,22 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
      * view model is made: later the keys name what plays in this one. Null in a view model that is
      * not a restored one, and once the first start has taken it ([start]).
      */
-    private var restored: Pair<ItemId, Boolean>? =
-        state.get<String>(ITEM)?.let { it.toItemId() to (state[ITEM_IS_EPISODE] ?: false) }
+    private var restored: Played? =
+        state.get<String>(ITEM)?.let {
+            Played(
+                it.toItemId(),
+                isEpisode = state[ITEM_IS_EPISODE] ?: false,
+                sourceId = state.get<String>(ITEM_SOURCE)?.toMediaSourceId(),
+            )
+        }
+
+    private class Played(val itemId: ItemId, val isEpisode: Boolean, val sourceId: MediaSourceId?)
 
     /** The item that plays and where it is. Called on every progress report and item change. */
     fun save(item: PlayerItem?, positionMs: Long) {
         state[ITEM] = item?.itemId?.asString()
         state[ITEM_IS_EPISODE] = item?.seriesId != null
+        state[ITEM_SOURCE] = item?.mediaSourceId?.asString()
         state[POSITION] = positionMs
     }
 
@@ -54,12 +64,18 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
             )
         val played = restored
         restored = null
-        return PlayQueue.restoredStart(asked, played?.first, played?.second ?: false)
+        return PlayQueue.restoredStart(
+            asked,
+            played?.itemId,
+            played?.isEpisode ?: false,
+            played?.sourceId,
+        )
     }
 
     private companion object {
         const val ITEM = "playingItemId"
         const val ITEM_IS_EPISODE = "playingItemIsEpisode"
+        const val ITEM_SOURCE = "playingItemSourceId"
         /** The key the view model reads the start position from. */
         const val POSITION = "position"
     }

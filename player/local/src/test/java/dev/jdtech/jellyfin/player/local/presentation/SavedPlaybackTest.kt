@@ -49,6 +49,8 @@ class SavedPlaybackTest {
         assertEquals(ItemKind.EPISODE, start.kind)
         assertEquals(false, start.startFromBeginning)
         assertEquals(false, start.shuffle)
+        // The version that played, not the one asked for the first item (none here).
+        assertEquals("source".toMediaSourceId(), start.mediaSourceId)
         assertEquals(284_700L, state.get<Long>("position"))
     }
 

@@ -370,6 +370,12 @@ class PlayQueueTest {
             ),
             PlayQueue.restoredStart(asked, playing, playingIsEpisode = true),
         )
+        // The version of the item that played goes with it, not the one asked for the series.
+        val played = "720p".toMediaSourceId()
+        assertEquals(
+            played,
+            PlayQueue.restoredStart(asked, playing, playingIsEpisode = true, played).mediaSourceId,
+        )
         assertEquals(
             ItemKind.MOVIE,
             PlayQueue.restoredStart(asked, playing, playingIsEpisode = false).kind,
