@@ -246,6 +246,65 @@ class DeviceSubtitleTracksTest {
     }
 
     @Test
+    fun `a file picked for an item waits for a player that has no item yet`() = runTest {
+        // #1342: Android killed the app behind the picker. The new player restores the item the
+        // picker was opened for, and the pick arrives while its queue is still loading.
+        val s = setup(current = null)
+        s.files.copies["content://dutch"] = DeviceSubtitleCopy.Copied(dutch)
+
+        s.deviceSubtitles.load("content://dutch", movie)
+        runCurrent()
+        assertTrue(s.failures.isEmpty())
+        assertTrue(s.files.copied.isEmpty())
+
+        // The player is on the item and lists its tracks.
+        s.currentItemId = movie
+        s.deviceSubtitles.onTracks()
+        runCurrent()
+
+        assertTrue(s.failures.isEmpty())
+        assertEquals(listOf(dutch), s.added)
+        assertEquals(listOf(dutch), s.deviceSubtitles.of(movie))
+        assertEquals(listOf(2), s.tracks.selections)
+
+        // Once: a later change of the tracks does not load it again.
+        s.deviceSubtitles.onTracks()
+        runCurrent()
+        assertEquals(listOf("content://dutch"), s.files.copied)
+    }
+
+    @Test
+    fun `a file that waited is loaded for an item without tracks to choose from`() = runTest {
+        // The view model applies no track choice for such an item, so it only says the item is
+        // there.
+        val s = setup(current = null)
+        s.files.copies["content://dutch"] = DeviceSubtitleCopy.Copied(dutch)
+        s.deviceSubtitles.load("content://dutch", movie)
+
+        s.currentItemId = movie
+        s.deviceSubtitles.onItem()
+        runCurrent()
+
+        assertTrue(s.failures.isEmpty())
+        assertEquals(listOf(dutch), s.deviceSubtitles.of(movie))
+    }
+
+    @Test
+    fun `a file that waited is refused when the player comes back on another item`() = runTest {
+        val s = setup(current = null)
+        s.files.copies["content://dutch"] = DeviceSubtitleCopy.Copied(dutch)
+        s.deviceSubtitles.load("content://dutch", movie)
+
+        s.currentItemId = episode
+        s.deviceSubtitles.onTracks()
+        runCurrent()
+
+        assertEquals(listOf(DeviceSubtitleFailure.UNREADABLE), s.failures)
+        assertTrue(s.files.copied.isEmpty())
+        assertTrue(s.deviceSubtitles.of(episode).isEmpty())
+    }
+
+    @Test
     fun `without an item a file is refused as unreadable, and not read`() = runTest {
         val s = setup(current = null)
 
