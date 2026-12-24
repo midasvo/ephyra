@@ -211,7 +211,7 @@ class JellyfinDeviceProfilesTest {
     }
 
     @Test
-    fun `the base layer opens no dolby vision profile without one`() {
+    fun `profile 5 has no base layer to fall back to`() {
         // Profile 5 has no base layer (IPTPQc2), so only a profile 5 decoder plays it.
         val profile =
             JellyfinDeviceProfiles.buildDeviceProfile(
