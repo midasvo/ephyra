@@ -357,6 +357,7 @@ constructor(
     var playWhenReady = true
     private var currentMediaItemIndex = savedStateHandle["mediaItemIndex"] ?: 0
     private var playbackPosition: Long = savedStateHandle["position"] ?: 0
+    private val savedPlayback = SavedPlayback(savedStateHandle)
     // CE (#271): which segment playback is in and what to do about it. Built from the settings
     // in init.
     private var segmentTracker =
@@ -749,13 +750,10 @@ constructor(
             var failure: Exception? = null
             val startItem =
                 try {
-                    playlistManager.getInitialItem(
-                        itemId = itemId,
-                        itemKind = ItemKind.fromName(itemKind),
-                        mediaSourceId = mediaSourceId,
-                        startFromBeginning = startFromBeginning,
-                        shuffle = shuffle,
-                    )
+                    // #1345: a restored player starts on the item that played.
+                    val start =
+                        savedPlayback.start(itemId, itemKind, mediaSourceId, startFromBeginning)
+                    playlistManager.getInitialItem(start, shuffle)
                 } catch (e: Exception) {
                     Timber.e(e)
                     failure = e
@@ -998,7 +996,7 @@ constructor(
     private fun reportProgress(seq: Long, onlyIfToldPaused: Boolean) {
         viewModelScope.launch(Dispatchers.Main) {
             refreshPlayingSnapshot()
-            savedStateHandle["position"] = player.currentPosition
+            savedPlayback.save(currentPlayerItem(), player.currentPosition)
             playbackReporter.reportProgress(seq, onlyIfToldPaused, reportedPlayer)
         }
     }
@@ -1099,6 +1097,7 @@ constructor(
         // CE (#450): another item: no reload of the one that lost its connection.
         if (networkRecovery.isWaiting) endNetworkWait()
         savedStateHandle["mediaItemIndex"] = player.currentMediaItemIndex
+        savedPlayback.save(currentPlayerItem(), player.currentPosition)
 
         // Every item change goes through here, whatever caused it, so this is where the item being
         // left is reported as stopped (PlaybackReporter.onItemTransition).
