@@ -178,6 +178,8 @@ class ServerConnectorsTest {
 
         override suspend fun findAddress(address: String, serverId: ServerId): String? = unused()
 
+        override suspend fun answersAt(address: String, serverId: ServerId): Boolean = unused()
+
         override suspend fun loginDisclaimer(address: String): String? = unused()
 
         override suspend fun publicUsers(address: String): List<PublicUser> = unused()

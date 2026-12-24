@@ -15,8 +15,9 @@ import javax.inject.Singleton
 
 /**
  * CE (#1167): the move to another address of the server in use. An address counts when the
- * connector of the server's type finds that server at it, unwatched and without the token
- * (`ServerConnector.findAddress`), at that address and not at another candidate made from it.
+ * connector of the server's type finds that server at it, unwatched and without the token, with one
+ * request to that address and none to a candidate made from it
+ * (`ServerConnector.answersAt`, #1338).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -35,9 +36,7 @@ object AddressFallbackModule {
             serverWithAddresses = storedServers::serverWithAddresses,
             selection = selection,
             answersAs = { address, server ->
-                val found =
-                    connectors.ofStoredTypeOrNull(server.type)?.findAddress(address, server.id)
-                AddressFallback.sameAddress(found, address)
+                connectors.ofStoredTypeOrNull(server.type)?.answersAt(address, server.id) == true
             },
             checkTimeoutMs = serverSession.probeTimeoutMs,
             log = TimberAppLog("AddressFallback"),

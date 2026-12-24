@@ -236,7 +236,15 @@ class JellyfinApi(
      * without the response watcher, so checking an address says nothing about the server in use:
      * not to the reachability banner, not to the return detector. It never touches [api].
      */
-    val unwatchedDiscovery by lazy { buildJellyfin(OkHttpFactory()).discovery }
+    val unwatchedDiscovery by lazy { unwatchedJellyfin.discovery }
+
+    private val unwatchedJellyfin by lazy { buildJellyfin(OkHttpFactory()) }
+
+    /**
+     * CE (#1338): a client at [address] without a token and without the response watcher, for one
+     * question to an address that is not the one in use. It never touches [api].
+     */
+    fun unwatchedClient(address: String): ApiClient = unwatchedJellyfin.createApi(baseUrl = address)
 
     /**
      * #899: the app's client. It has no address or token of its own: each request reads them from
