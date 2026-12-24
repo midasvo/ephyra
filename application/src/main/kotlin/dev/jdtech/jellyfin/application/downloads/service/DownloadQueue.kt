@@ -328,7 +328,7 @@ class DownloadQueue(
         ensurePump()
     }
 
-    override suspend fun enqueueAll(items: List<Item>, maxBitrate: Int?) {
+    override suspend fun enqueueAll(items: List<Item>, maxBitrate: Int?, like: EarlierVersion?) {
         val persistedItems = mutableListOf<Item>()
         // Already queued by Smart Downloads; the user asking for them makes them theirs.
         val claimedIds = mutableSetOf<ItemId>()
@@ -342,7 +342,8 @@ class DownloadQueue(
             // restore can hold two for one item, and each live one is claimed by itself. New ones
             // are one millisecond apart, so they keep the order they were given in.
             for (item in items) {
-                val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued = false)
+                val event =
+                    DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued = false, like = like)
                 val entries = byId[item.id].orEmpty()
                 val live = entries.filter { it.isDownloadWork() }
                 if (live.isEmpty()) {

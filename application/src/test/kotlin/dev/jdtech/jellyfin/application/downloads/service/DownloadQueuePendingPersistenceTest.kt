@@ -111,6 +111,24 @@ class DownloadQueuePendingPersistenceTest {
     }
 
     @Test
+    fun `what a list of downloads should be like goes to each start`() = runTest {
+        // #1336: the rest of a season takes what the version picked for its first episode was
+        // like, so no other download of the series decides for it.
+        val choice = EarlierVersion("720p", 720, 4_000_000)
+        downloader.startResult = START_FAILED
+
+        val queue = queue()
+        queue.enqueueAll(listOf(item), maxBitrate = 2_000_000, like = choice)
+        awaitEntry(queue) { it.stage is DownloadStage.Failed }
+        awaitPumpIdle(queue)
+
+        assertEquals(choice, downloader.starts.last().like)
+        assertEquals(null, downloader.starts.last().sourceId)
+        assertEquals(2_000_000, downloader.starts.last().maxBitrate)
+        assertEquals(choice, downloader.rows[item.id]?.like)
+    }
+
+    @Test
     fun `a capped download of a version that fits is not shown as a conversion`() = runTest {
         // #1294: the downloader says what the version it took is; the cap alone does not.
         downloader.startResult = DownloadStart.Started(DOWNLOAD_ID, transcoded = false)

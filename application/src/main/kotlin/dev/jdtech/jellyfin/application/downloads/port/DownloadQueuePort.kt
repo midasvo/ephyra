@@ -69,7 +69,15 @@ interface DownloadQueuePort {
         like: EarlierVersion? = null,
     )
 
-    suspend fun enqueueAll(items: List<Item>, maxBitrate: Int? = null)
+    /**
+     * Queues [items] in the order given, none naming a version. [like] is what each should be like
+     * (#1336): the rest of a season whose first episode had a version picked for it.
+     */
+    suspend fun enqueueAll(
+        items: List<Item>,
+        maxBitrate: Int? = null,
+        like: EarlierVersion? = null,
+    )
 
     fun remove(id: ItemId)
 
@@ -88,7 +96,11 @@ interface DownloadQueuePort {
             like: EarlierVersion?,
         ) = Unit
 
-        override suspend fun enqueueAll(items: List<Item>, maxBitrate: Int?) = Unit
+        override suspend fun enqueueAll(
+            items: List<Item>,
+            maxBitrate: Int?,
+            like: EarlierVersion?,
+        ) = Unit
 
         override fun remove(id: ItemId) = Unit
 

@@ -192,6 +192,13 @@ the comparison to the queue, and the downloader does the rest at the start.
   start that has to pick again because the partial's version is gone. Still open: a start that
   fails with no sources drops its pending row, so after a restart the choice is gone unless
   another stored entry or download of the series holds it.
+- The rest of a season takes what the pick was like too (#1336): `enqueueAll` has the same
+  `like`, and `enqueueAnswer` passes it for every episode after the first. Until then they named
+  nothing and asked the series' stored downloads at their start, where a download that is still
+  partial goes before every finished one. An older unfinished download of the series (one still
+  running, or one that failed and stayed in the list) with the same cap then decided for them
+  once the first episode had finished. Found by reading; the downloader's side of it is
+  `DownloadVersionTest` (what the queue was told goes before the nearest download).
 - Seen before the change on the test server's Versions Show (five episodes; the second and the
   fourth have only 720p, the others 360p as well), with Smart Downloads keeping one episode ready
   and the first episode downloaded as 360p: the fourth took 720p and stored nothing it was meant

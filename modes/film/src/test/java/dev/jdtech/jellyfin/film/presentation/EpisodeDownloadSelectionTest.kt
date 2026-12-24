@@ -208,53 +208,67 @@ class EpisodeDownloadSelectionTest {
     }
 
     @Test
-    fun `the first episode names the version picked for it, the others name none`() = runBlocking {
-        val episodes = List(3) { episode(canDownload = true) }
-        val version = "1080p".toMediaSourceId()
-        val calls = mutableListOf<String>()
-        val queue =
-            object : DownloadQueuePort by DownloadQueuePort.None {
-                override suspend fun enqueue(
-                    item: Item,
-                    maxBitrate: Int?,
-                    smartQueued: Boolean,
-                    sourceId: MediaSourceId?,
-                    like: EarlierVersion?,
-                ) {
-                    calls +=
-                        "one:${episodes.indexOf(item)}:$maxBitrate:${sourceId?.asString()}:${like?.name}"
+    fun `the first episode names the version picked, the others take what it was like`() =
+        runBlocking {
+            val episodes = List(3) { episode(canDownload = true) }
+            val version = "1080p".toMediaSourceId()
+            val calls = mutableListOf<String>()
+            val queue =
+                object : DownloadQueuePort by DownloadQueuePort.None {
+                    override suspend fun enqueue(
+                        item: Item,
+                        maxBitrate: Int?,
+                        smartQueued: Boolean,
+                        sourceId: MediaSourceId?,
+                        like: EarlierVersion?,
+                    ) {
+                        calls +=
+                            "one:${episodes.indexOf(item)}:$maxBitrate:${sourceId?.asString()}:${like?.name}"
+                    }
+
+                    override suspend fun enqueueAll(
+                        items: List<Item>,
+                        maxBitrate: Int?,
+                        like: EarlierVersion?,
+                    ) {
+                        calls +=
+                            "all:${items.map { episodes.indexOf(it) }}:$maxBitrate:${like?.name}"
+                    }
                 }
 
-                override suspend fun enqueueAll(items: List<Item>, maxBitrate: Int?) {
-                    calls += "all:${items.map { episodes.indexOf(it) }}:$maxBitrate"
-                }
-            }
+            val answer =
+                EpisodeDownloadPrompts.Answer(episodes, 4_000_000, false, episodes[0].id, version)
+            queue.enqueueAnswer(episodes, answer)
+            // The episode the question listed is no longer the first, and nothing says what the
+            // pick was like: nothing names a version.
+            queue.enqueueAnswer(episodes.drop(1), answer)
+            // A cap only.
+            queue.enqueueAnswer(episodes, EpisodeDownloadPrompts.Answer(episodes, null, false))
+            // No longer the first, but the pick is known (#1309): the new first names no version
+            // and
+            // takes what the pick was like into the queue, without a read of its own versions.
+            val known = answer.copy(like = EarlierVersion("1080p"))
+            queue.enqueueAnswer(episodes.drop(1), known)
+            // The listed episode is the first and the pick is known (#1336): the others take what
+            // the
+            // pick was like, so an older unfinished download of the series does not decide for
+            // them.
+            queue.enqueueAnswer(episodes, known)
 
-        val answer =
-            EpisodeDownloadPrompts.Answer(episodes, 4_000_000, false, episodes[0].id, version)
-        queue.enqueueAnswer(episodes, answer)
-        // The episode the question listed is no longer the first, and nothing says what the
-        // pick was like: nothing names a version.
-        queue.enqueueAnswer(episodes.drop(1), answer)
-        // A cap only.
-        queue.enqueueAnswer(episodes, EpisodeDownloadPrompts.Answer(episodes, null, false))
-        // No longer the first, but the pick is known (#1309): the new first names no version and
-        // takes what the pick was like into the queue, without a read of its own versions.
-        val known = answer.copy(like = EarlierVersion("1080p"))
-        queue.enqueueAnswer(episodes.drop(1), known)
-
-        assertEquals(
-            listOf(
-                "one:0:4000000:1080p:null",
-                "all:[1, 2]:4000000",
-                "all:[1, 2]:4000000",
-                "all:[0, 1, 2]:null",
-                "one:1:4000000:null:1080p",
-                "all:[2]:4000000",
-            ),
-            calls,
-        )
-    }
+            assertEquals(
+                listOf(
+                    "one:0:4000000:1080p:null",
+                    "all:[1, 2]:4000000:null",
+                    "all:[1, 2]:4000000:null",
+                    "all:[0, 1, 2]:null:null",
+                    "one:1:4000000:null:1080p",
+                    "all:[2]:4000000:1080p",
+                    "one:0:4000000:1080p:null",
+                    "all:[1, 2]:4000000:1080p",
+                ),
+                calls,
+            )
+        }
 
     @Test
     fun `an answer for the first episode of a closed question is dropped`() {
