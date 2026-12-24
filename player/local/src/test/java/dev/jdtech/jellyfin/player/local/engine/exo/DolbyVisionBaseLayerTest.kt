@@ -14,14 +14,13 @@ import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * A Dolby Vision profile 7 track plays its HDR10 base layer when the device has no profile 7 path.
+ * A Dolby Vision profile 7 or 8 track plays its base layer when the device has no path for the
+ * profile.
  */
 class DolbyVisionBaseLayerTest {
 
@@ -43,17 +42,21 @@ class DolbyVisionBaseLayerTest {
             .build()
 
     private val profile7 = dolbyVision("dvhe.07.06")
+    private val profile8 = dolbyVision("dvhe.08.06")
     private val audio = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_TRUEHD).build()
 
     @Test
-    fun `only profile 7 is recognised`() {
-        assertTrue(DolbyVisionBaseLayer.isProfile7(profile7))
-        assertTrue(DolbyVisionBaseLayer.isProfile7(dolbyVision("dvh1.07.06")))
-        assertFalse(DolbyVisionBaseLayer.isProfile7(dolbyVision("dvhe.08.06")))
-        assertFalse(DolbyVisionBaseLayer.isProfile7(dolbyVision("dvhe.05.06")))
-        assertFalse(
-            DolbyVisionBaseLayer.isProfile7(
-                profile7.buildUpon().setSampleMimeType(MimeTypes.VIDEO_H265).build(),
+    fun `only profiles 7 and 8 have a base layer`() {
+        assertEquals(7, DolbyVisionBaseLayer.baseLayerProfile(profile7))
+        assertEquals(7, DolbyVisionBaseLayer.baseLayerProfile(dolbyVision("dvh1.07.06")))
+        assertEquals(8, DolbyVisionBaseLayer.baseLayerProfile(profile8))
+        assertEquals(8, DolbyVisionBaseLayer.baseLayerProfile(dolbyVision("dvh1.08.06")))
+        assertNull(DolbyVisionBaseLayer.baseLayerProfile(dolbyVision("dvhe.05.06")))
+        assertNull(DolbyVisionBaseLayer.baseLayerProfile(dolbyVision("dvav.09.05")))
+        assertNull(DolbyVisionBaseLayer.baseLayerProfile(dolbyVision("dav1.10.06")))
+        assertNull(
+            DolbyVisionBaseLayer.baseLayerProfile(
+                profile8.buildUpon().setSampleMimeType(MimeTypes.VIDEO_H265).build(),
             ),
         )
     }
@@ -73,29 +76,51 @@ class DolbyVisionBaseLayerTest {
     fun `without a profile 7 path the video track is announced as HEVC`() {
         val output = RecordingOutput()
 
-        extract(playsProfile7 = false, output, profile7)
+        extract(plays = emptySet(), output, profile7)
 
         assertEquals(MimeTypes.VIDEO_H265, output.formats.getValue(0).sampleMimeType)
         assertSame(audio, output.formats.getValue(1))
     }
 
     @Test
+    fun `without a profile 8 path the video track is announced as HEVC`() {
+        // A Dolby Vision decoder of profile 7 only says nothing about profile 8.
+        val output = RecordingOutput()
+
+        extract(plays = setOf(7), output, profile8)
+
+        val format = output.formats.getValue(0)
+        assertEquals(MimeTypes.VIDEO_H265, format.sampleMimeType)
+        assertNull(format.codecs)
+        assertEquals(hdr10, format.colorInfo)
+    }
+
+    @Test
     fun `with a profile 7 path the track stays Dolby Vision`() {
         val output = RecordingOutput()
 
-        extract(playsProfile7 = true, output, profile7)
+        extract(plays = setOf(7), output, profile7)
 
         assertSame(profile7, output.formats.getValue(0))
     }
 
     @Test
-    fun `other Dolby Vision profiles are left to media3`() {
-        val profile8 = dolbyVision("dvhe.08.06")
+    fun `with a profile 8 path the track stays Dolby Vision`() {
         val output = RecordingOutput()
 
-        extract(playsProfile7 = false, output, profile8)
+        extract(plays = setOf(8), output, profile8)
 
         assertSame(profile8, output.formats.getValue(0))
+    }
+
+    @Test
+    fun `other Dolby Vision profiles are left to media3`() {
+        val profile5 = dolbyVision("dvhe.05.06")
+        val output = RecordingOutput()
+
+        extract(plays = emptySet(), output, profile5)
+
+        assertSame(profile5, output.formats.getValue(0))
     }
 
     @Test
@@ -106,12 +131,12 @@ class DolbyVisionBaseLayerTest {
         assertSame(inner, factory.createExtractors().single().underlyingImplementation)
     }
 
-    private fun extract(playsProfile7: Boolean, output: RecordingOutput, video: Format) {
+    private fun extract(plays: Set<Int>, output: RecordingOutput, video: Format) {
         val factory =
             DolbyVisionBaseLayer.Factory(
                 ExtractorsFactory { arrayOf(FakeExtractor(video, audio)) },
-            ) {
-                playsProfile7
+            ) { profile ->
+                profile in plays
             }
         factory.createExtractors().single().init(output)
     }

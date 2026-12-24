@@ -149,7 +149,7 @@ class JellyfinDeviceProfilesTest {
                     JellyfinDeviceProfiles.buildDeviceProfile(
                         probedWithDolbyVision(5 to uhd60, 7 to uhd60, 8 to uhd60),
                     ),
-                "the profile 7 base layer" to
+                "the profile 7 and 8 base layer" to
                     JellyfinDeviceProfiles.buildDeviceProfile(
                         probedWithDolbyVision(),
                         dolbyVisionBaseLayer = true,
@@ -183,7 +183,7 @@ class JellyfinDeviceProfilesTest {
     }
 
     @Test
-    fun `dolby vision profile 7 direct-plays as its base layer without a profile 7 decoder`() {
+    fun `dolby vision profiles 7 and 8 direct-play as their base layer without a decoder for them`() {
         val profile =
             JellyfinDeviceProfiles.buildDeviceProfile(
                 probedWithDolbyVision(),
@@ -192,7 +192,14 @@ class JellyfinDeviceProfilesTest {
 
         for (container in listOf("mkv", "mp4")) {
             assertEquals(
-                listOf("DOVIWithEL", "DOVIWithELHDR10Plus"),
+                listOf(
+                    "DOVIWithEL",
+                    "DOVIWithELHDR10Plus",
+                    "DOVIWithHDR10",
+                    "DOVIWithHLG",
+                    "DOVIWithSDR",
+                    "DOVIWithHDR10Plus",
+                ),
                 rangeTypes(profile, "hevc", container).filter { it.startsWith("DOVI") },
                 message = "hevc range types in $container",
             )
@@ -204,23 +211,25 @@ class JellyfinDeviceProfilesTest {
     }
 
     @Test
-    fun `the base layer opens no other dolby vision profile`() {
+    fun `the base layer opens no dolby vision profile without one`() {
+        // Profile 5 has no base layer (IPTPQc2), so only a profile 5 decoder plays it.
         val profile =
             JellyfinDeviceProfiles.buildDeviceProfile(
-                probedWithDolbyVision(5 to uhd60),
+                probedWithDolbyVision(),
                 dolbyVisionBaseLayer = true,
             )
 
-        assertEquals(
-            listOf("DOVI", "DOVIWithEL", "DOVIWithELHDR10Plus"),
-            rangeTypes(profile, "hevc").filter { it.startsWith("DOVI") },
-        )
-        assertFalse("DOVIWithHDR10" in rangeTypes(profile, "hevc"))
+        assertFalse("DOVI" in rangeTypes(profile, "hevc"))
+        assertFalse(rangeTypes(profile, "av1").any { it.startsWith("DOVI") })
     }
 
     @Test
-    fun `a profile 7 decoder keeps profile 7 as dolby vision`() {
-        val probed = probedWithDolbyVision(7 to DolbyVisionLimit(1920, 1080, 24))
+    fun `decoders for profiles 7 and 8 keep them as dolby vision`() {
+        val probed =
+            probedWithDolbyVision(
+                7 to DolbyVisionLimit(1920, 1080, 24),
+                8 to DolbyVisionLimit(1920, 1080, 24),
+            )
 
         assertEquals(
             JellyfinDeviceProfiles.buildDeviceProfile(probed),
@@ -229,7 +238,33 @@ class JellyfinDeviceProfilesTest {
     }
 
     @Test
-    fun `ExoPlayer plays the profile 7 base layer only with the setting on`() {
+    fun `a profile 8 decoder keeps its level limit while profile 7 plays the base layer`() {
+        // A Dolby Vision decoder of profile 8 only: profile 8 stays Dolby Vision, held to the
+        // decoder's limit, and only profile 7 falls back to its base layer.
+        val limit = DolbyVisionLimit(1920, 1080, 24)
+        val withDecoder = probedWithDolbyVision(8 to limit)
+        val profile =
+            JellyfinDeviceProfiles.buildDeviceProfile(withDecoder, dolbyVisionBaseLayer = true)
+
+        assertEquals(
+            listOf(
+                "DOVIWithHDR10",
+                "DOVIWithHLG",
+                "DOVIWithSDR",
+                "DOVIWithHDR10Plus",
+                "DOVIWithEL",
+                "DOVIWithELHDR10Plus",
+            ),
+            rangeTypes(profile, "hevc").filter { it.startsWith("DOVI") },
+        )
+        assertEquals(
+            dolbyVisionLimits(JellyfinDeviceProfiles.buildDeviceProfile(withDecoder), "hevc"),
+            dolbyVisionLimits(profile, "hevc"),
+        )
+    }
+
+    @Test
+    fun `ExoPlayer plays the base layer of profiles 7 and 8 only with the setting on`() {
         val noDolbyVision =
             DeviceDecoders(probedWithDolbyVision(), displaySupportsDolbyVision = false)
 
@@ -247,6 +282,7 @@ class JellyfinDeviceProfilesTest {
             )
 
         assertTrue("DOVIWithEL" in rangeTypes(on, "hevc"))
+        assertTrue("DOVIWithHDR10" in rangeTypes(on, "hevc"))
         assertFalse(rangeTypes(off, "hevc").any { it.startsWith("DOVI") })
     }
 

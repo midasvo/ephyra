@@ -79,8 +79,8 @@ class JellyfinDeviceProfiles {
     /**
      * Honest, hardware-probed profile for ExoPlayer. Files the device cannot direct-play get a
      * server-side transcode. With [directPlayDolbyVision] off that includes all Dolby Vision,
-     * whatever the decoders advertise. With it on, Dolby Vision profile 7 the device cannot show as
-     * Dolby Vision direct-plays as its HDR10 base layer (`DolbyVisionBaseLayer` in the player).
+     * whatever the decoders advertise. With it on, Dolby Vision profile 7 or 8 the device cannot
+     * show as Dolby Vision direct-plays as its base layer (`DolbyVisionBaseLayer` in the player).
      */
     private fun getDeviceProfile(
         directPlayDolbyVision: Boolean,
@@ -350,11 +350,12 @@ class JellyfinDeviceProfiles {
         private const val AV1_SERVER_PROFILE = "Main"
 
         /**
-         * Dolby Vision profile 7, the dual-layer format of UHD Blu-ray remuxes. Its base layer is
-         * HDR10 HEVC: without a profile 7 path the player plays that layer alone, see
-         * [baseLayerDolbyVision].
+         * The Dolby Vision profiles whose base layer an HEVC decoder plays on its own: 7, the
+         * dual-layer format of UHD Blu-ray remuxes (HDR10 under an enhancement layer), and 8 (an
+         * HDR10, SDR or HLG picture with an RPU). Without a path for the profile the player plays
+         * that layer alone, see [baseLayerDolbyVision].
          */
-        private const val DOLBY_VISION_PROFILE_7 = 7
+        private val DOLBY_VISION_BASE_LAYER_PROFILES = listOf(7, 8)
 
         /**
          * Containers media3 reads the Dolby Vision configuration from. Without it (MPEG-TS, for
@@ -430,8 +431,8 @@ class JellyfinDeviceProfiles {
          * Pure assembly of the honest device profile from a [ProbedCodecs] snapshot. Kept
          * side-effect-free and Android-free so it can be unit-tested.
          *
-         * [dolbyVisionBaseLayer] lets Dolby Vision profile 7 direct-play as its HDR10 base layer
-         * where the device has no profile 7 path of its own, see [baseLayerDolbyVision].
+         * [dolbyVisionBaseLayer] lets Dolby Vision profiles 7 and 8 direct-play as their base layer
+         * where the device has no path of its own for the profile, see [baseLayerDolbyVision].
          */
         internal fun buildDeviceProfile(
             probed: ProbedCodecs,
@@ -565,12 +566,13 @@ class JellyfinDeviceProfiles {
         }
 
         /**
-         * The Dolby Vision range types of profile 7 when the device has no profile 7 path in
-         * [dolbyVisionProfiles]: they direct-play as the HDR10 base layer, which
-         * `DolbyVisionBaseLayer` in the player hands to the HEVC decoder (media3 itself plays no
-         * profile 7 base layer). Only in the containers media3 reads the configuration from, where
-         * that rewrite happens. No level limit: the HEVC codec profile already holds the stream to
-         * the decoder's profiles and level.
+         * The Dolby Vision range types of profiles 7 and 8 for which the device has no path in
+         * [dolbyVisionProfiles]: they direct-play as the base layer, which `DolbyVisionBaseLayer`
+         * in the player hands to the HEVC decoder. Profile 8 is what most UHD encodes and streaming
+         * releases are; without it a display that takes HDR10 but not Dolby Vision got them
+         * converted to SDR by the server. Only in the containers media3 reads the configuration
+         * from, where that rewrite happens. No level limit: the HEVC codec profile already holds
+         * the stream to the decoder's profiles and level.
          */
         private fun baseLayerDolbyVision(
             container: String,
@@ -578,8 +580,9 @@ class JellyfinDeviceProfiles {
             dolbyVisionProfiles: Map<Int, DolbyVisionLimit>,
         ): List<String> {
             if (container !in DOLBY_VISION_CONTAINERS) return emptyList()
-            if (DOLBY_VISION_PROFILE_7 in dolbyVisionProfiles) return emptyList()
-            return DOLBY_VISION_RANGE_TYPES[videoCodec]?.get(DOLBY_VISION_PROFILE_7).orEmpty()
+            val rangeTypes = DOLBY_VISION_RANGE_TYPES[videoCodec].orEmpty()
+            return DOLBY_VISION_BASE_LAYER_PROFILES.filter { it !in dolbyVisionProfiles }
+                .flatMap { rangeTypes[it].orEmpty() }
         }
 
         /**
