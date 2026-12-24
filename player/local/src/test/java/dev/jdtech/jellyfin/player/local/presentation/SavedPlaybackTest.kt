@@ -85,6 +85,36 @@ class SavedPlaybackTest {
     }
 
     @Test
+    fun `a report with no item loaded keeps what a retry needs`() {
+        // The TV player reports on a timer, also while the first start has not succeeded.
+        val state = SavedStateHandle()
+        SavedPlayback(state).save(episode(second), positionMs = 285_000L)
+        val restoredState = SavedStateHandle(state.keys().associateWith { state[it] })
+        val restored = SavedPlayback(restoredState)
+
+        assertEquals(second, restored.startOn(first).itemId)
+        restored.save(null, positionMs = 0L)
+        restored.onItem(null)
+
+        assertEquals(second, restored.startOn(first).itemId)
+        assertEquals(285_000L, restoredState.get<Long>("position"))
+        assertEquals(second.asString(), restoredState.get<String>("playingItemId"))
+    }
+
+    @Test
+    fun `a start that asks for another item before the restored one played is the user's`() {
+        val state = SavedStateHandle()
+        SavedPlayback(state).save(episode(second), positionMs = 285_000L)
+        val restored = SavedPlayback(SavedStateHandle(state.keys().associateWith { state[it] }))
+
+        // The restored start failed, and the user starts something else.
+        assertEquals(second, restored.startOn(first).itemId)
+        assertEquals(other, restored.startOn(other).itemId)
+        // And the first item asked again after that is a start of its own, not a retry.
+        assertEquals(first, restored.startOn(first).itemId)
+    }
+
+    @Test
     fun `another item is saved without the position of the one before it`() {
         val state = SavedStateHandle()
         val saved = SavedPlayback(state)

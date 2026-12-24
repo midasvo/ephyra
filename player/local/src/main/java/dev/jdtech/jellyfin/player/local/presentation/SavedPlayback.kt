@@ -32,12 +32,20 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
 
     private class Played(val itemId: ItemId, val isEpisode: Boolean, val sourceId: MediaSourceId?)
 
-    /** The item that plays and where it is. Called on every progress report. */
+    /** The item the first start of this view model asked for: a retry asks for it again. */
+    private var askedFirst: ItemId? = null
+
+    /**
+     * The item that plays and where it is. Called on every progress report. Nothing is saved while
+     * no item is loaded (the TV player reports on a timer, also before a start has succeeded): what
+     * is saved then is still what a retry of the start needs.
+     */
     fun save(item: PlayerItem?, positionMs: Long) {
+        if (item == null) return
         restored = null
-        state[ITEM] = item?.itemId?.asString()
-        state[ITEM_IS_EPISODE] = item?.seriesId != null
-        state[ITEM_SOURCE] = item?.mediaSourceId?.asString()
+        state[ITEM] = item.itemId.asString()
+        state[ITEM_IS_EPISODE] = item.seriesId != null
+        state[ITEM_SOURCE] = item.mediaSourceId.asString()
         state[POSITION] = positionMs
     }
 
@@ -48,15 +56,17 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
      * position of the item it left when it says it is on the next one.
      */
     fun onItem(item: PlayerItem?) {
-        if (item?.itemId?.asString() != state.get<String>(ITEM)) save(item, 0L) else restored = null
+        if (item == null) return
+        if (item.itemId.asString() != state.get<String>(ITEM)) save(item, 0L) else restored = null
     }
 
     /**
      * What the player starts with: what was asked, or, in a restored view model in which nothing
      * has played yet, the item that played when the playback had moved on from the one asked
-     * ([PlayQueue.restoredStart]). So a start that failed and is tried again is still the restored
-     * one, and a later start in a view model that plays (Play on another item while this player is
-     * in picture-in-picture or plays in the background) is the user's, and starts what it asks for.
+     * ([PlayQueue.restoredStart]). A start that failed and is tried again asks for the same item
+     * and is still the restored one. A start that asks for another item than the first one did is
+     * the user's (Play on another item, also before the restored playback has begun) and starts
+     * what it asks for, as does every start in a view model that plays.
      */
     fun start(
         itemId: ItemId,
@@ -73,6 +83,8 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
                 startFromBeginning,
                 shuffle,
             )
+        if (itemId != (askedFirst ?: itemId)) restored = null
+        askedFirst = askedFirst ?: itemId
         val played = restored
         return PlayQueue.restoredStart(
             asked,
