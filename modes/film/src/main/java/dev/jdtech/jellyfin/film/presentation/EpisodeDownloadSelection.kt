@@ -216,10 +216,10 @@ internal suspend fun EpisodeDownloadPrompts.askQualityWith(catalog: ItemCatalog)
 
 /**
  * CE (#1294, ADR 0004 decision 4): queues [toQueue] as [answer] says. The first episode names the
- * version picked; the others name none, and the downloader has them follow it. When the episode the
- * question listed is no longer the first (another path queued it meanwhile), the first names none
- * either and takes what the pick was like with it into the queue (#1309): the downloader compares
- * that with the episode's own versions and keeps it, so the choice is handed down from there.
+ * version picked; the others name none and take what the pick was like with them into the queue
+ * (#1336), so each is compared with the pick itself and not with whatever download of the series is
+ * unfinished when it starts. When the episode the question listed is no longer the first (another
+ * path queued it meanwhile), the first names none either and takes the same with it (#1309).
  */
 internal suspend fun DownloadQueuePort.enqueueAnswer(
     toQueue: List<Episode>,
@@ -233,11 +233,11 @@ internal suspend fun DownloadQueuePort.enqueueAnswer(
             enqueueAll(toQueue, answer.maxBitrate)
         listed -> {
             enqueue(first, answer.maxBitrate, sourceId = answer.sourceId)
-            enqueueAll(toQueue.drop(1), answer.maxBitrate)
+            enqueueAll(toQueue.drop(1), answer.maxBitrate, like = answer.like)
         }
         else -> {
             enqueue(first, answer.maxBitrate, like = answer.like)
-            enqueueAll(toQueue.drop(1), answer.maxBitrate)
+            enqueueAll(toQueue.drop(1), answer.maxBitrate, like = answer.like)
         }
     }
 }
