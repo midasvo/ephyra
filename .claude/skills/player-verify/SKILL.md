@@ -126,16 +126,32 @@ width (`adb -s $S shell "input tap <x> <y>; sleep 0.1; input tap <x> <y>"`, mid-
 at four fifths +15 s. Pass: each position lands exactly, the state goes back to `PAUSED` (or
 `PLAYING`), and `PV status` shows one `BUFFERING`/`READY` pair per seek, not two.
 
-A double tap sent this way does nothing when the two taps fall outside Android's double-tap
-window, 40 to 300 ms from the first to the second (#1319). Each `input tap` starts a process, so
-the gap depends on the device. On a busy emulator the second tap can come too late: of 52 pairs,
-the 34 that seeked were 75 to 379 ms apart (measured around the two commands) and 15 of the 18
-that did nothing 316 to 999 ms. On a fast phone, without the `sleep 0.1`, it comes too early: on
-an OPPO the pairs 36 to 41 ms apart did nothing and those 47 to 62 ms apart seeked. With the
-`sleep 0.1` the pairs there were about 170 ms apart and every one seeked, on both backends. So
-keep the sleep, and when a double tap does nothing, measure the gap (print `date +%s%N` between
-the two taps) before calling it the player's fault. A forward double tap at the end of the item
-does nothing either: there is nowhere to go.
+A double tap sent this way sometimes does nothing. The likely cause is the test, not the player
+(#1319): Android takes a second tap as a double tap when it comes 40 to 300 ms after the first,
+and each `input tap` starts a process, so the gap depends on the device. What was measured, all
+with taps sent over adb, and timed around the two commands, which is not the gap between the
+touch events themselves:
+
+- A busy emulator, paused, 52 pairs: the 34 that seeked were 75 to 379 ms apart, and 15 of the 18
+  that did nothing 316 to 999 ms. The other three were 245, 175 and 35 ms apart; the first two are
+  not explained by the window.
+- An OPPO phone, paused, without the `sleep 0.1`: the pairs 47 to 62 ms apart seeked, those 36 to
+  41 ms apart did nothing.
+- The same phone with the `sleep 0.1`, pairs 150 to 180 ms apart, on both backends: paused, all
+  seeked but a forward double tap at 60.0 s of a 60 s film; playing, 12 of 12.
+
+No finger on a real phone has been tried. So when a double tap does nothing:
+
+1. Send it again, with its gap printed:
+   `adb -s $S shell "input tap <x> <y>; a=\$(date +%s%N); sleep 0.1; input tap <x> <y>; b=\$(date +%s%N); echo \$(( (b-a)/1000000 ))"`.
+   The number is the time from the end of the first command to the end of the second. On a busy
+   emulator leave the sleep out when it comes out over 300.
+2. Put both attempts in the report, with the step, the position before and after, and the gap.
+   Never drop one because the repeat passed.
+3. Check the position it should have reached: a forward double tap near the end of the item has
+   nowhere to go, which is a result to write down, not a pass.
+4. Call it the player's fault when a pair inside the window does nothing twice, or when a finger
+   on a real device does it.
 
 **3. Media session.** Playing, `PV status $S`. Pass: `state=PLAYING(3)`, a position that moves
 between two calls, `description=` with the episode's title, a queue (`queueTitle=null, size=` 2 or
