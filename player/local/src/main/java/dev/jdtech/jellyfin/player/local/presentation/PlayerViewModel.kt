@@ -792,6 +792,7 @@ constructor(
                     savedMs = playbackPosition,
                     itemMs = items.getOrNull(currentMediaItemIndex)?.playbackPosition,
                 ) ?: C.TIME_UNSET
+            playbackPosition = 0L // The saved position is for the first start only.
 
             // Read the series' track choice alongside buffering, so it is there when the tracks
             // are.
@@ -1103,7 +1104,7 @@ constructor(
         // CE (#450): another item: no reload of the one that lost its connection.
         if (networkRecovery.isWaiting) endNetworkWait()
         savedStateHandle["mediaItemIndex"] = player.currentMediaItemIndex
-        savedPlayback.save(currentPlayerItem(), player.currentPosition)
+        savedPlayback.onItem(currentPlayerItem())
 
         // Every item change goes through here, whatever caused it, so this is where the item being
         // left is reported as stopped (PlaybackReporter.onItemTransition).

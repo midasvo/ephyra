@@ -19,7 +19,7 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
     /**
      * The item that played in the process this view model is restored from, read once, when the
      * view model is made: later the keys name what plays in this one. Null in a view model that is
-     * not a restored one, and once the first start has taken it ([start]).
+     * not a restored one, and once a playback has begun in this one ([save], [onItem]).
      */
     private var restored: Played? =
         state.get<String>(ITEM)?.let {
@@ -32,8 +32,9 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
 
     private class Played(val itemId: ItemId, val isEpisode: Boolean, val sourceId: MediaSourceId?)
 
-    /** The item that plays and where it is. Called on every progress report and item change. */
+    /** The item that plays and where it is. Called on every progress report. */
     fun save(item: PlayerItem?, positionMs: Long) {
+        restored = null
         state[ITEM] = item?.itemId?.asString()
         state[ITEM_IS_EPISODE] = item?.seriesId != null
         state[ITEM_SOURCE] = item?.mediaSourceId?.asString()
@@ -41,11 +42,21 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
     }
 
     /**
-     * What the player starts with: what was asked, or, for the first start of a restored view
-     * model, the item that played when the playback had moved on from the one asked
-     * ([PlayQueue.restoredStart]). Only the first start: a later one in the same view model (Play
-     * on another item while this player is in picture-in-picture or plays in the background) is the
-     * user's, and starts what it asks for.
+     * The player is on [item]. When that is another item than the one saved, the saved position was
+     * the other one's: this one is saved without a position, which a restore reads as "where the
+     * server says it resumes". The player's own position is not asked here: mpv still gives the
+     * position of the item it left when it says it is on the next one.
+     */
+    fun onItem(item: PlayerItem?) {
+        if (item?.itemId?.asString() != state.get<String>(ITEM)) save(item, 0L) else restored = null
+    }
+
+    /**
+     * What the player starts with: what was asked, or, in a restored view model in which nothing
+     * has played yet, the item that played when the playback had moved on from the one asked
+     * ([PlayQueue.restoredStart]). So a start that failed and is tried again is still the restored
+     * one, and a later start in a view model that plays (Play on another item while this player is
+     * in picture-in-picture or plays in the background) is the user's, and starts what it asks for.
      */
     fun start(
         itemId: ItemId,
@@ -63,7 +74,6 @@ internal class SavedPlayback(private val state: SavedStateHandle) {
                 shuffle,
             )
         val played = restored
-        restored = null
         return PlayQueue.restoredStart(
             asked,
             played?.itemId,

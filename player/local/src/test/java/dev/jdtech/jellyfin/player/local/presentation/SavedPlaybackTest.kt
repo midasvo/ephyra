@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.player.local.presentation
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
@@ -75,8 +76,28 @@ class SavedPlaybackTest {
         SavedPlayback(state).save(episode(second), positionMs = 1_000L)
         val restored = SavedPlayback(SavedStateHandle(state.keys().associateWith { state[it] }))
 
+        // A start that failed is tried again with what was asked first: still the restored one.
         assertEquals(second, restored.startOn(first).itemId)
+        assertEquals(second, restored.startOn(first).itemId)
+        // The playback began: the next start is the user's.
+        restored.onItem(episode(second))
         assertEquals(other, restored.startOn(other).itemId)
+    }
+
+    @Test
+    fun `another item is saved without the position of the one before it`() {
+        val state = SavedStateHandle()
+        val saved = SavedPlayback(state)
+        saved.save(episode(first), positionMs = 500_000L)
+
+        // The same item again (a reload for another quality): its position stays.
+        saved.onItem(episode(first))
+        assertEquals(500_000L, state.get<Long>("position"))
+
+        // The next item: mpv would still give 500 s here.
+        saved.onItem(episode(second))
+        assertEquals(0L, state.get<Long>("position"))
+        assertEquals(second.asString(), state.get<String>("playingItemId"))
     }
 
     @Test
