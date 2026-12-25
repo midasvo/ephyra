@@ -191,12 +191,14 @@ fun SeasonScreen(
                 if (full == null) return@collect
                 val card =
                     seasonState.value.episodes.firstOrNull { it.id == full.id } ?: return@collect
-                // CE (#1354): not while another season is asked for (its switch failed, or it
-                // loads): this would load the season that is shown again in its place.
+                // CE (#1354): not while another season is asked for than the one shown (its
+                // switch failed, or it loads): this would load the shown season in its place. And
+                // the season to load is the one asked for, which a special listed in it is not in.
                 val asked = currentSeasonId
-                if (asked != null && card.seasonId.asString() != asked) return@collect
+                val shown = seasonState.value.season?.id?.asString()
+                if (asked != null && shown != asked) return@collect
                 if (card.played != full.played || card.favorite != full.favorite) {
-                    seasonViewModel.loadSeason(card.seasonId)
+                    seasonViewModel.loadSeason(asked?.toItemId() ?: card.seasonId)
                 }
             }
     }
