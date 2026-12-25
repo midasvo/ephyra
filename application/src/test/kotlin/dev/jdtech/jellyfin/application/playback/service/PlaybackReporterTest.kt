@@ -716,6 +716,133 @@ class PlaybackReporterTest {
         assertEquals(listOf("0: start $itemId false", "0: stop $itemId 6000000000 100"), s.reports)
     }
 
+    /** The still-watching prompt at the end of [itemId], 600 s long: its stop is sent. */
+    private fun Setup.promptAtEnd() {
+        transition(item())
+        loaded()
+        scope.advanceUntilIdle()
+        reporter.updatePosition(positionMs = 600_000L, durationMs = 600_000L)
+        reporter.takePlaying()?.let { reporter.reportStopped(it) }
+    }
+
+    /** What the player's ViewModel does when playback starts (`reportPlayingIfToldPaused`). */
+    private fun Setup.playing(item: ReportedStream) {
+        val taken = reporter.resumeTaken(item, player)
+        if (taken != null) {
+            owner.launch { reporter.sendPlaybackStart(taken, player) }
+        } else {
+            playbackStarted(player)
+        }
+    }
+
+    @Test
+    fun `an item played on after the prompt is reported again (#1357)`() = test { s ->
+        s.fake.stopDelayMs = 100
+        s.promptAtEnd()
+        // The user dismissed the prompt, went back to 02:00 and pressed play, all before the
+        // prompt's stop got through.
+        s.player.mediaId = itemId.asString()
+        s.player.positionMs = 120_000L
+        s.playing(item())
+        advanceUntilIdle()
+        assertEquals(itemId, s.reporter.playing?.itemId)
+        assertEquals(
+            listOf(
+                "0: start $itemId false",
+                "100: stop $itemId 6000000000 100",
+                "100: start $itemId false",
+            ),
+            s.reports,
+        )
+        assertEquals(1_200_000_000L, s.fake.startPositions.last())
+
+        s.player.positionMs = 180_000L
+        s.progress(s.player)
+        advanceUntilIdle()
+        s.reporter.updatePosition(positionMs = 180_000L, durationMs = 600_000L)
+        s.close()
+        advanceUntilIdle()
+        assertEquals(
+            listOf(
+                "100: progress $itemId 1800000000 paused=false false",
+                "200: stop $itemId 1800000000 30",
+            ),
+            s.reports.drop(3),
+        )
+    }
+
+    @Test
+    fun `an item played on after the prompt is not finished by the mark it had (#1357)`() =
+        test { s ->
+            s.transition(item())
+            s.loaded()
+            advanceUntilIdle()
+            s.reporter.updatePosition(positionMs = 500_000L, durationMs = 600_000L)
+            s.reporter.markFinished()
+            s.reporter.takePlaying()?.let { s.reporter.reportStopped(it) }
+            s.player.mediaId = itemId.asString()
+            s.playing(item())
+            advanceUntilIdle()
+            s.reporter.updatePosition(positionMs = 60_000L, durationMs = 600_000L)
+            s.close()
+            advanceUntilIdle()
+            assertEquals("0: stop $itemId 600000000 10", s.reports.last())
+        }
+
+    @Test
+    fun `the next item after the prompt owes no second start of the item left (#1357)`() =
+        test { s ->
+            s.promptAtEnd()
+            s.transition(item(id = nextId), ready = true)
+            advanceUntilIdle()
+            // Playback of the next item starts: the item the prompt took is not it.
+            s.player.mediaId = nextId.asString()
+            s.playing(item(id = nextId))
+            // And the item left does not come back by its id either.
+            assertNull(s.reporter.resumeTaken(item(), s.player))
+            advanceUntilIdle()
+            assertEquals(
+                listOf(
+                    "0: start $itemId false",
+                    "0: stop $itemId 6000000000 100",
+                    "0: start $nextId false",
+                ),
+                s.reports,
+            )
+        }
+
+    @Test
+    fun `play at the end of the item after the prompt owes no start (#1357)`() = test { s ->
+        s.promptAtEnd()
+        s.player.mediaId = itemId.asString()
+        // mpv stops a little before the duration it reports.
+        s.player.positionMs = 599_940L
+        s.playing(item())
+        advanceUntilIdle()
+        assertNull(s.reporter.playing)
+        assertEquals(listOf("0: start $itemId false", "0: stop $itemId 6000000000 100"), s.reports)
+
+        // Still owed when the user then goes back in the item.
+        s.player.positionMs = 30_000L
+        s.playing(item())
+        advanceUntilIdle()
+        assertEquals("0: start $itemId false", s.reports.last())
+        assertEquals(300_000_000L, s.fake.startPositions.last())
+    }
+
+    @Test
+    fun `an item that plays without a prompt owes no second start (#1357)`() = test { s ->
+        s.transition(item())
+        s.loaded()
+        advanceUntilIdle()
+        assertNull(s.reporter.resumeTaken(item(), s.player))
+        assertNull(s.reporter.resumeTaken(null, s.player))
+        s.close()
+        advanceUntilIdle()
+        // Released: what was taken before is gone too.
+        assertNull(s.reporter.resumeTaken(item(), s.player))
+    }
+
     /** What the player's ViewModel does on an item change: the reporter first, then the events. */
     private fun Setup.openItem(item: ReportedStream) {
         transition(item)
