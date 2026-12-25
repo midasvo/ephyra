@@ -102,8 +102,12 @@ internal class FakeServerSession(
     /** How many collectors [keepAlive] has right now. */
     val keepingAlive = java.util.concurrent.atomic.AtomicInteger()
 
+    /** What [keepAlive] fails with at once, null to stay open. */
+    @Volatile var keepAliveFailure: Exception? = null
+
     override fun keepAlive(): Flow<Nothing> = flow {
         keepAliveCalls.incrementAndGet()
+        keepAliveFailure?.let { throw it }
         keepingAlive.incrementAndGet()
         try {
             awaitCancellation()

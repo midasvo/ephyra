@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +82,9 @@ constructor(
      * foreground opens the socket for a server that has one and closes it for one that has none. As
      * long as the answer stays the same the collection goes on, across a change of address or user
      * too: the session follows those itself.
+     *
+     * A socket that failed is not tried again on the same server until the next return to the
+     * foreground. A switch to another server tries again.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun keepSocketInForeground() {
@@ -91,11 +95,23 @@ constructor(
                     .map { capabilities.get().sessionSocket }
                     .distinctUntilChanged()
                     .collectLatest { hasSocket ->
-                        if (!hasSocket) return@collectLatest
-                        serverSession
-                            .keepAlive()
-                            .catch { e -> Timber.w(e, "Session socket failed") }
-                            .collect()
+                        while (hasSocket) {
+                            // Read before the socket opens: a switch that comes while it fails
+                            // counts as one. At worst that is one more try on the new server.
+                            val tried = active.value
+                            var failed = false
+                            serverSession
+                                .keepAlive()
+                                .catch { e ->
+                                    failed = true
+                                    Timber.w(e, "Session socket failed")
+                                }
+                                .collect()
+                            if (!failed) break
+                            active.flow.first {
+                                it.type != tried.type || it.serverId != tried.serverId
+                            }
+                        }
                     }
             }
         }

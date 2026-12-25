@@ -50,11 +50,14 @@ class CurrentServerSession(
     override val accessToken: String?
         get() = current().accessToken
 
-    /** Never completes: it is collected once, and a later server may have refusals to report. */
+    /**
+     * Goes on when the adapter's flow completes: it is collected once, and a later server may have
+     * refusals to report. A failure of the adapter's flow ends it, as it does for every flow here.
+     */
     override val unauthorized: Flow<String> =
         followServer(endsWithSession = false) { it.unauthorized }
 
-    /** Never completes, as [unauthorized]. */
+    /** Goes on when the adapter's flow completes, as [unauthorized]. */
     override val serverReturned: Flow<Unit> =
         followServer(endsWithSession = false) { it.serverReturned }
 
@@ -77,7 +80,10 @@ class CurrentServerSession(
 
     override suspend fun isTokenValid(): Boolean = current().isTokenValid()
 
-    /** Where the server has no socket this waits for a switch to one that does. */
+    /**
+     * Where the server has no socket this waits for a switch to one that does. When the socket
+     * fails this fails: `ServerSessionKeeper` then collects it again after a switch.
+     */
     override fun keepAlive(): Flow<Nothing> =
         followServer(endsWithSession = false) { it.keepAlive() }
 
@@ -101,7 +107,7 @@ class CurrentServerSession(
      * gets exactly what it got without this class.
      *
      * @param endsWithSession whether this completes when the session's own flow does; otherwise it
-     *   waits for the next switch
+     *   waits for the next switch. A failure of the session's flow is always passed on
      */
     private fun <T> followServer(
         endsWithSession: Boolean,

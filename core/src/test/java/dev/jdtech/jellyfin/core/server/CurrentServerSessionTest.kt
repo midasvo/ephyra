@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -208,6 +210,32 @@ class CurrentServerSessionTest {
         assertEquals(emptyList(), handled)
         gate.complete(Unit)
         runCurrent()
+        emby.unauthorized.tryEmit("e1")
+        runCurrent()
+
+        assertEquals(listOf("j1", "e1"), handled)
+    }
+
+    @Test
+    fun `a collector that switches the server itself finishes and hears the new one`() = runTest {
+        val handled = mutableListOf<String>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            session.unauthorized.collect {
+                if (it == "j1") {
+                    use("emby")
+                    // Suspends after its own switch, as a sign-out does: it must not be cut off.
+                    delay(100)
+                }
+                handled += it
+            }
+        }
+        jellyfin.unauthorized.tryEmit("j1")
+        runCurrent()
+        assertEquals(emptyList(), handled)
+
+        advanceTimeBy(101)
+        runCurrent()
+        jellyfin.unauthorized.tryEmit("j2")
         emby.unauthorized.tryEmit("e1")
         runCurrent()
 

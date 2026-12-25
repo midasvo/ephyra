@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.core.server.CurrentServerSession
 import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
@@ -23,6 +24,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ServerConnector
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserEntity
@@ -84,10 +86,12 @@ class ServerSessionKeeperTest {
                 return savedServerAnswers()
             }
         }
-    private val keeper =
+    private val keeper = keeperOver(session)
+
+    private fun keeperOver(serverSession: ServerSession) =
         ServerSessionKeeper(
             context,
-            session,
+            serverSession,
             preferences,
             RoomServerStore(database),
             RoomServerStore(database),
@@ -412,6 +416,31 @@ class ServerSessionKeeperTest {
 
         process.currentState = Lifecycle.State.CREATED
         waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 after the socket failed, a switch of server opens the new server's`() {
+        val emby = FakeServerSession()
+        val sessions = mapOf(ServerType.JELLYFIN to session, ServerType.EMBY to emby)
+        session.keepAliveFailure = ServerException.Unreachable()
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeperOver(CurrentServerSession(sessions, session.active)).start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepAliveCalls.get() == 1 }
+
+        // Another address or token of the same server is no switch: no new try, as before.
+        session.use("http://127.0.0.1:8097", "token-2", USER_ID)
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, session.keepAliveCalls.get())
+
+        session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+        waitFor { emby.keepingAlive.get() == 1 }
+        assertEquals(1, emby.keepAliveCalls.get())
+        assertEquals(1, session.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { emby.keepingAlive.get() == 0 }
     }
 
     private fun waitFor(condition: () -> Boolean) {
