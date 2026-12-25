@@ -20,9 +20,13 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -72,16 +76,27 @@ constructor(
         signOutRevokedTokens()
     }
 
+    /**
+     * #1366: asks for the capability again whenever the server in use changes, so a switch in the
+     * foreground opens the socket for a server that has one and closes it for one that has none. As
+     * long as the answer stays the same the collection goes on, across a change of address or user
+     * too: the session follows those itself.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun keepSocketInForeground() {
         val lifecycle = ProcessLifecycleOwner.get().lifecycle
         scope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                // #769: asked on every return to the foreground, as the server may have changed.
-                if (!capabilities.get().sessionSocket) return@repeatOnLifecycle
-                serverSession
-                    .keepAlive()
-                    .catch { e -> Timber.w(e, "Session socket failed") }
-                    .collect()
+                active.flow
+                    .map { capabilities.get().sessionSocket }
+                    .distinctUntilChanged()
+                    .collectLatest { hasSocket ->
+                        if (!hasSocket) return@collectLatest
+                        serverSession
+                            .keepAlive()
+                            .catch { e -> Timber.w(e, "Session socket failed") }
+                            .collect()
+                    }
             }
         }
     }

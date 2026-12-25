@@ -21,6 +21,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
@@ -369,6 +370,45 @@ class ServerSessionKeeperTest {
         capabilities = ServerCapabilities.ALL
         process.currentState = Lifecycle.State.STARTED
         waitFor { session.keepingAlive.get() == 1 }
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 a switch in the foreground opens and closes the socket by what the server has`() {
+        capabilities = ServerCapabilities.ALL.copy(sessionSocket = false)
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, session.keepAliveCalls.get())
+
+        capabilities = ServerCapabilities.ALL
+        session.active.switchTo(ActiveServer(type = "jellyfin", baseUrl = ADDRESS))
+        waitFor { session.keepingAlive.get() == 1 }
+
+        capabilities = ServerCapabilities.ALL.copy(sessionSocket = false)
+        session.active.switchTo(ActiveServer(type = "emby", baseUrl = ADDRESS))
+        waitFor { session.keepingAlive.get() == 0 }
+
+        process.currentState = Lifecycle.State.CREATED
+    }
+
+    @Test
+    fun `#1366 a change of address, user or server that keeps the socket collects it once`() {
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepingAlive.get() == 1 }
+
+        session.use("http://127.0.0.1:8097", "token-2", null)
+        session.active.switchTo(ActiveServer(type = "jellyfin", serverId = "other".toServerId()))
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, session.keepingAlive.get())
+        assertEquals(1, session.keepAliveCalls.get())
 
         process.currentState = Lifecycle.State.CREATED
         waitFor { session.keepingAlive.get() == 0 }
