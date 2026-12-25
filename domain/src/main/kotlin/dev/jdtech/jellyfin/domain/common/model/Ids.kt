@@ -16,9 +16,12 @@ import kotlinx.serialization.Serializable as KSerializable
 // its item any more. Nothing outside the adapter parses an id.
 //
 // Unique across servers (#718, ADR 0001). Room, the download queue, the download paths and the
-// artwork folders are keyed by an id alone, so two servers must never hand out the same one.
-// Jellyfin's ids are GUIDs. An adapter whose server numbers its items hands out
-// `<server id>.<the server's id>` and takes the prefix off again when it asks the server.
+// artwork folders are keyed by an id alone, so an adapter does not hand out an id another server
+// could hand out too: an item, a media source or a user. Jellyfin's ids are GUIDs and go out as
+// they are. An adapter whose server numbers its items hands out `<server id>.<the server's id>`
+// and takes the prefix off again when it asks the server. The one clash left is a Jellyfin server
+// set up again over the same media paths and added a second time: Jellyfin derives an id from the
+// path, so both hand out the same ones, and the last download owns the item (#724).
 
 /**
  * The id of anything in the catalog: movie, episode, season, show, person, library, collection. One
@@ -69,7 +72,10 @@ value class ServerId(val value: String) : Serializable {
  * The id of one version (media source) of an item (`ItemSource.id`), exactly as the server sends it
  * (#902). For Jellyfin it is a UUID, dashed or not depending on the answer it came in: the text is
  * kept as it came, never normalised, because Room (sources, media streams, trickplay), the player
- * and the receiver match it as text. Make one with [toMediaSourceId], read it with [asString].
+ * and the receiver match it as text. An adapter whose server's source ids are not unique across
+ * servers puts the server's id in front, as it does for an item (see the top of this file): the
+ * `sources` table has this id as its only key. Make one with [toMediaSourceId], read it with
+ * [asString].
  * [toString], [Serializable] and [KSerializable] as for [ItemId].
  */
 @KSerializable

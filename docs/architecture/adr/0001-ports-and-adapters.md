@@ -86,10 +86,15 @@ All five were decided on 2026-11-21. Nothing in the plan waits for a decision an
   download queue, the download paths and the artwork folders are keyed by item id alone, and they
   stay that way. Jellyfin's ids are GUIDs, so its adapter hands them out as they are. An adapter
   whose server numbers its items (Emby: `104`) makes them unique itself: it hands out
-  `<server id>.<the server's id>` and takes the prefix off again when it asks the server. Nothing
-  outside the adapter reads what is in an id (R10), so nothing else changes. The alternative, the
-  server in every primary key, was a Room migration of eight tables for a case no one had: two
-  copies of one id side by side.
+  `<server id>.<the server's id>` and takes the prefix off again when it asks the server. That
+  holds for every id it hands out: items, media sources (`sources` has the source id as its only
+  key) and users. Nothing outside the adapter may read what is in an id (R10). Three places still
+  told an id by its GUID form when this was decided (a stored home row, the orphan sweep of
+  artwork, the item on a Cast receiver); #1368 removes them, and it comes before any adapter with
+  other ids. One clash is left as it was: a Jellyfin server set up again over the same media
+  paths and added a second time hands out the same ids, and the last download owns the item
+  (#724). The alternative, the server in every primary key, was a Room migration of eight tables
+  to keep those two copies side by side, which no one had asked for.
 - An agent that works in `server/jellyfin` needs `domain` and nothing else. An agent that works
   in a ViewModel cannot see the SDK.
 - `domain` and the use cases are tested without Android. The adapter is tested against recorded
