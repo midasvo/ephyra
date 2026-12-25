@@ -1794,9 +1794,10 @@ constructor(
                 ?: return deviceSubtitles.onTracks()
 
         // Back to the global behaviour first, so a choice made in an earlier episode or series does
-        // not carry over.
+        // not carry over. Not the audio of an item with a pick that cannot be applied again
+        // (#1343).
         var parameters = player.trackSelectionParameters.buildUpon()
-        for (trackType in listOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT)) {
+        for (trackType in choice.reset.map { it.trackType }) {
             parameters =
                 parameters.clearOverridesOfType(trackType).setTrackTypeDisabled(trackType, false)
         }
