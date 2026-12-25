@@ -135,7 +135,8 @@ class PlaybackReporter(
     fun takePlaying(): ReportedItem? {
         val current = playingItem
         playingItem = null
-        taken = current?.snapshot
+        // Kept when nothing plays: a second prompt on the same item (mpv, play at its end).
+        taken = current?.snapshot ?: taken
         return current
     }
 

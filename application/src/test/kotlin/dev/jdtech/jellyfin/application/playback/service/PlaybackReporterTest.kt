@@ -858,6 +858,22 @@ class PlaybackReporterTest {
         }
 
     @Test
+    fun `a second prompt on the same item keeps it for a later play (#1357)`() = test { s ->
+        s.promptAtEnd()
+        // mpv: play at the end ends the item again and the prompt comes back, with nothing playing.
+        s.player.mediaId = itemId.asString()
+        s.player.positionMs = 599_940L
+        s.playing(item())
+        assertNull(s.reporter.takePlaying())
+        s.player.positionMs = 30_000L
+        s.playing(item())
+        advanceUntilIdle()
+        assertEquals(itemId, s.reporter.playing?.itemId)
+        assertEquals("0: start $itemId false", s.reports.last())
+        assertEquals(3, s.reports.size)
+    }
+
+    @Test
     fun `an item that plays without a prompt owes no second start (#1357)`() = test { s ->
         s.transition(item())
         s.loaded()
