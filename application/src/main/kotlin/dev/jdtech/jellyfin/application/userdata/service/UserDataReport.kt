@@ -6,8 +6,6 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 
 /**
  * CE (#281): writes a change to the user data of [itemId] and tells the server with [report].
@@ -24,11 +22,11 @@ import kotlinx.coroutines.withContext
  * marked and a sync is asked for, once for a run of failures. A cancelled [report] leaves the mark
  * for the sync.
  *
- * CE (#1356): the row of a show or a season is sent by no sync, so it is never left holding a
- * change the server did not get: when [report] fails or is cancelled, the row gets back what it
- * held (while it still holds what was written here) and the failure is thrown, as it is for an item
- * without a row. Until #1356 the page of a downloaded show said played or favourite, and the server
- * never heard of it.
+ * CE (#1356): the row of a show or a season is sent by no sync, so it never holds a change the
+ * server did not get: nothing is written before [report], [change] is applied once [report] reached
+ * the server, and a failure of [report] is thrown, so the page does not change. Until #1356 the
+ * page of a downloaded show said played or favourite, and the server never heard of it. An item
+ * without a row is different, as it was: its failure is not thrown.
  *
  * Returns whether [report] reached the server. #966: over [DownloadUserData], moved from `data`.
  */
@@ -41,18 +39,16 @@ suspend fun writeAndReport(
     report: suspend () -> Unit,
 ): Boolean {
     val marked = userData.writeAndMarkToBeSynced(userId, itemId, change)
-    val before = marked.notSynced
+    if (marked.notSynced) {
+        report()
+        userData.updatePlayState(userId, itemId, change)
+        return true
+    }
     try {
         report()
-    } catch (e: Exception) {
-        if (before != null) {
-            val written = marked.written
-            withContext(NonCancellable) {
-                userData.updatePlayState(userId, itemId) { if (it == written) before else null }
-            }
-            throw e
-        }
-        if (e is CancellationException) throw e
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
         // Marked again in case a concurrent call that reached the server took the mark off.
         if (marked.marked || userData.markToBeSynced(userId, itemId)) {
             syncRequester.request()

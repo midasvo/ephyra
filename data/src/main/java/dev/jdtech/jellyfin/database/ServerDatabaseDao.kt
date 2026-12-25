@@ -634,7 +634,7 @@ interface ServerDatabaseDao {
 
     /**
      * CE (#1356): whether [itemId] is a stored show or season. Their user data rows are sent by no
-     * sync ([getAllUserDataToBeSynced]), so a write to one is not marked.
+     * sync ([getAllUserDataToBeSynced]), so one is written only once the server has the change.
      */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM shows WHERE id = :itemId) " +
