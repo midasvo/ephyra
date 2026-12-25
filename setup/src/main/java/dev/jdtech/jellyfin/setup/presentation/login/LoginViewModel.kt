@@ -83,6 +83,9 @@ constructor(
             try {
                 _state.emit(_state.value.copy(isLoading = true, error = null))
                 repository.login(username, password)
+                // CE (#1361): the user is signed in; a code still waiting must not sign in another
+                // user later. The screen and this view model stay on the setup stack after setup.
+                stopQuickConnect()
                 _state.emit(_state.value.copy(isLoading = false))
                 eventsChannel.send(LoginEvent.Success)
             } catch (e: Exception) {
@@ -101,12 +104,17 @@ constructor(
         }
     }
 
+    /** Stops waiting for the Quick Connect code, if one is shown. */
+    private fun stopQuickConnect() {
+        quickConnectJob?.cancel()
+        quickConnectJob = null
+        // CE (#382): the code goes with the polling, so the button never shows a dead code.
+        _state.update { it.copy(quickConnectCode = null) }
+    }
+
     private fun quickConnect() {
         if (quickConnectJob?.isActive == true) {
-            quickConnectJob?.cancel()
-            quickConnectJob = null
-            // CE (#382): the code goes with the polling, so the button never shows a dead code.
-            _state.update { it.copy(quickConnectCode = null) }
+            stopQuickConnect()
             return
         }
         quickConnectJob = viewModelScope.launch {
@@ -169,6 +177,9 @@ constructor(
             is LoginAction.OnQuickConnectClick -> {
                 quickConnect()
             }
+            // CE (#1361): the screen stays on the stack under the server list, and its code is for
+            // the server that is being left.
+            is LoginAction.OnChangeServerClick -> stopQuickConnect()
             else -> Unit
         }
     }
