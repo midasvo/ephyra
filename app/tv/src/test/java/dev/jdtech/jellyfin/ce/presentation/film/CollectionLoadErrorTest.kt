@@ -1,10 +1,12 @@
 package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.app.Application
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.jdtech.jellyfin.ce.ui.components.TV_LOAD_ERROR_RETRY_TAG
 import dev.jdtech.jellyfin.ce.ui.components.TV_LOAD_ERROR_TAG
@@ -44,7 +46,9 @@ class CollectionLoadErrorTest {
         onNode(hasTestTag(TV_LOAD_ERROR_TAG)).assertExists()
         onNode(hasText(empty, substring = true)).assertDoesNotExist()
         onNode(hasTestTag(TV_LOAD_ERROR_RETRY_TAG)).assertIsFocused()
-        onNode(hasTestTag(TV_LOAD_ERROR_RETRY_TAG)).performClick()
+        onNode(hasTestTag(TV_LOAD_ERROR_RETRY_TAG)).performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
         assertEquals(1, retries)
     }
 
