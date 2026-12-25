@@ -55,7 +55,7 @@ constructor(
             // The earlier addresses after a network change, the address in use, then the other
             // addresses (#1167): three checks one after another, each with the session's own probe
             // timeout, and room for the reads and the move itself.
-            probeTimeoutMs = serverSession.probeTimeoutMs * 4,
+            probeTimeoutMs = { serverSession.probeTimeoutMs * 4 },
         )
 
     val state: StateFlow<ServerReachabilityState> = monitor.state

@@ -33,7 +33,10 @@ object NoServerSession : ServerSession {
         get() = null
         set(_) {}
 
-    override val probeTimeoutMs: Long = 0
+    /**
+     * The probe answers at once; 0 would count as no answer and show the server as away (#1366).
+     */
+    override val probeTimeoutMs: Long = ServerSession.MAX_PROBE_TIMEOUT_MS
 
     override suspend fun probe(): Boolean? = null
 

@@ -130,8 +130,8 @@ From the comments on #733 (2026-11-22), still true:
 
 - `ServerSession`, `MediaHttpClient`, `DeviceReportSource` and the session restore are bound once,
   to Jellyfin. `MediaServer`, `ServerConnector` and `UserDataSyncPorts` are already maps keyed by
-  `ServerType`. Since #899 the session restore is not: it fills the `ActiveServerHolder` in `core`,
-  which every adapter reads.
+  `ServerType`. Fixed since: the session restore fills the `ActiveServerHolder` in `core`, which
+  every adapter reads (#899), and the three ports are maps too (#1366).
 - The server type and the session are set at two moments (`currentType.stored = …`, then
   `session.use(…)`, in `SetupRepositoryImpl` and `ApiSession.kt`). With two adapters a request in
   between gets the new adapter with the old address and token. Fixed in #899 (T7): one

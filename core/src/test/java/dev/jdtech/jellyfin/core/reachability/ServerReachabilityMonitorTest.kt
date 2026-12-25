@@ -37,7 +37,7 @@ class ServerReachabilityMonitorTest {
                 network
             },
             now = { testScheduler.currentTime },
-            probeTimeoutMs = 3_000,
+            probeTimeoutMs = { 3_000 },
             settleMs = 250,
             slowRequestMs = 1_500,
             noNetworkGraceMs = 3_000,

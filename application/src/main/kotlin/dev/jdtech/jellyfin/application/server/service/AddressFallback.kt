@@ -34,14 +34,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A stream or a download under way keeps the address it started with until it ends or fails.
  *
  * @param serverWithAddresses the saved server and its addresses in order (`StoredServers`)
- * @param checkTimeoutMs how long each address (the one in use, and each other one) gets to answer
+ * @param checkTimeoutMs how long each address (the one in use, and each other one) gets to answer;
+ *   asked for each check, as it differs per type of server (#1366)
  */
 class AddressFallback(
     private val active: ActiveServerHolder,
     private val serverWithAddresses: suspend (ServerId) -> ServerWithAddresses,
     private val selection: AddressSelection,
     private val answersAs: suspend (address: String, server: Server) -> Boolean,
-    private val checkTimeoutMs: Long,
+    private val checkTimeoutMs: () -> Long,
     private val log: AppLog = AppLog.NONE,
 ) {
     private val networkChanged = AtomicBoolean(false)
@@ -64,7 +65,7 @@ class AddressFallback(
             if (lookBack && move(probed, earlierOnly = true)) return true
             val answer =
                 try {
-                    withTimeoutOrNull(checkTimeoutMs) { Answer(probeInUse()) }
+                    withTimeoutOrNull(checkTimeoutMs()) { Answer(probeInUse()) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -132,7 +133,7 @@ class AddressFallback(
         val answers = candidates.map { address ->
             async {
                 try {
-                    withTimeoutOrNull(checkTimeoutMs) { answersAs(address.address, server) }
+                    withTimeoutOrNull(checkTimeoutMs()) { answersAs(address.address, server) }
                         ?: false
                 } catch (e: CancellationException) {
                     throw e
