@@ -82,3 +82,10 @@ internal const val BUFFERING_SHOW_DELAY_MS = 1_000L
  */
 internal fun showsPlayButton(playWhenReady: Boolean, playbackState: Int): Boolean =
     !playWhenReady || playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED
+
+/**
+ * CE (#1351): the player keeps the screen on while it means to play: playing or buffering. Not
+ * while it is paused, ended or stopped by an error, so a paused frame does not stay up all night.
+ */
+internal fun keepsScreenOn(playWhenReady: Boolean, playbackState: Int): Boolean =
+    !showsPlayButton(playWhenReady, playbackState)

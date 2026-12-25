@@ -73,4 +73,21 @@ class TvBufferingIndicatorTest {
         assertTrue(showsPlayButton(playWhenReady = true, playbackState = Player.STATE_IDLE))
         assertTrue(showsPlayButton(playWhenReady = true, playbackState = Player.STATE_ENDED))
     }
+
+    // #1351: the screen stays on only while the player means to play.
+
+    @Test
+    fun `playing and buffering to play keep the screen on`() {
+        assertTrue(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_READY))
+        assertTrue(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_BUFFERING))
+    }
+
+    @Test
+    fun `paused, ended or stopped lets the screen go off`() {
+        // A pause by the user, the sleep timer or the still-watching prompt.
+        assertFalse(keepsScreenOn(playWhenReady = false, playbackState = Player.STATE_READY))
+        assertFalse(keepsScreenOn(playWhenReady = false, playbackState = Player.STATE_BUFFERING))
+        assertFalse(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_ENDED))
+        assertFalse(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_IDLE))
+    }
 }
