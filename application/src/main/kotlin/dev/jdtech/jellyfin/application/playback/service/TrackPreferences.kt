@@ -90,8 +90,22 @@ data class TrackedItem(
 
 /** What the player does with the tracks of an item, see [TrackPreferences.onTracks]. */
 sealed interface TracksChoice {
+    /**
+     * The kinds whose selection goes back to the global behaviour (no override, not off) before
+     * anything is applied. Not audio while the item plays an audio pick that cannot be found again
+     * ([TrackPreferences.remember], #1343).
+     */
+    val reset: List<TrackKind>
+
     /** Nothing to apply: back to the global behaviour (no override, no track type off). */
-    data object Reset : TracksChoice
+    data object Reset : TracksChoice {
+        override val reset: List<TrackKind> = TrackKind.entries
+    }
+
+    /** Nothing to apply, and the audio stays as it was picked by hand (#1343). */
+    data object ResetSubtitles : TracksChoice {
+        override val reset: List<TrackKind> = listOf(TrackKind.SUBTITLE)
+    }
 
     /**
      * The picks to apply after the reset. [ready] is true when they are known now: then they go in
@@ -104,6 +118,7 @@ sealed interface TracksChoice {
         private val session: List<TrackPick>,
         private val start: List<TrackPick> = emptyList(),
         private val noAudioPickSince: () -> Boolean = { true },
+        override val reset: List<TrackKind> = TrackKind.entries,
     ) : TracksChoice {
         val ready: Boolean = series?.isCompleted ?: true
 
@@ -111,11 +126,14 @@ sealed interface TracksChoice {
          * The series' saved choice, read back from the store, or the picks of this session; then
          * the item's start language (#1215) for a kind neither has a pick of. When audio was picked
          * by hand (or turned off) while the series' choice was read, no audio pick: the one by hand
-         * is in place already, and the choice read is the one from before it.
+         * is in place already, and the choice read is the one from before it. Nor when the audio is
+         * not reset ([reset]).
          */
         suspend fun picks(): List<TrackPick> {
             val picks = series?.await()?.mapNotNull { it.toTrackPick() } ?: session
-            if (!noAudioPickSince()) return picks.filter { it.kind != TrackKind.AUDIO }
+            if (!noAudioPickSince() || TrackKind.AUDIO !in reset) {
+                return picks.filter { it.kind != TrackKind.AUDIO }
+            }
             return picks + start.filter { pick -> picks.none { it.kind == pick.kind } }
         }
     }
@@ -189,6 +207,15 @@ class TrackPreferences(
     private var audioPicks = 0
 
     /**
+     * CE (#1343): the item whose audio was picked by hand in a way that cannot be applied again: a
+     * track with neither a language nor a title, or audio off. Until its streams are replaced
+     * ([tracksReplaced]) or another item plays, new tracks of that item leave its audio alone: mpv
+     * adds a subtitle file from the device to the file that plays, and the track list that follows
+     * put the audio back on the default track.
+     */
+    private var audioKeptFor: ItemId? = null
+
+    /**
      * Reads the saved choice of [seriesId] alongside buffering, so it is there when the tracks are.
      */
     fun readAhead(seriesId: ItemId) {
@@ -205,7 +232,17 @@ class TrackPreferences(
     fun onTracks(mediaId: String, selectableTracks: Int, item: TrackedItem?): TracksChoice? {
         val key = trackPreferenceKey(mediaId, selectableTracks)
         if (key == appliedKey) return null
+        // CE (#1343): more tracks for the streams that play. Not the item's first tracks, and not
+        // fewer: the item was started again, and mpv lists the stream's own tracks first.
+        val sameStreams =
+            appliedKey?.let {
+                it.substringBeforeLast(':') == mediaId &&
+                    (it.substringAfterLast(':').toIntOrNull() ?: Int.MAX_VALUE) < selectableTracks
+            } == true
         appliedKey = key
+        val keepAudio = sameStreams && item != null && item.itemId == audioKeptFor
+        if (!keepAudio) audioKeptFor = null
+        val reset = if (keepAudio) listOf(TrackKind.SUBTITLE) else TrackKind.entries
         val preferences = item?.seriesId?.let { seriesChoice(it) }
         // CE (#596): an item without a series has the picks of this session instead.
         val session =
@@ -215,9 +252,26 @@ class TrackPreferences(
             item?.audioLanguage?.let {
                 listOf(TrackPick(TrackKind.AUDIO, StoredChoice(it, null, null)))
             } ?: emptyList()
-        if (preferences == null && session.isEmpty() && start.isEmpty()) return TracksChoice.Reset
+        if (preferences == null && session.isEmpty() && start.isEmpty()) {
+            return if (keepAudio) TracksChoice.ResetSubtitles else TracksChoice.Reset
+        }
         val audioPicksNow = audioPicks
-        return TracksChoice.Apply(preferences, session, start) { audioPicks == audioPicksNow }
+        return TracksChoice.Apply(
+            preferences,
+            session,
+            start,
+            { audioPicks == audioPicksNow },
+            reset,
+        )
+    }
+
+    /**
+     * The player lists no audio or subtitle track: nothing plays, or an item without either, which
+     * gets no [onTracks]. An audio pick kept for the item before it (#1343) ends here, so it is not
+     * there again when that item comes back with more tracks.
+     */
+    fun noTracks() {
+        audioKeptFor = null
     }
 
     /**
@@ -225,6 +279,7 @@ class TrackPreferences(
      */
     fun tracksReplaced() {
         appliedKey = null
+        audioKeptFor = null
     }
 
     /**
@@ -236,9 +291,11 @@ class TrackPreferences(
     fun remember(item: TrackedItem, kind: TrackKind, candidates: List<TrackCandidate>, index: Int) {
         // CE (#1215): also audio turned off, which is not remembered but is still a pick.
         if (kind == TrackKind.AUDIO) audioPicks++
+        val choice = if (index == -1) null else seriesTrackChoice(candidates, index)
+        // CE (#1343): an audio pick that is not remembered stays while the item's streams do.
+        if (kind == TrackKind.AUDIO) audioKeptFor = item.itemId.takeIf { choice == null }
         // Only subtitles can be remembered as off. Silent audio for a whole series is never wanted.
         if (index == -1 && kind != TrackKind.SUBTITLE) return
-        val choice = if (index == -1) null else seriesTrackChoice(candidates, index)
         val seriesId = item.seriesId
         if (seriesId == null) {
             // A track with neither a language nor a title cannot be found again after a reload.

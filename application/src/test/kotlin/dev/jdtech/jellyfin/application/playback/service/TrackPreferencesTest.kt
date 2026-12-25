@@ -357,6 +357,134 @@ class TrackPreferencesTest {
         assertSame(TracksChoice.Reset, preferences.onTracks(movie.itemId.toString(), 2, movie))
     }
 
+    // #1343: an audio pick that cannot be applied again stays while the item's streams do.
+
+    @Test
+    fun `a nameless audio pick stays when the item gets more tracks`() = runTest {
+        // mpv adds a subtitle file from the device to the file that plays.
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 2, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless), 1)
+
+        val choice = preferences.onTracks(id, 3, movie)
+
+        assertSame(TracksChoice.ResetSubtitles, choice)
+        assertEquals(listOf(TrackKind.SUBTITLE), choice?.reset)
+    }
+
+    @Test
+    fun `audio switched off stays when the item gets more tracks`() = runTest {
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 2, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), -1)
+
+        assertSame(TracksChoice.ResetSubtitles, preferences.onTracks(id, 3, movie))
+    }
+
+    @Test
+    fun `audio kept leaves the series' audio choice out, not its subtitle choice`() = runTest {
+        store.rows += saved(TrackKind.AUDIO, "nld", "Nederlands", 0)
+        store.rows += saved(TrackKind.SUBTITLE, "eng", null, 0)
+        val preferences = preferences()
+        val id = episode.itemId.toString()
+        preferences.onTracks(id, 3, episode)
+        advanceUntilIdle()
+        preferences.remember(episode, TrackKind.AUDIO, listOf(english, nameless), 1)
+
+        val choice = preferences.onTracks(id, 4, episode)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(listOf(TrackKind.SUBTITLE), choice.reset)
+        assertEquals(
+            listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("eng", null, 0))),
+            choice.picks(),
+        )
+    }
+
+    @Test
+    fun `audio kept leaves the item's start language out`() = runTest {
+        val original = TrackedItem(id(), null, audioLanguage = "jpn")
+        val preferences = preferences()
+        val id = original.itemId.toString()
+        preferences.onTracks(id, 2, original)
+        preferences.remember(original, TrackKind.AUDIO, listOf(english, nameless), 1)
+
+        val choice = preferences.onTracks(id, 3, original)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(emptyList(), choice.picks())
+    }
+
+    @Test
+    fun `audio is not kept for new streams, where the pick cannot be found again`() = runTest {
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 2, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless), 1)
+
+        preferences.tracksReplaced()
+
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 2, movie))
+    }
+
+    @Test
+    fun `audio is not kept when the item is started again and lists fewer tracks`() = runTest {
+        // A new start in the same player without new streams for the queue: mpv lists the
+        // stream's own tracks first, fewer than the list the pick was made in.
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 3, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), -1)
+
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 2, movie))
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 3, movie))
+    }
+
+    @Test
+    fun `audio is not kept once the player lists no audio or subtitle track`() = runTest {
+        // An item without either gets no onTracks, so it does not end the kept pick by itself.
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 2, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), -1)
+
+        preferences.noTracks()
+
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 3, movie))
+    }
+
+    @Test
+    fun `audio is not kept for another item, nor after coming back`() = runTest {
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        val other = TrackedItem(id(), null)
+        preferences.onTracks(id, 2, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless), 1)
+
+        assertSame(TracksChoice.Reset, preferences.onTracks(other.itemId.toString(), 2, other))
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 2, movie))
+    }
+
+    @Test
+    fun `a pick that can be remembered after a nameless one is applied as before`() = runTest {
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 3, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless, dutch), 1)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, nameless, dutch), 2)
+
+        val choice = preferences.onTracks(id, 4, movie)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(TrackKind.entries, choice.reset)
+        assertEquals(
+            listOf(TrackPick(TrackKind.AUDIO, StoredChoice("nld", "Nederlands", 0))),
+            choice.picks(),
+        )
+    }
+
     @Test
     fun `picks in a movie belong to that item`() = runTest {
         val preferences = preferences()
