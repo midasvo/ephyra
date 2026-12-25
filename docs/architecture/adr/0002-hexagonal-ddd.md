@@ -52,7 +52,8 @@ Answered by the owner on 2026-11-22, through the overseer session. Their own wor
 
 - A feature module can no longer reach Room or an adapter; a fake of one store replaces a fake of
   the whole repository in the download and sync tests.
-- An Emby adapter brings its own id strings and needs no mapping table.
+- An Emby adapter brings its own id strings and needs no mapping table. It prefixes them with the
+  server's id, because the ids an adapter hands out are unique across servers (ADR 0001, #718).
 - The rules about played, favourite and resume positions are tested in `domain`, without Android.
 - Most upstream Kotlin changes are re-applied by hand after T1, T2 and T4 (accepted, PR 844).
 - About 25 more PRs, none visible to a user, apart from the fix to the server switch.
