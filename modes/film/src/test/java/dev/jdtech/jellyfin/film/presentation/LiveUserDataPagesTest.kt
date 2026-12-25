@@ -14,6 +14,7 @@ import dev.jdtech.jellyfin.domain.userdata.port.PushedUserData
 import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeAction
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
+import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
@@ -21,6 +22,7 @@ import dev.jdtech.jellyfin.film.presentation.show.ShowAction
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -637,6 +639,34 @@ class LiveUserDataPagesTest {
 
             assertEquals(true, viewModel.state.value.nextUp?.played)
             assertTrue(viewModel.shouldReload(liveShowId))
+        }
+
+    // A mark the server did not get (#1390).
+
+    @Test
+    fun `a failed mark leaves each of the four pages as it is`() =
+        runTest(dispatcher) {
+            val movie = movieViewModel().apply { loadMovie(liveMovieId) }
+            val episode = episodeViewModel().apply { loadEpisode(episodeIds[0]) }
+            val season = seasonViewModel().apply { loadSeason(liveSeasonId) }
+            val show = showViewModel().apply { loadShow(liveShowId) }
+            advanceUntilIdle()
+            val pages = listOf(movie.state, episode.state, season.state, show.state)
+            val before = pages.map { it.value }
+            userData.failure = IOException("no server")
+
+            movie.onAction(MovieAction.MarkAsPlayed)
+            movie.onAction(MovieAction.MarkAsFavorite)
+            episode.onAction(EpisodeAction.MarkAsPlayed)
+            episode.onAction(EpisodeAction.MarkAsFavorite)
+            season.onAction(SeasonAction.MarkAsPlayed)
+            season.onAction(SeasonAction.MarkAsFavorite)
+            show.onAction(ShowAction.MarkAsPlayed)
+            show.onAction(ShowAction.MarkAsFavorite)
+            advanceUntilIdle()
+
+            assertEquals(8, userData.calls.size)
+            pages.forEachIndexed { index, page -> assertSame(before[index], page.value) }
         }
 
     /** The server's state after the show was marked played: no Next Up, every season played. */
