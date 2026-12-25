@@ -20,6 +20,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.ce.ui.focus.DirectionKeyClock
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextLink
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
+import dev.jdtech.jellyfin.core.image.LocalImagePort
 import dev.jdtech.jellyfin.core.presentation.database.DatabaseStartupError
 import dev.jdtech.jellyfin.core.presentation.localnetwork.LocalLocalNetworkBlock
 import dev.jdtech.jellyfin.core.presentation.localnetwork.LocalNetworkBlock
@@ -27,6 +28,7 @@ import dev.jdtech.jellyfin.core.presentation.posters.LocalPosterSize
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.Spoilers
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -41,6 +43,8 @@ class MainActivity : ComponentActivity() {
     private val localNetworkBlockViewModel: LocalNetworkBlockViewModel by viewModels()
 
     @Inject lateinit var serverSession: Lazy<ServerSession>
+
+    @Inject lateinit var imagePort: Lazy<ImagePort>
 
     @Inject lateinit var watchNextSync: WatchNextSync
 
@@ -101,6 +105,7 @@ class MainActivity : ComponentActivity() {
                         LocalSpoilers provides Spoilers(state.hideSpoilers),
                         LocalPosterSize provides state.posterSize,
                         LocalServerSession provides serverSession.get(),
+                        LocalImagePort provides imagePort.get(),
                     ) {
                         NavigationRoot(
                             hasServers = state.hasServers,

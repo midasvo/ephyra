@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.core.server
 
 import dev.jdtech.jellyfin.domain.catalog.model.Library
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -59,6 +60,7 @@ class CurrentMediaServerSwitchTest {
         override val items: ItemPort = uncalled()
         override val itemExtras: ItemExtrasPort = uncalled()
         override val info: ServerInfoPort = uncalled()
+        override val images: ImagePort = uncalled()
 
         override val itemLists: ItemListPort =
             object : ItemListPort by uncalled() {

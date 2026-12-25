@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.core.server
 
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -57,6 +58,9 @@ class CurrentMediaServer(
 
     override val info: ServerInfoPort
         get() = current().info
+
+    override val images: ImagePort
+        get() = current().images
 
     override val userData: UserDataPort
         get() = current().userData

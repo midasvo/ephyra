@@ -24,14 +24,15 @@ import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
 import dev.jdtech.jellyfin.application.log.service.PlaybackLog
+import dev.jdtech.jellyfin.core.image.ImageCacheStrategy
+import dev.jdtech.jellyfin.core.image.ImageSizeInterceptor
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
 import dev.jdtech.jellyfin.core.session.UserDataPushListener
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.utils.JellyfinImageCacheStrategy
-import dev.jdtech.jellyfin.utils.JellyfinImageSizeInterceptor
 import dev.jdtech.jellyfin.utils.PlaybackLogTree
 import dev.jdtech.jellyfin.work.MpvCleanupWorker
 import dev.jdtech.jellyfin.work.OrphanSweepWorker
@@ -67,6 +68,9 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
     @Inject lateinit var userDataSync: Lazy<UserDataSync>
 
     @Inject lateinit var serverReachability: Lazy<ServerReachability>
+
+    // CE (#1367): what the image loader asks about the URLs of the server in use.
+    @Inject lateinit var imagePort: Lazy<ImagePort>
 
     @Inject lateinit var databaseStartup: ServerDatabaseStartup
 
@@ -166,11 +170,15 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         return ImageLoader.Builder(context)
             .components {
                 add(
-                    JellyfinImageSizeInterceptor {
+                    ImageSizeInterceptor(images = imagePort::get) {
                         appPreferences.getValue(appPreferences.imageDisplaySize)
                     },
                 )
-                add(OkHttpNetworkFetcherFactory(cacheStrategy = { JellyfinImageCacheStrategy() }))
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        cacheStrategy = { ImageCacheStrategy(images = imagePort::get) },
+                    ),
+                )
                 add(SvgDecoder.Factory())
             }
             .diskCachePolicy(

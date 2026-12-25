@@ -21,6 +21,7 @@ import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -693,13 +694,10 @@ constructor(
         }
 
     private fun Uri.toCastOptimizeImageUri(isEpisodeOrBackdrop: Boolean = false): Uri {
-        val (targetWidthPx, targetHeightPx) = if (isEpisodeOrBackdrop) 1280 to 720 else 480 to 720
-
-        return this.buildUpon()
-            .appendQueryParameter("fillWidth", targetWidthPx.toString())
-            .appendQueryParameter("fillHeight", targetHeightPx.toString())
-            .appendQueryParameter("quality", "70")
-            .build()
+        val size =
+            if (isEpisodeOrBackdrop) ImageSize(1280, 720, quality = 70)
+            else ImageSize(480, 720, quality = 70)
+        return mediaServer.images.sizedUrl(toString(), size).let(Uri::parse)
     }
 
     /**

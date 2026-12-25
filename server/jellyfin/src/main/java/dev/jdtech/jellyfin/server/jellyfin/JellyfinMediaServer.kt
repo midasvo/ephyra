@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin
 
 import dev.jdtech.jellyfin.api.JellyfinApi
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -36,6 +37,7 @@ class JellyfinMediaServer(
     override val itemLists: ItemListPort = catalog
     override val itemExtras: ItemExtrasPort = catalog
     override val info: ServerInfoPort = catalog
+    override val images: ImagePort = JellyfinImages
     override val userData: UserDataPort = JellyfinUserData(api, pin)
     override val playback: PlaybackPort = JellyfinPlayback(api, deviceProfiles, pin)
 

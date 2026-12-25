@@ -4,8 +4,10 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.jdtech.jellyfin.core.server.CurrentImages
 import dev.jdtech.jellyfin.core.server.CurrentMediaServer
 import dev.jdtech.jellyfin.core.server.ServerConnectors
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
@@ -30,6 +32,11 @@ object ServerModule {
         servers: Map<ServerType, @JvmSuppressWildcards MediaServer>,
         active: ActiveServerHolder,
     ): MediaServer = CurrentMediaServer(servers, active)
+
+    /** #1367: for the image loaders and the TV screens, which outlive a switch of server. */
+    @Singleton
+    @Provides
+    fun provideImagePort(server: MediaServer): ImagePort = CurrentImages(server)
 
     @Singleton
     @Provides

@@ -124,6 +124,18 @@ class FakeMediaServerServerInfoWithoutFeaturesContractTest : ServerInfoContract(
     override fun stallingServer() = fakes.stalling()
 }
 
+class FakeMediaServerImageContractTest : ImageContract() {
+    private val fakes = fakes(ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
 class FakeMediaServerUserDataContractTest : UserDataContract() {
     private val fakes = fakes(ServerCapabilities.ALL)
 

@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.imageMemoryCacheBytes
+import dev.jdtech.jellyfin.server.jellyfin.JellyfinImages
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
@@ -30,7 +31,7 @@ class HeroImagesTest {
             images = ItemImages(backdrop = "$base/Backdrop/0?tag=b", logo = "$base/Logo?tag=l"),
         )
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val images = HeroImages(context, ImageLoader(context), 1344, 480, 120)
+    private val images = HeroImages(context, ImageLoader(context), 1344, 480, 120, JellyfinImages)
 
     @Test
     fun `neighbours are the nearest cards on both sides, next first`() {
@@ -113,9 +114,12 @@ class HeroImagesTest {
             )
         assertEquals(
             "$base/Backdrop/0?tag=show&fillWidth=1920&quality=90",
-            heroBackdropUrl(episode, 1344),
+            heroBackdropUrl(episode, 1344, JellyfinImages),
         )
-        assertEquals("$base/Logo?tag=show&fillWidth=480&quality=90", heroLogoUrl(episode, 480))
+        assertEquals(
+            "$base/Logo?tag=show&fillWidth=480&quality=90",
+            heroLogoUrl(episode, 480, JellyfinImages),
+        )
     }
 
     @Test
@@ -137,11 +141,12 @@ class HeroImagesTest {
             heroBackdropUrls(
                 episode,
                 1344,
+                JellyfinImages,
                 seasonBackdropUrl = { "$server/items/$it/Images/Backdrop/0" },
             ),
         )
         // The screensaver only takes a backdrop the server said is there.
-        assertNull(heroBackdropUrl(episode, 1344))
+        assertNull(heroBackdropUrl(episode, 1344, JellyfinImages))
     }
 
     @Test
@@ -151,7 +156,12 @@ class HeroImagesTest {
         val episode = dummyEpisode.copy(images = ItemImages(primary = local))
         assertEquals(
             listOf(local),
-            heroBackdropUrls(episode, 1344, seasonBackdropUrl = { "https://demo.example/$it" }),
+            heroBackdropUrls(
+                episode,
+                1344,
+                JellyfinImages,
+                seasonBackdropUrl = { "https://demo.example/$it" },
+            ),
         )
     }
 
@@ -169,7 +179,7 @@ class HeroImagesTest {
             listOf(
                 "https://demo.example/items/${dummyEpisode.id.asString()}/Images/Primary?tag=p&fillWidth=1920&quality=90",
             ),
-            heroBackdropUrls(episode, 1344, seasonBackdropUrl = { null }),
+            heroBackdropUrls(episode, 1344, JellyfinImages, seasonBackdropUrl = { null }),
         )
     }
 
@@ -179,7 +189,7 @@ class HeroImagesTest {
             dummyEpisode.copy(images = ItemImages(showBackdrop = "$base/Backdrop/0?tag=show"))
         assertEquals(
             listOf("$base/Backdrop/0?tag=show&fillWidth=1920&quality=90"),
-            heroBackdropUrls(episode, 1344),
+            heroBackdropUrls(episode, 1344, JellyfinImages),
         )
     }
 
@@ -187,7 +197,7 @@ class HeroImagesTest {
     fun `a movie has only its own backdrop`() {
         assertEquals(
             listOf("$base/Backdrop/0?tag=b&fillWidth=1920&quality=90"),
-            heroBackdropUrls(movie, 1344),
+            heroBackdropUrls(movie, 1344, JellyfinImages),
         )
     }
 

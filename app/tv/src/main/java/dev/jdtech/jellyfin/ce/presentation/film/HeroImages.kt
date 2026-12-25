@@ -22,10 +22,12 @@ import coil3.size.Scale
 import coil3.transition.CrossfadeTransition
 import coil3.transition.Transition
 import coil3.transition.TransitionTarget
+import dev.jdtech.jellyfin.core.image.LocalImagePort
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.utils.withImageSize
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -44,6 +46,8 @@ internal class HeroImages(
     private val backdropWidthPx: Int,
     private val logoWidthPx: Int,
     private val logoHeightPx: Int,
+    /** Sizes the URLs, always, whatever the image size setting says. */
+    private val imagePort: ImagePort,
     /** The URL of a season's backdrop, from the repository. */
     private val seasonBackdropUrl: (ItemId) -> String? = { null },
 ) {
@@ -57,12 +61,14 @@ internal class HeroImages(
 
     /** The first of [heroBackdropUrls] that isn't known to be missing. */
     fun backdrop(item: Item, hideStill: Boolean): ImageRequest? =
-        heroBackdropUrls(item, backdropWidthPx, hideStill, seasonBackdropUrl)
+        heroBackdropUrls(item, backdropWidthPx, imagePort, hideStill, seasonBackdropUrl)
             .firstOrNull { it !in missing }
             ?.let { request(it, backdropWidthPx, backdropWidthPx * 9 / 16, Scale.FILL) }
 
     fun logo(item: Item): ImageRequest? =
-        heroLogoUrl(item, logoWidthPx)?.let { request(it, logoWidthPx, logoHeightPx, Scale.FIT) }
+        heroLogoUrl(item, logoWidthPx, imagePort)?.let {
+            request(it, logoWidthPx, logoHeightPx, Scale.FIT)
+        }
 
     /**
      * The memory cache key the hero keeps [uri] under as a backdrop, or null for none. A detail
@@ -70,7 +76,7 @@ internal class HeroImages(
      * straight away while its own, larger one loads (#257).
      */
     fun backdropCacheKey(uri: String?): MemoryCache.Key? =
-        uri?.withImageSize(backdropWidthPx, null)?.let { MemoryCache.Key(it) }
+        uri?.let { imagePort.atWidth(it, backdropWidthPx) }?.let { MemoryCache.Key(it) }
 
     private fun request(url: String, width: Int, height: Int, scale: Scale) =
         ImageRequest.Builder(context)
@@ -147,8 +153,9 @@ internal fun rememberHeroImages(seasonBackdropUrl: (ItemId) -> String? = { null 
     // The lambda of a caller may be a new instance on every recomposition: a changed one must not
     // throw away the prefetched images.
     val currentSeasonBackdropUrl by rememberUpdatedState(seasonBackdropUrl)
-    return remember(context, imageLoader, backdropWidthPx, logoWidthPx, logoHeightPx) {
-        HeroImages(context, imageLoader, backdropWidthPx, logoWidthPx, logoHeightPx) {
+    val imagePort = LocalImagePort.current
+    return remember(context, imageLoader, backdropWidthPx, logoWidthPx, logoHeightPx, imagePort) {
+        HeroImages(context, imageLoader, backdropWidthPx, logoWidthPx, logoHeightPx, imagePort) {
             currentSeasonBackdropUrl(it)
         }
     }
@@ -211,6 +218,7 @@ internal fun heroCrossfade(durationMillis: Int): Transition.Factory =
 internal fun heroBackdropUrls(
     item: Item,
     widthPx: Int,
+    images: ImagePort,
     hideStill: Boolean = false,
     seasonBackdropUrl: (ItemId) -> String? = { null },
 ): List<String> {
@@ -226,7 +234,7 @@ internal fun heroBackdropUrls(
                 )
             else -> listOf(item.images.backdrop)
         }
-    return uris.filterNotNull().map { it.withImageSize(widthPx, null) }.distinct()
+    return uris.filterNotNull().map { images.atWidth(it, widthPx) }.distinct()
 }
 
 /**
@@ -245,19 +253,22 @@ private fun seasonBackdrop(episode: Episode, seasonBackdropUrl: (ItemId) -> Stri
  * The backdrop the server said the item has: an episode's is its show's. The screensaver uses it,
  * which only wants pictures that are there.
  */
-internal fun heroBackdropUrl(item: Item, widthPx: Int): String? {
+internal fun heroBackdropUrl(item: Item, widthPx: Int, images: ImagePort): String? {
     val uri =
         when (item) {
             is Episode -> item.images.showBackdrop ?: item.images.backdrop
             else -> item.images.backdrop
         }
-    return uri?.withImageSize(widthPx, null)
+    return uri?.let { images.atWidth(it, widthPx) }
 }
 
-internal fun heroLogoUrl(item: Item, widthPx: Int): String? {
+internal fun heroLogoUrl(item: Item, widthPx: Int, images: ImagePort): String? {
     val uri = if (item is Episode) item.images.showLogo else item.images.logo
-    return uri?.withImageSize(widthPx, null)
+    return uri?.let { images.atWidth(it, widthPx) }
 }
+
+private fun ImagePort.atWidth(url: String, widthPx: Int): String =
+    sizedUrl(url, ImageSize.forDisplay(widthPx, null))
 
 /**
  * The cards around [index] in a row of [size], nearest first and the next card before the previous

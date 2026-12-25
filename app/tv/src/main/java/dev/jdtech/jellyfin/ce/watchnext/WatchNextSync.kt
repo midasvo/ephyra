@@ -19,6 +19,7 @@ import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -107,6 +108,7 @@ constructor(
     private val databaseStartup: ServerDatabaseStartup,
     private val lists: Provider<ItemLists>,
     private val catalog: Provider<ItemCatalog>,
+    private val images: Provider<ImagePort>,
     private val publisher: WatchNextPublisher,
     private val store: WatchNextStore,
 ) : CoroutineWorker(context, workerParams) {
@@ -145,6 +147,7 @@ constructor(
                 watchNextCandidates(
                     resume = lists.get().getResumeItems().items,
                     nextUp = catalog.get().getNextUp(),
+                    images = images.get(),
                     hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers),
                 )
             } catch (e: Exception) {

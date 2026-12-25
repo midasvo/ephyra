@@ -268,8 +268,8 @@ areas:
 
   - id: performance
     title: Performance
-    summary: "Startup and scrolling speed: the baseline profiles, the startup benchmark and R8."
-    keywords: [performance, slow, slow start, startup, cold start, start time, jank, stutter, scrolling, frame drops, baseline profile, benchmark, macrobenchmark, r8, proguard, StartupBenchmark, BaselineProfileGenerator]
+    summary: "Startup and scrolling speed: the baseline profiles, the startup benchmark, R8 and the image cache."
+    keywords: [performance, slow, slow start, startup, cold start, start time, jank, stutter, scrolling, frame drops, baseline profile, benchmark, macrobenchmark, r8, proguard, StartupBenchmark, BaselineProfileGenerator, image size, image cache, coil, ImagePort, ImageSizeInterceptor, ImageCacheStrategy]
     paths:
       - baselineprofile/src/main/kotlin/dev/jdtech/jellyfin/baselineprofile/Journey.kt
       - baselineprofile/src/main/kotlin/dev/jdtech/jellyfin/baselineprofile/StartupBenchmark.kt

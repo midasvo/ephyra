@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.testing
 import dev.jdtech.jellyfin.domain.catalog.model.BoxSet
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemFilter
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
@@ -16,6 +17,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.domain.catalog.model.SortBy
 import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort.Companion.SEARCH_LIMIT
@@ -608,6 +610,19 @@ class FakeMediaServer(
     private fun streamUrlOf(itemId: ItemId, mediaSourceId: MediaSourceId) =
         "${library.address}/Videos/${itemId.asString()}/stream?static=true&mediaSourceId=$mediaSourceId"
 
+    /** #1367: a size of its own form, `size=<width>x<height>@<quality>`, that no server has. */
+    private inner class Images : ImagePort {
+        override fun sizedUrl(url: String, size: ImageSize): String =
+            answer("sizedUrl") {
+                val original = size.width == null && size.height == null
+                if (original || !url.startsWith(library.address) || "size=" in url) url
+                else "$url&size=${size.width}x${size.height}@${size.quality}"
+            }
+
+        override fun isUnchanging(url: String): Boolean =
+            answer("isUnchanging") { url.startsWith(library.address) && "tag=" in url }
+    }
+
     /** #899: public for the fake's own tests, which switch it with [use]. */
     inner class Session : ServerSession {
         @Volatile override var baseUrl: String? = library.address
@@ -658,6 +673,7 @@ class FakeMediaServer(
     override val itemLists: ItemListPort = catalog
     override val itemExtras: ItemExtrasPort = catalog
     override val info: ServerInfoPort = catalog
+    override val images: ImagePort = Images()
     override val userData: UserDataPort = UserData()
     override val playback: PlaybackPort = Playback()
 

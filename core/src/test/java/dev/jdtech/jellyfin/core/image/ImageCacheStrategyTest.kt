@@ -1,4 +1,4 @@
-package dev.jdtech.jellyfin.utils
+package dev.jdtech.jellyfin.core.image
 
 import coil3.annotation.ExperimentalCoilApi
 import coil3.network.NetworkHeaders
@@ -6,6 +6,9 @@ import coil3.network.NetworkRequest
 import coil3.network.NetworkResponse
 import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.request.Options
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
+import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -23,11 +26,13 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 /** #370: a cached poster was fetched again on every load, and did not load offline. */
 @OptIn(ExperimentalCoilApi::class, ExperimentalTime::class)
 @ExtendWith(RobolectricExtension::class)
-class JellyfinImageCacheStrategyTest {
+class ImageCacheStrategyTest {
+    /** Its tagged URLs never change. */
+    private val images = FakeMediaServer().images
     private val downloaded = Instant.parse("2026-11-10T11:00:00Z")
     private val options = Options(RuntimeEnvironment.getApplication())
-    private val tagged = NetworkRequest("https://demo.example/items/abc/Images/Primary?tag=t1")
-    private val untagged = NetworkRequest("https://demo.example/items/abc/Images/Primary")
+    private val tagged = NetworkRequest("${ContractLibrary.address}/poster?tag=t1")
+    private val untagged = NetworkRequest("${ContractLibrary.address}/poster")
     private val etag = "\"e99d577f80a2c8e9a4456b560b7b3a9b\""
 
     /** What Jellyfin 10.11 sends for an image whose file last changed [fileAge] ago. */
@@ -47,7 +52,7 @@ class JellyfinImageCacheStrategyTest {
 
     private fun read(response: NetworkResponse, request: NetworkRequest, after: Duration) =
         runBlocking {
-            JellyfinImageCacheStrategy { downloaded + after }.read(response, request, options)
+            ImageCacheStrategy({ images }) { downloaded + after }.read(response, request, options)
         }
 
     @Test
@@ -79,7 +84,7 @@ class JellyfinImageCacheStrategyTest {
 
     @Test
     fun `a tagged and sized image is served from the cache`() {
-        val sized = NetworkRequest("${tagged.url}&fillWidth=320&quality=90")
+        val sized = NetworkRequest(images.sizedUrl(tagged.url, ImageSize(320, null)))
         val result = read(cached(fileAge = 800.days), sized, after = 5.minutes)
 
         assertNotNull(result.response)
