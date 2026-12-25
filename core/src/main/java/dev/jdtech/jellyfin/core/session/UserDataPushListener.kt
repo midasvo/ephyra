@@ -140,9 +140,10 @@ constructor(
     }
 
     /**
-     * The sync's own refresh (#635) for the pushed items that are downloaded: rows marked to be
-     * sent are left as they are, and so is the item open in the player. Returns how many rows
-     * changed. Pages are not told: the push already reached them.
+     * The sync's own refresh (#635) for the pushed items that are downloaded, their shows and
+     * seasons included (#1389): rows marked to be sent are left as they are, and so is the item
+     * open in the player. Returns how many rows changed. Pages are not told: the push already
+     * reached them.
      */
     internal suspend fun refreshDownloads(refresh: DownloadRefresh): Int =
         try {

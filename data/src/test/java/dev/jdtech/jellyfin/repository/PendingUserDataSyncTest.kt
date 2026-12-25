@@ -6,13 +6,18 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImpl
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
+import dev.jdtech.jellyfin.database.RoomPendingUserDataStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.SeasonEntity
 import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.testing.FakeResumeThresholdsStore
@@ -41,6 +46,8 @@ class PendingUserDataSyncTest {
     private val userId = "00000000-0000-0000-0000-000000000001".toUserId()
     private val movieId = "00000000-0000-0000-0000-000000000040".toItemId()
     private val showId = "00000000-0000-0000-0000-000000000020".toItemId()
+    private val seasonId = "00000000-0000-0000-0000-000000000021".toItemId()
+    private val episodeId = "00000000-0000-0000-0000-000000000022".toItemId()
     private val notStoredId = "00000000-0000-0000-0000-000000000099".toItemId()
 
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -437,6 +444,124 @@ class PendingUserDataSyncTest {
             assertEquals(before, database.getUserData(showId, userId))
             assertEquals(0, syncRequests)
         }
+
+    /** [storeShow] with one season; its row is marked too when [toBeSynced]. */
+    private suspend fun storeShowAndSeason(toBeSynced: Boolean = false) {
+        storeShow(toBeSynced)
+        database.insertSeason(
+            SeasonEntity(
+                id = seasonId,
+                seriesId = showId,
+                name = "Season 1",
+                seriesName = "Show",
+                overview = "",
+                indexNumber = 1,
+            ),
+        )
+        database.insertUserData(userData(seasonId, 0L, toBeSynced))
+    }
+
+    private suspend fun storeEpisode(server: String) {
+        database.insertEpisode(
+            EpisodeEntity(
+                id = episodeId,
+                serverId = server.toServerId(),
+                seasonId = seasonId,
+                seriesId = showId,
+                name = "Episode",
+                seriesName = "Show",
+                overview = "",
+                indexNumber = 1,
+                indexNumberEnd = null,
+                parentIndexNumber = 1,
+                runtimeTicks = 0L,
+                premiereDate = null,
+                communityRating = null,
+                chapters = null,
+            ),
+        )
+    }
+
+    private val store = RoomPendingUserDataStore(database)
+    private val account = AccountKey(SERVER.toServerId(), userId)
+
+    /** What the server answers for a show or season: no position and no date. */
+    private fun showOnServer(played: Boolean, favorite: Boolean) =
+        PlayState(played, favorite, positionTicks = 0L, lastPlayedMillis = null)
+
+    @Test
+    fun `a show's and a season's row take the server's values on a refresh, 1389`() = runBlocking {
+        storeShowAndSeason()
+        assertTrue(store.hasSyncedUserData())
+        assertEquals(setOf(showId, seasonId), store.syncedItemIds(account).toSet())
+
+        for (id in listOf(showId, seasonId)) {
+            val state = showOnServer(played = true, favorite = true)
+            assertEquals(1, store.refreshFromServer(account, id, state))
+            assertEquals(0, store.refreshFromServer(account, id, state))
+            val row = database.getUserData(id, userId)!!
+            assertTrue(row.played)
+            assertTrue(row.favorite)
+            assertFalse(row.toBeSynced)
+        }
+    }
+
+    @Test
+    fun `a show's row an older build left marked is refreshed and unmarked, 1389`() = runBlocking {
+        storeShowAndSeason(toBeSynced = true)
+        database.setFavorite(userId, showId, true)
+        assertTrue(store.hasSyncedUserData())
+        assertEquals(setOf(showId, seasonId), store.syncedItemIds(account).toSet())
+
+        val state = showOnServer(played = false, favorite = false)
+        // The season's row holds the server's values already: only its mark goes.
+        assertEquals(1, store.refreshFromServer(account, showId, state))
+        assertEquals(1, store.refreshFromServer(account, seasonId, state))
+
+        for (id in listOf(showId, seasonId)) {
+            val row = database.getUserData(id, userId)!!
+            assertFalse(row.played)
+            assertFalse(row.favorite)
+            assertFalse(row.toBeSynced)
+        }
+    }
+
+    @Test
+    fun `a show's or season's row is never among the rows to send`() = runBlocking {
+        storeShowAndSeason(toBeSynced = true)
+        assertTrue(store.pending(account).isEmpty())
+        assertFalse(store.hasUserDataToBeSynced())
+
+        store.refreshFromServer(account, showId, showOnServer(played = true, favorite = true))
+
+        assertTrue(store.pending(account).isEmpty())
+        assertFalse(store.hasUserDataToBeSynced())
+    }
+
+    @Test
+    fun `a movie's marked row is not among the rows to refresh`() = runBlocking {
+        storeShowAndSeason()
+        storeMovie(positionTicks = 600_000_000L, toBeSynced = true)
+
+        assertEquals(setOf(showId, seasonId), store.syncedItemIds(account).toSet())
+        val changed =
+            store.refreshFromServer(account, movieId, showOnServer(played = true, favorite = true))
+
+        assertEquals(0, changed)
+        assertEquals(600_000_000L, pending().single().playbackPositionTicks)
+    }
+
+    @Test
+    fun `a show is refreshed for the server its episodes are stored for`() = runBlocking {
+        // CE (#718): the show was first stored for one server, a download from another server with
+        // the same id has its episode.
+        storeShowAndSeason()
+        storeEpisode(server = "other")
+
+        assertTrue(store.syncedItemIds(account).isEmpty())
+        val other = AccountKey("other".toServerId(), userId)
+        assertEquals(setOf(showId, seasonId), store.syncedItemIds(other).toSet())
+    }
 
     private companion object {
         const val SERVER = "server"

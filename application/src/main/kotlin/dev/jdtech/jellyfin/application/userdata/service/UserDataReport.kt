@@ -44,7 +44,7 @@ suspend fun writeAndReport(
     val marked = userData.writeAndMarkToBeSynced(userId, itemId, change)
     if (marked.notSynced) {
         // Not cancellable: a caller that goes away while the request is out (the page is left)
-        // must not leave the server with a mark the row never gets. Nothing refreshes this row.
+        // must not leave the server with a mark the row lacks until the next refresh (#1389).
         withContext(NonCancellable) {
             report()
             userData.updatePlayState(userId, itemId, change)
