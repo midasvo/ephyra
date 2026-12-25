@@ -120,4 +120,7 @@
     <string name="ce_address_auto_switch_summary">When the address in use stops answering, the app tries the others from the top. After a network change it goes back to a higher one that answers.</string>
     <string name="ce_address_move_up">Move up</string>
     <string name="ce_address_move_down">Move down</string>
+    <!-- CE (#1395): what a screen reader calls the eye in the password field -->
+    <string name="ce_password_show">Show password</string>
+    <string name="ce_password_hide">Hide password</string>
 </resources>

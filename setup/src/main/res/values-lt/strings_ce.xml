@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Jei naudojamas adresas nebeatsako, programa bando kitus adresus nuo sąrašo pradžios. Pasikeitus tinklui grįžtama prie pirmo atsakančio adreso.</string>
     <string name="ce_address_move_up">Perkelti aukštyn</string>
     <string name="ce_address_move_down">Perkelti žemyn</string>
+    <string name="ce_password_show">Rodyti slaptažodį</string>
+    <string name="ce_password_hide">Slėpti slaptažodį</string>
 </resources>

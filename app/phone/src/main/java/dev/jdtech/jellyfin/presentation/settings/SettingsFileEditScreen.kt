@@ -111,7 +111,7 @@ private fun SettingsFileEditScreenLayout(
                     ) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_save),
-                            contentDescription = null,
+                            contentDescription = stringResource(SettingsR.string.save),
                         )
                     }
                 },

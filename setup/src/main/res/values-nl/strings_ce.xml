@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Als het adres in gebruik niet meer antwoordt, probeert de app de andere van boven af. Na een netwerkwissel gaat hij terug naar een hoger adres dat antwoordt.</string>
     <string name="ce_address_move_up">Omhoog</string>
     <string name="ce_address_move_down">Omlaag</string>
+    <string name="ce_password_show">Wachtwoord tonen</string>
+    <string name="ce_password_hide">Wachtwoord verbergen</string>
 </resources>

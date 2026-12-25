@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">जब इस्तेमाल में चल रहा पता जवाब देना बंद कर दे, तो ऐप ऊपर से बाकी पते आज़माता है। नेटवर्क बदलने के बाद यह जवाब देने वाले ऊपर के पते पर लौट आता है।</string>
     <string name="ce_address_move_up">ऊपर ले जाएँ</string>
     <string name="ce_address_move_down">नीचे ले जाएँ</string>
+    <string name="ce_password_show">पासवर्ड दिखाएँ</string>
+    <string name="ce_password_hide">पासवर्ड छिपाएँ</string>
 </resources>

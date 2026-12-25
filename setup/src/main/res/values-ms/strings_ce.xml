@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Apabila alamat semasa tidak lagi memberi respons, apl mencuba alamat lain bermula dari atas senarai. Selepas pertukaran rangkaian, apl kembali ke alamat yang lebih tinggi jika alamat itu memberi respons.</string>
     <string name="ce_address_move_up">Alih ke atas</string>
     <string name="ce_address_move_down">Alih ke bawah</string>
+    <string name="ce_password_show">Tunjukkan kata laluan</string>
+    <string name="ce_password_hide">Sembunyikan kata laluan</string>
 </resources>

@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Quando o endereço em uso deixa de responder, a app tenta os outros a partir do topo. Depois de uma mudança de rede, volta a um endereço mais acima que responda.</string>
     <string name="ce_address_move_up">Mover para cima</string>
     <string name="ce_address_move_down">Mover para baixo</string>
+    <string name="ce_password_show">Mostrar palavra-passe</string>
+    <string name="ce_password_hide">Ocultar palavra-passe</string>
 </resources>

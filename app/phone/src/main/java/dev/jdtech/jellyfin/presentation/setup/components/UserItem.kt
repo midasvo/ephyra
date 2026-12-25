@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,6 +30,7 @@ import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.presentation.components.UserAvatar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.setup.R as SetupR
 
 /**
  * A user in the Users grid: a 96 dp avatar with the name under it. [onRemoveClick], when set, adds
@@ -74,7 +76,7 @@ fun UserItem(
                     ) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_trash),
-                            contentDescription = null,
+                            contentDescription = stringResource(SetupR.string.remove_user_dialog),
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

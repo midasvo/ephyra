@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Ja pašreizējā adrese neatbild, lietotne mēģina pārējās adreses no saraksta sākuma. Pēc tīkla maiņas tā atgriežas pie pirmās adreses, kas atbild.</string>
     <string name="ce_address_move_up">Pārvietot uz augšu</string>
     <string name="ce_address_move_down">Pārvietot uz leju</string>
+    <string name="ce_password_show">Rādīt paroli</string>
+    <string name="ce_password_hide">Slēpt paroli</string>
 </resources>

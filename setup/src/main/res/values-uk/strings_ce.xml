@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Коли адреса, що використовується, перестає відповідати, застосунок пробує інші згори вниз. Після зміни мережі він повертається до вищої адреси, яка відповідає.</string>
     <string name="ce_address_move_up">Перемістити вгору</string>
     <string name="ce_address_move_down">Перемістити вниз</string>
+    <string name="ce_password_show">Показати пароль</string>
+    <string name="ce_password_hide">Приховати пароль</string>
 </resources>

@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Saat alamat yang dipakai berhenti merespons, aplikasi mencoba alamat lain dari atas. Setelah jaringan berganti, aplikasi kembali ke alamat yang lebih atas yang merespons.</string>
     <string name="ce_address_move_up">Pindahkan ke atas</string>
     <string name="ce_address_move_down">Pindahkan ke bawah</string>
+    <string name="ce_password_show">Tampilkan kata sandi</string>
+    <string name="ce_password_hide">Sembunyikan kata sandi</string>
 </resources>

@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Kun käytössä oleva osoite lakkaa vastaamasta, sovellus kokeilee muita ylhäältä alkaen. Verkon vaihduttua se palaa ylempään osoitteeseen, joka vastaa.</string>
     <string name="ce_address_move_up">Siirrä ylös</string>
     <string name="ce_address_move_down">Siirrä alas</string>
+    <string name="ce_password_show">Näytä salasana</string>
+    <string name="ce_password_hide">Piilota salasana</string>
 </resources>

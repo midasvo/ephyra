@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Ko naslov v uporabi preneha odgovarjati, aplikacija poskusi druge od zgoraj navzdol. Po menjavi omrežja se vrne na višji naslov, ki odgovarja.</string>
     <string name="ce_address_move_up">Premakni gor</string>
     <string name="ce_address_move_down">Premakni dol</string>
+    <string name="ce_password_show">Pokaži geslo</string>
+    <string name="ce_password_hide">Skrij geslo</string>
 </resources>

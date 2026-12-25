@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Når adressen som er i bruk slutter å svare, prøver appen de andre fra toppen. Etter et nettverksbytte går den tilbake til en adresse høyere opp som svarer.</string>
     <string name="ce_address_move_up">Flytt opp</string>
     <string name="ce_address_move_down">Flytt ned</string>
+    <string name="ce_password_show">Vis passord</string>
+    <string name="ce_password_hide">Skjul passord</string>
 </resources>

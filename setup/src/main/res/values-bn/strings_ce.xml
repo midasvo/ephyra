@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">বর্তমান ঠিকানা সাড়া দেওয়া বন্ধ করলে অ্যাপ তালিকার ওপর থেকে অন্য ঠিকানায় চেষ্টা করে। নেটওয়ার্ক বদলালে তালিকার ওপরের দিকে যে ঠিকানাটি সাড়া দেয়, সেটিতে ফিরে যায়।</string>
     <string name="ce_address_move_up">ওপরে সরান</string>
     <string name="ce_address_move_down">নিচে সরান</string>
+    <string name="ce_password_show">পাসওয়ার্ড দেখান</string>
+    <string name="ce_password_hide">পাসওয়ার্ড লুকান</string>
 </resources>

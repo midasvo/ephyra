@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Kiam la uzata adreso ĉesas respondi, la aplikaĵo provas la aliajn de supre. Post ŝanĝo de reto ĝi revenas al pli supra adreso, kiu respondas.</string>
     <string name="ce_address_move_up">Movi supren</string>
     <string name="ce_address_move_down">Movi malsupren</string>
+    <string name="ce_password_show">Montri pasvorton</string>
+    <string name="ce_password_hide">Kaŝi pasvorton</string>
 </resources>

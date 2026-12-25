@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">เมื่อที่อยู่ที่ใช้อยู่ไม่ตอบสนอง แอปจะลองที่อยู่อื่นตามลำดับจากบนลงล่าง เมื่อเปลี่ยนเครือข่าย แอปจะกลับไปใช้ที่อยู่ลำดับสูงกว่าที่ตอบสนอง</string>
     <string name="ce_address_move_up">เลื่อนขึ้น</string>
     <string name="ce_address_move_down">เลื่อนลง</string>
+    <string name="ce_password_show">แสดงรหัสผ่าน</string>
+    <string name="ce_password_hide">ซ่อนรหัสผ่าน</string>
 </resources>

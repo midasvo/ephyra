@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Ha a használt cím nem válaszol, az alkalmazás felülről kezdve kipróbálja a többit. Hálózatváltás után visszatér egy feljebb lévő, válaszoló címre.</string>
     <string name="ce_address_move_up">Mozgatás fel</string>
     <string name="ce_address_move_down">Mozgatás le</string>
+    <string name="ce_password_show">Jelszó megjelenítése</string>
+    <string name="ce_password_hide">Jelszó elrejtése</string>
 </resources>

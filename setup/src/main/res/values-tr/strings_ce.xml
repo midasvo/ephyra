@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Kullanılan adres yanıt vermeyi bıraktığında uygulama diğerlerini yukarıdan başlayarak dener. Ağ değiştikten sonra yanıt veren daha üstteki bir adrese döner.</string>
     <string name="ce_address_move_up">Yukarı taşı</string>
     <string name="ce_address_move_down">Aşağı taşı</string>
+    <string name="ce_password_show">Parolayı göster</string>
+    <string name="ce_password_hide">Parolayı gizle</string>
 </resources>

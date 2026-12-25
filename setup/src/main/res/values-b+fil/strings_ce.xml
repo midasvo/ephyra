@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Kapag hindi na tumutugon ang ginagamit na address, susubukan ng app ang iba pang address mula sa itaas ng listahan. Kapag nagbago ang network, babalik ito sa mas mataas na address sa listahan na tumutugon.</string>
     <string name="ce_address_move_up">Ilipat pataas</string>
     <string name="ce_address_move_down">Ilipat pababa</string>
+    <string name="ce_password_show">Ipakita ang password</string>
+    <string name="ce_password_hide">Itago ang password</string>
 </resources>

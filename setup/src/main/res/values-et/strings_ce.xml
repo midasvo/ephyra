@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Kui kasutatav aadress enam ei vasta, proovib rakendus teisi ülevalt alates. Pärast võrgu vahetust läheb see tagasi kõrgemale aadressile, mis vastab.</string>
     <string name="ce_address_move_up">Liiguta üles</string>
     <string name="ce_address_move_down">Liiguta alla</string>
+    <string name="ce_password_show">Näita parooli</string>
+    <string name="ce_password_hide">Peida parool</string>
 </resources>

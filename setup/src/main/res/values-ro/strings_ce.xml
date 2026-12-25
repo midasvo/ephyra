@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Când adresa folosită nu mai răspunde, aplicația le încearcă pe celelalte de sus în jos. După o schimbare de rețea revine la o adresă mai de sus care răspunde.</string>
     <string name="ce_address_move_up">Mută în sus</string>
     <string name="ce_address_move_down">Mută în jos</string>
+    <string name="ce_password_show">Afișează parola</string>
+    <string name="ce_password_hide">Ascunde parola</string>
 </resources>

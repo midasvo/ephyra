@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Kada adresa u uporabi prestane odgovarati, aplikacija isprobava ostale od vrha popisa. Nakon promjene mreže vraća se na višu adresu koja odgovara.</string>
     <string name="ce_address_move_up">Pomakni gore</string>
     <string name="ce_address_move_down">Pomakni dolje</string>
+    <string name="ce_password_show">Prikaži lozinku</string>
+    <string name="ce_password_hide">Sakrij lozinku</string>
 </resources>

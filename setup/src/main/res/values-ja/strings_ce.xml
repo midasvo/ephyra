@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">使用中のアドレスが応答しなくなると、アプリは上から順に他のアドレスを試します。ネットワークが変わった後は、応答する上位のアドレスに戻ります。</string>
     <string name="ce_address_move_up">上に移動</string>
     <string name="ce_address_move_down">下に移動</string>
+    <string name="ce_password_show">パスワードを表示</string>
+    <string name="ce_password_hide">パスワードを非表示</string>
 </resources>

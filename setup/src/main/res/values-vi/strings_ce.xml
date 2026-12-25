@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Khi địa chỉ đang dùng ngừng phản hồi, ứng dụng thử các địa chỉ khác từ trên xuống. Sau khi đổi mạng, ứng dụng quay lại một địa chỉ ở trên có phản hồi.</string>
     <string name="ce_address_move_up">Chuyển lên</string>
     <string name="ce_address_move_down">Chuyển xuống</string>
+    <string name="ce_password_show">Hiện mật khẩu</string>
+    <string name="ce_password_hide">Ẩn mật khẩu</string>
 </resources>

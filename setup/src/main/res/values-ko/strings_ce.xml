@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">사용 중인 주소가 응답하지 않으면 앱이 위에서부터 다른 주소를 시도합니다. 네트워크가 바뀌면 응답하는 더 위의 주소로 돌아갑니다.</string>
     <string name="ce_address_move_up">위로 이동</string>
     <string name="ce_address_move_down">아래로 이동</string>
+    <string name="ce_password_show">비밀번호 표시</string>
+    <string name="ce_password_hide">비밀번호 숨기기</string>
 </resources>

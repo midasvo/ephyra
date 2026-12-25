@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">اگر نشانی فعلی پاسخ ندهد، برنامه نشانی‌های دیگر را از ابتدای فهرست امتحان می‌کند. پس از تغییر شبکه، به نخستین نشانی پاسخ‌گو در بالای فهرست برمی‌گردد.</string>
     <string name="ce_address_move_up">انتقال به بالا</string>
     <string name="ce_address_move_down">انتقال به پایین</string>
+    <string name="ce_password_show">نمایش گذرواژه</string>
+    <string name="ce_password_hide">پنهان کردن گذرواژه</string>
 </resources>

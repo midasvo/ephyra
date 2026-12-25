@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">当前使用的地址不再响应时，应用会从上往下尝试其他地址。网络变化后，它会回到上方一个有响应的地址。</string>
     <string name="ce_address_move_up">上移</string>
     <string name="ce_address_move_down">下移</string>
+    <string name="ce_password_show">显示密码</string>
+    <string name="ce_password_hide">隐藏密码</string>
 </resources>

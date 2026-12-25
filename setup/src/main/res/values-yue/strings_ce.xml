@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">用緊嘅地址冇回應嗰陣，個 app 會由上面開始試其他地址。轉咗網絡之後，佢會返去上面一個有回應嘅地址。</string>
     <string name="ce_address_move_up">移上</string>
     <string name="ce_address_move_down">移落</string>
+    <string name="ce_password_show">顯示密碼</string>
+    <string name="ce_password_hide">隱藏密碼</string>
 </resources>

@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">عندما يتوقف العنوان المستخدم عن الاستجابة، يجرّب التطبيق العناوين الأخرى من الأعلى. وبعد تغيّر الشبكة يعود إلى عنوان أعلى يستجيب.</string>
     <string name="ce_address_move_up">نقل لأعلى</string>
     <string name="ce_address_move_down">نقل لأسفل</string>
+    <string name="ce_password_show">إظهار كلمة المرور</string>
+    <string name="ce_password_hide">إخفاء كلمة المرور</string>
 </resources>

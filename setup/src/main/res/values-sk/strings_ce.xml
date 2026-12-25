@@ -72,4 +72,6 @@
     <string name="ce_address_auto_switch_summary">Keď používaná adresa prestane odpovedať, aplikácia skúsi ostatné zhora. Po zmene siete sa vráti k vyššie uvedenej adrese, ktorá odpovedá.</string>
     <string name="ce_address_move_up">Posunúť nahor</string>
     <string name="ce_address_move_down">Posunúť nadol</string>
+    <string name="ce_password_show">Zobraziť heslo</string>
+    <string name="ce_password_hide">Skryť heslo</string>
 </resources>
