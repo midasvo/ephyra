@@ -557,4 +557,25 @@ class PlayerInvariantsTest {
             message = "the item must be read again after the autoplay wait",
         )
     }
+
+    @Test
+    fun `an item the still-watching prompt took is reported again, and kept by the prompt (#1357)`() {
+        val viewModel = source("presentation/PlayerViewModel.kt")
+        // Playback that starts asks the reporter for the item the prompt took.
+        val playing =
+            Regex("""private fun reportPlayingIfToldPaused\(\) \{[\s\S]*?\n    }""").find(viewModel)
+        assertTrue(
+            playing?.value?.contains("playbackReporter.resumeTaken(") == true,
+            message = "reportPlayingIfToldPaused must call resumeTaken",
+        )
+        // The prompt stays on the item: a second prompt (mpv, play at the end) must not forget it.
+        val prompt =
+            Regex("""is Advance\.AskStillWatching -> \{[\s\S]*?\n            }""").find(viewModel)
+        assertTrue(
+            prompt?.value?.contains("refreshPlayingSnapshotMovingOn(leaving = false)") == true,
+            message = "the prompt must not forget the item it took before",
+        )
+        // Every other move on leaves the item, and forgets it.
+        assertTrue(viewModel.contains("if (leaving) playbackReporter.forgetTaken()"))
+    }
 }
