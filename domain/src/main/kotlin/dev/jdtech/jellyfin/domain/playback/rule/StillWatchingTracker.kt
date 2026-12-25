@@ -16,8 +16,18 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
     private var autoAdvanceCount: Int = 0
     private var lastInteractionAtMs: Long = 0L
 
+    /**
+     * CE (#1381): the item the prompt last came up for, until the user confirms the prompt or seeks
+     * back in the item, another item plays, or the item's next end has gone on without asking.
+     */
+    private var askedItemId: String? = null
+
+    /** The furthest position seen in [askedItemId], from where the prompt came up. */
+    private var askedUpToMs: Long = 0L
+
     /** Reset internal counters. Call when a fresh playback session starts. */
     fun reset(nowMs: Long) {
+        forgetAsked()
         autoAdvanceCount = 0
         lastInteractionAtMs = nowMs
     }
@@ -48,6 +58,34 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
         return autoAdvanceTripped || shouldPrompt(nowMs)
     }
 
+    /** CE (#1381): the prompt comes up for [itemId] at [positionMs], see [alreadyAsked]. */
+    fun onAsked(itemId: String?, positionMs: Long) {
+        askedItemId = itemId
+        askedUpToMs = positionMs
+    }
+
+    /**
+     * CE (#1381): the player is at [positionMs] of [itemId]; call it a few times a second. A seek
+     * back of more than [SEEK_BACK_TOLERANCE_MS] in the item the prompt came up for forgets that
+     * item: the user watches a part of it again and can fall asleep there, so its end may ask
+     * again. Another item that plays (Next, an item picked or opened) forgets it too: the user left
+     * it, and it may later resume close to its end.
+     */
+    fun onPosition(itemId: String?, positionMs: Long) {
+        if (askedItemId == null || itemId == null) return
+        val left = itemId != askedItemId
+        if (left || positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) forgetAsked()
+        askedUpToMs = maxOf(askedUpToMs, positionMs)
+    }
+
+    /** CE (#1381): the prompt is dealt with, so a later end of its item may ask again. */
+    fun forgetAsked() {
+        askedItemId = null
+    }
+
+    /** CE (#1381): the prompt came up for [itemId] and the user neither sought back nor left it. */
+    fun alreadyAsked(itemId: String?): Boolean = itemId != null && itemId == askedItemId
+
     /** True if either threshold has been crossed. */
     fun shouldPrompt(nowMs: Long): Boolean {
         val autoAdvanceTripped =
@@ -67,6 +105,9 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
 
         /** Sentinel value for "off" on the inactivity axis. */
         const val OFF_MS: Long = 0L
+
+        /** CE (#1381): how far the position may go back before it counts as a seek back. */
+        const val SEEK_BACK_TOLERANCE_MS: Long = 2_000L
 
         /**
          * CE (#367): the whole seconds the prompt has left before [endsAtMs], rounded up, never
