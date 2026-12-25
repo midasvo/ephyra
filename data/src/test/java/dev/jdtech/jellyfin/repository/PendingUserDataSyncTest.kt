@@ -122,8 +122,22 @@ class PendingUserDataSyncTest {
     }
 
     @Test
-    fun `a failed write on an item that is not stored asks for nothing`() = runBlocking {
-        repository.markAsPlayed(notStoredId)
+    fun `a failed mark on an item that is not stored throws and asks for nothing, 1390`() =
+        runBlocking {
+            // Nothing keeps the mark: swallowed, the page said played and the server had nothing.
+            assertFailsWith<Exception> { repository.markAsPlayed(notStoredId) }
+            assertFailsWith<Exception> { repository.markAsUnplayed(notStoredId) }
+            assertFailsWith<Exception> { repository.markAsFavorite(notStoredId) }
+            assertFailsWith<Exception> { repository.unmarkAsFavorite(notStoredId) }
+
+            assertEquals(0, syncRequests)
+            assertTrue(pending().isEmpty())
+        }
+
+    @Test
+    fun `a failed playback report on an item that is not stored returns, 1390`() = runBlocking {
+        repository.postPlaybackProgress(notStoredId, 1_000L, isPaused = false, transcoded = false)
+        repository.postPlaybackStop(notStoredId, 2_000L, playedPercentage = 50)
 
         assertEquals(0, syncRequests)
         assertTrue(pending().isEmpty())
