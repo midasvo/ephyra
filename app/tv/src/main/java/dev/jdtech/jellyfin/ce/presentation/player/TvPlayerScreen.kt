@@ -217,13 +217,6 @@ fun TvPlayerScreen(
     // CE (#1216): the remote buttons the user assigned to player actions.
     val remoteButtons = remember { readRemoteButtons(appPreferences) }
 
-    // Keep the screen on while the player is shown.
-    val currentView = LocalView.current
-    DisposableEffect(Unit) {
-        currentView.keepScreenOn = true
-        onDispose { currentView.keepScreenOn = false }
-    }
-
     val window = remember(context) { context.findActivity()?.window }
     DisposableEffect(window) {
         if (window != null) {
@@ -315,6 +308,21 @@ fun TvPlayerScreen(
     // CE (#486): the player's state, for the buffering indicator and the play/pause button.
     var playerState by remember { mutableIntStateOf(player.playbackState) }
     var playerPlayWhenReady by remember { mutableStateOf(player.playWhenReady) }
+    // CE (#1351): the screen stays on while the player loads an item, plays or buffers. Paused (by
+    // the user, the
+    // sleep timer or the still-watching prompt), ended or failed, the TV may start its screensaver
+    // and go to sleep, as the phone does.
+    val currentView = LocalView.current
+    val keepScreenOn =
+        keepsScreenOn(
+            playWhenReady = playerPlayWhenReady,
+            playbackState = playerState,
+            loading = !uiState.fileLoaded && problem == null,
+        )
+    DisposableEffect(currentView, keepScreenOn) {
+        currentView.keepScreenOn = keepScreenOn
+        onDispose { currentView.keepScreenOn = false }
+    }
     var pendingSeekMs by remember { mutableStateOf<Long?>(null) }
     var dialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var queueOpen by remember { mutableStateOf(false) }
