@@ -27,7 +27,10 @@ interface MediaServer {
     val itemExtras: ItemExtrasPort
     val info: ServerInfoPort
 
-    /** #1367: what this server's image URLs mean; sizing one makes no request. */
+    /**
+     * #1367: what this server's image URLs mean. It makes no request and is the same for every
+     * value handed to [at].
+     */
     val images: ImagePort
 
     val userData: UserDataPort

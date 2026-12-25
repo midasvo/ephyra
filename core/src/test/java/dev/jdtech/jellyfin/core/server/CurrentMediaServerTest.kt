@@ -120,6 +120,26 @@ class CurrentMediaServerTest {
         }
     }
 
+    @Test
+    fun `reading the images builds no server for the value in use`() {
+        var built = 0
+        val adapter =
+            object : MediaServer by jellyfin {
+                override fun at(active: ActiveServer): MediaServer {
+                    built++
+                    return jellyfin
+                }
+            }
+        val server = CurrentMediaServer(mapOf(ServerType.JELLYFIN to adapter), active)
+        active.switchTo(ActiveServer(type = "jellyfin"))
+
+        repeat(2) { assertSame(jellyfin.images, server.images) }
+        assertEquals(0, built)
+
+        assertSame(jellyfin.items, server.items)
+        assertEquals(1, built)
+    }
+
     /** Ports that are only compared, never called. */
     private class FakeMediaServer(
         override val type: ServerType,
