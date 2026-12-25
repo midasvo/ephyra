@@ -41,7 +41,8 @@ class EndOfItemStepsTest {
         wallNowMs: Long = wallStart,
         monotonicNowMs: Long = monotonicNow,
         promptShown: Boolean = false,
-    ) = advance(itemId, hasNextItem, promptShown, wallNowMs, monotonicNowMs)
+        positionMs: Long = 100_000L,
+    ) = advance(itemId, positionMs, hasNextItem, promptShown, wallNowMs, monotonicNowMs)
 
     /** What the view model's ticks tell the steps while [itemId] stands or plays at a position. */
     private fun EndOfItemSteps.tick(
@@ -322,6 +323,10 @@ class EndOfItemStepsTest {
         assertEquals(Advance.Next, steps.advanceFrom("a"))
     }
 
+    /**
+     * The rule only: the hour runs out between the card's check and the advance. In the player
+     * these come right after each other, and the card stays away once the prompt is due (U8).
+     */
     @Test
     fun `A5 a prompt in an outro is not asked again when the outro has played out`() {
         val (steps, _) = steps(inactivityMs = HOUR_MS)
@@ -331,7 +336,10 @@ class EndOfItemStepsTest {
             UpNextDecision.Advance,
             steps.upNext(outro.copy(positionMs = 75_000L), true, wallStart),
         )
-        assertEquals(asks, steps.advanceFrom("a", wallNowMs = wallStart + HOUR_MS))
+        assertEquals(
+            asks,
+            steps.advanceFrom("a", wallNowMs = wallStart + HOUR_MS, positionMs = 75_000L),
+        )
         // Stop, then play with a media key: the rest of the outro plays, without a new countdown.
         for (position in listOf(75_000L, 85_000L, 99_900L)) {
             assertEquals(
@@ -350,7 +358,7 @@ class EndOfItemStepsTest {
     fun `A6 a seek back out of the outro after its prompt asks again at the end`() {
         val (steps, _) = steps(autoAdvanceThreshold = 1)
         steps.tick("a", 75_000L)
-        assertEquals(asks, steps.advanceFrom("a"))
+        assertEquals(asks, steps.advanceFrom("a", positionMs = 75_000L))
         steps.tick("a", 75_000L)
         steps.tick("a", 30_000L)
 
@@ -373,6 +381,27 @@ class EndOfItemStepsTest {
         // Next, then Previous.
         steps.tick("b", 5_000L)
         steps.tick("a", 0L)
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A9 the answer counts for one end of the item, also when no tick saw it play again`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 100_000L)
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A10 a seek back before the first tick after the prompt counts too`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        // Stop and a seek back within half a second: the first tick is already at the new place.
+        steps.tick("a", 40_000L)
+        steps.tick("a", 99_900L)
 
         assertEquals(asks, steps.advanceFrom("a"))
     }

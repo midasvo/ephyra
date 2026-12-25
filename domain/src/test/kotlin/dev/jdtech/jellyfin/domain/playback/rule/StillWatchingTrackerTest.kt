@@ -13,6 +13,50 @@ import org.junit.jupiter.api.Test
 class StillWatchingTrackerTest {
 
     @Test
+    fun `the item asked for is known until a seek back of more than two seconds in it`() {
+        val tracker = StillWatchingTracker(autoAdvanceThreshold = 1, inactivityThresholdMs = OFF)
+        assertFalse(tracker.alreadyAsked("a"))
+        tracker.onAsked("a", 90_000L)
+        // The furthest position counts, not the last one.
+        tracker.onPosition("a", 100_000L)
+        tracker.onPosition("a", 98_000L)
+        assertTrue(tracker.alreadyAsked("a"))
+        assertFalse(tracker.alreadyAsked("b"))
+        // Another item's position says nothing about this one.
+        tracker.onPosition("b", 0L)
+        tracker.onPosition(null, 0L)
+        assertTrue(tracker.alreadyAsked("a"))
+
+        tracker.onPosition("a", 97_999L)
+        assertFalse(tracker.alreadyAsked("a"))
+        // Back at the end it is still forgotten.
+        tracker.onPosition("a", 100_000L)
+        assertFalse(tracker.alreadyAsked("a"))
+    }
+
+    @Test
+    fun `a new prompt starts from its own position, and forgetting drops the item`() {
+        val tracker = StillWatchingTracker(autoAdvanceThreshold = 1, inactivityThresholdMs = OFF)
+        tracker.onAsked("a", 100_000L)
+        tracker.onAsked("b", 50_000L)
+        tracker.onPosition("b", 50_000L)
+        assertFalse(tracker.alreadyAsked("a"))
+        assertTrue(tracker.alreadyAsked("b"))
+
+        tracker.forgetAsked()
+        assertFalse(tracker.alreadyAsked("b"))
+    }
+
+    @Test
+    fun `an item without an id is never taken as asked`() {
+        val tracker = StillWatchingTracker(autoAdvanceThreshold = 1, inactivityThresholdMs = OFF)
+        assertFalse(tracker.alreadyAsked(null))
+        tracker.onAsked(null, 100_000L)
+        tracker.onPosition(null, 100_000L)
+        assertFalse(tracker.alreadyAsked(null))
+    }
+
+    @Test
     fun `three auto-advances in a row trip the prompt`() {
         val tracker = StillWatchingTracker(autoAdvanceThreshold = 3, inactivityThresholdMs = OFF)
         tracker.reset(nowMs = 0L)

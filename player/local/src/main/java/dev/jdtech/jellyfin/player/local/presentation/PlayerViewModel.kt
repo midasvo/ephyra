@@ -1289,11 +1289,12 @@ constructor(
      * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
      */
     private fun advanceOrAskStillWatching() {
-        val wallNow = System.currentTimeMillis()
+        val wall = System.currentTimeMillis()
         val now = SystemClock.elapsedRealtime()
         val id = player.currentMediaItem?.mediaId
+        val at = player.currentPosition
         val asking = _uiState.value.showStillWatching
-        when (val step = endOfItem.advance(id, player.hasNextMediaItem(), asking, wallNow, now)) {
+        when (val step = endOfItem.advance(id, at, player.hasNextMediaItem(), asking, wall, now)) {
             // Paused on the finished item (or in its outro, after the countdown): no transition
             // yet. Report the stop now, so the server knows the item finished, and clear the
             // snapshot, so the transition after the prompt does not report it again. Playing on in

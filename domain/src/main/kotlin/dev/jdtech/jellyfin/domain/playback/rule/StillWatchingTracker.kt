@@ -16,10 +16,13 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
     private var autoAdvanceCount: Int = 0
     private var lastInteractionAtMs: Long = 0L
 
-    /** CE (#1381): the item the prompt last came up for, until the user seeks back in it. */
+    /**
+     * CE (#1381): the item the prompt last came up for, until the user seeks back in it or its next
+     * end has gone on without asking.
+     */
     private var askedItemId: String? = null
 
-    /** The furthest position seen in [askedItemId] since the prompt. */
+    /** The furthest position seen in [askedItemId], from where the prompt came up. */
     private var askedUpToMs: Long = 0L
 
     /** Reset internal counters. Call when a fresh playback session starts. */
@@ -54,10 +57,10 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
         return autoAdvanceTripped || shouldPrompt(nowMs)
     }
 
-    /** CE (#1381): the prompt comes up for [itemId], see [alreadyAsked]. */
-    fun onAsked(itemId: String?) {
+    /** CE (#1381): the prompt comes up for [itemId] at [positionMs], see [alreadyAsked]. */
+    fun onAsked(itemId: String?, positionMs: Long) {
         askedItemId = itemId
-        askedUpToMs = 0L
+        askedUpToMs = positionMs
     }
 
     /**
@@ -71,6 +74,11 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
         if (askedItemId == null || itemId != askedItemId) return
         if (positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) askedItemId = null
         askedUpToMs = maxOf(askedUpToMs, positionMs)
+    }
+
+    /** CE (#1381): the item the prompt came up for has gone on: a later end of it may ask again. */
+    fun forgetAsked() {
+        askedItemId = null
     }
 
     /** CE (#1381): the prompt came up for [itemId] and the user did not seek back in it since. */

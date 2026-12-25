@@ -57,13 +57,18 @@ class EndOfItemSteps(
      * CE (#1381): the prompt pauses the player, so when [itemId] ends again after its prompt has
      * gone (Stop, or no answer), somebody pressed play. That answers it: go on without asking, and
      * start the tracker again as [confirmStillWatching] does. mpv needs this for play at the end of
-     * the item, which ends the item once more; ExoPlayer moves on by itself there. Both need it
-     * after a prompt inside an outro, which has the rest of the outro to play. While the prompt is
-     * on screen ([stillWatchingShown]) it has no answer yet, and a seek back in the item makes its
-     * end a new one ([StillWatchingTracker.onPosition]).
+     * the item, which ends the item once more; ExoPlayer moves on by itself there, and comes here
+     * only after a seek back too small to count. This goes for one end: the tracker then forgets
+     * the item. While the prompt is on screen ([stillWatchingShown]) it has no answer yet, and a
+     * seek back in the item, from [positionMs] where the prompt came up or from further on, makes
+     * its end a new one ([StillWatchingTracker.onPosition]).
+     *
+     * A prompt inside an outro is nearly impossible: [upNext] shows no countdown when the prompt is
+     * due, so the minutes limit has to run out between that check and this call.
      */
     fun advance(
         itemId: String?,
+        positionMs: Long,
         hasNextItem: Boolean,
         stillWatchingShown: Boolean,
         wallNowMs: Long,
@@ -71,11 +76,12 @@ class EndOfItemSteps(
     ): Advance {
         if (!hasNextItem) return Advance.Next
         if (!stillWatchingShown && stillWatching.alreadyAsked(itemId)) {
+            stillWatching.forgetAsked()
             stillWatching.onUserInteraction(nowMs = wallNowMs)
             return Advance.Next
         }
         if (!stillWatching.onAutoAdvance(nowMs = wallNowMs)) return Advance.Next
-        stillWatching.onAsked(itemId)
+        stillWatching.onAsked(itemId, positionMs)
         return Advance.AskStillWatching(
             promptEndsAtMs = monotonicNowMs + promptTimeoutSeconds * 1000L,
         )
