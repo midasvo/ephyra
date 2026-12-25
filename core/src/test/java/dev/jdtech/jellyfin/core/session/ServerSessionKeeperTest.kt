@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.core.server.CurrentServerSession
 import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
@@ -21,7 +22,9 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ServerConnector
+import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserEntity
@@ -48,6 +51,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowToast
+import timber.log.Timber
 
 /**
  * #763: what [ServerSessionKeeper] decides after a 401, now that it asks its [ServerSession]
@@ -69,6 +73,7 @@ class ServerSessionKeeperTest {
         AppPreferences(context.getSharedPreferences("session-keeper", Context.MODE_PRIVATE))
     private val session = FakeServerSession(ADDRESS, TOKEN, USER_ID)
     private var capabilities = ServerCapabilities.ALL
+    private var readCapabilities: () -> ServerCapabilities = { capabilities }
 
     /** Whether the saved server answers at the address asked (#1349), and what was asked. */
     private var savedServerAnswers: suspend () -> Boolean = { true }
@@ -83,14 +88,16 @@ class ServerSessionKeeperTest {
                 return savedServerAnswers()
             }
         }
-    private val keeper =
+    private val keeper = keeperOver(session)
+
+    private fun keeperOver(serverSession: ServerSession) =
         ServerSessionKeeper(
             context,
-            session,
+            serverSession,
             preferences,
             RoomServerStore(database),
             RoomServerStore(database),
-            { capabilities },
+            { readCapabilities() },
             session.active,
             ServerConnectors(mapOf(ServerType.JELLYFIN to connector)),
         )
@@ -369,6 +376,171 @@ class ServerSessionKeeperTest {
         capabilities = ServerCapabilities.ALL
         process.currentState = Lifecycle.State.STARTED
         waitFor { session.keepingAlive.get() == 1 }
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 a switch in the foreground opens and closes the socket by what the server has`() {
+        capabilities = ServerCapabilities.ALL.copy(sessionSocket = false)
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, session.keepAliveCalls.get())
+
+        capabilities = ServerCapabilities.ALL
+        session.active.switchTo(ActiveServer(type = "jellyfin", baseUrl = ADDRESS))
+        waitFor { session.keepingAlive.get() == 1 }
+
+        capabilities = ServerCapabilities.ALL.copy(sessionSocket = false)
+        session.active.switchTo(ActiveServer(type = "emby", baseUrl = ADDRESS))
+        waitFor { session.keepingAlive.get() == 0 }
+
+        process.currentState = Lifecycle.State.CREATED
+    }
+
+    @Test
+    fun `#1366 a change of address, user or server that keeps the socket collects it once`() {
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepingAlive.get() == 1 }
+
+        session.use("http://127.0.0.1:8097", "token-2", null)
+        session.active.switchTo(ActiveServer(type = "jellyfin", serverId = "other".toServerId()))
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, session.keepingAlive.get())
+        assertEquals(1, session.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 after the socket failed, a switch of server opens the new server's`() {
+        val emby = FakeServerSession()
+        val sessions = mapOf(ServerType.JELLYFIN to session, ServerType.EMBY to emby)
+        session.keepAliveFailure = ServerException.Unreachable()
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeperOver(CurrentServerSession(sessions, session.active)).start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepAliveCalls.get() == 1 }
+
+        // Another address or token of the same server is no switch: no new try, as before.
+        session.use("http://127.0.0.1:8097", "token-2", USER_ID)
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, session.keepAliveCalls.get())
+
+        session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+        waitFor { emby.keepingAlive.get() == 1 }
+        assertEquals(1, emby.keepAliveCalls.get())
+        assertEquals(1, session.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { emby.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 a socket that fails after a switch does not hide the switch back`() {
+        val emby = FakeServerSession()
+        val sessions = mapOf(ServerType.JELLYFIN to session, ServerType.EMBY to emby)
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeperOver(CurrentServerSession(sessions, session.active)).start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepingAlive.get() == 1 }
+
+        // Back on the first server right after the second one's failure, before the keeper goes on:
+        // the keeper logs the failure at that moment.
+        val switchBack =
+            object : Timber.Tree() {
+                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                    if (message.startsWith("Session socket failed")) session.active.switchTo(first)
+                }
+            }
+        Timber.plant(switchBack)
+        try {
+            emby.keepAliveFailure = ServerException.Unreachable()
+            session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+            waitFor { session.keepAliveCalls.get() == 2 && session.keepingAlive.get() == 1 }
+            assertEquals(1, emby.keepAliveCalls.get())
+        } finally {
+            Timber.uproot(switchBack)
+            process.currentState = Lifecycle.State.CREATED
+        }
+        waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 a switch back that comes before the failure is not missed`() {
+        val emby = FakeServerSession()
+        val sessions = mapOf(ServerType.JELLYFIN to session, ServerType.EMBY to emby)
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        emby.keepAliveFailure = ServerException.Unreachable()
+        emby.beforeKeepAliveFails = { session.active.switchTo(first) }
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeperOver(CurrentServerSession(sessions, session.active)).start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepingAlive.get() == 1 }
+
+        session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+
+        waitFor { session.keepAliveCalls.get() == 2 && session.keepingAlive.get() == 1 }
+        assertEquals(1, emby.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 switching away and back at once tries the failed server again`() {
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        session.keepAliveFailure = ServerException.Unreachable()
+        // Both switches before the keeper sees the failure: it never sees the other server.
+        session.beforeKeepAliveFails = {
+            session.beforeKeepAliveFails = {}
+            session.active.switchTo(ActiveServer(type = "jellyfin", serverId = "b".toServerId()))
+            session.active.switchTo(first)
+        }
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+
+        waitFor { session.keepAliveCalls.get() == 2 }
+        // Failed again, with no switch since: it waits.
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(2, session.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+    }
+
+    @Test
+    fun `#1366 a switch away and back during the capability check does not leave the socket off`() {
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        // The first check starts for the first server, reads the other one, which has no socket,
+        // and ends with the first one back on.
+        readCapabilities = {
+            readCapabilities = { capabilities }
+            session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+            session.active.switchTo(first)
+            ServerCapabilities.ALL.copy(sessionSocket = false)
+        }
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+
+        waitFor { session.keepingAlive.get() == 1 }
+        assertEquals(1, session.keepAliveCalls.get())
 
         process.currentState = Lifecycle.State.CREATED
         waitFor { session.keepingAlive.get() == 0 }

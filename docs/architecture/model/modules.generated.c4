@@ -125,6 +125,7 @@ model {
     core -> application
     core -[test]-> data
     core -> domain
+    core -> http
     core -> playerCore
     core -> settings
     core -[test]-> testing

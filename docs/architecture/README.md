@@ -65,7 +65,9 @@ app/phone, app/tv   (composition root, screens)
   downloaded images and trickplay sheets). The repository was here until #966 moved it to
   `application`; no adapter names a port of another adapter (R22).
 - `server/jellyfin`: the SDK, `JellyfinApi`, the mappers, the port implementations, the device
-  profiles. `CurrentMediaServer` in `core` picks the adapter by the active server's type.
+  profiles. `CurrentMediaServer` in `core` picks the adapter by the active server's type, and
+  `CurrentServerSession`, `CurrentMediaHttpClient` and `CurrentDeviceReportSource` do the same for
+  the ports that stand apart (#1366).
 - `ratings/mdblist` (#331): the external ratings of the movie and show pages from MDBList, behind
   the ports `RatingsProvider` and `RatingsCache` of `application`. When to ask (the cache's
   lifetimes, the back-offs, a rejected key) is `ExternalRatingsService` in `application`.
@@ -153,9 +155,9 @@ given in the PR.
   follow-up, not a task (ADR 0002, Q2). It would lose queued WorkManager work and saved
   navigation state on update unless handled.
 - Emby itself. The notes on #733 of 2026-11-22 for the first Emby task, as they stand now:
-  - `ServerSession`, `MediaHttpClient` and `DeviceReportSource` are still bound once, to Jellyfin
-    (`JellyfinServerModule`); `MediaServer`, `ServerConnector` and the sync ports are maps keyed by
-    `ServerType`. The split switch is fixed (#899, R16).
+  - Every port of the adapter is a map keyed by `ServerType` (`MediaServer`, `ServerConnector`, the
+    sync ports, and since #1366 `ServerSession`, `MediaHttpClient` and `DeviceReportSource`), and
+    `core` picks by the server in use. The split switch is fixed (#899, R16).
   - Downloads of a server whose type this build does not know could not be listed or played in
     the emulator check of #835; `UnsupportedMediaServer` says they open from Room. Not checked
     again since: decide when Emby starts whether they should stay playable.

@@ -47,6 +47,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 dependencies {
     implementation(projects.application)
     implementation(projects.domain)
+    // #1366: MediaHttpClient, chosen by the type of the server in use.
+    implementation(projects.http)
     implementation(projects.player.core)
     implementation(projects.settings)
     implementation(libs.androidx.appcompat)

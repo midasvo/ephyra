@@ -38,7 +38,7 @@ object AddressFallbackModule {
             answersAs = { address, server ->
                 connectors.ofStoredTypeOrNull(server.type)?.answersAt(address, server.id) == true
             },
-            checkTimeoutMs = serverSession.probeTimeoutMs,
+            checkTimeoutMs = serverSession::probeTimeoutMs,
             log = TimberAppLog("AddressFallback"),
         )
 }

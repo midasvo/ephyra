@@ -52,7 +52,7 @@ class AddressFallbackTest {
                 if (address in hanging) awaitCancellation()
                 address in answering
             },
-            checkTimeoutMs = 3_000,
+            checkTimeoutMs = { 3_000 },
         )
 
     @Test
@@ -162,7 +162,7 @@ class AddressFallbackTest {
                     holder.switchTo(other)
                     address in answering
                 },
-                checkTimeoutMs = 3_000,
+                checkTimeoutMs = { 3_000 },
             )
         assertEquals(false, switching.probe { false })
         assertTrue(selected.isEmpty())

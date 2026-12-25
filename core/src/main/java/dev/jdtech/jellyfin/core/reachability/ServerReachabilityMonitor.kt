@@ -25,13 +25,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * @param probe true when the server answered, false when it did not, null when no server is set
  * @param hasNetwork whether the device has a network at all
+ * @param probeTimeoutMs asked for each probe: it differs per type of server (#1366)
  */
 class ServerReachabilityMonitor(
     private val scope: CoroutineScope,
     private val probe: suspend () -> Boolean?,
     private val hasNetwork: () -> Boolean,
     private val now: () -> Long,
-    private val probeTimeoutMs: Long,
+    private val probeTimeoutMs: () -> Long,
     private val settleMs: Long = NETWORK_SETTLE_MS,
     private val noNetworkGraceMs: Long = NO_NETWORK_GRACE_MS,
     private val quickRetryMs: Long = QUICK_RETRY_MS,
@@ -280,7 +281,7 @@ class ServerReachabilityMonitor(
         // Boxed, so "no server set" (null) is told apart from the timeout.
         val result =
             try {
-                withTimeoutOrNull(probeTimeoutMs) { ProbeResult(probe()) }
+                withTimeoutOrNull(probeTimeoutMs()) { ProbeResult(probe()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

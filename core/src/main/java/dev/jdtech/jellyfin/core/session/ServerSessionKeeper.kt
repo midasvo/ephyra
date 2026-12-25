@@ -20,9 +20,14 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -72,16 +77,43 @@ constructor(
         signOutRevokedTokens()
     }
 
+    /**
+     * #1366: asks for the capability again whenever the server in use changes, so a switch in the
+     * foreground opens the socket for a server that has one and closes it for one that has none. As
+     * long as the answer stays the same the collection goes on, across a change of address or user
+     * too: the session follows those itself.
+     *
+     * A socket that failed is not tried again on the same server until the next return to the
+     * foreground. A switch to another server tries again.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun keepSocketInForeground() {
         val lifecycle = ProcessLifecycleOwner.get().lifecycle
         scope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                // #769: asked on every return to the foreground, as the server may have changed.
-                if (!capabilities.get().sessionSocket) return@repeatOnLifecycle
-                serverSession
-                    .keepAlive()
-                    .catch { e -> Timber.w(e, "Session socket failed") }
-                    .collect()
+                // The count, not the server: the check reads the server in use at that moment, and
+                // the flow of servers passes nothing on after a quick switch away and back.
+                active.serverChanges
+                    .map { capabilities.get().sessionSocket }
+                    .distinctUntilChanged()
+                    .collectLatest { hasSocket ->
+                        while (hasSocket) {
+                            // Read before the socket opens, so a switch at any later moment counts,
+                            // also away and back. The session follows a switch itself: when the new
+                            // server's socket then fails, it gets one more try at once.
+                            val changes = active.serverChanges.value
+                            var failed = false
+                            serverSession
+                                .keepAlive()
+                                .catch { e ->
+                                    failed = true
+                                    Timber.w(e, "Session socket failed")
+                                }
+                                .collect()
+                            if (!failed) break
+                            active.serverChanges.first { it != changes }
+                        }
+                    }
             }
         }
     }

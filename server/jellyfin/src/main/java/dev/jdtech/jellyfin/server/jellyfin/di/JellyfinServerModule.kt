@@ -57,12 +57,24 @@ object JellyfinServerModule {
             activeServer = active,
         )
 
-    /** #748: the base URL and the user id for code outside the adapter. */
+    /**
+     * The adapter's one session. By its own type, for this module only: an injected [ServerSession]
+     * is the session of the server in use, whatever its type (#1366).
+     */
     @Singleton
     @Provides
-    fun provideServerSession(jellyfinApi: JellyfinApi): ServerSession =
+    fun provideJellyfinServerSession(jellyfinApi: JellyfinApi): JellyfinServerSession =
         // CE (#660): one serial dispatcher for the socket subscriptions (see the class).
         JellyfinServerSession(jellyfinApi, Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * #748: the base URL and the user id for code outside the adapter. #1366: which gets it through
+     * `CurrentServerSession`, while the server in use is a Jellyfin one.
+     */
+    @Provides
+    @IntoMap
+    @ServerTypeKey(ServerType.JELLYFIN)
+    fun provideServerSession(session: JellyfinServerSession): ServerSession = session
 
     /**
      * #761: finding a server and logging in, for the onboarding screens. #770: one of the app's
@@ -85,6 +97,8 @@ object JellyfinServerModule {
 
     /** The API's own client, so the player shares its connection pool (#296, #750). */
     @Provides
+    @IntoMap
+    @ServerTypeKey(ServerType.JELLYFIN)
     fun provideMediaHttpClient(jellyfinApi: JellyfinApi): MediaHttpClient = MediaHttpClient {
         jellyfinApi.httpClient
     }
@@ -95,6 +109,8 @@ object JellyfinServerModule {
     fun provideJellyfinDeviceProfiles(): JellyfinDeviceProfiles = JellyfinDeviceProfiles()
 
     @Provides
+    @IntoMap
+    @ServerTypeKey(ServerType.JELLYFIN)
     fun provideDeviceReportSource(
         application: Application,
         profiles: JellyfinDeviceProfiles,
@@ -111,7 +127,7 @@ object JellyfinServerModule {
     @ServerTypeKey(ServerType.JELLYFIN)
     fun provideMediaServer(
         jellyfinApi: JellyfinApi,
-        session: ServerSession,
+        session: JellyfinServerSession,
         deviceProfiles: JellyfinDeviceProfiles,
     ): MediaServer = JellyfinMediaServer(jellyfinApi, deviceProfiles, session)
 }
