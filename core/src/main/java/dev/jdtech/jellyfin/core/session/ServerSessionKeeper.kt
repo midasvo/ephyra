@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.server.ServerConnectors
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
@@ -97,21 +98,21 @@ constructor(
                     .distinctUntilChanged()
                     .collectLatest { hasSocket ->
                         while (hasSocket) {
-                            val startedOn = active.value
+                            val startedOn = active.value.which()
                             // The server in use when it failed: the session follows a switch, so
                             // it can be another than the one it started on.
-                            var failedOn: ActiveServer? = null
+                            var failedOn: Pair<String?, ServerId?>? = null
                             serverSession
                                 .keepAlive()
                                 .catch { e ->
-                                    failedOn = active.value
+                                    failedOn = active.value.which()
                                     Timber.w(e, "Session socket failed")
                                 }
                                 .collect()
                             val failed = failedOn ?: break
                             // After a switch the new server gets one try of its own at once.
-                            if (failed.isSameServerAs(startedOn)) {
-                                active.flow.first { !it.isSameServerAs(failed) }
+                            if (failed == startedOn) {
+                                active.flow.first { it.which() != failed }
                             }
                         }
                     }
@@ -119,9 +120,8 @@ constructor(
         }
     }
 
-    /** Whatever its address, token and user are now. */
-    private fun ActiveServer.isSameServerAs(other: ActiveServer): Boolean =
-        type == other.type && serverId == other.serverId
+    /** Which server it is, whatever its address, token and user are now. */
+    private fun ActiveServer.which(): Pair<String?, ServerId?> = type to serverId
 
     private fun signOutRevokedTokens() {
         scope.launch { serverSession.unauthorized.collect { token -> onUnauthorized(token) } }
