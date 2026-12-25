@@ -4,7 +4,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,7 +18,7 @@ class CurrentImagesTest {
         val active = ActiveServerHolder()
         val servers = mapOf(ServerType.JELLYFIN to FakeMediaServer())
         val images = CurrentImages(CurrentMediaServer(servers, active))
-        val url = "${ContractLibrary.address}/poster?tag=t1"
+        val url = "${FakeContractLibrary.address}/poster?tag=t1"
         val size = ImageSize(320, null)
 
         assertEquals("$url&size=320xnull@90", images.sizedUrl(url, size))

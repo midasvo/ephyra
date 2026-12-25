@@ -7,7 +7,7 @@ import coil3.request.ImageResult
 import coil3.size.Dimension
 import coil3.size.Size
 import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
@@ -19,7 +19,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 /** #1367: the image loader asks the port for the sized URL. */
 @ExtendWith(RobolectricExtension::class)
 class ImageSizeInterceptorTest {
-    private val poster = "${ContractLibrary.address}/poster?tag=t1"
+    private val poster = "${FakeContractLibrary.address}/poster?tag=t1"
 
     /** Records what goes on to the network. */
     private inner class Chain(override val request: ImageRequest, override val size: Size) :

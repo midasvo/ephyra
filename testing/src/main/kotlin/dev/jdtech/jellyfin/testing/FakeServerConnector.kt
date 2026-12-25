@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.flowOf
  * device, or with [authorizeQuickConnect] and the token of a login.
  */
 class FakeServerConnector(
-    private val library: FakeLibrary = ContractLibrary,
+    private val library: FakeLibrary = FakeContractLibrary,
     override val capabilities: ServerCapabilities = ServerCapabilities.ALL,
     /** Whether the admin turned Quick Connect on; only asked when [capabilities] have it. */
     private val quickConnectOn: Boolean = true,

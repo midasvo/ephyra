@@ -1,35 +1,44 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 
 // #771: the fake passes every suite, as the Jellyfin adapter does (`Jellyfin*ContractTest` in
 // server/jellyfin). The suites are what keep the fake honest. The `WithoutFeatures` classes are a
-// server type without the optional features: the capability-gated calls give nothing.
+// server type without the optional features: the capability-gated calls give nothing. The
+// `WithShortIds` classes are a server type with every feature. Both have ids that are no GUIDs
+// (#1369), so a test that needs a GUID fails here, with the features on or off.
 
-/** The fakes the suites ask for, for a server with [capabilities]. */
-private fun fakes(capabilities: ServerCapabilities) =
+/** The fakes the suites ask for, for a server with [library] and [capabilities]. */
+private fun fakes(library: ContractLibrary, capabilities: ServerCapabilities) =
     object {
-        fun server(): MediaServer = FakeMediaServer(capabilities = capabilities)
+        fun server(): MediaServer = FakeMediaServer(library, capabilities)
 
         fun failing(): MediaServer =
-            FakeMediaServer(capabilities = capabilities).apply {
+            FakeMediaServer(library, capabilities).apply {
                 failWith(ServerException.HttpStatus(500))
             }
 
         // A refused connection, as an adapter reports it (see `isUnanswered`).
         fun unreachable(): MediaServer =
-            FakeMediaServer(capabilities = capabilities).apply {
+            FakeMediaServer(library, capabilities).apply {
                 failWith(ServerException.Timeout())
             }
 
-        fun stalling(): MediaServer = FakeMediaServer(capabilities = capabilities).apply { stall() }
+        fun stalling(): MediaServer = FakeMediaServer(library, capabilities).apply { stall() }
     }
 
 class FakeMediaServerItemContractTest : ItemContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -41,7 +50,21 @@ class FakeMediaServerItemContractTest : ItemContract() {
 }
 
 class FakeMediaServerItemWithoutFeaturesContractTest : ItemContract() {
-    private val fakes = fakes(NONE)
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerItemWithShortIdsContractTest : ItemContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -53,7 +76,8 @@ class FakeMediaServerItemWithoutFeaturesContractTest : ItemContract() {
 }
 
 class FakeMediaServerItemListContractTest : ItemListContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -65,7 +89,21 @@ class FakeMediaServerItemListContractTest : ItemListContract() {
 }
 
 class FakeMediaServerItemListWithoutFeaturesContractTest : ItemListContract() {
-    private val fakes = fakes(NONE)
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerItemListWithShortIdsContractTest : ItemListContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -77,7 +115,8 @@ class FakeMediaServerItemListWithoutFeaturesContractTest : ItemListContract() {
 }
 
 class FakeMediaServerItemExtrasContractTest : ItemExtrasContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -89,7 +128,21 @@ class FakeMediaServerItemExtrasContractTest : ItemExtrasContract() {
 }
 
 class FakeMediaServerItemExtrasWithoutFeaturesContractTest : ItemExtrasContract() {
-    private val fakes = fakes(NONE)
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerItemExtrasWithShortIdsContractTest : ItemExtrasContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -101,7 +154,8 @@ class FakeMediaServerItemExtrasWithoutFeaturesContractTest : ItemExtrasContract(
 }
 
 class FakeMediaServerServerInfoContractTest : ServerInfoContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -113,7 +167,21 @@ class FakeMediaServerServerInfoContractTest : ServerInfoContract() {
 }
 
 class FakeMediaServerServerInfoWithoutFeaturesContractTest : ServerInfoContract() {
-    private val fakes = fakes(NONE)
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerServerInfoWithShortIdsContractTest : ServerInfoContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -125,7 +193,34 @@ class FakeMediaServerServerInfoWithoutFeaturesContractTest : ServerInfoContract(
 }
 
 class FakeMediaServerImageContractTest : ImageContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerImageWithoutFeaturesContractTest : ImageContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerImageWithShortIdsContractTest : ImageContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -137,7 +232,34 @@ class FakeMediaServerImageContractTest : ImageContract() {
 }
 
 class FakeMediaServerUserDataContractTest : UserDataContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerUserDataWithoutFeaturesContractTest : UserDataContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerUserDataWithShortIdsContractTest : UserDataContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -149,7 +271,8 @@ class FakeMediaServerUserDataContractTest : UserDataContract() {
 }
 
 class FakeMediaServerPlaybackContractTest : PlaybackContract() {
-    private val fakes = fakes(ServerCapabilities.ALL)
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -161,7 +284,21 @@ class FakeMediaServerPlaybackContractTest : PlaybackContract() {
 }
 
 class FakeMediaServerPlaybackWithoutFeaturesContractTest : PlaybackContract() {
-    private val fakes = fakes(NONE)
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerPlaybackWithShortIdsContractTest : PlaybackContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
 
     override fun server() = fakes.server()
 
@@ -173,24 +310,60 @@ class FakeMediaServerPlaybackWithoutFeaturesContractTest : PlaybackContract() {
 }
 
 class FakeServerConnectorContractTest : ServerConnectorContract() {
-    override fun connector(): ServerConnector =
-        FakeServerConnector(failingAddresses = setOf(FAILING_ADDRESS))
+    override val library = FakeContractLibrary
 
-    override val address = ContractLibrary.address
+    override fun connector(): ServerConnector =
+        FakeServerConnector(library, failingAddresses = setOf(FAILING_ADDRESS))
+
+    override val address = library.address
     override val failingAddress = FAILING_ADDRESS
     override val unreachableAddress = "http://nothing.here"
 }
 
 class FakeServerConnectorWithoutFeaturesContractTest : ServerConnectorContract() {
-    override fun connector(): ServerConnector =
-        FakeServerConnector(capabilities = NONE, failingAddresses = setOf(FAILING_ADDRESS))
+    override val library = OtherServerLibrary
 
-    override val address = ContractLibrary.address
+    override fun connector(): ServerConnector =
+        FakeServerConnector(library, NONE, failingAddresses = setOf(FAILING_ADDRESS))
+
+    override val address = library.address
+    override val failingAddress = FAILING_ADDRESS
+    override val unreachableAddress = "http://nothing.here"
+}
+
+class FakeServerConnectorWithShortIdsContractTest : ServerConnectorContract() {
+    override val library = OtherServerLibrary
+
+    override fun connector(): ServerConnector =
+        FakeServerConnector(library, failingAddresses = setOf(FAILING_ADDRESS))
+
+    override val address = library.address
     override val failingAddress = FAILING_ADDRESS
     override val unreachableAddress = "http://nothing.here"
 }
 
 private const val FAILING_ADDRESS = "http://failing.server"
+
+/** The library of a server type whose ids are short numbers, with a login that has a password. */
+object OtherServerLibrary :
+    ContractLibrary(
+        ids =
+            ContractIds(
+                user = "user-1".toUserId(),
+                unknownItem = "999999".toItemId(),
+                item = { n -> "$n".toItemId() },
+                source = { "source_${it.asString()}".toMediaSourceId() },
+            ),
+        server =
+            ServerInfo(
+                id = "other-server".toServerId(),
+                name = "Other Server",
+                version = "4.0",
+                product = "Other Product",
+            ),
+        userName = "somebody",
+        password = "secret",
+    )
 
 private val NONE =
     ServerCapabilities(

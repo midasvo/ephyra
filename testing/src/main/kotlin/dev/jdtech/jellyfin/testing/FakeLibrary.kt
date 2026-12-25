@@ -10,8 +10,9 @@ import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 
 /**
  * What a [FakeMediaServer] and a [FakeServerConnector] hold (#771). [ContractLibrary] is the one
- * every implementation presents; a test that needs something else delegates to it and overrides
- * what differs (`object : FakeLibrary by ContractLibrary { override val items = … }`).
+ * every implementation presents, the fakes as [FakeContractLibrary]; a test that needs something
+ * else delegates to that and overrides what differs (`object : FakeLibrary by FakeContractLibrary {
+ * override val items = … }`).
  *
  * Items carry only remote sources, as an adapter gives them: downloads are the repository's.
  */

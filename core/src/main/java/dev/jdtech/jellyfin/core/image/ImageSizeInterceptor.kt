@@ -10,8 +10,8 @@ import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 
 /**
  * Asks the server for artwork at the size it will be shown, instead of the full-size original,
- * while [isEnabled] says so. Off by default: the server resizes each image the first time a size is
- * asked for, which costs a busy server more than the smaller download saves.
+ * while [isEnabled] says so. On by default (#254); the server resizes an image the first time a
+ * size is asked for, which is why it can be turned off.
  *
  * [images] is read for each request, not when the image loader is built: its first read may open
  * the database.

@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.player.cast
 
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -24,7 +24,7 @@ class CastUrlsTest {
     @Test
     fun `an episode's artwork is wide and a movie's is a poster, both at quality 70`() {
         val images = FakeMediaServer().images
-        val url = "${ContractLibrary.address}/picture?tag=t1"
+        val url = "${FakeContractLibrary.address}/picture?tag=t1"
         assertEquals("$url&size=1280x720@70", images.castArtworkUrl(url, isEpisode = true))
         assertEquals("$url&size=480x720@70", images.castArtworkUrl(url, isEpisode = false))
     }

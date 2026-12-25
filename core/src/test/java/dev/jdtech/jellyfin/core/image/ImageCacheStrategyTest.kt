@@ -7,7 +7,7 @@ import coil3.network.NetworkResponse
 import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.request.Options
 import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -31,8 +31,8 @@ class ImageCacheStrategyTest {
     private val images = FakeMediaServer().images
     private val downloaded = Instant.parse("2026-11-10T11:00:00Z")
     private val options = Options(RuntimeEnvironment.getApplication())
-    private val tagged = NetworkRequest("${ContractLibrary.address}/poster?tag=t1")
-    private val untagged = NetworkRequest("${ContractLibrary.address}/poster")
+    private val tagged = NetworkRequest("${FakeContractLibrary.address}/poster?tag=t1")
+    private val untagged = NetworkRequest("${FakeContractLibrary.address}/poster")
     private val etag = "\"e99d577f80a2c8e9a4456b560b7b3a9b\""
 
     /** What Jellyfin 10.11 sends for an image whose file last changed [fileAge] ago. */
