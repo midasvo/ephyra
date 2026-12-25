@@ -60,8 +60,6 @@ dependencies {
     implementation(projects.domain)
     // #964: MediaHttpClient, the API's client handed to the player.
     implementation(projects.http)
-    implementation(libs.coil.core)
-    implementation(libs.coil.network.cache.control)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.jellyfin.core)

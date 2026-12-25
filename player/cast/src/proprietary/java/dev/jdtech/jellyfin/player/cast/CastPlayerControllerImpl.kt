@@ -691,16 +691,6 @@ constructor(
             }
         }
 
-    private fun Uri.toCastOptimizeImageUri(isEpisodeOrBackdrop: Boolean = false): Uri {
-        val (targetWidthPx, targetHeightPx) = if (isEpisodeOrBackdrop) 1280 to 720 else 480 to 720
-
-        return this.buildUpon()
-            .appendQueryParameter("fillWidth", targetWidthPx.toString())
-            .appendQueryParameter("fillHeight", targetHeightPx.toString())
-            .appendQueryParameter("quality", "70")
-            .build()
-    }
-
     /**
      * Asks the server how the receiver can play [item] and builds what the receiver loads.
      * [audioStreamIndex] is the audio track the user chose, `null` for the item's default.
@@ -731,9 +721,8 @@ constructor(
                     item.indexNumber?.let { putInt(MediaMetadata.KEY_EPISODE_NUMBER, it) }
                     item.parentIndexNumber?.let { putInt(MediaMetadata.KEY_SEASON_NUMBER, it) }
                     item.artworkUri?.let {
-                        addImage(
-                            WebImage(it.toCastOptimizeImageUri(isEpisodeOrBackdrop = isEpisode)),
-                        )
+                        val url = mediaServer.images.castArtworkUrl(it.toString(), isEpisode)
+                        addImage(WebImage(Uri.parse(url)))
                     }
                 }
 

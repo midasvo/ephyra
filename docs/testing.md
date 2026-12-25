@@ -15,7 +15,7 @@ see [What the unit tests do not cover](#what-the-unit-tests-do-not-cover).
 | Pure Kotlin | `domain/src/test/`, `application/src/test/` | The rules and the models, with no Android: `PlayStateTest`, `SyncMergeTest`, `TicksTest`, `IdsTest`, `ReloadPolicyTest` |
 | Architecture rules | `architecture/src/test/` | R1 to R29 of [rules.md](architecture/rules.md), read from the source tree with Konsist and plain file reading. Nothing is compiled first |
 | Generated docs | `GeneratedDocsTest` in `architecture` | That `docs/architecture/modules.md`, `rules.md` and `model/modules.generated.c4` match the build files and the rule tests |
-| Contract suites | `testing/src/main/` | What every implementation of a server port must do: `ItemContract`, `ItemListContract`, `ItemExtrasContract`, `ServerInfoContract` (the catalog's roles, #967), `UserDataContract`, `PlaybackContract` (all extend `MediaServerContract`) and `ServerConnectorContract` |
+| Contract suites | `testing/src/main/` | What every implementation of a server port must do: `ItemContract`, `ItemListContract`, `ItemExtrasContract`, `ServerInfoContract` (the catalog's roles, #967), `ImageContract` (#1367), `UserDataContract`, `PlaybackContract` (all extend `MediaServerContract`) and `ServerConnectorContract` |
 | Adapter tests | `server/jellyfin/src/test/` | The Jellyfin adapter: the contract suites, the requests it sends, the mapping of SDK types (`ItemMapperGoldenTest`) |
 | Room and repository | `data/src/test/` | The stores and `MediaRepositoryImpl` on an in-memory database, and the migrations (`ServerDatabaseMigrationTest`) |
 | ViewModel and logic | `modes/film`, `setup`, `settings`, `core`, `downloads`, `player/local`, `player/cast`, `ratings/mdblist`, `device` | ViewModels with fakes, the download queue, the playlist, both player engines' own logic |
@@ -126,7 +126,7 @@ a fifth and more than 15 tests.
 
 | Module | About | Module | About |
 |---|---:|---|---:|
-| `player/local` | 430 | `core` | 185 |
+| `player/local` | 430 | `core` | 240 |
 | `domain` | 355 | `player/cast` | 180 |
 | `application` | 345 | `data` | 150 |
 | `app/tv` | 320 | `setup` | 130 |

@@ -1,9 +1,10 @@
 package dev.jdtech.jellyfin.ce.watchnext
 
-import androidx.core.net.toUri
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import java.time.LocalDateTime
@@ -20,12 +21,17 @@ import java.time.ZoneId
 fun watchNextCandidates(
     resume: List<Item>,
     nextUp: List<Episode>,
+    images: ImagePort,
     hideSpoilers: Boolean = false,
 ): List<WatchNextEntry> =
-    resume.mapNotNull { it.toWatchNextEntry(WatchNextKind.CONTINUE, hideSpoilers) } +
-        nextUp.mapNotNull { it.toWatchNextEntry(WatchNextKind.NEXT, hideSpoilers) }
+    resume.mapNotNull { it.toWatchNextEntry(WatchNextKind.CONTINUE, images, hideSpoilers) } +
+        nextUp.mapNotNull { it.toWatchNextEntry(WatchNextKind.NEXT, images, hideSpoilers) }
 
-fun Item.toWatchNextEntry(kind: WatchNextKind, hideSpoilers: Boolean = false): WatchNextEntry? {
+fun Item.toWatchNextEntry(
+    kind: WatchNextKind,
+    imagePort: ImagePort,
+    hideSpoilers: Boolean = false,
+): WatchNextEntry? {
     if (runtimeTicks <= 0) return null
     if (kind == WatchNextKind.CONTINUE && (played || playbackPositionTicks <= 0)) return null
     val durationMs = Ticks.toMilliseconds(runtimeTicks)
@@ -48,7 +54,10 @@ fun Item.toWatchNextEntry(kind: WatchNextKind, hideSpoilers: Boolean = false): W
                 seasonNumber = parentIndexNumber,
                 episodeNumber = indexNumber,
                 description = if (hidden) "" else overview.take(MAX_DESCRIPTION_LENGTH),
-                posterUri = (landscape ?: images.showPrimary)?.sized(portrait = landscape == null),
+                posterUri =
+                    (landscape ?: images.showPrimary)?.let {
+                        imagePort.artwork(it, portrait = landscape == null)
+                    },
                 posterIsPortrait = landscape == null,
                 durationMs = durationMs,
                 positionMs = positionMs,
@@ -63,7 +72,10 @@ fun Item.toWatchNextEntry(kind: WatchNextKind, hideSpoilers: Boolean = false): W
                 itemType = WatchNextItemType.MOVIE,
                 title = name,
                 description = overview.take(MAX_DESCRIPTION_LENGTH),
-                posterUri = (landscape ?: images.primary)?.sized(portrait = landscape == null),
+                posterUri =
+                    (landscape ?: images.primary)?.let {
+                        imagePort.artwork(it, portrait = landscape == null)
+                    },
                 posterIsPortrait = landscape == null,
                 durationMs = durationMs,
                 positionMs = positionMs,
@@ -78,13 +90,12 @@ fun Item.toWatchNextEntry(kind: WatchNextKind, hideSpoilers: Boolean = false): W
  * The launcher downloads the artwork itself, at a card's size. Asking the server for a small copy
  * saves the box from downloading and scaling full-size backdrops.
  */
-private fun String.sized(portrait: Boolean): String =
-    toUri()
-        .buildUpon()
-        .appendQueryParameter(if (portrait) "fillHeight" else "fillWidth", ARTWORK_SIZE.toString())
-        .appendQueryParameter("quality", ARTWORK_QUALITY.toString())
-        .build()
-        .toString()
+private fun ImagePort.artwork(url: String, portrait: Boolean): String =
+    sizedUrl(
+        url,
+        if (portrait) ImageSize(width = null, height = ARTWORK_SIZE)
+        else ImageSize(width = ARTWORK_SIZE, height = null),
+    )
 
 /** The Jellyfin SDK reads dates into the device's time zone. */
 private fun LocalDateTime.toEpochMs(): Long =
@@ -92,4 +103,3 @@ private fun LocalDateTime.toEpochMs(): Long =
 
 private const val MAX_DESCRIPTION_LENGTH = 300
 private const val ARTWORK_SIZE = 480
-private const val ARTWORK_QUALITY = 90

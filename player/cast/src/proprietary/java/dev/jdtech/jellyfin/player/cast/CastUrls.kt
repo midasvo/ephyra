@@ -1,5 +1,17 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
+
+/**
+ * The artwork the receiver loads: a wide still for an episode, a poster for a movie. The receiver
+ * fetches it itself, so it is asked for at a small size and quality.
+ */
+internal fun ImagePort.castArtworkUrl(url: String, isEpisode: Boolean): String {
+    val (width, height) = if (isEpisode) 1280 to 720 else 480 to 720
+    return sizedUrl(url, ImageSize(width, height, quality = 70))
+}
+
 /**
  * Direct play is MP4 only (see the device profiles). The source's own container is no help: the
  * server gives ffprobe's list for it, "mov,mp4,m4a,3gp,3g2,mj2".

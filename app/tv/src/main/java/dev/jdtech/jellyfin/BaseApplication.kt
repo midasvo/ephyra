@@ -19,12 +19,13 @@ import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.application.log.service.PlaybackLog
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
+import dev.jdtech.jellyfin.core.image.ImageCacheStrategy
+import dev.jdtech.jellyfin.core.image.ImageSizeInterceptor
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
 import dev.jdtech.jellyfin.core.session.UserDataPushListener
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.utils.JellyfinImageCacheStrategy
-import dev.jdtech.jellyfin.utils.JellyfinImageSizeInterceptor
 import dev.jdtech.jellyfin.utils.PlaybackLogTree
 import javax.inject.Inject
 import kotlin.time.ExperimentalTime
@@ -49,6 +50,9 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
     @Inject lateinit var userDataPushListener: Lazy<UserDataPushListener>
 
     @Inject lateinit var watchNextSync: WatchNextSync
+
+    // CE (#1367): what the image loader asks about the URLs of the server in use.
+    @Inject lateinit var imagePort: Lazy<ImagePort>
 
     @Inject lateinit var databaseStartup: ServerDatabaseStartup
 
@@ -94,11 +98,15 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         return ImageLoader.Builder(this)
             .components {
                 add(
-                    JellyfinImageSizeInterceptor {
+                    ImageSizeInterceptor(images = imagePort::get) {
                         appPreferences.getValue(appPreferences.imageDisplaySize)
                     },
                 )
-                add(OkHttpNetworkFetcherFactory(cacheStrategy = { JellyfinImageCacheStrategy() }))
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        cacheStrategy = { ImageCacheStrategy(images = imagePort::get) },
+                    ),
+                )
                 add(SvgDecoder.Factory())
             }
             .memoryCache {

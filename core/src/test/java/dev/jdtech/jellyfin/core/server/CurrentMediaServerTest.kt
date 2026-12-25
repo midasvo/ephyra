@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.core.server
 
+import dev.jdtech.jellyfin.core.image.OriginalImages
 import dev.jdtech.jellyfin.core.presentation.session.NoServerSession
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -49,6 +51,7 @@ class CurrentMediaServerTest {
         assertSame(emby.itemLists, server.itemLists)
         assertSame(emby.itemExtras, server.itemExtras)
         assertSame(emby.info, server.info)
+        assertSame(emby.images, server.images)
         assertSame(emby.userData, server.userData)
         assertSame(emby.playback, server.playback)
     }
@@ -92,6 +95,7 @@ class CurrentMediaServerTest {
 
             assertEquals(ServerCapabilities.NONE, server.capabilities)
             assertSame(NoServerSession, server.session)
+            assertSame(OriginalImages, server.images)
             assertNull(server.playback.chapterImageUrl(ITEM, 0, "tag"))
             assertNull(server.playback.seasonBackdropUrl(ITEM))
             val failures =
@@ -116,6 +120,26 @@ class CurrentMediaServerTest {
         }
     }
 
+    @Test
+    fun `reading the images builds no server for the value in use`() {
+        var built = 0
+        val adapter =
+            object : MediaServer by jellyfin {
+                override fun at(active: ActiveServer): MediaServer {
+                    built++
+                    return jellyfin
+                }
+            }
+        val server = CurrentMediaServer(mapOf(ServerType.JELLYFIN to adapter), active)
+        active.switchTo(ActiveServer(type = "jellyfin"))
+
+        repeat(2) { assertSame(jellyfin.images, server.images) }
+        assertEquals(0, built)
+
+        assertSame(jellyfin.items, server.items)
+        assertEquals(1, built)
+    }
+
     /** Ports that are only compared, never called. */
     private class FakeMediaServer(
         override val type: ServerType,
@@ -126,6 +150,7 @@ class CurrentMediaServerTest {
         override val itemLists: ItemListPort = uncalled()
         override val itemExtras: ItemExtrasPort = uncalled()
         override val info: ServerInfoPort = uncalled()
+        override val images: ImagePort = uncalled()
         override val userData: UserDataPort = uncalled()
         override val playback: PlaybackPort = uncalled()
     }

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.domain.server.port
 
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -25,6 +26,12 @@ interface MediaServer {
     val itemLists: ItemListPort
     val itemExtras: ItemExtrasPort
     val info: ServerInfoPort
+
+    /**
+     * #1367: what this server's image URLs mean. It makes no request and is the same for every
+     * value handed to [at].
+     */
+    val images: ImagePort
 
     val userData: UserDataPort
     val playback: PlaybackPort

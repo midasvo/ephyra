@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.core.server
 
+import dev.jdtech.jellyfin.core.image.OriginalImages
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -57,6 +59,13 @@ class CurrentMediaServer(
 
     override val info: ServerInfoPort
         get() = current().info
+
+    /**
+     * #1367: the adapter's own, without [MediaServer.at]: the image loader asks for each image, and
+     * the port sends no request that has to be held to one address and token.
+     */
+    override val images: ImagePort
+        get() = servers.forStoredType(active.value.type)?.images ?: OriginalImages
 
     override val userData: UserDataPort
         get() = current().userData

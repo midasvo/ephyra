@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.server.jellyfin.JellyfinMediaServer
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinServerConnector
 import dev.jdtech.jellyfin.server.jellyfin.toUuid
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
+import dev.jdtech.jellyfin.testing.ImageContract
 import dev.jdtech.jellyfin.testing.ItemContract
 import dev.jdtech.jellyfin.testing.ItemExtrasContract
 import dev.jdtech.jellyfin.testing.ItemListContract
@@ -135,6 +136,24 @@ class JellyfinServerInfoContractTest : ServerInfoContract() {
 
     override val notOnServer: Set<Part>
         get() = contract.notOnServer
+
+    override fun server(): MediaServer = jellyfinAt(contract.baseUrl)
+
+    override fun failingServer(): MediaServer = jellyfinAt(servers.failing.baseUrl)
+
+    override fun unreachableServer(): MediaServer = jellyfinAt(servers.unreachable)
+
+    override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
+
+    @AfterEach fun stop() = servers.close()
+}
+
+@ExtendWith(RobolectricExtension::class)
+@Config(sdk = [34], application = Application::class)
+class JellyfinImageContractTest : ImageContract() {
+    override val library = JellyfinContractLibrary
+    @JvmField @RegisterExtension val contract = ContractServer()
+    private val servers = FailingServers()
 
     override fun server(): MediaServer = jellyfinAt(contract.baseUrl)
 

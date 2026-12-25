@@ -1,12 +1,15 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
+import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 
 /**
- * The content type the receiver is told, and the audio stream read back from a stream URL (#626).
- * The URLs themselves come from the server adapter (`ReceiverUrlsTest` in `data`, #767).
+ * The content type the receiver is told, the size of its artwork (#1367), and the audio stream read
+ * back from a stream URL (#626). The URLs themselves come from the server adapter
+ * (`ReceiverUrlsTest` in `data`, #767).
  */
 class CastUrlsTest {
 
@@ -16,6 +19,14 @@ class CastUrlsTest {
     fun `a transcode is HLS and a file is MP4`() {
         assertEquals("application/x-mpegurl", castContentType(isTranscoded = true))
         assertEquals("video/mp4", castContentType(isTranscoded = false))
+    }
+
+    @Test
+    fun `an episode's artwork is wide and a movie's is a poster, both at quality 70`() {
+        val images = FakeMediaServer().images
+        val url = "${FakeContractLibrary.address}/picture?tag=t1"
+        assertEquals("$url&size=1280x720@70", images.castArtworkUrl(url, isEpisode = true))
+        assertEquals("$url&size=480x720@70", images.castArtworkUrl(url, isEpisode = false))
     }
 
     @Test

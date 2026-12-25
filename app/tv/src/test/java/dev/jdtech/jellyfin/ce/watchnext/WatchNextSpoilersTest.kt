@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.ce.watchnext
 
 import android.app.Application
+import dev.jdtech.jellyfin.core.image.OriginalImages
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import kotlin.test.assertEquals
@@ -27,7 +28,8 @@ class WatchNextSpoilersTest {
 
     @Test
     fun `a hidden episode goes without its still, title and overview`() {
-        val entry = episode.toWatchNextEntry(WatchNextKind.NEXT, hideSpoilers = true)!!
+        val entry =
+            episode.toWatchNextEntry(WatchNextKind.NEXT, OriginalImages, hideSpoilers = true)!!
         assertNull(entry.episodeTitle)
         assertEquals("", entry.description)
         assertEquals(true, entry.posterUri?.startsWith("https://server/show-backdrop"))
@@ -36,11 +38,14 @@ class WatchNextSpoilersTest {
 
     @Test
     fun `a watched episode and the setting off keep everything`() {
-        val off = episode.toWatchNextEntry(WatchNextKind.NEXT, hideSpoilers = false)!!
+        val off =
+            episode.toWatchNextEntry(WatchNextKind.NEXT, OriginalImages, hideSpoilers = false)!!
         assertEquals(episode.name, off.episodeTitle)
         assertEquals(true, off.posterUri?.startsWith("https://server/still"))
         val watched =
-            episode.copy(played = true).toWatchNextEntry(WatchNextKind.NEXT, hideSpoilers = true)!!
+            episode
+                .copy(played = true)
+                .toWatchNextEntry(WatchNextKind.NEXT, OriginalImages, hideSpoilers = true)!!
         assertEquals(episode.name, watched.episodeTitle)
     }
 }

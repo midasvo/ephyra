@@ -84,7 +84,7 @@ private fun UserAvatarPicturePreview() {
             override val baseUrl = "https://demo.example"
 
             override fun userImageUrl(userId: UserId, tag: String) =
-                "$baseUrl/Users/${userId.asString()}/Images/Primary?tag=$tag"
+                "$baseUrl/${userId.asString()}/$tag"
         }
     CompositionLocalProvider(LocalServerSession provides session) {
         FindroidTheme {

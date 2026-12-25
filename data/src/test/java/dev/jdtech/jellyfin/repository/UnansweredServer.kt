@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.repository
 
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
+import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
@@ -12,6 +13,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Person
 import dev.jdtech.jellyfin.domain.catalog.model.Season
 import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.domain.catalog.model.Show
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemExtrasPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemListPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
@@ -166,6 +168,13 @@ internal class UnansweredServer(
     override val itemLists: ItemListPort = catalog
     override val itemExtras: ItemExtrasPort = catalog
     override val info: ServerInfoPort = catalog
+
+    override val images: ImagePort =
+        object : ImagePort {
+            override fun sizedUrl(url: String, size: ImageSize): String = url
+
+            override fun isUnchanging(url: String): Boolean = false
+        }
 
     override val userData =
         object : UserDataPort {

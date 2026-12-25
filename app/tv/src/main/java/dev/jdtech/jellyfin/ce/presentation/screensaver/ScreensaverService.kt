@@ -16,6 +16,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.catalog.port.ItemLists
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -28,6 +29,8 @@ interface ScreensaverEntryPoint {
     fun itemLists(): ItemLists
 
     fun appPreferences(): AppPreferences
+
+    fun imagePort(): ImagePort
 }
 
 /**
@@ -74,6 +77,7 @@ class ScreensaverService : DreamService(), LifecycleOwner, SavedStateRegistryOwn
                             serverSession = entryPoint.serverSession(),
                             lists = entryPoint.itemLists(),
                             appPreferences = entryPoint.appPreferences(),
+                            images = entryPoint.imagePort(),
                         )
                     }
                 }

@@ -48,6 +48,7 @@ import dev.jdtech.jellyfin.core.presentation.ephyra.SPECK_LOOP_MILLIS
 import dev.jdtech.jellyfin.core.presentation.ephyra.drawSpecks
 import dev.jdtech.jellyfin.core.presentation.ephyra.reducedMotion
 import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.Date
@@ -59,6 +60,7 @@ fun ScreensaverScreen(
     serverSession: ServerSession,
     lists: ItemLists,
     appPreferences: AppPreferences,
+    images: ImagePort,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -128,6 +130,7 @@ fun ScreensaverScreen(
             if (item != null) {
                 ScreensaverArtwork(
                     item = item,
+                    images = images,
                     screenWidthPx = screenWidthPx,
                     screenHeightPx = screenHeightPx,
                 )
@@ -177,14 +180,16 @@ private fun ScreensaverSpecks(modifier: Modifier = Modifier) {
 @Composable
 private fun ScreensaverArtwork(
     item: Item,
+    images: ImagePort,
     screenWidthPx: Int,
     screenHeightPx: Int,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val backdropUrl = remember(item.id, screenWidthPx) { heroBackdropUrl(item, screenWidthPx) }
+    val backdropUrl =
+        remember(item.id, screenWidthPx) { heroBackdropUrl(item, screenWidthPx, images) }
     val logoWidthPx = remember(screenWidthPx) { screenWidthPx / 4 }
-    val logoUrl = remember(item.id, logoWidthPx) { heroLogoUrl(item, logoWidthPx) }
+    val logoUrl = remember(item.id, logoWidthPx) { heroLogoUrl(item, logoWidthPx, images) }
 
     Box(modifier = modifier.fillMaxSize()) {
         // One image decoded at screen size

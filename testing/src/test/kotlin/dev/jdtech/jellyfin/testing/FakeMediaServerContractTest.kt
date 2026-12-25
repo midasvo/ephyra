@@ -192,6 +192,45 @@ class FakeMediaServerServerInfoWithShortIdsContractTest : ServerInfoContract() {
     override fun stallingServer() = fakes.stalling()
 }
 
+class FakeMediaServerImageContractTest : ImageContract() {
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerImageWithoutFeaturesContractTest : ImageContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerImageWithShortIdsContractTest : ImageContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
 class FakeMediaServerUserDataContractTest : UserDataContract() {
     override val library = FakeContractLibrary
     private val fakes = fakes(library, ServerCapabilities.ALL)
