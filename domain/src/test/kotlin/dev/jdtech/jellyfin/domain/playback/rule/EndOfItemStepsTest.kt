@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test
 /**
  * [EndOfItemSteps] against the table of today's order under P7 in ADR 0003: one test per row, named
  * by its row (E: the end of an item, C: the prompt confirmed, U: the "Up next" card, O: the outro
- * skip, S: play after the sleep timer). A row that looks wrong today says so in its name.
+ * skip, S: play after the sleep timer, A: after the prompt, #1381, which the table does not have).
+ * A row that looks wrong today says so in its name.
  */
 class EndOfItemStepsTest {
     private val sleepTimer = SleepTimer()
@@ -32,6 +33,30 @@ class EndOfItemStepsTest {
         tracker.reset(nowMs = wallStart)
         return EndOfItemSteps(sleepTimer, upNext, tracker, PROMPT_SECONDS) to tracker
     }
+
+    /** The advance at the end of [itemId], with the prompt on screen or not. */
+    private fun EndOfItemSteps.advanceFrom(
+        itemId: String,
+        hasNextItem: Boolean = true,
+        wallNowMs: Long = wallStart,
+        monotonicNowMs: Long = monotonicNow,
+        promptShown: Boolean = false,
+        positionMs: Long = 100_000L,
+    ) = advance(itemId, positionMs, hasNextItem, promptShown, wallNowMs, monotonicNowMs)
+
+    /** What the view model's ticks tell the steps while [itemId] stands or plays at a position. */
+    private fun EndOfItemSteps.tick(
+        itemId: String,
+        positionMs: Long,
+        promptShown: Boolean = false,
+    ) =
+        upNext(
+            facts(itemId = itemId, positionMs = positionMs, stillWatchingShown = promptShown),
+            autoPlay = true,
+            wallNowMs = wallStart,
+        )
+
+    private val asks = Advance.AskStillWatching(monotonicNow + PROMPT_SECONDS * 1000L)
 
     /** An episode with a next item, 100 s long, at 90 s: inside the card's window. */
     private fun facts(
@@ -172,14 +197,14 @@ class EndOfItemStepsTest {
             AfterAutoPlay.GoOn,
             steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = true),
         )
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advanceFrom("a", true, wallStart, monotonicNow))
     }
 
     @Test
     fun `E13 below both thresholds the advance goes on and is counted`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 3)
 
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advanceFrom("a", true, wallStart, monotonicNow))
         assertEquals(1, tracker.currentAutoAdvanceCount)
     }
 
@@ -187,11 +212,11 @@ class EndOfItemStepsTest {
     fun `E14 the count threshold asks, with the deadline on the monotonic clock`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 3)
 
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advanceFrom("a", true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advanceFrom("a", true, wallStart, monotonicNow))
         assertEquals(
             Advance.AskStillWatching(promptEndsAtMs = monotonicNow + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart, monotonicNow),
+            steps.advanceFrom("a", true, wallStart, monotonicNow),
         )
         assertEquals(3, tracker.currentAutoAdvanceCount)
     }
@@ -200,11 +225,14 @@ class EndOfItemStepsTest {
     fun `E15 inactivity is measured on the wall clock, the deadline on the monotonic one`() {
         val (steps, _) = steps(inactivityMs = HOUR_MS)
 
-        assertEquals(Advance.Next, steps.advance(true, wallStart + HOUR_MS - 1, monotonicNow))
+        assertEquals(
+            Advance.Next,
+            steps.advanceFrom("a", true, wallStart + HOUR_MS - 1, monotonicNow),
+        )
         // A slow answer: the hour ran out on the wall clock during the wait.
         assertEquals(
             Advance.AskStillWatching(promptEndsAtMs = 10_000L + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart + HOUR_MS, monotonicNowMs = 10_000L),
+            steps.advanceFrom("a", true, wallStart + HOUR_MS, 10_000L),
         )
     }
 
@@ -212,7 +240,7 @@ class EndOfItemStepsTest {
     fun `E16 without a next item the advance is not counted`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1, inactivityMs = 1L)
 
-        assertEquals(Advance.Next, steps.advance(false, wallStart + HOUR_MS, monotonicNow))
+        assertEquals(Advance.Next, steps.advanceFrom("a", false, wallStart + HOUR_MS, monotonicNow))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
@@ -221,7 +249,7 @@ class EndOfItemStepsTest {
     @Test
     fun `C1 a confirmed prompt starts the tracker again at wall time and goes on`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1, inactivityMs = HOUR_MS)
-        steps.advance(true, wallStart, monotonicNow)
+        steps.advanceFrom("a", true, wallStart, monotonicNow)
 
         assertTrue(steps.confirmStillWatching(hasNextItem = true, wallNowMs = wallStart + HOUR_MS))
         assertEquals(0, tracker.currentAutoAdvanceCount)
@@ -233,6 +261,159 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
 
         assertFalse(steps.confirmStillWatching(hasNextItem = false, wallNowMs = wallStart))
+    }
+
+    // After the prompt (#1381). A tick stands for the view model's update every half second.
+
+    @Test
+    fun `A1 play at the end of an item whose prompt was dismissed goes on, the next item asks`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        steps.tick("a", 99_900L)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 100_000L, promptShown = true)
+        // Stop, then play: the touch counts as an interaction and mpv ends the item again.
+        steps.tick("a", 100_000L)
+        tracker.onUserInteraction(wallStart)
+
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+        steps.tick("b", 0L)
+        steps.tick("b", 99_900L)
+        assertEquals(asks, steps.advanceFrom("b"))
+        // And once more: every item has a prompt of its own.
+        assertEquals(Advance.Next, steps.advanceFrom("b"))
+        assertEquals(asks, steps.advanceFrom("c"))
+    }
+
+    @Test
+    fun `A2 with a limit of three the count starts again after the answer, as after Yes`() {
+        // A media key is no touch, so nothing but the play itself resets the count.
+        val (steps, tracker) = steps(autoAdvanceThreshold = 3)
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+        assertEquals(Advance.Next, steps.advanceFrom("b"))
+        assertEquals(asks, steps.advanceFrom("c"))
+
+        assertEquals(Advance.Next, steps.advanceFrom("c"))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        assertEquals(Advance.Next, steps.advanceFrom("d"))
+        assertEquals(Advance.Next, steps.advanceFrom("e"))
+        assertEquals(asks, steps.advanceFrom("f"))
+    }
+
+    @Test
+    fun `A3 a seek back after the prompt makes the end of the item a new one, which asks`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 100_000L)
+        tracker.onUserInteraction(wallStart)
+        steps.tick("a", 40_000L)
+        steps.tick("a", 99_900L)
+
+        assertEquals(asks, steps.advanceFrom("a"))
+        // That prompt is dismissed too: play at the end goes on.
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A4 a position up to two seconds back is no seek back`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 100_000L)
+        steps.tick("a", 98_000L)
+
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+    }
+
+    /**
+     * The rule only: the hour runs out between the card's check and the advance. In the player
+     * these come right after each other, and the card stays away once the prompt is due (U8).
+     */
+    @Test
+    fun `A5 a prompt in an outro is not asked again when the outro has played out`() {
+        val (steps, _) = steps(inactivityMs = HOUR_MS)
+        val outro = facts(outroStartMs = 60_000L)
+        steps.upNext(outro.copy(positionMs = 60_000L), true, wallStart)
+        assertEquals(
+            UpNextDecision.Advance,
+            steps.upNext(outro.copy(positionMs = 75_000L), true, wallStart),
+        )
+        assertEquals(
+            asks,
+            steps.advanceFrom("a", wallNowMs = wallStart + HOUR_MS, positionMs = 75_000L),
+        )
+        // Stop, then play with a media key: the rest of the outro plays, without a new countdown.
+        for (position in listOf(75_000L, 85_000L, 99_900L)) {
+            assertEquals(
+                UpNextDecision.Hidden,
+                steps.upNext(outro.copy(positionMs = position), true, wallStart + HOUR_MS),
+            )
+        }
+
+        assertEquals(Advance.Next, steps.advanceFrom("a", wallNowMs = wallStart + HOUR_MS))
+        // The hour counts from here.
+        assertEquals(Advance.Next, steps.advanceFrom("b", wallNowMs = wallStart + 2 * HOUR_MS - 1))
+        assertEquals(asks, steps.advanceFrom("c", wallNowMs = wallStart + 2 * HOUR_MS))
+    }
+
+    @Test
+    fun `A6 a seek back out of the outro after its prompt asks again at the end`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        steps.tick("a", 75_000L)
+        assertEquals(asks, steps.advanceFrom("a", positionMs = 75_000L))
+        steps.tick("a", 75_000L)
+        steps.tick("a", 30_000L)
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A7 an item that ends again while its prompt is on screen keeps asking`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+
+        assertEquals(asks, steps.advanceFrom("a", promptShown = true))
+    }
+
+    @Test
+    fun `A8 an item the user left after its prompt asks at its end when it plays again`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 100_000L)
+        // Next, then back to the item, which resumes close to its end.
+        steps.tick("b", 5_000L)
+        steps.tick("a", 99_000L)
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A9 the answer counts for one end of the item, also when no tick saw it play again`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 100_000L)
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A10 a seek back before the first tick after the prompt counts too`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        // Stop and a seek back within half a second: the first tick is already at the new place.
+        steps.tick("a", 40_000L)
+        steps.tick("a", 99_900L)
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A11 after Yes the item asks again when it ends once more`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        assertTrue(steps.confirmStillWatching(hasNextItem = true, wallNowMs = wallStart))
+
+        // Played again later, resumed close to its end, with no tick in between.
+        assertEquals(asks, steps.advanceFrom("a"))
     }
 
     // The "Up next" card: updateUpNext.
@@ -354,7 +535,7 @@ class EndOfItemStepsTest {
         // The caller then calls advance, which may ask: here the hour ran out meanwhile.
         assertEquals(
             Advance.AskStillWatching(monotonicNow + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart + HOUR_MS, monotonicNow),
+            steps.advanceFrom("a", true, wallStart + HOUR_MS, monotonicNow),
         )
         assertEquals(1, tracker.currentAutoAdvanceCount)
     }
