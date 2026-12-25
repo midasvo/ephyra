@@ -51,6 +51,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowToast
+import timber.log.Timber
 
 /**
  * #763: what [ServerSessionKeeper] decides after a 401, now that it asks its [ServerSession]
@@ -441,6 +442,38 @@ class ServerSessionKeeperTest {
 
         process.currentState = Lifecycle.State.CREATED
         waitFor { emby.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 a socket that fails after a switch does not hide the switch back`() {
+        val emby = FakeServerSession()
+        val sessions = mapOf(ServerType.JELLYFIN to session, ServerType.EMBY to emby)
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeperOver(CurrentServerSession(sessions, session.active)).start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepingAlive.get() == 1 }
+
+        // Back on the first server right after the second one's failure, before the keeper goes on:
+        // the keeper logs the failure at that moment.
+        val switchBack =
+            object : Timber.Tree() {
+                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                    if (message.startsWith("Session socket failed")) session.active.switchTo(first)
+                }
+            }
+        Timber.plant(switchBack)
+        try {
+            emby.keepAliveFailure = ServerException.Unreachable()
+            session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+            waitFor { session.keepAliveCalls.get() == 2 && session.keepingAlive.get() == 1 }
+            assertEquals(1, emby.keepAliveCalls.get())
+        } finally {
+            Timber.uproot(switchBack)
+            process.currentState = Lifecycle.State.CREATED
+        }
+        waitFor { session.keepingAlive.get() == 0 }
     }
 
     private fun waitFor(condition: () -> Boolean) {

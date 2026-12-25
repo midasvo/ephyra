@@ -50,8 +50,9 @@ interface ServerSession {
     suspend fun isTokenValid(): Boolean
 
     /**
-     * #763: keeps the server's session socket open while collected. Completes at once when the
-     * server has none.
+     * #763: keeps the server's session socket open while collected. An adapter's completes at once
+     * when the server has none. #1366: the injected session, of the server in use, waits for a
+     * switch to another server type then, so do not collect it to wait for its end.
      */
     fun keepAlive(): Flow<Nothing>
 
