@@ -75,26 +75,25 @@ internal fun CollectionScreenLayout(
     collectionName: String,
     state: CollectionState,
     onItemClick: (Item) -> Unit,
-    onRetry: () -> Unit = {},
+    onRetry: () -> Unit,
     gridState: LazyGridState = rememberLazyGridState(),
     focusPosition: FocusPosition = rememberFocusPosition(row = 0, column = 0),
 ) {
     // CE (#1240)
     val posterSize = LocalPosterSize.current
+    val error = state.error
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             state.isLoading -> {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
             // CE (#1352): a load that failed says so, with Retry, instead of "no media".
-            state.error != null && state.sections.isEmpty() -> {
-                state.error?.let { error ->
-                    TvLoadError(
-                        error = error,
-                        onRetry = onRetry,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
+            error != null && state.sections.isEmpty() -> {
+                TvLoadError(
+                    error = error,
+                    onRetry = onRetry,
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
             state.sections.isEmpty() -> {
                 Text(
@@ -209,6 +208,7 @@ private fun CollectionScreenLayoutPreview() {
                     isLoading = false,
                 ),
             onItemClick = {},
+            onRetry = {},
         )
     }
 }

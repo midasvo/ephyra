@@ -65,6 +65,7 @@ class CollectionFocusRestoreTest {
                                 opened = item
                                 detailOpen = true
                             },
+                            onRetry = {},
                         )
                     }
                 }

@@ -60,6 +60,7 @@ class CollectionLoadErrorTest {
                     collectionName = "Marvel",
                     state = CollectionState(isLoading = false),
                     onItemClick = {},
+                    onRetry = {},
                 )
             }
         }
