@@ -197,13 +197,18 @@ class PendingUserDataSyncTest {
     }
 
     @Test
-    fun `marking played keeps a known last played time`() = runBlocking {
+    fun `marking played without the server takes the time of the mark`() = runBlocking {
+        // CE (#1358): the sync compares the date with the server's. With the row's old date the
+        // mark lost to any play elsewhere since then, also one from before the mark.
         storeMovie()
         database.setLastPlayedDate(userId, movieId, 1_000L)
+        val before = System.currentTimeMillis()
 
         repository.markAsPlayed(movieId)
 
-        assertEquals(1_000L, pending().single().lastPlayedDate)
+        val lastPlayed = pending().single().lastPlayedDate
+        assertNotNull(lastPlayed)
+        assertTrue(lastPlayed in before..System.currentTimeMillis())
     }
 
     @Test
@@ -216,17 +221,18 @@ class PendingUserDataSyncTest {
     }
 
     @Test
-    fun `marking unplayed without the server keeps the last played time`() = runBlocking {
+    fun `marking unplayed without the server takes the time of the mark`() = runBlocking {
         storeMovie()
         database.setLastPlayedDate(userId, movieId, 1_000L)
+        val before = System.currentTimeMillis()
 
         repository.markAsUnplayed(movieId)
 
-        // CE (#635): the sync compares it with the server's, so the mark is not taken for older
-        // than the play it undoes.
+        // CE (#635, #1358): the sync compares it with the server's, so the mark is later than the
+        // play it undoes, here or on another device.
         val row = pending().single()
         assertFalse(row.played)
-        assertEquals(1_000L, row.lastPlayedDate)
+        assertTrue(row.lastPlayedDate!! in before..System.currentTimeMillis())
     }
 
     @Test
