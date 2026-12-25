@@ -7,9 +7,9 @@ import kotlin.test.assertTrue
 /**
  * R15 (#901, docs/architecture/5-hexagonal-ddd.md T9). The download engine and its queue are the
  * module `downloads`, over the ports of `application`:
- * - `downloads` does not depend on `data` (the Room adapter), `server/jellyfin` (the Jellyfin
- *   adapter), `core` (which depends on it and gives it its texts through `DownloadTexts`) or the
- *   apps, outside its tests (as R7 and R9: a test may build the real stores over Room);
+ * - `downloads` does not depend on `data` (the Room adapter), a server adapter (`server/jellyfin`),
+ *   `core` (which depends on it and gives it its texts through `DownloadTexts`) or the apps,
+ *   outside its tests (as R7 and R9: a test may build the real stores over Room);
  * - no Kotlin file outside `downloads` (and these rules), tests included, names the engine's
  *   implementation: the others use `Downloader`, `DownloadQueue` and `SmartDownloads`. Comments do
  *   not count.
@@ -103,7 +103,8 @@ class DownloadsModuleTest {
             "downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt"
 
         /** The modules `downloads` must not depend on outside its tests. */
-        val FORBIDDEN = setOf("data", "server/jellyfin", "core", "app/phone", "app/tv")
+        val FORBIDDEN =
+            setOf("data", "core", "app/phone", "app/tv") + ProjectTree.SERVER_ADAPTER_MODULES
 
         /** The engine's implementation: the module builds it; nothing else names it. */
         val IMPLEMENTATION =
