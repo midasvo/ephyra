@@ -69,13 +69,14 @@ value class ServerId(val value: String) : Serializable {
 }
 
 /**
- * The id of one version (media source) of an item (`ItemSource.id`), exactly as the server sends it
- * (#902). For Jellyfin it is a UUID, dashed or not depending on the answer it came in: the text is
- * kept as it came, never normalised, because Room (sources, media streams, trickplay), the player
- * and the receiver match it as text. An adapter whose server's source ids are not unique across
- * servers puts the server's id in front, as it does for an item (see the top of this file): the
- * `sources` table has this id as its only key. Make one with [toMediaSourceId], read it with
- * [asString]. [toString], [Serializable] and [KSerializable] as for [ItemId].
+ * The id of one version (media source) of an item (`ItemSource.id`), as the adapter hands it out
+ * (#902). For Jellyfin that is exactly what the server sends, a UUID, dashed or not depending on
+ * the answer it came in: the text is kept as it came, never normalised, because Room (sources,
+ * media streams, trickplay), the player and the receiver match it as text. An adapter whose
+ * server's source ids are not unique across servers puts the server's id in front, as it does for
+ * an item (see the top of this file): the `sources` table has this id as its only key. Make one
+ * with [toMediaSourceId], read it with [asString]. [toString], [Serializable] and [KSerializable]
+ * as for [ItemId].
  */
 @KSerializable
 @JvmInline
@@ -172,7 +173,7 @@ fun UserId.asString(): String = value
 /** The string form of the id, as the server sent it; see [ItemId.asString]. */
 fun ServerId.asString(): String = value
 
-/** The string form of the id, as the server sent it; see [ItemId.asString]. */
+/** The string form of the id, as the adapter handed it out; see [ItemId.asString]. */
 fun MediaSourceId.asString(): String = value
 
 /** The text of the id, as Room stores it; see [ItemId.asString]. */
