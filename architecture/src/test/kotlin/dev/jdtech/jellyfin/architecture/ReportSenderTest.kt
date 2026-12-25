@@ -173,8 +173,8 @@ class ReportSenderTest {
         const val REPOSITORY =
             "application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt"
 
-        /** Besides [REPOSITORY]: the adapter that implements the port, and the test-only module. */
-        val PORT_CALLERS = listOf(ProjectTree.JELLYFIN_ADAPTER_MODULE, "testing")
+        /** Besides [REPOSITORY]: the adapters that implement the port, and the test-only module. */
+        val PORT_CALLERS = ProjectTree.SERVER_ADAPTER_MODULES + "testing"
 
         val OPERATIONS = listOf("postPlaybackStart", "postPlaybackProgress", "postPlaybackStop")
 
