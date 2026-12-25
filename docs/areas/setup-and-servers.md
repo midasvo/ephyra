@@ -44,7 +44,7 @@ Setup finds a server (discovery on the local network, or an address typed in), c
 - **R4, R9**: Room through the roles of the server store; `setup` and `core` do not depend on `data` (their tests may).
 - **R10**: `ServerId`, `UserId` and `ServerAddressId` ([#929](https://github.com/midasvo/ephyra/pull/929)), in `domain/.../domain/common/model/Ids.kt`; never a `String` or `java.util.UUID` id outside the adapter. Do not add a line to `architecture/baseline/` to get past the rule.
 - **R11**: no `Jellyfin*` type outside the adapter.
-- What a server can do is `ServerCapabilities` (Quick Connect, public users, the login disclaimer), never a version check.
+- What a server can do is `ServerCapabilities` (Quick Connect, public users, the login disclaimer, administration), never a version check. What the user may do on it is `UserPermissions` (#1379, [server-admin.md](server-admin.md)); a switch of server or user leaves none until the server has answered.
 - Project rules (`CLAUDE.md`): a setup flow PR that no bot reviewed gets an independent review posted on the PR before it merges. CE strings in 38 languages; upstream's setup texts are not edited, a `ce_` key replaces them.
 
 ## How to test it
