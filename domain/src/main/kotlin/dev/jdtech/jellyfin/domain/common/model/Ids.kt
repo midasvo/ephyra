@@ -75,8 +75,7 @@ value class ServerId(val value: String) : Serializable {
  * and the receiver match it as text. An adapter whose server's source ids are not unique across
  * servers puts the server's id in front, as it does for an item (see the top of this file): the
  * `sources` table has this id as its only key. Make one with [toMediaSourceId], read it with
- * [asString].
- * [toString], [Serializable] and [KSerializable] as for [ItemId].
+ * [asString]. [toString], [Serializable] and [KSerializable] as for [ItemId].
  */
 @KSerializable
 @JvmInline
