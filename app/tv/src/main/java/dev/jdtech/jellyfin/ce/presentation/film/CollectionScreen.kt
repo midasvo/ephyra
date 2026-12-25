@@ -26,6 +26,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvPosterSizes
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
 import dev.jdtech.jellyfin.ce.ui.focus.FocusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
@@ -65,6 +66,7 @@ fun CollectionScreen(
         collectionName = collectionName,
         state = state,
         onItemClick = navigateToItem,
+        onRetry = { viewModel.loadItems(parentId = collectionId) },
     )
 }
 
@@ -73,15 +75,25 @@ internal fun CollectionScreenLayout(
     collectionName: String,
     state: CollectionState,
     onItemClick: (Item) -> Unit,
+    onRetry: () -> Unit,
     gridState: LazyGridState = rememberLazyGridState(),
     focusPosition: FocusPosition = rememberFocusPosition(row = 0, column = 0),
 ) {
     // CE (#1240)
     val posterSize = LocalPosterSize.current
+    val error = state.error
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             state.isLoading -> {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
+            // CE (#1352): a load that failed says so, with Retry, instead of "no media".
+            error != null && state.sections.isEmpty() -> {
+                TvLoadError(
+                    error = error,
+                    onRetry = onRetry,
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
             state.sections.isEmpty() -> {
                 Text(
@@ -196,6 +208,7 @@ private fun CollectionScreenLayoutPreview() {
                     isLoading = false,
                 ),
             onItemClick = {},
+            onRetry = {},
         )
     }
 }
