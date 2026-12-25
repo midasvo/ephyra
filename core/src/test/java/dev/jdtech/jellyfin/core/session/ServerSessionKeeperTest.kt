@@ -8,19 +8,25 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.testing.FakeServerConnector
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -63,6 +69,20 @@ class ServerSessionKeeperTest {
         AppPreferences(context.getSharedPreferences("session-keeper", Context.MODE_PRIVATE))
     private val session = FakeServerSession(ADDRESS, TOKEN, USER_ID)
     private var capabilities = ServerCapabilities.ALL
+
+    /** Whether the saved server answers at the address asked (#1349), and what was asked. */
+    private var savedServerAnswers: suspend () -> Boolean = { true }
+    private val idChecks = mutableListOf<Pair<String, String>>()
+    private val connector =
+        object : ServerConnector by FakeServerConnector() {
+            override suspend fun answersAt(
+                address: String,
+                serverId: ServerId,
+            ): Boolean {
+                idChecks += address to serverId.asString()
+                return savedServerAnswers()
+            }
+        }
     private val keeper =
         ServerSessionKeeper(
             context,
@@ -72,6 +92,7 @@ class ServerSessionKeeperTest {
             RoomServerStore(database),
             { capabilities },
             session.active,
+            ServerConnectors(mapOf(ServerType.JELLYFIN to connector)),
         )
 
     /**
@@ -139,6 +160,50 @@ class ServerSessionKeeperTest {
             "Home signed you out. Sign in again to continue.",
             ShadowToast.getTextOfLatestToast(),
         )
+    }
+
+    @Test
+    fun `a 401 from another server at the address signs nobody out and sends it no token`() =
+        runBlocking {
+            // #1349: the same LAN address in another network, a reinstalled server, a proxy.
+            session.tokenCheck = { false }
+            savedServerAnswers = { false }
+
+            unauthorized(TOKEN)
+
+            assertEquals(listOf(ADDRESS to SERVER), idChecks)
+            assertEquals(0, session.tokenChecks, "the token is not sent for a check")
+            assertSignedIn()
+
+            // Not counted as confirmed: back on the saved server, the next 401 is checked.
+            savedServerAnswers = { true }
+            unauthorized(TOKEN)
+            assertEquals(1, session.tokenChecks)
+            assertNull(database.getServerCurrentUser(SERVER.toServerId()))
+        }
+
+    @Test
+    fun `an id check that fails signs nobody out`() = runBlocking {
+        session.tokenCheck = { false }
+        savedServerAnswers = { throw ServerException.Unreachable() }
+
+        unauthorized(TOKEN)
+
+        assertEquals(0, session.tokenChecks)
+        assertSignedIn()
+    }
+
+    @Test
+    fun `no sign-out when the address changed while the server was asked`() = runBlocking {
+        session.tokenCheck = {
+            session.active.onSameServer { it.copy(baseUrl = "http://elsewhere:8096") }
+            false
+        }
+
+        unauthorized(TOKEN)
+
+        assertNotNull(database.getServerCurrentUser(SERVER.toServerId()))
+        assertEquals(TOKEN, session.accessToken)
     }
 
     @Test
