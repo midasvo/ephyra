@@ -92,11 +92,54 @@ class SeasonSwitchErrorTest {
 
     @Test
     fun `only another season than the one shown counts as a failed switch`() {
-        assertTrue(seasonSwitchFailed(error, shownSeasonId = "a", askedSeasonId = "b"))
-        assertFalse(seasonSwitchFailed(error, shownSeasonId = "a", askedSeasonId = "a"))
-        assertFalse(seasonSwitchFailed(null, shownSeasonId = "a", askedSeasonId = "b"))
+        fun failed(error: Throwable?, errorFor: String?, shown: String?, asked: String?) =
+            seasonSwitchFailed(error, errorFor, shown, asked)
+
+        assertTrue(failed(error, errorFor = "b", shown = "a", asked = "b"))
+        assertFalse(failed(error, errorFor = "a", shown = "a", asked = "a"))
+        assertFalse(failed(null, errorFor = "b", shown = "a", asked = "b"))
         // Opened from an episode: no season asked for yet, or none shown yet.
-        assertFalse(seasonSwitchFailed(error, shownSeasonId = "a", askedSeasonId = null))
-        assertFalse(seasonSwitchFailed(error, shownSeasonId = null, askedSeasonId = "b"))
+        assertFalse(failed(error, errorFor = null, shown = "a", asked = null))
+        assertFalse(failed(error, errorFor = "b", shown = null, asked = "b"))
+    }
+
+    @Test
+    fun `an error left by an earlier load is not the next chip's`() {
+        // A reload of the season that is shown failed; then another chip is pressed, and its load
+        // has not started yet.
+        assertFalse(
+            seasonSwitchFailed(
+                error,
+                errorSeasonId = "a",
+                shownSeasonId = "a",
+                askedSeasonId = "b",
+            ),
+        )
+        // A switch to b failed; then c is pressed.
+        assertFalse(
+            seasonSwitchFailed(
+                error,
+                errorSeasonId = "b",
+                shownSeasonId = "a",
+                askedSeasonId = "c",
+            ),
+        )
+    }
+
+    @Test
+    fun `the Retry of a failed switch keeps the page until the season is there`() {
+        // Loading b after its switch failed, a still shown: the spinner, not season a again.
+        assertTrue(retryingSwitch("b", shownSeasonId = "a", askedSeasonId = "b", isLoading = true))
+        // b is there.
+        assertFalse(retryingSwitch("b", shownSeasonId = "b", askedSeasonId = "b", isLoading = true))
+        // Nothing loads: the error page or the season that is shown, never a spinner that stays.
+        assertFalse(
+            retryingSwitch("b", shownSeasonId = "a", askedSeasonId = "b", isLoading = false),
+        )
+        // No failed switch, or another season asked for since.
+        assertFalse(
+            retryingSwitch(null, shownSeasonId = "a", askedSeasonId = "b", isLoading = true),
+        )
+        assertFalse(retryingSwitch("b", shownSeasonId = "a", askedSeasonId = "c", isLoading = true))
     }
 }

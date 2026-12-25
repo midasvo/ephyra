@@ -191,6 +191,10 @@ fun SeasonScreen(
                 if (full == null) return@collect
                 val card =
                     seasonState.value.episodes.firstOrNull { it.id == full.id } ?: return@collect
+                // CE (#1354): not while another season is asked for (its switch failed, or it
+                // loads): this would load the season that is shown again in its place.
+                val asked = currentSeasonId
+                if (asked != null && card.seasonId.asString() != asked) return@collect
                 if (card.played != full.played || card.favorite != full.favorite) {
                     seasonViewModel.loadSeason(card.seasonId)
                 }
@@ -238,11 +242,35 @@ fun SeasonScreen(
     val episodeError by remember { derivedStateOf { episodeState.value.error } }
     val loadError = state.error ?: episodeError?.takeIf { currentSeasonId == null }
 
+    // CE (#1354): the season that was asked for when this error came in. An error left by a reload
+    // of the season that is shown is not the next chip's: its own load has yet to clear it.
+    val errorSeasonId = remember(state.error) { currentSeasonId }
+    val shownSeasonId = state.season?.id?.asString()
+    val switchFailedNow =
+        seasonSwitchFailed(
+            error = state.error,
+            errorSeasonId = errorSeasonId,
+            shownSeasonId = shownSeasonId,
+            askedSeasonId = currentSeasonId,
+        )
+    // The season whose switch failed, kept through its Retry: the load clears the error first, and
+    // without this the old season was drawn again until the new one came (and kept focus on its
+    // chip).
+    var failedSwitchTo by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(switchFailedNow, shownSeasonId, currentSeasonId) {
+        if (switchFailedNow) {
+            failedSwitchTo = currentSeasonId
+        } else if (shownSeasonId == currentSeasonId) {
+            failedSwitchTo = null
+        }
+    }
+
     SeasonScreenLayout(
         state = state,
         loadError = loadError,
         switchFailed =
-            seasonSwitchFailed(state.error, state.season?.id?.asString(), currentSeasonId),
+            switchFailedNow ||
+                retryingSwitch(failedSwitchTo, shownSeasonId, currentSeasonId, state.isLoading),
         onRetry = {
             if (currentSeasonId == null) {
                 episodeViewModel.onAction(EpisodeAction.OnRetryClick)
@@ -289,16 +317,36 @@ internal class EpisodeSelection(initialId: String?) {
 /**
  * CE (#1354): the season that was asked for ([askedSeasonId], a chip the user pressed) failed to
  * load while another one ([shownSeasonId]) is still on the page. A reload of the season that is
- * shown (a wake, a played mark) that fails is not one: its cards stay as they were.
+ * shown (a wake, a played mark) that fails is not one: its cards stay as they were. Nor is an error
+ * that came in for another season than the one asked for now ([errorSeasonId]): that is the error
+ * of an earlier load, still there until the new one starts.
  */
 internal fun seasonSwitchFailed(
     error: Throwable?,
+    errorSeasonId: String?,
     shownSeasonId: String?,
     askedSeasonId: String?,
 ): Boolean =
     error != null &&
         shownSeasonId != null &&
         askedSeasonId != null &&
+        shownSeasonId != askedSeasonId &&
+        errorSeasonId == askedSeasonId
+
+/**
+ * CE (#1354): the Retry of a failed season switch is loading: the season in [failedSwitchTo] is
+ * still the one asked for, another one is still shown, and a load runs. The page keeps its spinner
+ * instead of drawing the old season for the length of the load.
+ */
+internal fun retryingSwitch(
+    failedSwitchTo: String?,
+    shownSeasonId: String?,
+    askedSeasonId: String?,
+    isLoading: Boolean,
+): Boolean =
+    isLoading &&
+        failedSwitchTo != null &&
+        failedSwitchTo == askedSeasonId &&
         shownSeasonId != askedSeasonId
 
 /** The episode to focus first: the one in progress, else the first unwatched one. */
