@@ -241,6 +241,8 @@ fun SeasonScreen(
     SeasonScreenLayout(
         state = state,
         loadError = loadError,
+        switchFailed =
+            seasonSwitchFailed(state.error, state.season?.id?.asString(), currentSeasonId),
         onRetry = {
             if (currentSeasonId == null) {
                 episodeViewModel.onAction(EpisodeAction.OnRetryClick)
@@ -284,6 +286,21 @@ internal class EpisodeSelection(initialId: String?) {
     }
 }
 
+/**
+ * CE (#1354): the season that was asked for ([askedSeasonId], a chip the user pressed) failed to
+ * load while another one ([shownSeasonId]) is still on the page. A reload of the season that is
+ * shown (a wake, a played mark) that fails is not one: its cards stay as they were.
+ */
+internal fun seasonSwitchFailed(
+    error: Throwable?,
+    shownSeasonId: String?,
+    askedSeasonId: String?,
+): Boolean =
+    error != null &&
+        shownSeasonId != null &&
+        askedSeasonId != null &&
+        shownSeasonId != askedSeasonId
+
 /** The episode to focus first: the one in progress, else the first unwatched one. */
 private fun nextUp(episodes: List<Episode>): Episode? =
     episodes.firstOrNull { it.playbackPositionTicks > 0 && !it.played }
@@ -302,6 +319,7 @@ internal fun SeasonScreenLayout(
     onSelectSeason: (Season) -> Unit,
     onPlay: (episode: Episode, mediaSourceId: MediaSourceId?, startFromBeginning: Boolean) -> Unit,
     onAction: (EpisodeAction) -> Unit,
+    switchFailed: Boolean = false,
 ) {
     // Default focus: the selected episode. After Back from the player: the element that was used.
     val focusPosition = rememberFocusPosition(row = ROW_EPISODES)
@@ -322,7 +340,9 @@ internal fun SeasonScreenLayout(
         // No episodes is the only case without a selected one. CE (#505): a season that has
         // loaded without episodes shows the page, with a line where the episodes would be.
         val emptyLoaded = episodes.isEmpty() && !state.isLoading && loadError == null
-        if (season == null || (episodes.isEmpty() && !emptyLoaded)) {
+        // CE (#1354): another season was picked and did not load. The page says so with Retry,
+        // instead of the old season with a chip that looks selected and does nothing.
+        if (season == null || (episodes.isEmpty() && !emptyLoaded) || switchFailed) {
             if (loadError != null) {
                 TvLoadError(
                     error = loadError,
