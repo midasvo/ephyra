@@ -896,7 +896,11 @@ class MediaRepositoryImpl(
 
     override suspend fun markAsFavorite(itemId: ItemId) {
         withContext(io) {
-            reportUserData(itemId, report = { server.userData.setFavorite(itemId, true) }) {
+            reportUserData(
+                itemId,
+                report = { server.userData.setFavorite(itemId, true) },
+                throwWithoutRow = true,
+            ) {
                 it.withFavorite(true)
             }
         }
@@ -904,7 +908,11 @@ class MediaRepositoryImpl(
 
     override suspend fun unmarkAsFavorite(itemId: ItemId) {
         withContext(io) {
-            reportUserData(itemId, report = { server.userData.setFavorite(itemId, false) }) {
+            reportUserData(
+                itemId,
+                report = { server.userData.setFavorite(itemId, false) },
+                throwWithoutRow = true,
+            ) {
                 it.withFavorite(false)
             }
         }
@@ -922,6 +930,7 @@ class MediaRepositoryImpl(
                     itemId,
                     report = { server.userData.setPlayed(itemId, true) },
                     userId = userId,
+                    throwWithoutRow = true,
                 ) { state ->
                     before = state
                     state.markedPlayed(at = clock()).also { marked = it }
@@ -944,6 +953,7 @@ class MediaRepositoryImpl(
                     itemId,
                     report = { server.userData.setPlayed(itemId, false) },
                     userId = userId,
+                    throwWithoutRow = true,
                 ) {
                     it.markedUnplayed(markedAt)
                 }
@@ -955,15 +965,25 @@ class MediaRepositoryImpl(
      * See the top-level [writeAndReport]: the play state [change] computes is written and marked
      * before [report] (for a show or season: written once [report] got through, #1356). #898: the
      * rules are in [PlayState]; this reads the row and writes the result. [userId] is the user the
-     * change is for, the current one unless the caller read it.
+     * change is for, the current one unless the caller read it. The marks pass [throwWithoutRow],
+     * the playback reports do not (#1390).
      */
     private suspend fun reportUserData(
         itemId: ItemId,
         report: suspend () -> Unit,
         userId: UserId = currentUserId,
+        throwWithoutRow: Boolean = false,
         change: (PlayState) -> PlayState,
     ): Boolean {
-        return writeAndReport(storedUserData, syncRequester, userId, itemId, change, report)
+        return writeAndReport(
+            storedUserData,
+            syncRequester,
+            userId,
+            itemId,
+            change,
+            throwWithoutRow,
+            report,
+        )
     }
 
     override fun chapterImageUrl(itemId: ItemId, chapterIndex: Int, tag: String) =

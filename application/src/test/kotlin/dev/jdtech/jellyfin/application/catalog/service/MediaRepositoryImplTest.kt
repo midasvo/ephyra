@@ -535,6 +535,31 @@ class MediaRepositoryImplTest {
     }
 
     @Test
+    fun `a failed mark of an item without a stored row throws and asks for no sync`() = runOnIo {
+        away()
+
+        assertFailsWith<ServerException> { repository.markAsPlayed(movie.id) }
+        assertFailsWith<ServerException> { repository.markAsUnplayed(movie.id) }
+        assertFailsWith<ServerException> { repository.markAsFavorite(movie.id) }
+        assertFailsWith<ServerException> { repository.unmarkAsFavorite(movie.id) }
+
+        assertEquals(0, syncRequests)
+        assertNull(stores.userData.row(userId, movie.id))
+    }
+
+    /** #1390: only the marks throw; the player goes on when a report is lost. */
+    @Test
+    fun `a failed playback report of an item without a stored row returns`() = runOnIo {
+        away()
+
+        repository.postPlaybackProgress(movie.id, 1_000L, isPaused = false, transcoded = false)
+        repository.postPlaybackStop(movie.id, 2_000L, playedPercentage = 50)
+
+        assertEquals(0, syncRequests)
+        assertNull(stores.userData.row(userId, movie.id))
+    }
+
+    @Test
     fun `an unplayed mark that reached the server clears the last played date`() = runOnIo {
         stores.userData.put(userId, movie.id, PlayState(true, false, 0L, lastPlayedMillis = 1L))
 

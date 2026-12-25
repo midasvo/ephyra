@@ -106,24 +106,29 @@ internal class LiveCatalog : ItemCatalog {
     override fun seasonBackdropUrl(seasonId: ItemId): String? = null
 }
 
-/** Marks that always reach the server, and are counted. */
+/** Marks that reach the server unless [failure] is set, and are counted. */
 internal class LiveUserDataUpdates : UserDataUpdates {
     val calls = mutableListOf<String>()
+    var failure: Exception? = null
 
     override suspend fun markAsFavorite(itemId: ItemId) {
         calls += "markAsFavorite"
+        failure?.let { throw it }
     }
 
     override suspend fun unmarkAsFavorite(itemId: ItemId) {
         calls += "unmarkAsFavorite"
+        failure?.let { throw it }
     }
 
     override suspend fun markAsPlayed(itemId: ItemId) {
         calls += "markAsPlayed"
+        failure?.let { throw it }
     }
 
     override suspend fun markAsUnplayed(itemId: ItemId) {
         calls += "markAsUnplayed"
+        failure?.let { throw it }
     }
 }
 
