@@ -93,7 +93,7 @@ class FakeMediaServer(
             },
         )
 
-    @Volatile private var failure: ServerException? = null
+    @Volatile private var failure: Exception? = null
     @Volatile private var failingCalls: Set<String>? = null
 
     private val callLog: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -125,7 +125,7 @@ class FakeMediaServer(
      * A [ServerException.HttpStatus] 401 also reaches [ServerSession.unauthorized] with the
      * session's token, as a real client reports a refused token.
      */
-    fun failWith(error: ServerException?, only: Set<String>? = null) {
+    fun failWith(error: Exception?, only: Set<String>? = null) {
         failure = error
         failingCalls = only
     }
@@ -702,9 +702,13 @@ class FakeMediaServer(
             controlOtherDevices = true,
         )
 
+    /** Fails the question what the user may do, next to what [failWith] fails. */
+    @Volatile var permissionsFailure: Exception? = null
+
     private inner class Permissions : UserPermissionsPort {
         override suspend fun permissions(): GrantedPermissions =
             call("permissions") {
+                permissionsFailure?.let { throw it }
                 GrantedPermissions(session.userId ?: library.userId, userPermissions)
             }
     }
@@ -739,6 +743,12 @@ class FakeMediaServer(
         @Volatile var playing: List<ServerStream> = library.streams
 
         @Volatile var scan = LibraryScan(running = false)
+
+        /** Whether a stop ends the stream. Off, the device ignores what the server passes on. */
+        @Volatile var devicesListen = true
+
+        /** Whether a scan runs once it is asked for. Off, it is over before anyone can see it. */
+        @Volatile var scanTakesTime = true
 
         /** The messages sent, as the stream, the title and the text. */
         val messages: MutableList<Triple<ServerStreamId, String, String>> =
@@ -785,13 +795,18 @@ class FakeMediaServer(
         override suspend fun streams(): List<ServerStream> = administer("streams") { playing }
 
         override suspend fun stop(id: ServerStreamId) =
-            administer("stop") { playing = playing - playing(id) }
+            administer("stop") {
+                val stream = playing(id)
+                if (devicesListen) playing = playing - stream
+            }
 
         override suspend fun sendMessage(id: ServerStreamId, title: String, text: String) =
             administer("sendMessage") { messages += Triple(playing(id).id, title, text) }
 
         override suspend fun start() =
-            administer("startScan") { scan = LibraryScan(running = true, progress = 0f) }
+            administer("startScan") {
+                if (scanTakesTime) scan = LibraryScan(running = true, progress = 0f)
+            }
 
         override suspend fun current(): LibraryScan = administer("currentScan") { scan }
 

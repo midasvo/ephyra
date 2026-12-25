@@ -24,7 +24,7 @@ The page looks at the server every 5 seconds, and every 2 seconds during a scan 
 - **Streams.** A client signed in to the server is a stream when it plays something. A stream is direct play, remuxing (another container, the same video and audio) or transcoding. The server's reasons for a transcode are codes; `StreamTexts.kt` has words for the common ones and shows the code of any other.
 - **Stop and message.** Stop works for a client that takes remote control, a message for one that says it can show it. Otherwise the button is off. For someone else's stream the user also needs the server's permission to control other users' devices, which an administrator does not have by itself; without it the sheet says so. The Ephyra app itself shows no messages yet.
 - **Scan.** The server's `RefreshLibrary` task gives the progress. A scan that is over before the page sees it stops waiting after three looks.
-- **Restart.** The page asks again whether the user is an administrator, because the server might not. The restart is over once the server was away and answers again, or after a minute.
+- **Restart.** The page asks again whether the user is an administrator, because the server might not. The restart is over once the server was away and answers again, or after a minute. A server that stays away for five minutes is an error.
 - **Refresh metadata** has the server look for what is missing. It replaces nothing.
 
 A 403 is `ServerException.NotAllowed`. The page then reads the permissions again: it closes with a message if the user is no administrator any more, and shows an error if they still are.
@@ -61,6 +61,7 @@ On an emulator, use an administrator of your own: `python3 tools/test-server/use
 
 ## Pitfalls
 
+- **Not every failure is a `ServerException`.** The adapter passes a dropped connection or an unreadable answer on as the SDK's own exception. A view model that catches only `ServerException` crashes on it.
 - **Free space in Docker.** Every mount is a device of its own there, also when they are folders of one disk. The mapper counts disks of the same size and free space once.
 - **"Update available" may never show.** Recent Jellyfin servers always answer that there is none.
 - **A stopped stream stays for a moment.** The server passes the request on to the client, and the stream ends when that client reports it. The sheet says "Stopping…" until then, for three looks at most.

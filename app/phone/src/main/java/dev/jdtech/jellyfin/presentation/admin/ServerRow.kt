@@ -65,7 +65,7 @@ internal fun ServerRow(
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().widthIn(max = 640.dp).testTag("ce_admin_server_row"),
+        modifier = modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("ce_admin_server_row"),
         colors =
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {

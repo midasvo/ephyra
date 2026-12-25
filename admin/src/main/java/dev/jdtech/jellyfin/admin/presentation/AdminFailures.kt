@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.utils.LoadErrorText
+import kotlinx.coroutines.CancellationException
 
 /**
  * What to tell the user of [error], from a request that needs an administrator. When the server
@@ -20,6 +21,9 @@ internal suspend fun AccountPermissions.failureText(error: Throwable): UiText =
 internal suspend fun AccountPermissions.lostAdministrator(): Boolean =
     try {
         !refresh().administrator
-    } catch (_: ServerException) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // Any failure: a dropped connection is no ServerException.
         false
     }

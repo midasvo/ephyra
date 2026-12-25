@@ -62,6 +62,9 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
     private var looksSinceRestart = 0
     private var wasAway = false
 
+    /** The looks since the restart was asked for that got no answer. */
+    private var looksAway = 0
+
     /** Looks at the server until it is cancelled. */
     suspend fun poll(): Unit = coroutineScope {
         // Again on every return to the page and after a scan: they change little, and a disk that
@@ -88,7 +91,7 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
             val administration = server.administration
             coroutineScope {
                 val status = async { administration.status.status() }
-                val streams = async { administration.streams.streams() }
+                val streams = async { streamsOrFailure() }
                 val scan = async { administration.libraryScan.current() }
                 onAnswer(status.await(), streams.await(), scan.await())
             }
@@ -101,11 +104,27 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
         }
     }
 
+    /**
+     * The streams on their own: one that the adapter cannot read must not take the status and the
+     * restart with it. A refusal does, because it may mean the page has to close.
+     */
+    private suspend fun streamsOrFailure(): Result<List<ServerStream>> =
+        try {
+            Result.success(server.administration.streams.streams())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e.serverExceptionOrNull() is ServerException.NotAllowed) throw e
+            Timber.w(e, "Could not ask what plays")
+            Result.failure(e)
+        }
+
     private suspend fun onAnswer(
         status: SystemStatus,
-        streams: List<ServerStream>,
+        answeredStreams: Result<List<ServerStream>>,
         scan: LibraryScan,
     ) {
+        val streams = answeredStreams.getOrDefault(_state.value.streams)
         val playing = streams.map { it.id }.toSet()
         looksSinceStop.keys.retainAll(playing)
         looksSinceStop.replaceAll { _, looks -> looks + 1 }
@@ -124,7 +143,7 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
                 streams = streams,
                 scan = scan,
                 scanRequested = requested,
-                error = null,
+                error = answeredStreams.exceptionOrNull()?.let(LoadErrorText::reason),
                 controlsOthers = permissions.value.controlOtherDevices,
                 userId = server.session.userId,
                 stopping = looksSinceStop.keys.toSet(),
@@ -143,13 +162,14 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
 
     private suspend fun onLookFailed(error: Exception) {
         if (isRefused(error)) return
-        if (_state.value.restarting) {
+        if (_state.value.restarting && ++looksAway < MAX_LOOKS_AWAY) {
             wasAway = true
             _state.update { it.copy(streams = emptyList(), openStreamId = null, error = null) }
             return
         }
         Timber.w(error, "Could not ask how the server is doing")
-        _state.update { it.copy(error = LoadErrorText.reason(error)) }
+        // Also ends the wait for a restart that takes too long.
+        _state.update { it.copy(error = LoadErrorText.reason(error), restarting = false) }
     }
 
     /** Whether the user is no administrator any more, which closes the page. */
@@ -181,7 +201,10 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
     private suspend fun <T> optional(request: suspend () -> T): T? =
         try {
             request()
-        } catch (e: ServerException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Any failure: a dropped connection is no ServerException.
             Timber.w(e, "The server left out a detail")
             null
         }
@@ -246,6 +269,7 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
         if (_state.value.restarting) return
         looksSinceRestart = 0
         wasAway = false
+        looksAway = 0
         _state.update { it.copy(restartDialogOpen = false, restarting = true) }
         request(onFailure = { _state.update { it.copy(restarting = false) } }) {
             // The server may do this for anyone on its network (see SystemStatusPort.restart), so
@@ -306,5 +330,8 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
 
         /** A minute, at [BUSY_INTERVAL]. */
         const val MAX_LOOKS_FOR_RESTART = 30
+
+        /** At least five minutes, at [BUSY_INTERVAL]; then the server counts as unreachable. */
+        const val MAX_LOOKS_AWAY = 150
     }
 }

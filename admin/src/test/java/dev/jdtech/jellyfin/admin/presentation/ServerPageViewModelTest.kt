@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -80,6 +81,26 @@ class ServerPageViewModelTest {
     }
 
     @Test
+    fun `a connection that drops while the slow parts load leaves only them out`() =
+        runViewModelTest {
+            // No ServerException, as the adapter passes on what it cannot name.
+            server.failWith(IOException("reset"), only = setOf("storage", "mediaCounts"))
+            val (viewModel, polling) = openPage()
+
+            assertEquals(admin.systemStatus, viewModel.state.value.status)
+            assertTrue(polling.isActive)
+        }
+
+    @Test
+    fun `streams that cannot be read leave the rest of the page`() = runViewModelTest {
+        server.failWith(IOException("unreadable"), only = setOf("streams"))
+        val (viewModel) = openPage()
+
+        assertEquals(admin.systemStatus, viewModel.state.value.status)
+        assertNotNull(viewModel.state.value.error)
+    }
+
+    @Test
     fun `a look that fails keeps what was there and says why, until the next one`() =
         runViewModelTest {
             val (viewModel) = openPage()
@@ -116,19 +137,21 @@ class ServerPageViewModelTest {
     @Test
     fun `a device that does not listen can be asked again`() = runViewModelTest {
         val (viewModel) = openPage()
+        admin.devicesListen = false
         viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
         runCurrent()
-        admin.playing = listOf(stream)
+        assertEquals(setOf(stream.id), viewModel.state.value.stopping)
         viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
-        // The device plays on, whatever the server told it.
-        repeat(5) {
-            admin.playing = listOf(stream)
-            advanceTimeBy(5_001)
-            admin.playing = listOf(stream)
-        }
+        runCurrent()
+        assertEquals(1, count("stop"))
 
+        advanceTimeBy(15_001)
         assertEquals(listOf(stream), viewModel.state.value.streams)
         assertEquals(emptySet(), viewModel.state.value.stopping)
+
+        viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
+        runCurrent()
+        assertEquals(2, count("stop"))
     }
 
     @Test
@@ -192,9 +215,10 @@ class ServerPageViewModelTest {
     fun `a scan that is over before it is seen does not keep the page waiting`() =
         runViewModelTest {
             val (viewModel) = openPage()
+            admin.scanTakesTime = false
             viewModel.onAction(ServerPageAction.OnScanClick)
             runCurrent()
-            admin.scan = LibraryScan(running = false)
+            assertTrue(viewModel.state.value.scanning)
 
             advanceTimeBy(10_000)
 
@@ -234,6 +258,33 @@ class ServerPageViewModelTest {
         advanceTimeBy(65_000)
 
         assertFalse(viewModel.state.value.restarting)
+    }
+
+    @Test
+    fun `a server that does not come back is an error in the end`() = runViewModelTest {
+        val (viewModel) = openPage()
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        runCurrent()
+        server.failWith(ServerException.Timeout())
+        advanceTimeBy(240_000)
+        assertTrue(viewModel.state.value.restarting)
+
+        advanceTimeBy(65_000)
+        assertFalse(viewModel.state.value.restarting)
+        assertNotNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a refusal and then a dropped connection is an error, and no crash`() = runViewModelTest {
+        val (viewModel) = openPage()
+        server.failWith(ServerException.NotAllowed(), only = setOf("startScan"))
+        server.permissionsFailure = IOException("reset")
+
+        viewModel.onAction(ServerPageAction.OnScanClick)
+        runCurrent()
+
+        assertEquals(1, messages.size)
+        assertFalse(ServerPageEvent.Close in events)
     }
 
     @Test

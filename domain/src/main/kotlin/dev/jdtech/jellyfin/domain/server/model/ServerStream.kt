@@ -66,6 +66,7 @@ data class StreamTranscode(
 
 /**
  * CE (#1379): why a stream is converted, as the code the server gives (`VideoCodecNotSupported`).
- * Text, not an enum: a newer server has reasons this build has no words for, and shows as its code.
+ * Text, not an enum: a reason the app has no words for shows as its code. The Jellyfin adapter only
+ * gives the reasons its SDK knows; a newer one fails the whole answer there.
  */
 @JvmInline value class TranscodeReason(val code: String)
