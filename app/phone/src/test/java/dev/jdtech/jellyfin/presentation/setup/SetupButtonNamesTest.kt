@@ -3,7 +3,6 @@ package dev.jdtech.jellyfin.presentation.setup
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,8 +12,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.dummy.dummyDiscoveredServer
+import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServerAddress
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
+import dev.jdtech.jellyfin.domain.common.model.toServerAddressId
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.presentation.setup.addresses.ServerAddressesLayout
 import dev.jdtech.jellyfin.presentation.setup.addserver.AddServerScreenLayout
 import dev.jdtech.jellyfin.presentation.setup.login.LoginScreenLayout
@@ -38,9 +41,9 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
- * #1395: everything that can be tapped on the setup screens has a name for a screen reader. The
- * text of an extended floating action button does not count: Material3 clears its semantics, so the
- * icon has to carry the name.
+ * #1395: what can be tapped on these setup screens has a name for a screen reader. The text of an
+ * extended floating action button does not count: Material3 clears its semantics, so the icon has
+ * to carry the name.
  */
 @ExtendWith(RobolectricExtension::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,7 +52,20 @@ class SetupButtonNamesTest {
     @Test
     fun `servers`() =
         check(CoreR.string.navigate_back, SetupR.string.servers_btn_add_server) {
-            ServersScreenLayout(state = ServersState(), onAction = {})
+            ServersScreenLayout(
+                state =
+                    ServersState(
+                        servers =
+                            listOf(
+                                ServerWithAddresses(
+                                    server = dummyServer,
+                                    addresses = listOf(dummyServerAddress),
+                                    user = null,
+                                ),
+                            ),
+                    ),
+                onAction = {},
+            )
         }
 
     @Test
@@ -66,14 +82,30 @@ class SetupButtonNamesTest {
     @Test
     fun `add server`() =
         check(CoreR.string.navigate_back) {
-            AddServerScreenLayout(state = AddServerState(), onAction = {})
+            AddServerScreenLayout(
+                state = AddServerState(discoveredServers = listOf(dummyDiscoveredServer)),
+                onAction = {},
+            )
         }
 
     @Test
     fun `addresses`() =
-        check(CoreR.string.navigate_back, SetupR.string.add_address) {
+        check(
+            CoreR.string.navigate_back,
+            SetupR.string.add_address,
+        ) {
             ServerAddressesLayout(
-                state = ServerAddressesState(addresses = listOf(dummyServerAddress)),
+                state =
+                    ServerAddressesState(
+                        addresses =
+                            listOf(
+                                dummyServerAddress,
+                                dummyServerAddress.copy(
+                                    id = "0b7d3c52-3a0e-4a52-9d3b-1f2f7f1f9a10".toServerAddressId(),
+                                    address = "https://jellyfin.example.org",
+                                ),
+                            ),
+                    ),
                 onAction = {},
             )
         }
@@ -97,7 +129,7 @@ class SetupButtonNamesTest {
                     .assertExists()
             },
         ) {
-            LoginScreenLayout(state = LoginState(), onAction = {})
+            LoginScreenLayout(state = LoginState(quickConnectEnabled = true), onAction = {})
         }
 
     /** Shows [screen] and checks that each of [names] is a description and no button lacks one. */
@@ -121,7 +153,6 @@ class SetupButtonNamesTest {
         listOfNotNull(
                 config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" "),
                 config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text },
-                config.getOrNull(SemanticsActions.OnClick)?.label,
             )
             .joinToString(" ")
 }

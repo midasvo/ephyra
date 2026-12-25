@@ -72,6 +72,6 @@
     <string name="ce_address_auto_switch_summary">İstifadə olunan ünvan cavab verməyəndə tətbiq digərlərini yuxarıdan başlayaraq yoxlayır. Şəbəkə dəyişəndən sonra cavab verən daha yuxarıdakı ünvana qayıdır.</string>
     <string name="ce_address_move_up">Yuxarı köçür</string>
     <string name="ce_address_move_down">Aşağı köçür</string>
-    <string name="ce_password_show">Parolu göstər</string>
-    <string name="ce_password_hide">Parolu gizlət</string>
+    <string name="ce_password_show">Şifrəni göstər</string>
+    <string name="ce_password_hide">Şifrəni gizlət</string>
 </resources>
