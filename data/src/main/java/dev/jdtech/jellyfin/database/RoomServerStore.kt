@@ -110,6 +110,9 @@ class RoomServerStore(private val database: ServerDatabaseDao) :
 
     override suspend fun insertUser(user: User) = database.insertUser(user.toUserEntity())
 
+    override suspend fun setUserToken(id: UserId, token: String) =
+        database.updateUserToken(id, token)
+
     override suspend fun deleteUser(id: UserId) = database.deleteUser(id)
 
     override suspend fun setUserImageTag(id: UserId, tag: String?) =

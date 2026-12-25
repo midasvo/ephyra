@@ -153,6 +153,11 @@ class FakeServerConnector(
         return user(approvers[secret] ?: library.users.keys.first())
     }
 
+    override suspend fun isTokenValid(address: String, accessToken: String): Boolean {
+        requireServer(address)
+        return accessToken in tokens
+    }
+
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean =
         at(baseUrl) && tokens.remove(accessToken) != null
 }

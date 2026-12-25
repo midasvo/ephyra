@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerType
@@ -114,6 +115,10 @@ class OneLoginAtATimeTest {
                 afterInsert[user.id]?.pass()
             }
 
+            override suspend fun setUserToken(id: UserId, token: String) {
+                users.computeIfPresent(id) { _, user -> user.copy(accessToken = token) }
+            }
+
             override suspend fun setCurrentUser(serverId: ServerId, userId: UserId) {
                 currentUserId = userId
                 afterSetCurrent[userId]?.pass()
@@ -121,9 +126,13 @@ class OneLoginAtATimeTest {
         }
 
     private val ended: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** The tokens the server no longer takes. */
+    private val revoked: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val connector =
         FakeServerConnector().apply {
             onEndSession = { token -> ended.add(token) }
+            onIsTokenValid = { token -> token !in revoked }
         }
     private val session =
         RecordingServerSession(
@@ -256,6 +265,7 @@ class OneLoginAtATimeTest {
     fun `a second login of the same user gives them its token`() = runLogins {
         // The server revoked the first token when it gave out the second one.
         connector.onLoginWithQuickConnect = { bob.authenticated("token-bob-1") }
+        revoked += "token-bob-1"
 
         val signedIn =
             passwordLoginWhile(token = "token-bob-2") { repository.loginWithSecret("secret") }
@@ -263,6 +273,107 @@ class OneLoginAtATimeTest {
         assertEquals(false, signedIn)
         assertSignedIn(bob, token = "token-bob-2")
         assertEquals(emptyList(), ended.toList())
+    }
+
+    @Test
+    fun `a first token whose answer comes last does not replace the working one`() = runLogins {
+        connector.onLoginWithQuickConnect = { bob.authenticated("token-bob-2") }
+        revoked += "token-bob-1"
+
+        val signedIn =
+            passwordLoginWhile(token = "token-bob-1") { repository.loginWithSecret("secret") }
+
+        assertEquals(false, signedIn)
+        assertSignedIn(bob, token = "token-bob-2")
+        assertEquals(emptyList(), ended.toList())
+    }
+
+    @Test
+    fun `a token the server cannot be asked about does not replace the saved one`() = runLogins {
+        connector.onLoginWithQuickConnect = { bob.authenticated("token-bob-1") }
+        connector.onIsTokenValid = { token -> throw IllegalStateException("no answer for $token") }
+
+        val lines = logged {
+            passwordLoginWhile(token = "token-bob-2") { repository.loginWithSecret("secret") }
+        }
+
+        assertSignedIn(bob, token = "token-bob-1")
+        assertEquals(emptyList(), ended.toList())
+        assertEquals(emptyList(), lines.filter { "token-" in it })
+    }
+
+    @Test
+    fun `a login of the user that is saved during the check keeps its token`() = runLogins {
+        connector.onLoginWithQuickConnect = { bob.authenticated("token-bob-1") }
+        val check = Gate()
+        var checks = 0
+        connector.onIsTokenValid = { token ->
+            // Valid when it is asked first; the third login below then revokes it.
+            if (checks++ == 0) {
+                check.pass()
+                true
+            } else {
+                token !in revoked
+            }
+        }
+        val third = launch {
+            check.reached.await()
+            connector.onLoginWithQuickConnect = { bob.authenticated("token-bob-3") }
+            revoked += "token-bob-2"
+            repository.loginWithSecret("secret")
+            check.release.complete(Unit)
+        }
+
+        passwordLoginWhile(token = "token-bob-2") { repository.loginWithSecret("secret") }
+        third.join()
+
+        assertEquals(2, checks)
+        assertSignedIn(bob, token = "token-bob-3")
+    }
+
+    /** [bob] as he was saved before, locked with a pattern that is not asked for at the start. */
+    private fun lockedBob() =
+        bob.copy(
+            accessToken = "token-bob-old",
+            primaryImageTag = "tag-bob",
+            pinHash = "hash",
+            pinSalt = "salt",
+            pinOnStart = false,
+            lockType = ProfileLockType.PATTERN.value,
+        )
+
+    @Test
+    fun `a login that lost leaves the lock of a saved profile as it was`() = runLogins {
+        users[bob.id] = lockedBob()
+        connector.onLoginWithQuickConnect = { carol.authenticated() }
+
+        passwordLoginWhile { repository.loginWithSecret("secret") }
+
+        assertEquals(lockedBob().copy(accessToken = "token-bob"), users[bob.id])
+    }
+
+    @Test
+    fun `a cancelled login leaves the lock of a saved profile as it was`() = runLogins {
+        users[bob.id] = lockedBob()
+
+        passwordLoginWhile { it.cancel() }
+
+        assertEquals(lockedBob().copy(accessToken = "token-bob"), users[bob.id])
+        assertSignedIn(alice)
+    }
+
+    @Test
+    fun `a login that lost leaves a user with its id on another server alone`() = runLogins {
+        // A copied server can have the same user ids.
+        val bobOnB = bob.copy(serverId = "b".toServerId(), accessToken = "token-bob-b")
+        users[bob.id] = bobOnB
+        connector.onLoginWithQuickConnect = { carol.authenticated() }
+
+        passwordLoginWhile { repository.loginWithSecret("secret") }
+
+        assertEquals(bobOnB, users[bob.id])
+        assertEquals(listOf("token-bob"), ended.toList())
+        assertSignedIn(carol)
     }
 
     @Test

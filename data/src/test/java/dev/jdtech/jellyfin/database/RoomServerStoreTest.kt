@@ -140,6 +140,10 @@ class RoomServerStoreTest {
             store.server(serverId),
         )
 
+        store.setUserToken(user.id, "token-b")
+        assertEquals(user.copy(accessToken = "token-b"), store.user(user.id))
+        store.setUserToken(user.id, "token-a")
+
         store.setUserImageTag(user.id, "tag-b")
         store.setUserPinOnStart(user.id, true)
         assertEquals(user.copy(primaryImageTag = "tag-b", pinOnStart = true), store.user(user.id))

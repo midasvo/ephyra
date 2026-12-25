@@ -339,21 +339,78 @@ class SetupRepositoryImpl(
 
             withContext(NonCancellable) {
                 val authenticated = authenticate(connector, address)
-                val unused = selection.withLock {
+                val first = selection.withLock {
                     val first =
                         caller.isActive &&
                             signIns == signInsBefore &&
                             active.serverChanges.value == serverChangesBefore
-                    if (first) {
-                        saveAuthenticationResult(authenticated)
-                        return@withContext true
-                    }
-                    !refreshSavedUser(authenticated, server.serverId)
+                    if (first) saveAuthenticationResult(authenticated)
+                    first
                 }
-                // Not under the lock: this waits for the server.
-                if (unused) endUnusedSession(connector, address, authenticated.accessToken)
-                false
+                // Not under the lock: this asks the server.
+                if (!first) settleLostLogin(connector, address, server.serverId, authenticated)
+                first
             }
+        }
+
+    /**
+     * CE (#1364): what happens to the token of a login that is not used. When the user is not saved
+     * on this server, it is signed out.
+     *
+     * Jellyfin keeps one token per user and device and revokes the older one at each login. For a
+     * saved user, either this token or the saved one is therefore dead, and the order of the
+     * answers does not tell which. The server is asked about this one: valid means the saved one
+     * was revoked, so this one replaces it, also on the client when that user is in use. When it is
+     * not valid, or the server cannot say, the saved one stays.
+     */
+    private suspend fun settleLostLogin(
+        connector: ServerConnector,
+        address: String,
+        serverId: ServerId?,
+        authenticated: AuthenticatedUser,
+    ) {
+        val token = authenticated.accessToken
+        while (true) {
+            val saved = savedUser(authenticated.id, serverId)
+            if (saved == null) {
+                endUnusedSession(connector, address, token)
+                return
+            }
+            if (!isKnownValid(connector, address, token)) return
+            val settled = selection.withLock {
+                // The user was removed, or got another token while the server was asked: look
+                // again.
+                val now = savedUser(authenticated.id, serverId)
+                if (now == null || now.accessToken != saved.accessToken) return@withLock false
+                storedUsers.setUserToken(now.id, token)
+                active.onSameServer {
+                    if (it.serverId == serverId && it.userId == now.id) {
+                        it.copy(accessToken = token)
+                    } else {
+                        it
+                    }
+                }
+                true
+            }
+            if (settled) return
+        }
+    }
+
+    /** The user [id] saved for [serverId]: copies of one server can share their user ids. */
+    private suspend fun savedUser(id: UserId, serverId: ServerId?): User? =
+        storedUsers.user(id)?.takeIf { it.serverId == serverId }
+
+    /** False also when the server cannot say. The exception's text could name the token. */
+    private suspend fun isKnownValid(
+        connector: ServerConnector,
+        address: String,
+        token: String,
+    ): Boolean =
+        try {
+            connector.isTokenValid(address, token)
+        } catch (e: Exception) {
+            Timber.w("Checking the token of an unused login failed: ${e::class.simpleName}")
+            false
         }
 
     /**
@@ -377,7 +434,15 @@ class SetupRepositoryImpl(
 
     /** Under [selection] and not cancellable, so Room and the client end on the same user. */
     private suspend fun saveAuthenticationResult(authenticated: AuthenticatedUser) {
-        val user = authenticated.toUser()
+        val user =
+            User(
+                id = authenticated.id,
+                name = authenticated.name,
+                serverId = authenticated.serverId,
+                accessToken = authenticated.accessToken,
+                primaryImageTag = authenticated.primaryImageTag,
+            )
+
         storedUsers.insertUser(user)
         storedUsers.setCurrentUser(authenticated.serverId, user.id)
 
@@ -386,36 +451,6 @@ class SetupRepositoryImpl(
         }
         signIns++
     }
-
-    /**
-     * CE (#1364): Jellyfin keeps one token per user and device, so a login revokes the token that
-     * user had here. A login that lost therefore still gives its token to a user who is saved, and
-     * to the client when that user is the one in use. False when the user is not saved here.
-     */
-    private suspend fun refreshSavedUser(
-        authenticated: AuthenticatedUser,
-        serverId: ServerId?,
-    ): Boolean {
-        if (storedUsers.user(authenticated.id) == null) return false
-        storedUsers.insertUser(authenticated.toUser())
-        active.onSameServer {
-            if (it.serverId == serverId && it.userId == authenticated.id) {
-                it.copy(accessToken = authenticated.accessToken)
-            } else {
-                it
-            }
-        }
-        return true
-    }
-
-    private fun AuthenticatedUser.toUser() =
-        User(
-            id = id,
-            name = name,
-            serverId = serverId,
-            accessToken = accessToken,
-            primaryImageTag = primaryImageTag,
-        )
 
     override suspend fun getUsers(serverId: ServerId): List<User> {
         return storedUsers.users(serverId)

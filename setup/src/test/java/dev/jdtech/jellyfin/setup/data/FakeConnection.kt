@@ -40,6 +40,7 @@ class FakeServerConnector(
     var onLoginWithQuickConnect: suspend (String) -> AuthenticatedUser = { unexpected() }
     var onStartQuickConnect: suspend () -> QuickConnectState = { unexpected() }
     var onPublicUsers: suspend () -> List<PublicUser> = { unexpected() }
+    var onIsTokenValid: suspend (String) -> Boolean = { unexpected() }
     var onEndSession: suspend (String) -> Boolean = { unexpected() }
 
     override fun discover(): Flow<DiscoveredServer> = emptyFlow()
@@ -87,6 +88,11 @@ class FakeServerConnector(
         accessToken: String,
         code: String,
     ): QuickConnectApproval = unexpected()
+
+    override suspend fun isTokenValid(address: String, accessToken: String): Boolean {
+        calls += "isTokenValid" to address
+        return onIsTokenValid(accessToken)
+    }
 
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean {
         calls += "endSession" to baseUrl
