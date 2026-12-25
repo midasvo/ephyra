@@ -16,6 +16,12 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
     private var autoAdvanceCount: Int = 0
     private var lastInteractionAtMs: Long = 0L
 
+    /** CE (#1381): the item the prompt last came up for, until the user seeks back in it. */
+    private var askedItemId: String? = null
+
+    /** The furthest position seen in [askedItemId] since the prompt. */
+    private var askedUpToMs: Long = 0L
+
     /** Reset internal counters. Call when a fresh playback session starts. */
     fun reset(nowMs: Long) {
         autoAdvanceCount = 0
@@ -48,6 +54,28 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
         return autoAdvanceTripped || shouldPrompt(nowMs)
     }
 
+    /** CE (#1381): the prompt comes up for [itemId], see [alreadyAsked]. */
+    fun onAsked(itemId: String?) {
+        askedItemId = itemId
+        askedUpToMs = 0L
+    }
+
+    /**
+     * CE (#1381): the player is at [positionMs] of [itemId]; call it a few times a second. A seek
+     * back of more than [SEEK_BACK_TOLERANCE_MS] in the item the prompt came up for forgets that
+     * item: the user watches a part of it again and can fall asleep there, so its end may ask
+     * again. Another item changes nothing: an item played again starts before the position the
+     * prompt came up at.
+     */
+    fun onPosition(itemId: String?, positionMs: Long) {
+        if (askedItemId == null || itemId != askedItemId) return
+        if (positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) askedItemId = null
+        askedUpToMs = maxOf(askedUpToMs, positionMs)
+    }
+
+    /** CE (#1381): the prompt came up for [itemId] and the user did not seek back in it since. */
+    fun alreadyAsked(itemId: String?): Boolean = itemId != null && itemId == askedItemId
+
     /** True if either threshold has been crossed. */
     fun shouldPrompt(nowMs: Long): Boolean {
         val autoAdvanceTripped =
@@ -67,6 +95,9 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
 
         /** Sentinel value for "off" on the inactivity axis. */
         const val OFF_MS: Long = 0L
+
+        /** CE (#1381): how far the position may go back before it counts as a seek back. */
+        const val SEEK_BACK_TOLERANCE_MS: Long = 2_000L
 
         /**
          * CE (#367): the whole seconds the prompt has left before [endsAtMs], rounded up, never

@@ -53,13 +53,33 @@ class EndOfItemSteps(
      * The automatic move to the next item: ask "Are you still watching?" first, or go on. With a
      * next item this counts the advance in the tracker, at [wallNowMs]; without one nothing is
      * counted. The prompt's deadline is on the monotonic clock, from [monotonicNowMs].
+     *
+     * CE (#1381): the prompt pauses the player, so when [itemId] ends again after its prompt has
+     * gone (Stop, or no answer), somebody pressed play. That answers it: go on without asking, and
+     * start the tracker again as [confirmStillWatching] does. mpv needs this for play at the end of
+     * the item, which ends the item once more; ExoPlayer moves on by itself there. Both need it
+     * after a prompt inside an outro, which has the rest of the outro to play. While the prompt is
+     * on screen ([stillWatchingShown]) it has no answer yet, and a seek back in the item makes its
+     * end a new one ([StillWatchingTracker.onPosition]).
      */
-    fun advance(hasNextItem: Boolean, wallNowMs: Long, monotonicNowMs: Long): Advance =
-        if (hasNextItem && stillWatching.onAutoAdvance(nowMs = wallNowMs)) {
-            Advance.AskStillWatching(promptEndsAtMs = monotonicNowMs + promptTimeoutSeconds * 1000L)
-        } else {
-            Advance.Next
+    fun advance(
+        itemId: String?,
+        hasNextItem: Boolean,
+        stillWatchingShown: Boolean,
+        wallNowMs: Long,
+        monotonicNowMs: Long,
+    ): Advance {
+        if (!hasNextItem) return Advance.Next
+        if (!stillWatchingShown && stillWatching.alreadyAsked(itemId)) {
+            stillWatching.onUserInteraction(nowMs = wallNowMs)
+            return Advance.Next
         }
+        if (!stillWatching.onAutoAdvance(nowMs = wallNowMs)) return Advance.Next
+        stillWatching.onAsked(itemId)
+        return Advance.AskStillWatching(
+            promptEndsAtMs = monotonicNowMs + promptTimeoutSeconds * 1000L,
+        )
+    }
 
     /**
      * The user confirmed the prompt: the tracker starts again, and the player goes on if it can.
@@ -77,8 +97,11 @@ class EndOfItemSteps(
      * With the card turned off ([UpNextFacts.cardTurnedOn], #1222) it never shows and never counts
      * down: the item plays to its end, where [atEnd] goes on as autoplay says, and an outro skip
      * goes on through [afterOutroUpNext] as when there is no card.
+     *
+     * CE (#1381): it also tells the still-watching tracker the position, card or no card.
      */
     fun upNext(facts: UpNextFacts, autoPlay: Boolean, wallNowMs: Long): UpNextDecision {
+        stillWatching.onPosition(facts.itemId, facts.positionMs)
         val eligible =
             facts.cardTurnedOn &&
                 facts.isEpisode &&
