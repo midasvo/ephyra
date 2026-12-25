@@ -961,10 +961,11 @@ constructor(
      * CE (#616): [refreshPlayingSnapshot] for a move on to the next item (an outro skip, the "Up
      * next" card, autoplay). From inside the outro that closes the item, the item counts as
      * finished, also when that outro starts before the 90 % at which a stop marks an item played.
-     * Only call this when the item is certain to be left: the mark stays on the snapshot.
+     * The mark stays on the snapshot. [leaving] is false only for the prompt, which stays (#1357).
      */
-    private fun refreshPlayingSnapshotMovingOn() {
+    private fun refreshPlayingSnapshotMovingOn(leaving: Boolean = true) {
         refreshPlayingSnapshot()
+        if (leaving) playbackReporter.forgetTaken()
         val current = playbackReporter.playing ?: return
         val outroStartMs =
             current.durationMs?.let { segmentTracker.closingOutroStartMs(it, true) } ?: return
@@ -981,7 +982,11 @@ constructor(
      * correct that now; after any other report this sends nothing, so a stall adds no reports.
      */
     private fun reportPlayingIfToldPaused() {
-        reportProgress(seq = playbackReporter.latestProgressReport, onlyIfToldPaused = true)
+        // CE (#1357): played on after the still-watching prompt took the item: a new start.
+        val item = currentPlayerItem()?.toReportedStream()
+        val taken = playbackReporter.resumeTaken(item, reportedPlayer)
+        if (taken == null) return reportProgress(playbackReporter.latestProgressReport, true)
+        viewModelScope.launch { playbackReporter.sendPlaybackStart(taken, reportedPlayer) }
     }
 
     /**
@@ -1290,11 +1295,11 @@ constructor(
         when (val step = endOfItem.advance(player.hasNextMediaItem(), wallNow, now)) {
             // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
             // transition happens yet. Report the stop now so the server knows the item finished,
-            // and clear the snapshot so the transition after the prompt (confirm, or the user
-            // pressing play or next after dismissing it) does not report it again.
+            // and clear the snapshot so the transition after the prompt does not report it again.
+            // Playing on in the same item reports it anew (#1357, reportPlayingIfToldPaused).
             is Advance.AskStillWatching -> {
                 player.pause()
-                refreshPlayingSnapshotMovingOn()
+                refreshPlayingSnapshotMovingOn(leaving = false)
                 playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
                 showStillWatchingPrompt(step.promptEndsAtMs)
             }
@@ -1423,9 +1428,7 @@ constructor(
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = viewModelScope.launch {
             delay(endsAtMs - SystemClock.elapsedRealtime())
-            // Timeout: user is gone. Hide the dialog and leave the player paused. The current
-            // item's stop was already reported in onPlayWhenReadyChanged (with the actual
-            // position), so the season won't be marked watched.
+            // Timeout: the user is gone. Stay paused; the item's stop went out with the prompt.
             _uiState.update { it.copy(showStillWatching = false) }
             Timber.d("Still-watching prompt timed out — staying paused")
         }
@@ -2389,13 +2392,10 @@ constructor(
     ) {
         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
         // Player.DISCONTINUITY_REASON_SEEK fires for user-driven seeks (controls + gestures both
-        // end up here). It ALSO fires for our own auto-advance: with pauseAtEndOfMediaItems the
-        // app performs the transition to the next item via an explicit seekToNextMediaItem(), which
-        // the player reports as a seek, not as an AUTO_TRANSITION. autoAdvanceToNextItem() arms
-        // pendingAutoAdvanceSeek before that call so we can tell the two apart here — a
-        // programmatic
-        // advance must not count as a user interaction (that would reset the still-watching counter
-        // and refresh the inactivity timer, so the prompt could never fire).
+        // end up here). It also fires for our own auto-advance, which seeks to the next item
+        // (pauseAtEndOfMediaItems). autoAdvanceToNextItem() arms pendingAutoAdvanceSeek before that
+        // seek to tell the two apart: an advance by the app is no user interaction, or the
+        // still-watching counter would reset and the prompt could never show.
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
             if (pendingAutoAdvanceSeek) {
                 pendingAutoAdvanceSeek = false

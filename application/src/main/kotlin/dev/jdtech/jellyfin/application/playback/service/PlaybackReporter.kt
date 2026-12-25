@@ -135,7 +135,51 @@ class PlaybackReporter(
     fun takePlaying(): ReportedItem? {
         val current = playingItem
         playingItem = null
+        // Kept when nothing plays: a second prompt on the same item (mpv, play at its end).
+        taken = current?.snapshot ?: taken
         return current
+    }
+
+    /**
+     * CE (#1357): the item [takePlaying] gave away, until the player leaves it or is released. Its
+     * stop was sent, so nothing is reported for it while it stays paused.
+     */
+    private var taken: PlayingSnapshot? = null
+
+    /**
+     * CE (#1357): [item] plays, at the position of [player]. When it is the item [takePlaying] gave
+     * away (the user dismissed the still-watching prompt and went on in the same item, so no
+     * transition came), it is [playing] again and owes a new start: send it with
+     * [sendPlaybackStart]. Without this nothing more was reported for the item, and it stayed
+     * played with no resume position.
+     *
+     * Not at the item's end: play there moves to the next item or ends this one again, and a start
+     * would only add a second stop of the finished item.
+     *
+     * @return [item] when it owes that start, else `null`.
+     */
+    fun resumeTaken(item: ReportedStream?, player: ReportedPlayer): ReportedStream? {
+        val snapshot = taken?.takeIf { playingItem == null && it.itemId == item?.itemId }
+        snapshot ?: return null
+        val positionMs = player.currentPositionMs()
+        val durationMs = snapshot.durationMs
+        if (durationMs != null && positionMs >= durationMs - END_OF_ITEM_MS) return null
+        taken = null
+        // A start of an earlier resume that still waits for a stop owes nothing now, as after a
+        // replaced stream (#890): this one owes it.
+        transitionSeq++
+        playingItem = ReportedItem(snapshot.copy(positionMs = positionMs, finished = false), null)
+        return item
+    }
+
+    /**
+     * CE (#1357): the app moves the player on to the next item (the confirmed prompt, the "Up next"
+     * card, an outro skip), so the item [takePlaying] gave away is left for good. mpv can report
+     * playback before it reports the new item, and from inside an outro that play would otherwise
+     * send a second start and stop of the item left.
+     */
+    fun forgetTaken() {
+        taken = null
     }
 
     /**
@@ -146,6 +190,7 @@ class PlaybackReporter(
     fun onPlayerReleased(): ReportedItem? {
         val stopped = playingItem
         playingItem = null
+        taken = null
         startGate.clear()
         return stopped
     }
@@ -160,6 +205,7 @@ class PlaybackReporter(
      */
     fun onItemTransition(newId: ItemId?): ItemTransition {
         val previous = playingItem
+        taken = null
         val stopJob =
             if (previous != null && previous.snapshot.itemId != newId) reportStopped(previous)
             else null
@@ -456,3 +502,9 @@ class PlaybackReporter(
  * start that hangs (no network) cannot hold back the stop.
  */
 internal const val START_REPORT_WAIT_MS = 5_000L
+
+/**
+ * CE (#1357): how close to its end an item counts as at its end for [PlaybackReporter.resumeTaken].
+ * mpv stops some tens of milliseconds before the duration it reports.
+ */
+internal const val END_OF_ITEM_MS = 1_000L
