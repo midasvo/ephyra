@@ -63,7 +63,7 @@ import kotlinx.coroutines.flow.emptyFlow
  * enough for a repository that calls on the IO dispatcher.
  */
 class FakeMediaServer(
-    private val library: FakeLibrary = ContractLibrary,
+    private val library: FakeLibrary = FakeContractLibrary,
     override val capabilities: ServerCapabilities = ServerCapabilities.ALL,
     override val type: ServerType = ServerType.JELLYFIN,
 ) : MediaServer {
@@ -505,8 +505,14 @@ class FakeMediaServer(
                     .filter { chosen == null || it.id == chosen }
                     .map { source ->
                         val cap = request.maxBitrate
+                        val canTranscode =
+                            target !is PlaybackTarget.Download ||
+                                capabilities.cappedDownloadTranscode
                         val transcoded =
-                            cap != null && source.bitrate != null && source.bitrate!! > cap
+                            canTranscode &&
+                                cap != null &&
+                                source.bitrate != null &&
+                                source.bitrate!! > cap
                         val session =
                             if (transcoded && target !is PlaybackTarget.Download) {
                                 Uuid.random().toHexString()
@@ -639,7 +645,8 @@ class FakeMediaServer(
 
         override fun keepAlive(): Flow<Nothing> = emptyFlow()
 
-        override fun userDataChanges(): Flow<UserDataPush> = userDataPushes
+        override fun userDataChanges(): Flow<UserDataPush> =
+            if (capabilities.sessionSocket) userDataPushes else emptyFlow()
 
         override fun userImageUrl(userId: UserId, tag: String): String? = baseUrl?.let {
             "$it/Users/${userId.asString()}/Images/Primary?tag=$tag"

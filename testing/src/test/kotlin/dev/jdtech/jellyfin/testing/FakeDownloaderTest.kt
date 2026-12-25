@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 
 /** The download queue's tests read what [FakeDownloader] records; it records what it is told. */
 class FakeDownloaderTest {
-    private val item = ContractLibrary.items.first()
+    private val item = FakeContractLibrary.items.first()
 
     @Test
     fun `a start answers what the test set and records the call`() = runTest {

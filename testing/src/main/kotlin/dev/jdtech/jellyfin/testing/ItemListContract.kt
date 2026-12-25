@@ -53,8 +53,8 @@ abstract class ItemListContract : MediaServerContract() {
         assertTrue(shows.items.all { it is Show }, "shows: ${shows.items}")
     }
 
-    private val season1Query =
-        ItemQuery(parentId = library.season1.id, kinds = listOf(ItemKind.EPISODE))
+    private val season1Query
+        get() = ItemQuery(parentId = library.season1.id, kinds = listOf(ItemKind.EPISODE))
 
     @Test
     fun `a page reports the total only when asked`() = runTest {

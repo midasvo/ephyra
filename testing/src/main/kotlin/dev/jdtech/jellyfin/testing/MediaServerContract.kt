@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
  * implementation over [ContractLibrary], and over servers that fail.
  */
 abstract class MediaServerContract {
-    /** A server that presents [ContractLibrary]. Its `capabilities` decide the gated tests. */
+    /** A server that presents [library]. Its `capabilities` decide the gated tests. */
     abstract fun server(): MediaServer
 
     /** A server that answers every request with HTTP 500. */
@@ -39,7 +39,11 @@ abstract class MediaServerContract {
     /** The parts of the library the server of [server] does not hold; their tests are skipped. */
     open val notOnServer: Set<Part> = emptySet()
 
-    protected val library = ContractLibrary
+    /**
+     * The library the server of [server] presents, with the ids of its server type. Not to be read
+     * while a suite is constructed: the subclass has not set it yet.
+     */
+    protected abstract val library: ContractLibrary
 
     protected fun assumeOnServer(part: Part) =
         assumeTrue(part !in notOnServer, "the server has no ${part.name.lowercase()}")

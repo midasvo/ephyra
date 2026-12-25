@@ -14,6 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -60,21 +61,30 @@ abstract class PlaybackContract : MediaServerContract() {
 
     @Test
     fun `a capped download carries no play session`() = runTest {
-        val source =
-            server()
-                .playback
-                .sources(
-                    PlaybackRequest(
-                        library.movieWithResume.id,
-                        PlaybackTarget.Download(transcodeDolbyVision = false),
-                        maxBitrate = 100_000,
-                    ),
-                )
-                .single()
+        val server = server()
+        assumeTrue(server.capabilities.cappedDownloadTranscode)
+        val source = server.playback.sources(cappedDownload()).single()
 
         assertTrue(source.transcoded, "not transcoded: $source")
         assertNull(source.playSessionId)
     }
+
+    @Test
+    fun `a server without capped downloads gives the file itself`() = runTest {
+        val server = server()
+        assumeFalse(server.capabilities.cappedDownloadTranscode)
+        val source = server.playback.sources(cappedDownload()).single()
+
+        assertFalse(source.transcoded, "transcoded: $source")
+        assertNull(source.playSessionId)
+    }
+
+    private fun cappedDownload() =
+        PlaybackRequest(
+            library.movieWithResume.id,
+            PlaybackTarget.Download(transcodeDolbyVision = false),
+            maxBitrate = 100_000,
+        )
 
     /**
      * The index goes to the server only with the source it is of (#580). The outcome binds a server
@@ -211,6 +221,15 @@ abstract class PlaybackContract : MediaServerContract() {
         assumeFalse(server.capabilities.autoPlayNextSetting)
 
         assertNull(server.session.autoPlayNextEpisode())
+    }
+
+    @Test
+    fun `a server without a session socket ends its flows at once`() = runTest {
+        val server = server()
+        assumeFalse(server.capabilities.sessionSocket)
+
+        assertTrue(server.session.keepAlive().toList().isEmpty())
+        assertTrue(server.session.userDataChanges().toList().isEmpty())
     }
 
     @Test

@@ -22,7 +22,7 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
@@ -52,10 +52,10 @@ import org.junit.jupiter.api.Test
 class MediaRepositoryImplTest {
     private val serverId = "server-1".toServerId()
     private val otherServer = "server-2".toServerId()
-    private val userId = ContractLibrary.userId
+    private val userId = FakeContractLibrary.userId
 
-    private val movie = ContractLibrary.movieWithResume
-    private val episode = ContractLibrary.season1Episodes[0]
+    private val movie = FakeContractLibrary.movieWithResume
+    private val episode = FakeContractLibrary.season1Episodes[0]
 
     private val server = FakeMediaServer()
     private val stores = FakeRepositoryStores()
@@ -100,9 +100,9 @@ class MediaRepositoryImplTest {
     fun `a stored movie takes the kind the server reports`() = runOnIo {
         val clipServer =
             FakeMediaServer(
-                object : FakeLibrary by ContractLibrary {
+                object : FakeLibrary by FakeContractLibrary {
                     override val items =
-                        ContractLibrary.items.map {
+                        FakeContractLibrary.items.map {
                             if (it.id == movie.id) (it as Movie).copy(kind = ItemKind.MUSIC_VIDEO)
                             else it
                         }
@@ -110,18 +110,18 @@ class MediaRepositoryImplTest {
             )
         val clips =
             stores.repository(clipServer, currentServer = { serverId }, io = io, clock = { NOW })
-        stores.items.put(serverId, movie, ContractLibrary.favoriteMovie)
+        stores.items.put(serverId, movie, FakeContractLibrary.favoriteMovie)
 
         assertEquals(ItemKind.MUSIC_VIDEO, clips.getMovie(movie.id).kind)
         assertEquals(
             ItemKind.MUSIC_VIDEO,
             stores.items.movieOfServer(movie.id, serverId)!!.load(userId).kind,
         )
-        clips.getMovie(ContractLibrary.favoriteMovie.id)
+        clips.getMovie(FakeContractLibrary.favoriteMovie.id)
         assertEquals(
             ItemKind.MOVIE,
             stores.items
-                .movieOfServer(ContractLibrary.favoriteMovie.id, serverId)!!
+                .movieOfServer(FakeContractLibrary.favoriteMovie.id, serverId)!!
                 .load(userId)
                 .kind,
         )
@@ -158,7 +158,7 @@ class MediaRepositoryImplTest {
         stores.items.putForUser(other, movie.copy(favorite = false, played = true))
         stores.lists.favorites[serverId to other] = listOf(episode)
         // Something is downloaded, so no favourites downloaded is an answer of its own.
-        stores.lists.libraries[serverId] = listOf(ContractLibrary.moviesLibrary)
+        stores.lists.libraries[serverId] = listOf(FakeContractLibrary.moviesLibrary)
         away()
 
         val stored = repository.getMovie(movie.id)
@@ -180,7 +180,7 @@ class MediaRepositoryImplTest {
 
     @Test
     fun `the stored libraries are paged from the store`() = runOnIo {
-        val stored = ContractLibrary.season1Episodes.take(3)
+        val stored = FakeContractLibrary.season1Episodes.take(3)
         stores.lists.libraryContents[serverId to StoredLibraries.SHOWS] = stored
 
         val page =
@@ -202,8 +202,8 @@ class MediaRepositoryImplTest {
             Library(
                 id = StoredLibraries.MOVIES,
                 name = "Movies",
-                type = ContractLibrary.moviesLibrary.type,
-                images = ContractLibrary.moviesLibrary.images,
+                type = FakeContractLibrary.moviesLibrary.type,
+                images = FakeContractLibrary.moviesLibrary.images,
             )
         stores.lists.libraries[serverId] = listOf(library)
         knownAway = true
@@ -223,8 +223,8 @@ class MediaRepositoryImplTest {
         Library(
             id = StoredLibraries.MOVIES,
             name = "Movies",
-            type = ContractLibrary.moviesLibrary.type,
-            images = ContractLibrary.moviesLibrary.images,
+            type = FakeContractLibrary.moviesLibrary.type,
+            images = FakeContractLibrary.moviesLibrary.images,
         )
 
     @Test
@@ -341,7 +341,7 @@ class MediaRepositoryImplTest {
 
     @Test
     fun `the Latest row of a stored library is its downloads, the newest first`() = runOnIo {
-        val downloads = ContractLibrary.season1Episodes.take(3)
+        val downloads = FakeContractLibrary.season1Episodes.take(3)
         stores.lists.libraryContents[serverId to StoredLibraries.SHOWS] = downloads
         stores.lists.downloadedAt[downloads[0].id] = 2_000L
         stores.lists.downloadedAt[downloads[1].id] = 3_000L
@@ -479,21 +479,25 @@ class MediaRepositoryImplTest {
 
     @Test
     fun `offline seasons, episodes and downloads are the current server's stored ones`() = runOnIo {
-        stores.items.put(serverId, ContractLibrary.series, ContractLibrary.season1, episode)
+        stores.items.put(serverId, FakeContractLibrary.series, FakeContractLibrary.season1, episode)
         stores.items.put(otherServer, movie)
         away()
 
         assertEquals(
-            listOf(ContractLibrary.season1.id),
-            repository.getSeasons(ContractLibrary.series.id, offline = true).map { it.id },
+            listOf(FakeContractLibrary.season1.id),
+            repository.getSeasons(FakeContractLibrary.series.id, offline = true).map { it.id },
         )
         assertEquals(
             listOf(episode.id),
             repository
-                .getEpisodes(ContractLibrary.series.id, ContractLibrary.season1.id, offline = true)
+                .getEpisodes(
+                    FakeContractLibrary.series.id,
+                    FakeContractLibrary.season1.id,
+                    offline = true,
+                )
                 .map { it.id },
         )
-        assertEquals(listOf(ContractLibrary.series.id), repository.getDownloads().map { it.id })
+        assertEquals(listOf(FakeContractLibrary.series.id), repository.getDownloads().map { it.id })
     }
 
     @Test
@@ -556,13 +560,21 @@ class MediaRepositoryImplTest {
     fun `a track choice is saved for the current user whatever the preference says`() = runOnIo {
         val other = "00000000-0000-0000-0000-000000000002".toUserId()
         val audio =
-            SeriesTrackPreference(other, ContractLibrary.series.id, 1, false, "jpn", "Japanese", 0)
+            SeriesTrackPreference(
+                other,
+                FakeContractLibrary.series.id,
+                1,
+                false,
+                "jpn",
+                "Japanese",
+                0,
+            )
 
         repository.saveSeriesTrackPreference(audio)
 
         assertEquals(
             listOf(audio.copy(userId = userId)),
-            repository.getSeriesTrackPreferences(ContractLibrary.series.id),
+            repository.getSeriesTrackPreferences(FakeContractLibrary.series.id),
         )
         assertTrue(stores.trackPreferences.trackPreferences(other, audio.seriesId).isEmpty())
     }

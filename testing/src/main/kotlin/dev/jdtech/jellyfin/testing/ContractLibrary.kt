@@ -21,10 +21,6 @@ import dev.jdtech.jellyfin.domain.catalog.model.SubtitleDeliveryMethod
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
-import dev.jdtech.jellyfin.domain.common.model.toItemId
-import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
-import dev.jdtech.jellyfin.domain.common.model.toServerId
-import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 
@@ -34,13 +30,23 @@ import dev.jdtech.jellyfin.domain.server.model.ServerInfo
  *
  * It is taken from the Docker test server (`docs/dev-environment.md`): the names, runtimes and
  * seasons are the server's, so the Jellyfin adapter's recordings and a live run against that server
- * present the same library. Ids are fixed: the recordings carry these instead of the server's, and
- * a live run translates between the two.
+ * present the same library.
+ *
+ * What differs per server type is a parameter: the form of the [ids], what the [server] says about
+ * itself, and the login. An adapter's test makes a library of its own with them; the fake's is
+ * [FakeContractLibrary]. An optional feature the server lacks is left out by the
+ * `ServerCapabilities` of the server under test, which the suites read.
  *
  * What the test server does not have ([Part]) is hand-written in the recordings and skipped in a
  * live run.
  */
-object ContractLibrary : FakeLibrary {
+open class ContractLibrary(
+    private val ids: ContractIds,
+    override val server: ServerInfo,
+    /** The user the suites log in as, and their password. */
+    val userName: String = "contract",
+    val password: String = "",
+) : FakeLibrary {
     /** What a contract test needs that not every server holds. */
     enum class Part {
         /** [boxSet]: the test server has no collections. */
@@ -57,36 +63,19 @@ object ContractLibrary : FakeLibrary {
         SIMILAR_ITEMS,
     }
 
-    /** Ids start with twelve zeros, the mark of a fake id in the recordings. */
-    private fun id(n: Int): ItemId = idText(n).toItemId()
+    private fun id(n: Int): ItemId = ids.item(n)
 
-    private fun idText(n: Int): String = "00000000-0000-0000-0000-%012d".format(n)
+    /** No item of the server has it. */
+    val unknownId: ItemId = ids.unknownItem
 
-    /** No item of any server has it. */
-    val unknownId: ItemId = "00000000-0000-0000-0000-00000000dead".toItemId()
+    override val userId: UserId = ids.user
 
-    override val userId: UserId = idText(1).toUserId()
-
-    const val USER_NAME = "contract"
-
-    /** The test server's `contract` user has no password. */
-    const val PASSWORD = ""
-
-    const val WRONG_PASSWORD = "wrong"
-
-    override val server =
-        ServerInfo(
-            id = "00000000000000000000000000000002".toServerId(),
-            name = "Ephyra Test",
-            version = "12.4.0",
-            product = "Jellyfin Server",
-        )
+    /** Not the password of [userName]. */
+    val wrongPassword: String = "not-$password"
 
     override val address = "http://fake.server"
 
-    override val users = mapOf(USER_NAME to PASSWORD)
-
-    private const val MINUTE = Ticks.PER_MINUTE
+    override val users = mapOf(userName to password)
 
     val moviesLibrary =
         Library(id = id(11), name = "Movies", type = CollectionType.Movies, images = ItemImages())
@@ -100,7 +89,7 @@ object ContractLibrary : FakeLibrary {
             id = id(101),
             name = "Long Movie (2016)",
             runtimeTicks = 7_200_230_000L,
-            playbackPositionTicks = 2 * MINUTE,
+            playbackPositionTicks = 2 * Ticks.PER_MINUTE,
             bitrate = 428_657,
         )
 
@@ -120,8 +109,8 @@ object ContractLibrary : FakeLibrary {
             movie.copy(
                 sources =
                     listOf(
-                        source(movie.id.toN(), "720p", bitrate = 3_888_000),
-                        source(id(104).toN(), "360p", bitrate = 1_866_000),
+                        source(movie.id, "720p", bitrate = 3_888_000),
+                        source(id(104), "360p", bitrate = 1_866_000),
                     ),
             )
         }
@@ -136,7 +125,7 @@ object ContractLibrary : FakeLibrary {
             movie.copy(
                 sources =
                     listOf(
-                        source(movie.id.toN(), movie.name, bitrate = 2_290_000)
+                        source(movie.id, movie.name, bitrate = 2_290_000)
                             .copy(
                                 mediaStreams =
                                     listOf(
@@ -229,10 +218,7 @@ object ContractLibrary : FakeLibrary {
     val seriesThemeSongId: ItemId = id(602)
 
     override val themeSongs: Map<ItemId, String> =
-        mapOf(series.id to "$address/Audio/${seriesThemeSongId.asString()}/stream?static=true")
-
-    /** The form of an id in a server's JSON and in a source id: no dashes. */
-    fun ItemId.toN(): String = asString().replace("-", "")
+        mapOf(series.id to "$address/theme-songs/${seriesThemeSongId.asString()}")
 
     private fun movie(
         id: ItemId,
@@ -247,7 +233,7 @@ object ContractLibrary : FakeLibrary {
             name = name,
             originalTitle = null,
             overview = "",
-            sources = listOf(source(id.toN(), name, bitrate)),
+            sources = listOf(source(id, name, bitrate)),
             played = false,
             favorite = favorite,
             canPlay = true,
@@ -304,7 +290,7 @@ object ContractLibrary : FakeLibrary {
             indexNumber = index,
             indexNumberEnd = null,
             parentIndexNumber = season.indexNumber,
-            sources = listOf(source(id.toN(), name, bitrate = 1_866_000)),
+            sources = listOf(source(id, name, bitrate = 1_866_000)),
             played = played,
             favorite = false,
             canPlay = true,
@@ -324,9 +310,9 @@ object ContractLibrary : FakeLibrary {
         )
     }
 
-    private fun source(id: String, name: String, bitrate: Int?) =
+    private fun source(id: ItemId, name: String, bitrate: Int?) =
         ItemSource(
-            id = id.toMediaSourceId(),
+            id = ids.source(id),
             name = name,
             type = ItemSourceType.REMOTE,
             path = "",
@@ -361,5 +347,5 @@ object ContractLibrary : FakeLibrary {
 
     /** The test server makes trickplay images 320 wide, ten seconds apart. */
     private fun trickplay(id: ItemId) =
-        mapOf(id.toN().toMediaSourceId() to ItemTrickplayInfo(320, 180, 10, 10, 9, 10_000, 892))
+        mapOf(ids.source(id) to ItemTrickplayInfo(320, 180, 10, 10, 9, 10_000, 892))
 }

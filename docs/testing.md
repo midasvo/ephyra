@@ -73,12 +73,16 @@ id value classes.
 `testing` is a pure Kotlin module that other modules take with
 `testImplementation(projects.testing)` only (rule R8, `TestingModuleTest`). It holds the fakes,
 the suites, and `ContractLibrary`: the small library every suite expects a server to present.
+What differs per server type is a parameter of it: the ids (`ContractIds`), the server info and
+the login. Each subclass of a suite names its `library`: `FakeContractLibrary` for the fake, which
+other modules' tests take their items from as well, and `JellyfinContractLibrary` for the Jellyfin
+adapter. What the server lacks comes from its `ServerCapabilities`.
 
 Two implementations run the suites:
 
 | Who | Classes | How |
 |---|---|---|
-| The fake | `FakeMediaServerContractTest.kt` in `testing/src/test/` | `FakeMediaServer` and `FakeServerConnector`, with and without the optional server features (the `WithoutFeatures` classes). The suites are what keep the fake honest |
+| The fake | `FakeMediaServerContractTest.kt` in `testing/src/test/` | `FakeMediaServer` and `FakeServerConnector`, with and without the optional server features (the `WithoutFeatures` classes, whose server also has ids that are no GUIDs). The suites are what keep the fake honest |
 | The Jellyfin adapter | `JellyfinContractTests.kt` in `server/jellyfin/src/test/.../contract/` | `JellyfinMediaServer` and `JellyfinServerConnector` over a local stand-in HTTP server (`ContractServer`) that replays recordings from `server/jellyfin/src/test/resources/contract/` |
 
 A request without a recording fails the test. With the environment variable
@@ -139,7 +143,7 @@ a fifth and more than 15 tests.
 | A user-data rule (played, favourite, resume position, the sync's merge) | The rule goes into `PlayState`, with a test in `PlayStateTest`, `PlayStopTest` or `SyncMergeTest`. R14 (`PlayStateRulesTest`) fails if the rule is written elsewhere. See [user-data](areas/user-data.md) |
 | A new method on a server port | A test in the port's contract suite, an implementation in `FakeMediaServer` and in the Jellyfin adapter, and a recording for the adapter's run. Both runs must pass |
 | A new port | The interface in `domain/.../domain/<area>/port/`, a fake in `testing`, and a suite there when more than one implementation is expected |
-| A new adapter for a server type | Subclass every suite (the seven server suites of the table above) as `JellyfinContractTests.kt` does. Add mapping tests of its own for what the suites cannot see (the exact request, odd answers) |
+| A new adapter for a server type | Subclass every suite (the seven server suites of the table above) as `JellyfinContractTests.kt` does, over a `ContractLibrary` with the ids, product and login of that server. Add mapping tests of its own for what the suites cannot see (the exact request, odd answers) |
 | A store (Room behind a port of `application`) | A Robolectric test in `data/src/test/` on an in-memory database, as `RoomServerStoreTest` and `PendingUserDataSyncTest` do |
 | A new Room schema version | `ServerDatabaseMigrationTest`: its target is the highest schema in `data/schemas/`, so a version without a migration fails it. Add the rows the new version must keep |
 | A ViewModel | A test in the same module with `FakeMediaServer` or a small fake, `setMain` and `runTest`: `SearchViewModelTest`, `HomeViewModelUserSwitchTest` |
