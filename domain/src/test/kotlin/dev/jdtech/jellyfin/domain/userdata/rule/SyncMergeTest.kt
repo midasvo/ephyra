@@ -161,6 +161,10 @@ class SyncMergeTest {
 
         val unplayed = row.markedUnplayed(markedAt = 5_000L)
         assertEquals(SyncMerge.SendLocal(unplayed, 5_000L), unplayed.mergeWithServer(server))
+        // Without a resume position the mark is sent without its date: the server's date stays
+        // the day the item was last watched.
+        val cleared = row.copy(positionTicks = 0L).markedUnplayed(markedAt = 5_000L)
+        assertEquals(SyncMerge.SendLocal(cleared, null), cleared.mergeWithServer(server))
         val played = at(1_000L).markedPlayed(at = 5_000L)
         assertEquals(SyncMerge.SendLocal(played, 5_000L), played.mergeWithServer(server))
     }
