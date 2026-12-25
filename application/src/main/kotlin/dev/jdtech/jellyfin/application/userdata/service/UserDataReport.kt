@@ -6,6 +6,8 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * CE (#281): writes a change to the user data of [itemId] and tells the server with [report].
@@ -26,7 +28,8 @@ import kotlinx.coroutines.CancellationException
  * server did not get: nothing is written before [report], [change] is applied once [report] reached
  * the server, and a failure of [report] is thrown, so the page does not change. Until #1356 the
  * page of a downloaded show said played or favourite, and the server never heard of it. An item
- * without a row is different, as it was: its failure is not thrown.
+ * without a row is different, as it was: its failure is not thrown. The request and the write of a
+ * show's row run to their end also when the caller is cancelled meanwhile.
  *
  * Returns whether [report] reached the server. #966: over [DownloadUserData], moved from `data`.
  */
@@ -40,8 +43,12 @@ suspend fun writeAndReport(
 ): Boolean {
     val marked = userData.writeAndMarkToBeSynced(userId, itemId, change)
     if (marked.notSynced) {
-        report()
-        userData.updatePlayState(userId, itemId, change)
+        // Not cancellable: a caller that goes away while the request is out (the page is left)
+        // must not leave the server with a mark the row never gets. Nothing refreshes this row.
+        withContext(NonCancellable) {
+            report()
+            userData.updatePlayState(userId, itemId, change)
+        }
         return true
     }
     try {

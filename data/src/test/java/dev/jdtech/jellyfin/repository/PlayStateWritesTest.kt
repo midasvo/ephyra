@@ -148,8 +148,15 @@ class PlayStateWritesTest {
             )
             database.insertUserData(played.copy(itemId = showId, played = false))
 
+            // Nothing is written while the request is out: a request that fails leaves nothing
+            // to put back.
+            var whileOut: UserDataEntity? = null
+            whileMarking = { whileOut = runBlocking { database.getUserData(showId, userId) } }
+
             repository.markAsFavorite(showId)
             repository.markAsPlayed(showId)
+
+            assertEquals(false, whileOut?.played)
 
             assertEquals(listOf("favorite true", "played true"), sent)
             val row = assertNotNull(database.getUserData(showId, userId))
