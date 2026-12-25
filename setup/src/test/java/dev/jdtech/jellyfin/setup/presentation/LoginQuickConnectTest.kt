@@ -32,6 +32,8 @@ class LoginQuickConnectTest {
     private val scheduler = TestCoroutineScheduler()
     private var initiated = 0
     private var polls = 0
+    private var logins = 0
+    private var loginFails = false
 
     @BeforeEach
     fun setUp() {
@@ -96,6 +98,56 @@ class LoginQuickConnectTest {
             assertEquals(0, polls)
         }
 
+    @Test
+    fun `a password login stops the code that was waiting`() =
+        runTest(scheduler) {
+            // #1361: the screen stays on the setup stack after setup, so the polling went on, and
+            // a code approved later signed that user in under Home.
+            val viewModel =
+                LoginViewModel(
+                    fakeRepository(),
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+            assertEquals("000001", viewModel.state.value.quickConnectCode)
+
+            viewModel.onAction(LoginAction.OnLoginClick("user", "password"))
+            runCurrent()
+
+            assertEquals(1, logins)
+            assertNull(viewModel.state.value.quickConnectCode)
+            val pollsAtLogin = polls
+            advanceTimeBy(20_000L)
+            runCurrent()
+            assertEquals(pollsAtLogin, polls)
+        }
+
+    @Test
+    fun `a failed password login leaves the code waiting`() =
+        runTest(scheduler) {
+            loginFails = true
+            val viewModel =
+                LoginViewModel(
+                    fakeRepository(),
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+
+            viewModel.onAction(LoginAction.OnLoginClick("user", "wrong"))
+            runCurrent()
+
+            assertEquals("000001", viewModel.state.value.quickConnectCode)
+            advanceTimeBy(5_000L)
+            runCurrent()
+            assertEquals(1, polls)
+
+            // Stop the polling so runTest can finish.
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+        }
+
     private fun result(code: String) =
         QuickConnectState(code = code, secret = "secret-$code", authenticated = false)
 
@@ -112,6 +164,11 @@ class LoginQuickConnectTest {
                 "getQuickConnectState" -> {
                     polls++
                     result(initiated.toString().padStart(6, '0'))
+                }
+                "login" -> {
+                    if (loginFails) throw IllegalStateException("refused")
+                    logins++
+                    Unit
                 }
                 "toString" -> "FakeSetupRepository"
                 "hashCode" -> 0
