@@ -34,9 +34,10 @@ class PlayStateTest {
     @Test
     fun `an unplayed mark takes the time of the mark for the sync (#1358)`() {
         // CE (#635): the sync sees the mark is later than the play it undoes, here or elsewhere.
-        val state = playedBefore.copy(lastPlayedMillis = 1_000L)
+        val state = playedBefore.copy(positionTicks = 400L, lastPlayedMillis = 1_000L)
         assertEquals(
-            state.copy(played = false, lastPlayedMillis = 5_000L),
+            // The position goes, as it does on the server for an unplayed mark.
+            state.copy(played = false, positionTicks = 0L, lastPlayedMillis = 5_000L),
             state.markedUnplayed(5_000L),
         )
     }
@@ -81,7 +82,7 @@ class PlayStateTest {
         // Or it would always count as older than the server's play.
         val state = unplayed.copy(played = true)
         assertEquals(
-            state.copy(played = false, lastPlayedMillis = 5_000L),
+            state.copy(played = false, positionTicks = 0L, lastPlayedMillis = 5_000L),
             state.markedUnplayed(markedAt = 5_000L),
         )
     }

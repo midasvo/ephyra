@@ -57,9 +57,13 @@ data class PlayState(
      * mark, which cannot clear the server's date, and with its date the sync sees the mark is later
      * than the play it undoes, here or elsewhere. See [afterUnplayedReport] for what follows the
      * request.
+     *
+     * The resume position is cleared, as the server clears its own for an unplayed mark (#1358):
+     * kept, a mark sent by the sync put this device's old position over a later one from another
+     * device.
      */
     fun markedUnplayed(markedAt: Long): PlayState =
-        copy(played = false, lastPlayedMillis = markedAt(markedAt))
+        copy(played = false, positionTicks = 0L, lastPlayedMillis = markedAt(markedAt))
 
     /**
      * CE (#1358): the date of a mark made at [at]. Never earlier than the date the row has: a mark
