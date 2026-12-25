@@ -73,10 +73,16 @@ abstract class PlaybackContract : MediaServerContract() {
     fun `a server without capped downloads gives the file itself`() = runTest {
         val server = server()
         assumeFalse(server.capabilities.cappedDownloadTranscode)
-        val source = server.playback.sources(cappedDownload()).single()
+        // A download asks for the URL of the file too.
+        val request = cappedDownload().copy(includePath = true)
+        val source = server.playback.sources(request).single()
+        val uncapped = server.playback.sources(request.copy(maxBitrate = null)).single()
 
         assertFalse(source.transcoded, "transcoded: $source")
         assertNull(source.playSessionId)
+        assertTrue(source.path.isNotBlank(), "no URL: $source")
+        // The cap changes nothing: the URL is the file's, not a transcode's.
+        assertEquals(uncapped.path, source.path)
     }
 
     private fun cappedDownload() =

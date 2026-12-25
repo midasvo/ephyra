@@ -82,7 +82,7 @@ Two implementations run the suites:
 
 | Who | Classes | How |
 |---|---|---|
-| The fake | `FakeMediaServerContractTest.kt` in `testing/src/test/` | `FakeMediaServer` and `FakeServerConnector`, with and without the optional server features (the `WithoutFeatures` classes, whose server also has ids that are no GUIDs). The suites are what keep the fake honest |
+| The fake | `FakeMediaServerContractTest.kt` in `testing/src/test/` | `FakeMediaServer` and `FakeServerConnector`, with and without the optional server features (the `WithoutFeatures` classes), and with every feature on ids that are no GUIDs (the `WithShortIds` classes; the `WithoutFeatures` server has such ids too). The suites are what keep the fake honest |
 | The Jellyfin adapter | `JellyfinContractTests.kt` in `server/jellyfin/src/test/.../contract/` | `JellyfinMediaServer` and `JellyfinServerConnector` over a local stand-in HTTP server (`ContractServer`) that replays recordings from `server/jellyfin/src/test/resources/contract/` |
 
 A request without a recording fails the test. With the environment variable
