@@ -961,11 +961,12 @@ constructor(
      * CE (#616): [refreshPlayingSnapshot] for a move on to the next item (an outro skip, the "Up
      * next" card, autoplay). From inside the outro that closes the item, the item counts as
      * finished, also when that outro starts before the 90 % at which a stop marks an item played.
-     * Only call this when the item is certain to be left: the mark stays on the snapshot.
+     * The mark stays on the snapshot. [leaving] is false only for the prompt, which stays (#1357).
      */
-    private fun refreshPlayingSnapshotMovingOn() {
+    private fun refreshPlayingSnapshotMovingOn(leaving: Boolean = true) {
         refreshPlayingSnapshot()
-        val current = playbackReporter.playing ?: return playbackReporter.forgetTaken()
+        if (leaving) playbackReporter.forgetTaken()
+        val current = playbackReporter.playing ?: return
         val outroStartMs =
             current.durationMs?.let { segmentTracker.closingOutroStartMs(it, true) } ?: return
         if (current.positionMs >= outroStartMs) playbackReporter.markFinished()
@@ -1298,7 +1299,7 @@ constructor(
             // Playing on in the same item reports it anew (#1357, reportPlayingIfToldPaused).
             is Advance.AskStillWatching -> {
                 player.pause()
-                refreshPlayingSnapshotMovingOn()
+                refreshPlayingSnapshotMovingOn(leaving = false)
                 playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
                 showStillWatchingPrompt(step.promptEndsAtMs)
             }
@@ -1427,8 +1428,7 @@ constructor(
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = viewModelScope.launch {
             delay(endsAtMs - SystemClock.elapsedRealtime())
-            // Timeout: the user is gone. Hide the dialog and stay paused; the item's stop was
-            // reported when the prompt came up.
+            // Timeout: the user is gone. Stay paused; the item's stop went out with the prompt.
             _uiState.update { it.copy(showStillWatching = false) }
             Timber.d("Still-watching prompt timed out — staying paused")
         }
