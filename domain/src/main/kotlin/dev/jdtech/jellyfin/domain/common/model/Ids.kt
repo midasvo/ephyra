@@ -14,6 +14,11 @@ import kotlinx.serialization.Serializable as KSerializable
 // stores that text in every id column (downloads, user data waiting to be sent, users), and
 // navigation routes and saved back stacks carry it: it must not change, or nothing stored matches
 // its item any more. Nothing outside the adapter parses an id.
+//
+// Unique across servers (#718, ADR 0001). Room, the download queue, the download paths and the
+// artwork folders are keyed by an id alone, so two servers must never hand out the same one.
+// Jellyfin's ids are GUIDs. An adapter whose server numbers its items hands out
+// `<server id>.<the server's id>` and takes the prefix off again when it asks the server.
 
 /**
  * The id of anything in the catalog: movie, episode, season, show, person, library, collection. One

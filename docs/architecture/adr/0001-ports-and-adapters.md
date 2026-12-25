@@ -81,9 +81,15 @@ All five were decided on 2026-11-21. Nothing in the plan waits for a decision an
 ## Consequences
 
 - Adding Emby becomes a new module that implements five ports and passes the contract suites. It
-  also needs the server type on the `servers` table, the choice on ids (D1), and server-scoped
-  storage of downloads (#718: the tables are keyed by item id alone), since two servers of
-  different types can easily use the same ids.
+  also needs the server type on the `servers` table and the choice on ids (D1).
+- **The ids an adapter hands out are unique across servers** (#718, decided 2026-12-25). Room, the
+  download queue, the download paths and the artwork folders are keyed by item id alone, and they
+  stay that way. Jellyfin's ids are GUIDs, so its adapter hands them out as they are. An adapter
+  whose server numbers its items (Emby: `104`) makes them unique itself: it hands out
+  `<server id>.<the server's id>` and takes the prefix off again when it asks the server. Nothing
+  outside the adapter reads what is in an id (R10), so nothing else changes. The alternative, the
+  server in every primary key, was a Room migration of eight tables for a case no one had: two
+  copies of one id side by side.
 - An agent that works in `server/jellyfin` needs `domain` and nothing else. An agent that works
   in a ViewModel cannot see the SDK.
 - `domain` and the use cases are tested without Android. The adapter is tested against recorded
