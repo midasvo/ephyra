@@ -11,8 +11,6 @@ import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.server.ServerConnectors
-import dev.jdtech.jellyfin.domain.common.model.ServerId
-import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
@@ -98,30 +96,25 @@ constructor(
                     .distinctUntilChanged()
                     .collectLatest { hasSocket ->
                         while (hasSocket) {
-                            val startedOn = active.value.which()
-                            // The server in use when it failed: the session follows a switch, so
-                            // it can be another than the one it started on.
-                            var failedOn: Pair<String?, ServerId?>? = null
+                            // Read before the socket opens, so a switch at any later moment counts,
+                            // also away and back. The session follows a switch itself: when the new
+                            // server's socket then fails, it gets one more try at once.
+                            val changes = active.serverChanges.value
+                            var failed = false
                             serverSession
                                 .keepAlive()
                                 .catch { e ->
-                                    failedOn = active.value.which()
+                                    failed = true
                                     Timber.w(e, "Session socket failed")
                                 }
                                 .collect()
-                            val failed = failedOn ?: break
-                            // After a switch the new server gets one try of its own at once.
-                            if (failed == startedOn) {
-                                active.flow.first { it.which() != failed }
-                            }
+                            if (!failed) break
+                            active.serverChanges.first { it != changes }
                         }
                     }
             }
         }
     }
-
-    /** Which server it is, whatever its address, token and user are now. */
-    private fun ActiveServer.which(): Pair<String?, ServerId?> = type to serverId
 
     private fun signOutRevokedTokens() {
         scope.launch { serverSession.unauthorized.collect { token -> onUnauthorized(token) } }

@@ -104,10 +104,15 @@ internal class FakeServerSession(
 
     /** What [keepAlive] fails with at once, null to stay open. */
     @Volatile var keepAliveFailure: Exception? = null
+    /** Runs right before [keepAlive] fails with [keepAliveFailure]. */
+    @Volatile var beforeKeepAliveFails: () -> Unit = {}
 
     override fun keepAlive(): Flow<Nothing> = flow {
         keepAliveCalls.incrementAndGet()
-        keepAliveFailure?.let { throw it }
+        keepAliveFailure?.let {
+            beforeKeepAliveFails()
+            throw it
+        }
         keepingAlive.incrementAndGet()
         try {
             awaitCancellation()

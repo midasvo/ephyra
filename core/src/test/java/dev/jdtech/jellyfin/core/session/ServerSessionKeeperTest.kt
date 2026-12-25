@@ -476,6 +476,52 @@ class ServerSessionKeeperTest {
         waitFor { session.keepingAlive.get() == 0 }
     }
 
+    @Test
+    fun `#1366 a switch back that comes before the failure is not missed`() {
+        val emby = FakeServerSession()
+        val sessions = mapOf(ServerType.JELLYFIN to session, ServerType.EMBY to emby)
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        emby.keepAliveFailure = ServerException.Unreachable()
+        emby.beforeKeepAliveFails = { session.active.switchTo(first) }
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeperOver(CurrentServerSession(sessions, session.active)).start()
+        process.currentState = Lifecycle.State.STARTED
+        waitFor { session.keepingAlive.get() == 1 }
+
+        session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+
+        waitFor { session.keepAliveCalls.get() == 2 && session.keepingAlive.get() == 1 }
+        assertEquals(1, emby.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { session.keepingAlive.get() == 0 }
+    }
+
+    @Test
+    fun `#1366 switching away and back at once tries the failed server again`() {
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        session.keepAliveFailure = ServerException.Unreachable()
+        // Both switches before the keeper sees the failure: it never sees the other server.
+        session.beforeKeepAliveFails = {
+            session.beforeKeepAliveFails = {}
+            session.active.switchTo(ActiveServer(type = "jellyfin", serverId = "b".toServerId()))
+            session.active.switchTo(first)
+        }
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+
+        waitFor { session.keepAliveCalls.get() == 2 }
+        // Failed again, with no switch since: it waits.
+        Thread.sleep(300)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(2, session.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+    }
+
     private fun waitFor(condition: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
         while (!condition()) {
