@@ -17,9 +17,11 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.testing.FakeResumeThresholdsStore
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -124,6 +126,38 @@ class PlayStateWritesTest {
         )
 
     private suspend fun row() = assertNotNull(database.getUserData(movieId, userId))
+
+    @Test
+    fun `a mark on a downloaded show the server got is written and not marked, 1356`() =
+        runBlocking {
+            val showId = "00000000-0000-0000-0000-000000000020".toItemId()
+            database.insertShow(
+                ShowEntity(
+                    id = showId,
+                    serverId = "server".toServerId(),
+                    name = "Show",
+                    originalTitle = null,
+                    overview = "",
+                    runtimeTicks = 0L,
+                    communityRating = null,
+                    officialRating = null,
+                    status = "",
+                    productionYear = null,
+                    endDate = null,
+                ),
+            )
+            database.insertUserData(played.copy(itemId = showId, played = false))
+
+            repository.markAsFavorite(showId)
+            repository.markAsPlayed(showId)
+
+            assertEquals(listOf("favorite true", "played true"), sent)
+            val row = assertNotNull(database.getUserData(showId, userId))
+            assertTrue(row.favorite)
+            assertTrue(row.played)
+            // No sync sends a show's row, so nothing is left marked.
+            assertFalse(row.toBeSynced)
+        }
 
     @Test
     fun `an unplayed mark the server got clears the last played time`() = runBlocking {

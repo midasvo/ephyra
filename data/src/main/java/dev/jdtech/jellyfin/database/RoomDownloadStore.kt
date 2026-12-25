@@ -313,6 +313,16 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
+        if (database.isShowOrSeason(itemId)) {
+            // CE (#1356): no sync sends this row, so it is not marked; the caller gets what it
+            // held.
+            var before: PlayState? = null
+            database.updatePlayState(userId, itemId) { state ->
+                before = state
+                change(state).also { written = it }
+            }
+            return MarkedUserData(marked = false, written = written, notSynced = before)
+        }
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.

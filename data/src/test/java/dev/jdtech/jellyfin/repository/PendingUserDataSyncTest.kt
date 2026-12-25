@@ -17,6 +17,7 @@ import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.testing.FakeResumeThresholdsStore
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -394,8 +395,7 @@ class PendingUserDataSyncTest {
         assertFalse(pending().single().favorite)
     }
 
-    @Test
-    fun `a show's row is not synced`() = runBlocking {
+    private suspend fun storeShow(toBeSynced: Boolean = false) {
         database.insertShow(
             ShowEntity(
                 id = showId,
@@ -411,11 +411,32 @@ class PendingUserDataSyncTest {
                 endDate = null,
             ),
         )
-        database.insertUserData(userData(showId, 0L, toBeSynced = true))
+        database.insertUserData(userData(showId, 0L, toBeSynced))
+    }
+
+    @Test
+    fun `a show's row is not synced`() = runBlocking {
+        storeShow(toBeSynced = true)
 
         assertTrue(pending().isEmpty())
         assertFalse(database.hasUserDataToBeSynced())
     }
+
+    @Test
+    fun `a mark on a downloaded show the server did not get is not kept, 1356`(): Unit =
+        runBlocking {
+            // No sync sends a show's row: kept, the page said favourite and played and the server
+            // never heard of it.
+            storeShow()
+            val before = database.getUserData(showId, userId)
+
+            assertFailsWith<Exception> { repository.markAsFavorite(showId) }
+            assertFailsWith<Exception> { repository.markAsPlayed(showId) }
+            assertFailsWith<Exception> { repository.markAsUnplayed(showId) }
+
+            assertEquals(before, database.getUserData(showId, userId))
+            assertEquals(0, syncRequests)
+        }
 
     private companion object {
         const val SERVER = "server"

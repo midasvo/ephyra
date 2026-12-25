@@ -36,8 +36,12 @@ interface DownloadUserData {
      * the server, in one transaction, so the sync's refresh from the server (which leaves marked
      * rows alone) cannot land in between (CE, #635). Without a row (the item is not stored) nothing
      * is written or marked. Says whether a row was marked, and what it holds after the write.
-     * [change] always answers a state: a write that may change nothing would still mark the row,
-     * and a marked row is sent as it is and skipped by the refresh from the server.
+     *
+     * CE (#1356): the row of a show or a season is written and not marked: the sync sends the rows
+     * of movies and episodes only. The answer then has the state the row held before
+     * ([MarkedUserData.notSynced]), for the caller to put back when the server did not get the
+     * change. [change] always answers a state: a write that may change nothing would still mark the
+     * row, and a marked row is sent as it is and skipped by the refresh from the server.
      */
     suspend fun writeAndMarkToBeSynced(
         userId: UserId,
@@ -64,5 +68,12 @@ interface DownloadUserData {
 /**
  * #966: what [DownloadUserData.writeAndMarkToBeSynced] did: whether it marked a row, and the play
  * state the row holds after the write (null without a row).
+ *
+ * CE (#1356): [notSynced] is the state the row held before the write when no sync will ever send
+ * the row (a show's or a season's), else null.
  */
-data class MarkedUserData(val marked: Boolean, val written: PlayState?)
+data class MarkedUserData(
+    val marked: Boolean,
+    val written: PlayState?,
+    val notSynced: PlayState? = null,
+)

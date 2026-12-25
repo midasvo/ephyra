@@ -633,6 +633,16 @@ interface ServerDatabaseDao {
     suspend fun markUserDataToBeSynced(userId: UserId, itemId: ItemId): Int
 
     /**
+     * CE (#1356): whether [itemId] is a stored show or season. Their user data rows are sent by no
+     * sync ([getAllUserDataToBeSynced]), so a write to one is not marked.
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM shows WHERE id = :itemId) " +
+            "OR EXISTS(SELECT 1 FROM seasons WHERE id = :itemId)",
+    )
+    suspend fun isShowOrSeason(itemId: ItemId): Boolean
+
+    /**
      * CE (#635): runs [write] on the row of [itemId] and marks it to be sent, in one transaction.
      * The refresh from the server ([refreshUserDataFromServer]) only touches rows that are not
      * marked, so it cannot land between the write and the mark and replace what was just written.
