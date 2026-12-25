@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R
+import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
@@ -38,6 +39,11 @@ import timber.log.Timber
  * It also notices when the server has revoked the current token (signed out from the dashboard, the
  * device deleted): after a 401 it checks `/Users/Me`, and when that is refused too it signs the
  * user out here, so the app shows the user selection instead of failing on every screen.
+ *
+ * Only the saved server can revoke its token (#1349). When something else answers at the address in
+ * use (another server on the same LAN address in another network, a reinstalled server, a proxy),
+ * its 401 says nothing about the token: the login stays, for when the server is back at that
+ * address or the app finds it at another one.
  */
 @Singleton
 class ServerSessionKeeper
@@ -50,6 +56,7 @@ constructor(
     private val storedUsers: StoredUsers,
     private val capabilities: CurrentServerCapabilities,
     private val active: ActiveServerHolder,
+    private val connectors: ServerConnectors,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var started = false
@@ -90,8 +97,15 @@ constructor(
             if (SystemClock.elapsedRealtime() - lastConfirmedAt < RECHECK_AFTER_MS) {
                 return
             }
+            val address = active.value.baseUrl
+            if (address == null || !isSavedServer(address)) {
+                Timber.w("A 401 from an address that is not the saved server: the login stays")
+                return
+            }
             if (isRevoked()) {
-                signOut(token)
+                // Not when the address changed while the server was asked: the refusal is from
+                // the address the check started on.
+                if (active.value.baseUrl == address) signOut(token)
             } else {
                 lastConfirmedAt = SystemClock.elapsedRealtime()
             }
@@ -99,6 +113,22 @@ constructor(
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Failed to check the session")
+        }
+    }
+
+    /**
+     * Whether the saved server answers at [address] (#1349): its public info there has its id.
+     * False when another server answers, nothing does, or it cannot be told.
+     */
+    private suspend fun isSavedServer(address: String): Boolean {
+        val serverId = appPreferences.currentServerId() ?: return false
+        val server = storedServers.server(serverId) ?: return false
+        return try {
+            connectors.ofStoredTypeOrNull(server.type)?.answersAt(address, serverId) == true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 
