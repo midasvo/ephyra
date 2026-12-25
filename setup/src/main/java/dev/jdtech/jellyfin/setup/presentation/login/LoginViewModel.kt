@@ -177,6 +177,9 @@ constructor(
             is LoginAction.OnQuickConnectClick -> {
                 quickConnect()
             }
+            // CE (#1361): the screen stays on the stack under the server list, and its code is for
+            // the server that is being left.
+            is LoginAction.OnChangeServerClick -> stopQuickConnect()
             else -> Unit
         }
     }

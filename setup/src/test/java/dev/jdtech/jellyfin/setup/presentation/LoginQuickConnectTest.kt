@@ -124,6 +124,27 @@ class LoginQuickConnectTest {
         }
 
     @Test
+    fun `going to the server list stops the code that was waiting`() =
+        runTest(scheduler) {
+            // The Login screen stays on the stack under the server list, still polling.
+            val viewModel =
+                LoginViewModel(
+                    fakeRepository(),
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+
+            viewModel.onAction(LoginAction.OnChangeServerClick)
+            runCurrent()
+
+            assertNull(viewModel.state.value.quickConnectCode)
+            advanceTimeBy(20_000L)
+            runCurrent()
+            assertEquals(0, polls)
+        }
+
+    @Test
     fun `a failed password login leaves the code waiting`() =
         runTest(scheduler) {
             loginFails = true
