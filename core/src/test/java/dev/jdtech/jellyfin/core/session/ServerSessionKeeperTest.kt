@@ -73,6 +73,7 @@ class ServerSessionKeeperTest {
         AppPreferences(context.getSharedPreferences("session-keeper", Context.MODE_PRIVATE))
     private val session = FakeServerSession(ADDRESS, TOKEN, USER_ID)
     private var capabilities = ServerCapabilities.ALL
+    private var readCapabilities: () -> ServerCapabilities = { capabilities }
 
     /** Whether the saved server answers at the address asked (#1349), and what was asked. */
     private var savedServerAnswers: suspend () -> Boolean = { true }
@@ -96,7 +97,7 @@ class ServerSessionKeeperTest {
             preferences,
             RoomServerStore(database),
             RoomServerStore(database),
-            { capabilities },
+            { readCapabilities() },
             session.active,
             ServerConnectors(mapOf(ServerType.JELLYFIN to connector)),
         )
@@ -520,6 +521,29 @@ class ServerSessionKeeperTest {
         assertEquals(2, session.keepAliveCalls.get())
 
         process.currentState = Lifecycle.State.CREATED
+    }
+
+    @Test
+    fun `#1366 a switch away and back during the capability check does not leave the socket off`() {
+        val first = ActiveServer(type = "jellyfin", serverId = "a".toServerId())
+        session.active.switchTo(first)
+        // The first check starts for the first server, reads the other one, which has no socket,
+        // and ends with the first one back on.
+        readCapabilities = {
+            readCapabilities = { capabilities }
+            session.active.switchTo(ActiveServer(type = "emby", serverId = "b".toServerId()))
+            session.active.switchTo(first)
+            ServerCapabilities.ALL.copy(sessionSocket = false)
+        }
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        keeper.start()
+        process.currentState = Lifecycle.State.STARTED
+
+        waitFor { session.keepingAlive.get() == 1 }
+        assertEquals(1, session.keepAliveCalls.get())
+
+        process.currentState = Lifecycle.State.CREATED
+        waitFor { session.keepingAlive.get() == 0 }
     }
 
     private fun waitFor(condition: () -> Boolean) {

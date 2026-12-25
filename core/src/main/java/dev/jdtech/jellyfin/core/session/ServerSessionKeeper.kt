@@ -91,7 +91,9 @@ constructor(
         val lifecycle = ProcessLifecycleOwner.get().lifecycle
         scope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                active.flow
+                // The count, not the server: the check reads the server in use at that moment, and
+                // the flow of servers passes nothing on after a quick switch away and back.
+                active.serverChanges
                     .map { capabilities.get().sessionSocket }
                     .distinctUntilChanged()
                     .collectLatest { hasSocket ->
