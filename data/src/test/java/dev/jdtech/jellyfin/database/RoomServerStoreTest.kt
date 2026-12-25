@@ -140,10 +140,6 @@ class RoomServerStoreTest {
             store.server(serverId),
         )
 
-        store.setUserToken(user.id, "token-b")
-        assertEquals(user.copy(accessToken = "token-b"), store.user(user.id))
-        store.setUserToken(user.id, "token-a")
-
         store.setUserImageTag(user.id, "tag-b")
         store.setUserPinOnStart(user.id, true)
         assertEquals(user.copy(primaryImageTag = "tag-b", pinOnStart = true), store.user(user.id))
@@ -153,6 +149,36 @@ class RoomServerStoreTest {
             user.copy(
                 primaryImageTag = "tag-b",
                 pinOnStart = true,
+                pinHash = "hash-pin",
+                pinSalt = "salt-pin",
+                lockType = ProfileLockType.PIN.value,
+            ),
+            store.user(user.id),
+        )
+    }
+
+    @Test
+    fun `a new token keeps the lock of a profile`() = runBlocking {
+        save()
+        store.setUserPinOnStart(user.id, false)
+
+        store.setUserPattern(user.id, "hash-pattern", "salt-pattern")
+        store.setUserToken(user.id, "token-b")
+        val pattern =
+            user.copy(
+                accessToken = "token-b",
+                pinHash = "hash-pattern",
+                pinSalt = "salt-pattern",
+                pinOnStart = false,
+                lockType = ProfileLockType.PATTERN.value,
+            )
+        assertEquals(pattern, store.user(user.id))
+
+        store.setUserPin(user.id, "hash-pin", "salt-pin")
+        store.setUserToken(user.id, "token-c")
+        assertEquals(
+            pattern.copy(
+                accessToken = "token-c",
                 pinHash = "hash-pin",
                 pinSalt = "salt-pin",
                 lockType = ProfileLockType.PIN.value,

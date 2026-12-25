@@ -421,6 +421,18 @@ class OneLoginAtATimeTest {
     }
 
     @Test
+    fun `a login on its own asks the server once and checks no token`() = runLogins {
+        // Also for a user who is saved already.
+        users[bob.id] = bob.copy(accessToken = "token-bob-old")
+        connector.onLogin = { _, _ -> bob.authenticated() }
+
+        assertTrue(repository.login("bob", "secret"))
+
+        assertSignedIn(bob)
+        assertEquals(listOf("login" to address), connector.calls.toList())
+    }
+
+    @Test
     fun `a login after another one signs in as before`() = runLogins {
         connector.onLoginWithQuickConnect = { carol.authenticated() }
         connector.onLogin = { _, _ -> bob.authenticated() }
