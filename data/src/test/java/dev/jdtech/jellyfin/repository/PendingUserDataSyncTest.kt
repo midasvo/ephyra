@@ -566,6 +566,24 @@ class PendingUserDataSyncTest {
     }
 
     @Test
+    fun `an episode's marked row is not among the rows to refresh`() = runBlocking {
+        storeShowAndSeason()
+        storeEpisode(server = SERVER)
+        database.insertUserData(userData(episodeId, 600_000_000L, toBeSynced = true))
+
+        assertEquals(setOf(showId, seasonId), store.syncedItemIds(account).toSet())
+        val changed =
+            store.refreshFromServer(
+                account,
+                episodeId,
+                showOnServer(played = true, favorite = true),
+            )
+
+        assertEquals(0, changed)
+        assertEquals(600_000_000L, pending().single().playbackPositionTicks)
+    }
+
+    @Test
     fun `a show is refreshed for the server its episodes are stored for`() = runBlocking {
         // CE (#718): the show was first stored for one server, a download from another server with
         // the same id has its episode.

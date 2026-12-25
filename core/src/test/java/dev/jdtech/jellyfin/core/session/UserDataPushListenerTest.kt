@@ -23,8 +23,10 @@ import dev.jdtech.jellyfin.domain.userdata.port.PushedUserData
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPush
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.SeasonEntity
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
+import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import java.util.Collections
@@ -33,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -348,6 +351,49 @@ class UserDataPushListenerTest {
     }
 
     @Test
+    fun `a pushed show and season reach their rows and clear an old mark, 1389`() = runBlocking {
+        storeServer()
+        storeShowAndSeason()
+        storeRow(SHOW, toBeSynced = true)
+        storeRow(SEASON, toBeSynced = true)
+
+        val changed =
+            listener.refreshDownloads(
+                UserDataPushListener.DownloadRefresh(
+                    ACCOUNT,
+                    mapOf(
+                        SHOW to pushed(SHOW, position = 0L, played = true),
+                        SEASON to pushed(SEASON, position = 0L, played = true),
+                    ),
+                ),
+            )
+
+        assertEquals(2, changed)
+        for (id in listOf(SHOW, SEASON)) {
+            val row = assertNotNull(database.getUserData(id, USER_ID))
+            assertTrue(row.played)
+            assertEquals(0L, row.playbackPositionTicks)
+            assertFalse(row.toBeSynced)
+        }
+    }
+
+    @Test
+    fun `a pushed show that is not stored gets no row`() = runBlocking {
+        storeServer()
+
+        val changed =
+            listener.refreshDownloads(
+                UserDataPushListener.DownloadRefresh(
+                    ACCOUNT,
+                    mapOf(SHOW to pushed(SHOW, position = 0L, played = true)),
+                ),
+            )
+
+        assertEquals(0, changed)
+        assertNull(database.getUserData(SHOW, USER_ID))
+    }
+
+    @Test
     fun `a push reaches the row of a download through the writer`() = runBlocking {
         storeServer()
         storeMovie(MOVIE_A)
@@ -436,6 +482,34 @@ class UserDataPushListenerTest {
         )
     }
 
+    private suspend fun storeShowAndSeason() {
+        database.insertShow(
+            ShowEntity(
+                id = SHOW,
+                serverId = SERVER_ID,
+                name = "Show",
+                originalTitle = null,
+                overview = "",
+                runtimeTicks = 0L,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+            ),
+        )
+        database.insertSeason(
+            SeasonEntity(
+                id = SEASON,
+                seriesId = SHOW,
+                name = "Season 1",
+                seriesName = "Show",
+                overview = "",
+                indexNumber = 1,
+            ),
+        )
+    }
+
     private suspend fun storeRow(id: ItemId, toBeSynced: Boolean) {
         database.insertUserData(
             UserDataEntity(
@@ -459,6 +533,8 @@ class UserDataPushListenerTest {
         val ACCOUNT = AccountKey(SERVER_ID, USER_ID)
         val MOVIE_A: ItemId = "00000000-0000-0000-0000-000000000040".toItemId()
         val MOVIE_B: ItemId = "00000000-0000-0000-0000-000000000041".toItemId()
+        val SHOW: ItemId = "00000000-0000-0000-0000-000000000020".toItemId()
+        val SEASON: ItemId = "00000000-0000-0000-0000-000000000021".toItemId()
         const val LOCAL_POSITION = 1_800_000_000L
         const val SERVER_POSITION = 3_600_000_000L
     }
