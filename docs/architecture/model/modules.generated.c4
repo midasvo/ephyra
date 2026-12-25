@@ -3,6 +3,10 @@
 
 model {
   extend ephyra {
+    admin = feature 'admin' {
+      description 'Managing the server, for its administrator: the view models of the Server row and page and of Refresh metadata; the screens are in the phone app.'
+      link https://github.com/midasvo/ephyra/tree/main/admin 'Source'
+    }
     appPhone = app 'app/phone' {
       description 'The phone app: screens, navigation and layouts; with app/tv the composition root.'
       link https://github.com/midasvo/ephyra/tree/main/app/phone 'Source'
@@ -88,6 +92,12 @@ model {
       link https://github.com/midasvo/ephyra/tree/main/testing 'Source'
     }
 
+    admin -> application
+    admin -> core
+    admin -> domain
+    admin -> settings
+    admin -[test]-> testing
+    appPhone -> admin
     appPhone -> application
     appPhone -> baselineprofile
     appPhone -> core

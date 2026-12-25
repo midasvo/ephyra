@@ -82,6 +82,8 @@ sequenceDiagram
 | [`app/tv/.../presentation/setup/users/UsersScreen.kt`](../../app/tv/src/main/java/dev/jdtech/jellyfin/presentation/setup/users/UsersScreen.kt) | TV user picker, [`UserItem`](../../app/tv/src/main/java/dev/jdtech/jellyfin/presentation/setup/components/UserItem.kt), drawer item in [`MainScreen`](../../app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/main/MainScreen.kt) |
 | [`app/phone/.../NavigationRoot.kt`](../../app/phone/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt), [`app/tv/.../NavigationRoot.kt`](../../app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt) | Gates Home behind `ProfilePinGateScreen` / `TvProfilePinGateScreen`, pushes `UsersRoute` for `askUserOnStart`, hosts `ProfilePinRoute` |
 
+The Server page ([server-admin.md](server-admin.md)) asks for the PIN or pattern again on every visit through `ProfileLockCheckViewModel`, also in an unlocked profile (#1379). It leaves the unlock state alone.
+
 ## Rules
 
 - **R4**: no production file outside `data` imports `ServerDatabaseDao`. `ProfileLock` reads users through `StoredUsers` and writes locks through `UserLocks`.

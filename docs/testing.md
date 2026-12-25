@@ -131,10 +131,10 @@ a fifth and more than 15 tests.
 | `application` | 345 | `data` | 150 |
 | `app/tv` | 320 | `setup` | 130 |
 | `app/phone` | 310 | `downloads` | 110 |
-| `server/jellyfin` | 290 | `testing` (mostly the suites) | 75 |
+| `server/jellyfin` | 290 | `testing` (mostly the suites) | 100 |
 | `modes/film` | 245 | `architecture` | 75 |
 | `settings` | 30 | `ratings/mdblist` | 20 |
-| `device` | 7 | | |
+| `device` | 7 | `admin` | 22 |
 
 ## Which test for which change
 
