@@ -214,6 +214,10 @@ fun TvPlayerScreen(
             okPauses = appPreferences.getValue(appPreferences.playerTvOkPauses),
         )
     }
+    // CE (#1353): the "Chapter markers" switch of the player settings, which only the phone read.
+    val showChapterMarkers = remember {
+        appPreferences.getValue(appPreferences.playerChapterMarkers)
+    }
     // CE (#1216): the remote buttons the user assigned to player actions.
     val remoteButtons = remember { readRemoteButtons(appPreferences) }
 
@@ -767,7 +771,7 @@ fun TvPlayerScreen(
                     chapterMarkers =
                         remember(uiState.currentChapters, durationMs) {
                             val duration = durationMs
-                            if (duration > 0) {
+                            if (duration > 0 && showChapterMarkers) {
                                 uiState.currentChapters.map {
                                     it.startPosition.toFloat() / duration
                                 }
