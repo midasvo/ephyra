@@ -169,6 +169,16 @@ class PlaybackReporter(
     }
 
     /**
+     * CE (#1357): the app moves the player on to the next item (the confirmed prompt, the "Up next"
+     * card, an outro skip), so the item [takePlaying] gave away is left for good. mpv can report
+     * playback before it reports the new item, and from inside an outro that play would otherwise
+     * send a second start and stop of the item left.
+     */
+    fun forgetTaken() {
+        taken = null
+    }
+
+    /**
      * The player is released: clear [playing] so a transition fired while releasing cannot report
      * the same item a second time, and drop the start the gate holds. Returns the snapshot to send
      * the stop for once the player is gone.

@@ -831,6 +831,33 @@ class PlaybackReporterTest {
     }
 
     @Test
+    fun `a confirmed prompt in an outro owes no start when mpv plays before its transition`() =
+        test { s ->
+            s.transition(item())
+            s.loaded()
+            advanceUntilIdle()
+            s.reporter.updatePosition(positionMs = 540_000L, durationMs = 600_000L)
+            s.reporter.markFinished()
+            s.reporter.takePlaying()?.let { s.reporter.reportStopped(it) }
+            // "Yes, keep playing": the app seeks to the next item and plays. mpv reports playback
+            // while its current item is still the one left, at the position it was left at.
+            s.reporter.forgetTaken()
+            s.player.mediaId = itemId.asString()
+            s.player.positionMs = 540_000L
+            s.playing(item())
+            s.transition(item(id = nextId), ready = true)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(
+                    "0: start $itemId false",
+                    "0: stop $itemId 6000000000 100",
+                    "0: start $nextId false",
+                ),
+                s.reports,
+            )
+        }
+
+    @Test
     fun `an item that plays without a prompt owes no second start (#1357)`() = test { s ->
         s.transition(item())
         s.loaded()
