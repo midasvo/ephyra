@@ -165,6 +165,9 @@ class PlaybackReporter(
         val durationMs = snapshot.durationMs
         if (durationMs != null && positionMs >= durationMs - END_OF_ITEM_MS) return null
         taken = null
+        // A start of an earlier resume that still waits for a stop owes nothing now, as after a
+        // replaced stream (#890): this one owes it.
+        transitionSeq++
         playingItem = ReportedItem(snapshot.copy(positionMs = positionMs, finished = false), null)
         return item
     }

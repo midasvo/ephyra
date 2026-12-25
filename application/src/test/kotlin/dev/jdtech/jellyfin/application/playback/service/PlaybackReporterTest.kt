@@ -882,9 +882,43 @@ class PlaybackReporterTest {
         assertNull(s.reporter.resumeTaken(null, s.player))
         s.close()
         advanceUntilIdle()
-        // Released: what was taken before is gone too.
         assertNull(s.reporter.resumeTaken(item(), s.player))
     }
+
+    @Test
+    fun `a released player forgets the item the prompt took (#1357)`() = test { s ->
+        s.promptAtEnd()
+        s.close()
+        advanceUntilIdle()
+        s.player.mediaId = itemId.asString()
+        s.player.positionMs = 30_000L
+        assertNull(s.reporter.resumeTaken(item(), s.player))
+    }
+
+    @Test
+    fun `of two resumes waiting for the prompt's stop only the later one sends a start (#1357)`() =
+        test { s ->
+            s.fake.stopDelayMs = 100
+            s.promptAtEnd()
+            s.player.mediaId = itemId.asString()
+            s.player.positionMs = 500_000L
+            s.playing(item())
+            testScheduler.runCurrent()
+            // The item ends again before the first stop got through: a second prompt, and the
+            // user goes back and plays.
+            s.reporter.updatePosition(positionMs = 600_000L, durationMs = 600_000L)
+            s.reporter.takePlaying()?.let { s.reporter.reportStopped(it) }
+            s.player.positionMs = 30_000L
+            s.playing(item())
+            advanceUntilIdle()
+            assertEquals(
+                1,
+                s.reports.count {
+                    it.endsWith("start $itemId false") && it != "0: start $itemId false"
+                },
+            )
+            assertEquals(300_000_000L, s.fake.startPositions.last())
+        }
 
     /** What the player's ViewModel does on an item change: the reporter first, then the events. */
     private fun Setup.openItem(item: ReportedStream) {
