@@ -912,8 +912,22 @@ class MediaRepositoryImpl(
 
     override suspend fun markAsPlayed(itemId: ItemId) {
         withContext(io) {
-            reportUserData(itemId, report = { server.userData.setPlayed(itemId, true) }) {
-                it.markedPlayed(at = clock())
+            // CE (#1358): the mark has its own time for the sync; once the server has the mark,
+            // the row gets the date back that the server kept (afterPlayedReport).
+            val userId = currentUserId
+            var before: PlayState? = null
+            var marked: PlayState? = null
+            val reached =
+                reportUserData(
+                    itemId,
+                    report = { server.userData.setPlayed(itemId, true) },
+                    userId = userId,
+                ) { state ->
+                    before = state
+                    state.markedPlayed(at = clock()).also { marked = it }
+                }
+            storedUserData.updatePlayState(userId, itemId) {
+                it.afterPlayedReport(reached, before, marked)
             }
         }
     }

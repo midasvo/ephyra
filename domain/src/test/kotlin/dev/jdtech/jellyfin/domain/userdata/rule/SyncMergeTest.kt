@@ -151,4 +151,32 @@ class SyncMergeTest {
         // In the server's order.
         assertEquals(listOf(third, other), stored.keys.toList())
     }
+
+    @Test
+    fun `a mark made after a play elsewhere is sent, whatever the row's old date (#1358)`() {
+        // Last played here at 1 000, played elsewhere at 3 000 while this device was offline,
+        // marked here at 5 000.
+        val row = at(1_000L).copy(played = true)
+        val server = at(3_000L).copy(positionTicks = 700L)
+
+        // An unplayed mark has no resume position, also not this device's old one over the
+        // server's later one, and is sent without its date: the server's date stays the day the
+        // item was last watched.
+        val unplayed = row.markedUnplayed(markedAt = 5_000L)
+        assertEquals(0L, unplayed.positionTicks)
+        assertEquals(SyncMerge.SendLocal(unplayed, null), unplayed.mergeWithServer(server))
+        val played = at(1_000L).markedPlayed(at = 5_000L)
+        assertEquals(SyncMerge.SendLocal(played, 5_000L), played.mergeWithServer(server))
+    }
+
+    @Test
+    fun `a mark made before a play elsewhere still loses to it (#1358)`() {
+        val marked = at(1_000L).markedPlayed(at = 2_000L)
+        val server = at(3_000L).copy(positionTicks = 700L)
+
+        assertEquals(
+            SyncMerge.TakeServer(stored = server, favoriteToSend = null),
+            marked.mergeWithServer(server),
+        )
+    }
 }

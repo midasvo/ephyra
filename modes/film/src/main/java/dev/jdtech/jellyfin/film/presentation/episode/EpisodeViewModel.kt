@@ -173,7 +173,12 @@ internal constructor(
                 return@launch
             }
             reloadPolicy.changedHere()
-            _state.update { state -> state.copy(episode = state.episode?.copy(played = played)) }
+            // #1358: either mark clears the resume position, on the server and in the row.
+            _state.update { state ->
+                state.copy(
+                    episode = state.episode?.copy(played = played, playbackPositionTicks = 0L),
+                )
+            }
         }
     }
 

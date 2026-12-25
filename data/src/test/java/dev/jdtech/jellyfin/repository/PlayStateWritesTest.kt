@@ -132,7 +132,11 @@ class PlayStateWritesTest {
         repository.markAsUnplayed(movieId)
 
         assertEquals(listOf("played false"), sent)
-        assertEquals(played.copy(played = false, lastPlayedDate = null), row())
+        // #1358: the position goes with the mark, as it does on the server.
+        assertEquals(
+            played.copy(played = false, playbackPositionTicks = 0L, lastPlayedDate = null),
+            row(),
+        )
     }
 
     @Test
@@ -147,7 +151,10 @@ class PlayStateWritesTest {
 
             repository.markAsUnplayed(movieId)
 
-            assertEquals(played.copy(played = false, lastPlayedDate = null), row())
+            assertEquals(
+                played.copy(played = false, playbackPositionTicks = 0L, lastPlayedDate = null),
+                row(),
+            )
             assertEquals(other, database.getUserData(movieId, otherUserId))
         }
 
