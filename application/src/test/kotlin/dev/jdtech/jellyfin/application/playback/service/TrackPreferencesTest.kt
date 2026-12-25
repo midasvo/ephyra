@@ -430,6 +430,19 @@ class TrackPreferencesTest {
     }
 
     @Test
+    fun `audio is not kept when the item is started again and lists fewer tracks`() = runTest {
+        // A new start in the same player without new streams for the queue: mpv lists the
+        // stream's own tracks first, fewer than the list the pick was made in.
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 3, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), -1)
+
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 2, movie))
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 3, movie))
+    }
+
+    @Test
     fun `audio is not kept for another item, nor after coming back`() = runTest {
         val preferences = preferences()
         val id = movie.itemId.toString()

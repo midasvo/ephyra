@@ -232,8 +232,13 @@ class TrackPreferences(
     fun onTracks(mediaId: String, selectableTracks: Int, item: TrackedItem?): TracksChoice? {
         val key = trackPreferenceKey(mediaId, selectableTracks)
         if (key == appliedKey) return null
-        // CE (#1343): more tracks for the streams that play, not the item's first tracks.
-        val sameStreams = appliedKey?.substringBeforeLast(':') == mediaId
+        // CE (#1343): more tracks for the streams that play. Not the item's first tracks, and not
+        // fewer: the item was started again, and mpv lists the stream's own tracks first.
+        val sameStreams =
+            appliedKey?.let {
+                it.substringBeforeLast(':') == mediaId &&
+                    (it.substringAfterLast(':').toIntOrNull() ?: Int.MAX_VALUE) < selectableTracks
+            } == true
         appliedKey = key
         val keepAudio = sameStreams && item != null && item.itemId == audioKeptFor
         if (!keepAudio) audioKeptFor = null
