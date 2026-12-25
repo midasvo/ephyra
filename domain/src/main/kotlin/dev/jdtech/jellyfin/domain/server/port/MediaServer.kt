@@ -36,6 +36,12 @@ interface MediaServer {
     val userData: UserDataPort
     val playback: PlaybackPort
 
+    /** CE (#1379): what the signed-in user may do. */
+    val permissions: UserPermissionsPort
+
+    /** CE (#1379): managing the server, for a user whose [permissions] allow it. */
+    val administration: ServerAdministration
+
     /**
      * #899: this server's ports with every request they make held to [active]: its address, its
      * token and its user, whatever is switched to while the request runs. `CurrentMediaServer`

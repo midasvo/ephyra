@@ -123,6 +123,16 @@ value class MediaStreamId(val value: String) : Serializable {
 }
 
 /**
+ * CE (#1379): the id the server gives something a device plays from it (`ServerStream.id`), as it
+ * came. It is short-lived and only ever sent back to the server that gave it. [toString] and
+ * [Serializable] as for [ItemId].
+ */
+@JvmInline
+value class ServerStreamId(val value: String) : Serializable {
+    override fun toString(): String = value
+}
+
+/**
  * A random version 4 UUID as text, made with Kotlin's own [Uuid]: 36 characters, lowercase hex,
  * dashed 8-4-4-4-12, the form `java.util.UUID.toString()` gives and the old Room converter stored.
  */

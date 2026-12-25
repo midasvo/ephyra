@@ -35,6 +35,8 @@ data class ServerCapabilities(
      * cap of a download and gives the file itself.
      */
     val cappedDownloadTranscode: Boolean,
+    /** CE (#1379): managing the server from the app, for a user who may (`UserPermissions`). */
+    val administration: Boolean,
 ) {
     companion object {
         /** Every feature: a Jellyfin server. */
@@ -53,6 +55,7 @@ data class ServerCapabilities(
                 autoPlayNextSetting = true,
                 sessionSocket = true,
                 cappedDownloadTranscode = true,
+                administration = true,
             )
 
         /** #770: no feature: a server of a type this build has no adapter for. */
@@ -71,6 +74,7 @@ data class ServerCapabilities(
                 autoPlayNextSetting = false,
                 sessionSocket = false,
                 cappedDownloadTranscode = false,
+                administration = false,
             )
     }
 }

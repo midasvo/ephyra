@@ -2,7 +2,9 @@
 """Test users on the Ephyra test server. Passwords go to creds.env and are never printed.
 
 user.py list
-user.py add <name> [--no-download] [--no-password]   a new user; KEY in creds.env is JF_<NAME>
+user.py add <name> [--no-download] [--no-password] [--admin]
+                                                     a new user; KEY in creds.env is JF_<NAME>;
+                                                     --admin makes an administrator
 user.py rotate <name>                                a new password for an existing user
 user.py remove <name>                                delete the user, its server data (watched state,
                                                      resume positions, favourites), and its creds.env
@@ -49,7 +51,8 @@ def main():
     if args[0] == "list":
         for name, u in sorted(users.items()):
             may = "may download" if u["Policy"].get("EnableContentDownloading") else "no downloads"
-            print(f"{name}: {may}, creds key {key_for(name)}")
+            role = ", administrator" if u["Policy"].get("IsAdministrator") else ""
+            print(f"{name}: {may}{role}, creds key {key_for(name)}")
         return
     name = args[1]
     key = key_for(name)
@@ -61,6 +64,10 @@ def main():
         policy = call("GET", f"/Users/{uid}")["Policy"]
         policy["EnableContentDownloading"] = "--no-download" not in flags
         policy["EnableAllFolders"] = True
+        policy["IsAdministrator"] = "--admin" in flags
+        # As the first administrator of a server has it. Without it, an administrator may not stop
+        # or message what others play (#1379).
+        policy["EnableRemoteControlOfOtherUsers"] = "--admin" in flags
         call("POST", f"/Users/{uid}/Policy", policy)
         write_creds(key, name, password)
         print(f"added {name}; its password is {key}_PASS in {jf.CREDS_PATH}")

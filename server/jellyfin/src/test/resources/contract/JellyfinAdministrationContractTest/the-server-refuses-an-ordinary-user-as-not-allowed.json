@@ -1,0 +1,18 @@
+[
+    {
+        "request": "GET /System/Info/Storage",
+        "status": 403
+    },
+    {
+        "request": "POST /Library/Refresh",
+        "status": 403
+    },
+    {
+        "request": "GET /ScheduledTasks",
+        "status": 403
+    },
+    {
+        "request": "POST /Items/00000000-0000-0000-0000-000000000101/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh&replaceAllMetadata=false&replaceAllImages=false&regenerateTrickplay=false",
+        "status": 403
+    }
+]

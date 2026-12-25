@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.model.UserPermissions
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.server.port.ServerConnector
 
@@ -309,6 +310,54 @@ class FakeMediaServerPlaybackWithShortIdsContractTest : PlaybackContract() {
     override fun stallingServer() = fakes.stalling()
 }
 
+class FakeMediaServerAdministrationContractTest : AdministrationContract() {
+    override val library = FakeContractLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun ordinaryUsersServer() = ordinary(fakes.server())
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerAdministrationWithoutFeaturesContractTest : AdministrationContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, NONE)
+
+    override fun server() = fakes.server()
+
+    override fun ordinaryUsersServer() = ordinary(fakes.server())
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+class FakeMediaServerAdministrationWithShortIdsContractTest : AdministrationContract() {
+    override val library = OtherServerLibrary
+    private val fakes = fakes(library, ServerCapabilities.ALL)
+
+    override fun server() = fakes.server()
+
+    override fun ordinaryUsersServer() = ordinary(fakes.server())
+
+    override fun failingServer() = fakes.failing()
+
+    override fun unreachableServer() = fakes.unreachable()
+
+    override fun stallingServer() = fakes.stalling()
+}
+
+private fun ordinary(server: MediaServer) =
+    (server as FakeMediaServer).apply { userPermissions = UserPermissions.NONE }
+
 class FakeServerConnectorContractTest : ServerConnectorContract() {
     override val library = FakeContractLibrary
 
@@ -380,4 +429,5 @@ private val NONE =
         autoPlayNextSetting = false,
         sessionSocket = false,
         cappedDownloadTranscode = false,
+        administration = false,
     )

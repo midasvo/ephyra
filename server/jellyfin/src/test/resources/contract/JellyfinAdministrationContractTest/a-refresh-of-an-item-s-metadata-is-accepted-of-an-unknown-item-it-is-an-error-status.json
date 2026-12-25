@@ -1,0 +1,17 @@
+[
+    {
+        "request": "POST /Items/00000000-0000-0000-0000-000000000101/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh&replaceAllMetadata=false&replaceAllImages=false&regenerateTrickplay=false",
+        "status": 204
+    },
+    {
+        "request": "POST /Items/00000000-0000-0000-0000-00000000dead/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh&replaceAllMetadata=false&replaceAllImages=false&regenerateTrickplay=false",
+        "status": 404,
+        "contentType": "application/json; charset=utf-8",
+        "json": {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+            "title": "Not Found",
+            "status": 404,
+            "traceId": "00-16c32e70163c47c3ef2533d4a6bec282-872e04b3fa8f5176-00"
+        }
+    }
+]

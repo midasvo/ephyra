@@ -1,0 +1,7 @@
+[
+    {
+        "request": "POST /Sessions/00000000-0000-0000-0000-000000000601/Message",
+        "handwritten": true,
+        "status": 204
+    }
+]

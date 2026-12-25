@@ -10,8 +10,10 @@ import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 
 /**
@@ -40,8 +42,10 @@ class JellyfinMediaServer(
     override val images: ImagePort = JellyfinImages
     override val userData: UserDataPort = JellyfinUserData(api, pin)
     override val playback: PlaybackPort = JellyfinPlayback(api, deviceProfiles, pin)
+    override val permissions: UserPermissionsPort = JellyfinUserPermissions(api, pin)
+    override val administration: ServerAdministration = JellyfinAdministration(api, pin)
 
-    /** #899: three small objects over the same client; made for each call that takes a port. */
+    /** #899: a few small objects over the same client; made for each call that takes a port. */
     override fun at(active: ActiveServer): MediaServer =
         JellyfinMediaServer(api, deviceProfiles, session, active)
 }

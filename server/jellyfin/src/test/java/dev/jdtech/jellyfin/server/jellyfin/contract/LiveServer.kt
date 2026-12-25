@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -106,6 +107,16 @@ private constructor(
             }
         }
 
+        val administrator =
+            login
+                .getValue("User")
+                .jsonObject
+                .getValue("Policy")
+                .jsonObject
+                .getValue("IsAdministrator")
+                .jsonPrimitive
+                .boolean
+
         userDataItems =
             (library.movies + library.episodes).mapNotNull { fakeToReal[it.id.asString().n()] }
         check(userDataItems.size == library.movies.size + library.episodes.size) {
@@ -117,6 +128,10 @@ private constructor(
             if (segments.isNullOrEmpty()) add(Part.SEGMENTS)
             if (themeSongs.isEmpty()) add(Part.THEME_SONG)
             if (similar.isNullOrEmpty()) add(Part.SIMILAR_ITEMS)
+            add(if (administrator) Part.ORDINARY_USER else Part.ADMINISTRATOR)
+            add(Part.STREAM)
+            // Never: other tests and people use the server at the same time.
+            add(Part.RESTART)
         }
     }
 
