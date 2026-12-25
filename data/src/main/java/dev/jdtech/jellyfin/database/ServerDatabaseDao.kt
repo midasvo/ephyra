@@ -661,33 +661,44 @@ interface ServerDatabaseDao {
     /**
      * CE (#635): the downloaded movies and episodes of [serverId] whose user data of [userId] has
      * reached the server, so the server's values may replace it. Rows still to be sent are left
-     * out: those are newer than what the server has.
+     * out: those are newer than what the server has. CE (#1389): and the stored shows and seasons
+     * of [serverId], marked or not: no sync sends their rows ([getAllUserDataToBeSynced]), so a
+     * mark on one, left by a build before #1356, holds nothing the server still has to get.
      */
     @Query(
-        "SELECT itemId FROM userdata WHERE userId = :userId AND toBeSynced = 0 AND (" +
+        "SELECT itemId FROM userdata WHERE userId = :userId AND ((toBeSynced = 0 AND (" +
             "itemId IN (SELECT id FROM movies WHERE serverId = :serverId) OR " +
-            "itemId IN (SELECT id FROM episodes WHERE serverId = :serverId))",
+            "itemId IN (SELECT id FROM episodes WHERE serverId = :serverId))) OR " +
+            "itemId IN (SELECT id FROM shows WHERE $SHOW_OF_SERVER) OR " +
+            "itemId IN (SELECT id FROM seasons WHERE $SEASON_OF_SERVER))",
     )
     suspend fun getSyncedUserDataItemIds(serverId: ServerId, userId: UserId): List<ItemId>
 
-    /** CE (#635): whether any downloaded movie or episode has user data the server may refresh. */
+    /**
+     * CE (#635): whether any download has user data the server may refresh, by the rule of
+     * [getSyncedUserDataItemIds].
+     */
     @Query(
-        "SELECT EXISTS(SELECT 1 FROM userdata WHERE toBeSynced = 0 " +
-            "AND (itemId IN (SELECT id FROM movies) OR itemId IN (SELECT id FROM episodes)))",
+        "SELECT EXISTS(SELECT 1 FROM userdata WHERE (toBeSynced = 0 " +
+            "AND (itemId IN (SELECT id FROM movies) OR itemId IN (SELECT id FROM episodes))) " +
+            "OR itemId IN (SELECT id FROM shows) OR itemId IN (SELECT id FROM seasons))",
     )
     suspend fun hasSyncedUserData(): Boolean
 
     /**
      * CE (#635): writes the server's user data into a downloaded item's row, so it resumes offline
      * where it was left on any device. A row marked to be sent in the meantime keeps its own
-     * values: the condition is in the update itself, so no write can slip in between. Returns 1
-     * when the row changed, 0 when it already held these values or is marked.
+     * values: the condition is in the update itself, so no write can slip in between. CE (#1389):
+     * the row of a show or a season is written also when it is marked, and unmarked: no sync sends
+     * it. Returns 1 when the row changed, 0 when it already held these values or was left alone.
      */
     @Query(
         "UPDATE userdata SET played = :played, favorite = :favorite, " +
-            "playbackPositionTicks = :playbackPositionTicks, lastPlayedDate = :lastPlayedDate " +
-            "WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 0 " +
-            "AND (played != :played OR favorite != :favorite " +
+            "playbackPositionTicks = :playbackPositionTicks, lastPlayedDate = :lastPlayedDate, " +
+            "toBeSynced = 0 " +
+            "WHERE userId = :userId AND itemId = :itemId AND (toBeSynced = 0 " +
+            "OR itemId IN (SELECT id FROM shows) OR itemId IN (SELECT id FROM seasons)) " +
+            "AND (toBeSynced = 1 OR played != :played OR favorite != :favorite " +
             "OR playbackPositionTicks != :playbackPositionTicks " +
             "OR lastPlayedDate IS NOT :lastPlayedDate)",
     )
