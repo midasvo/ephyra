@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">伺服器</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="other">%1$d 個串流</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d 個轉碼中</string>
+    <string name="ce_admin_nothing_playing">冇嘢播緊</string>
+    <string name="ce_admin_restart_needed">需要重新啟動</string>
+    <string name="ce_admin_update_available">有更新</string>
+    <string name="ce_admin_version">版本 %1$s</string>
+    <string name="ce_admin_free_space">%2$s 之中有 %1$s 可用</string>
+    <string name="ce_admin_now_playing">而家播緊</string>
+    <string name="ce_admin_no_user">冇用戶</string>
+    <string name="ce_admin_paused">已暫停</string>
+    <string name="ce_admin_direct_play">直接播放</string>
+    <string name="ce_admin_remux">重新封裝</string>
+    <string name="ce_admin_transcoding">轉碼</string>
+    <string name="ce_admin_reason_container">唔支援呢個容器</string>
+    <string name="ce_admin_reason_video_codec">唔支援呢個影片編碼</string>
+    <string name="ce_admin_reason_video_profile">唔支援呢個影片設定檔</string>
+    <string name="ce_admin_reason_video_range">唔支援呢個 HDR 格式</string>
+    <string name="ce_admin_reason_resolution">唔支援呢個解像度</string>
+    <string name="ce_admin_reason_audio_codec">唔支援呢個音訊編碼</string>
+    <string name="ce_admin_reason_audio_channels">音訊聲道太多</string>
+    <string name="ce_admin_reason_subtitle_codec">唔支援呢個字幕格式</string>
+    <string name="ce_admin_reason_bitrate">位元率太高</string>
+    <string name="ce_admin_reason_direct_play_error">直接播放失敗</string>
+    <string name="ce_admin_send_message">傳送訊息</string>
+    <string name="ce_admin_message">訊息</string>
+    <string name="ce_admin_send">傳送</string>
+    <string name="ce_admin_message_sent">訊息已傳送</string>
+    <string name="ce_admin_stop">停止播放</string>
+    <string name="ce_admin_stopping">停止緊…</string>
+    <string name="ce_admin_not_supported">唔係所有操作都可以喺 %1$s 用</string>
+    <string name="ce_admin_no_control">你嘅帳戶控制唔到其他用戶嘅裝置</string>
+    <string name="ce_admin_scan">掃描所有媒體庫</string>
+    <string name="ce_admin_scanning">掃描緊媒體庫…</string>
+    <string name="ce_admin_dashboard">開啟網頁控制台</string>
+    <string name="ce_admin_restart">重新啟動伺服器</string>
+    <string name="ce_admin_restart_title">重新啟動 %1$s？</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="other">%1$d 個串流會停止。</item>
+    </plurals>
+    <string name="ce_admin_restart_away">伺服器會暫時用唔到。</string>
+    <string name="ce_admin_restart_confirm">重新啟動</string>
+    <string name="ce_admin_restarting">伺服器重新啟動緊…</string>
+    <string name="ce_admin_restarted">伺服器返嚟喇</string>
+    <string name="ce_admin_not_allowed">你已經唔係呢個伺服器嘅管理員</string>
+    <string name="ce_admin_more_options">更多選項</string>
+    <string name="ce_admin_refresh_metadata">重新整理中繼資料</string>
+    <string name="ce_admin_refresh_started">伺服器搵緊缺少嘅中繼資料</string>
+</resources>

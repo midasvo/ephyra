@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Διακομιστής</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d ροή</item>
+        <item quantity="other">%1$d ροές</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Μετακωδικοποίηση: %1$d</string>
+    <string name="ce_admin_nothing_playing">Δεν αναπαράγεται τίποτα</string>
+    <string name="ce_admin_restart_needed">Απαιτείται επανεκκίνηση</string>
+    <string name="ce_admin_update_available">Διαθέσιμη ενημέρωση</string>
+    <string name="ce_admin_version">Έκδοση %1$s</string>
+    <string name="ce_admin_free_space">%1$s ελεύθερα από %2$s</string>
+    <string name="ce_admin_now_playing">Αναπαράγεται τώρα</string>
+    <string name="ce_admin_no_user">Κανένας χρήστης</string>
+    <string name="ce_admin_paused">Σε παύση</string>
+    <string name="ce_admin_direct_play">Άμεση αναπαραγωγή</string>
+    <string name="ce_admin_remux">Αλλαγή κοντέινερ</string>
+    <string name="ce_admin_transcoding">Μετακωδικοποίηση</string>
+    <string name="ce_admin_reason_container">Το κοντέινερ δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_video_codec">Ο κωδικοποιητής βίντεο δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_video_profile">Το προφίλ βίντεο δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_video_range">Η μορφή HDR δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_resolution">Η ανάλυση δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_audio_codec">Ο κωδικοποιητής ήχου δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_audio_channels">Πάρα πολλά κανάλια ήχου</string>
+    <string name="ce_admin_reason_subtitle_codec">Η μορφή υποτίτλων δεν υποστηρίζεται</string>
+    <string name="ce_admin_reason_bitrate">Πολύ υψηλός ρυθμός bit</string>
+    <string name="ce_admin_reason_direct_play_error">Η άμεση αναπαραγωγή απέτυχε</string>
+    <string name="ce_admin_send_message">Αποστολή μηνύματος</string>
+    <string name="ce_admin_message">Μήνυμα</string>
+    <string name="ce_admin_send">Αποστολή</string>
+    <string name="ce_admin_message_sent">Το μήνυμα στάλθηκε</string>
+    <string name="ce_admin_stop">Διακοπή αναπαραγωγής</string>
+    <string name="ce_admin_stopping">Διακοπή…</string>
+    <string name="ce_admin_not_supported">Δεν λειτουργούν όλες οι ενέργειες με το %1$s</string>
+    <string name="ce_admin_no_control">Ο λογαριασμός σας δεν μπορεί να ελέγχει τις συσκευές άλλων χρηστών</string>
+    <string name="ce_admin_scan">Σάρωση όλων των βιβλιοθηκών</string>
+    <string name="ce_admin_scanning">Σάρωση βιβλιοθηκών…</string>
+    <string name="ce_admin_dashboard">Άνοιγμα του πίνακα ελέγχου web</string>
+    <string name="ce_admin_restart">Επανεκκίνηση διακομιστή</string>
+    <string name="ce_admin_restart_title">Επανεκκίνηση του %1$s;</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Θα διακοπεί %1$d ροή.</item>
+        <item quantity="other">Θα διακοπούν %1$d ροές.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Ο διακομιστής δεν θα είναι διαθέσιμος για λίγο.</string>
+    <string name="ce_admin_restart_confirm">Επανεκκίνηση</string>
+    <string name="ce_admin_restarting">Ο διακομιστής επανεκκινείται…</string>
+    <string name="ce_admin_restarted">Ο διακομιστής επανήλθε</string>
+    <string name="ce_admin_not_allowed">Δεν είστε πλέον διαχειριστής αυτού του διακομιστή</string>
+    <string name="ce_admin_more_options">Περισσότερες επιλογές</string>
+    <string name="ce_admin_refresh_metadata">Ανανέωση μεταδεδομένων</string>
+    <string name="ce_admin_refresh_started">Ο διακομιστής αναζητά τα μεταδεδομένα που λείπουν</string>
+</resources>

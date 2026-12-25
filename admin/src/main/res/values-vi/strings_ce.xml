@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Máy chủ</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="other">%1$d luồng</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d đang chuyển mã</string>
+    <string name="ce_admin_nothing_playing">Không có gì đang phát</string>
+    <string name="ce_admin_restart_needed">Cần khởi động lại</string>
+    <string name="ce_admin_update_available">Có bản cập nhật</string>
+    <string name="ce_admin_version">Phiên bản %1$s</string>
+    <string name="ce_admin_free_space">Còn trống %1$s trên %2$s</string>
+    <string name="ce_admin_now_playing">Đang phát</string>
+    <string name="ce_admin_no_user">Không có người dùng</string>
+    <string name="ce_admin_paused">Đã tạm dừng</string>
+    <string name="ce_admin_direct_play">Phát trực tiếp</string>
+    <string name="ce_admin_remux">Đổi vùng chứa</string>
+    <string name="ce_admin_transcoding">Chuyển mã</string>
+    <string name="ce_admin_reason_container">Không hỗ trợ vùng chứa</string>
+    <string name="ce_admin_reason_video_codec">Không hỗ trợ codec video</string>
+    <string name="ce_admin_reason_video_profile">Không hỗ trợ cấu hình video</string>
+    <string name="ce_admin_reason_video_range">Không hỗ trợ định dạng HDR</string>
+    <string name="ce_admin_reason_resolution">Không hỗ trợ độ phân giải</string>
+    <string name="ce_admin_reason_audio_codec">Không hỗ trợ codec âm thanh</string>
+    <string name="ce_admin_reason_audio_channels">Quá nhiều kênh âm thanh</string>
+    <string name="ce_admin_reason_subtitle_codec">Không hỗ trợ định dạng phụ đề</string>
+    <string name="ce_admin_reason_bitrate">Tốc độ bit quá cao</string>
+    <string name="ce_admin_reason_direct_play_error">Phát trực tiếp thất bại</string>
+    <string name="ce_admin_send_message">Gửi tin nhắn</string>
+    <string name="ce_admin_message">Tin nhắn</string>
+    <string name="ce_admin_send">Gửi</string>
+    <string name="ce_admin_message_sent">Đã gửi tin nhắn</string>
+    <string name="ce_admin_stop">Dừng phát</string>
+    <string name="ce_admin_stopping">Đang dừng…</string>
+    <string name="ce_admin_not_supported">Không phải thao tác nào cũng dùng được với %1$s</string>
+    <string name="ce_admin_no_control">Tài khoản của bạn không thể điều khiển thiết bị của người dùng khác</string>
+    <string name="ce_admin_scan">Quét tất cả thư viện</string>
+    <string name="ce_admin_scanning">Đang quét thư viện…</string>
+    <string name="ce_admin_dashboard">Mở bảng điều khiển web</string>
+    <string name="ce_admin_restart">Khởi động lại máy chủ</string>
+    <string name="ce_admin_restart_title">Khởi động lại %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="other">%1$d luồng sẽ dừng.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Máy chủ sẽ tạm thời không khả dụng.</string>
+    <string name="ce_admin_restart_confirm">Khởi động lại</string>
+    <string name="ce_admin_restarting">Máy chủ đang khởi động lại…</string>
+    <string name="ce_admin_restarted">Máy chủ đã hoạt động trở lại</string>
+    <string name="ce_admin_not_allowed">Bạn không còn là quản trị viên của máy chủ này</string>
+    <string name="ce_admin_more_options">Tùy chọn khác</string>
+    <string name="ce_admin_refresh_metadata">Làm mới siêu dữ liệu</string>
+    <string name="ce_admin_refresh_started">Máy chủ đang tìm siêu dữ liệu còn thiếu</string>
+</resources>

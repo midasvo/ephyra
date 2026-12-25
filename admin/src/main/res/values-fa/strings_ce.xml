@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">سرور</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d پخش</item>
+        <item quantity="other">%1$d پخش</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d در حال تبدیل</string>
+    <string name="ce_admin_nothing_playing">چیزی در حال پخش نیست</string>
+    <string name="ce_admin_restart_needed">نیاز به راه‌اندازی مجدد</string>
+    <string name="ce_admin_update_available">به‌روزرسانی موجود است</string>
+    <string name="ce_admin_version">نسخهٔ %1$s</string>
+    <string name="ce_admin_free_space">%1$s خالی از %2$s</string>
+    <string name="ce_admin_now_playing">در حال پخش</string>
+    <string name="ce_admin_no_user">بدون کاربر</string>
+    <string name="ce_admin_paused">مکث‌شده</string>
+    <string name="ce_admin_direct_play">پخش مستقیم</string>
+    <string name="ce_admin_remux">تغییر کانتینر</string>
+    <string name="ce_admin_transcoding">تبدیل</string>
+    <string name="ce_admin_reason_container">کانتینر پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_video_codec">کدک ویدیو پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_video_profile">پروفایل ویدیو پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_video_range">قالب HDR پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_resolution">وضوح تصویر پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_audio_codec">کدک صدا پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_audio_channels">تعداد کانال‌های صدا زیاد است</string>
+    <string name="ce_admin_reason_subtitle_codec">قالب زیرنویس پشتیبانی نمی‌شود</string>
+    <string name="ce_admin_reason_bitrate">نرخ بیت بیش از حد بالاست</string>
+    <string name="ce_admin_reason_direct_play_error">پخش مستقیم ناموفق بود</string>
+    <string name="ce_admin_send_message">ارسال پیام</string>
+    <string name="ce_admin_message">پیام</string>
+    <string name="ce_admin_send">ارسال</string>
+    <string name="ce_admin_message_sent">پیام ارسال شد</string>
+    <string name="ce_admin_stop">توقف پخش</string>
+    <string name="ce_admin_stopping">در حال توقف…</string>
+    <string name="ce_admin_not_supported">همهٔ کارها با %1$s انجام نمی‌شود</string>
+    <string name="ce_admin_no_control">حساب شما نمی‌تواند دستگاه‌های کاربران دیگر را کنترل کند</string>
+    <string name="ce_admin_scan">اسکن همهٔ کتابخانه‌ها</string>
+    <string name="ce_admin_scanning">در حال اسکن کتابخانه‌ها…</string>
+    <string name="ce_admin_dashboard">باز کردن داشبورد وب</string>
+    <string name="ce_admin_restart">راه‌اندازی مجدد سرور</string>
+    <string name="ce_admin_restart_title">%1$s دوباره راه‌اندازی شود؟</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d پخش متوقف می‌شود.</item>
+        <item quantity="other">%1$d پخش متوقف می‌شوند.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">سرور مدتی در دسترس نخواهد بود.</string>
+    <string name="ce_admin_restart_confirm">راه‌اندازی مجدد</string>
+    <string name="ce_admin_restarting">سرور در حال راه‌اندازی مجدد است…</string>
+    <string name="ce_admin_restarted">سرور دوباره در دسترس است</string>
+    <string name="ce_admin_not_allowed">شما دیگر مدیر این سرور نیستید</string>
+    <string name="ce_admin_more_options">گزینه‌های بیشتر</string>
+    <string name="ce_admin_refresh_metadata">نوسازی فراداده</string>
+    <string name="ce_admin_refresh_started">سرور در حال جستجوی فرادادهٔ ناموجود است</string>
+</resources>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Server</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="other">%1$d yayım</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Çevrilən: %1$d</string>
+    <string name="ce_admin_nothing_playing">Heç nə oxudulmur</string>
+    <string name="ce_admin_restart_needed">Yenidən başlatma lazımdır</string>
+    <string name="ce_admin_update_available">Yeniləmə var</string>
+    <string name="ce_admin_version">Versiya %1$s</string>
+    <string name="ce_admin_free_space">%1$s boşdur, cəmi %2$s</string>
+    <string name="ce_admin_now_playing">İndi oxudulur</string>
+    <string name="ce_admin_no_user">İstifadəçi yoxdur</string>
+    <string name="ce_admin_paused">Dayandırılıb</string>
+    <string name="ce_admin_direct_play">Birbaşa oxutma</string>
+    <string name="ce_admin_remux">Yenidən qablaşdırma</string>
+    <string name="ce_admin_transcoding">Çevrilir</string>
+    <string name="ce_admin_reason_container">Konteyner dəstəklənmir</string>
+    <string name="ce_admin_reason_video_codec">Video kodek dəstəklənmir</string>
+    <string name="ce_admin_reason_video_profile">Video profili dəstəklənmir</string>
+    <string name="ce_admin_reason_video_range">HDR formatı dəstəklənmir</string>
+    <string name="ce_admin_reason_resolution">Ayırdetmə dəstəklənmir</string>
+    <string name="ce_admin_reason_audio_codec">Audio kodek dəstəklənmir</string>
+    <string name="ce_admin_reason_audio_channels">Audio kanalları çoxdur</string>
+    <string name="ce_admin_reason_subtitle_codec">Altyazı formatı dəstəklənmir</string>
+    <string name="ce_admin_reason_bitrate">Bit sürəti çox yüksəkdir</string>
+    <string name="ce_admin_reason_direct_play_error">Birbaşa oxutma alınmadı</string>
+    <string name="ce_admin_send_message">Mesaj göndər</string>
+    <string name="ce_admin_message">Mesaj</string>
+    <string name="ce_admin_send">Göndər</string>
+    <string name="ce_admin_message_sent">Mesaj göndərildi</string>
+    <string name="ce_admin_stop">Oxutmanı dayandır</string>
+    <string name="ce_admin_stopping">Dayandırılır…</string>
+    <string name="ce_admin_not_supported">%1$s ilə hər əməliyyat işləmir</string>
+    <string name="ce_admin_no_control">Hesabınız digər istifadəçilərin cihazlarını idarə edə bilməz</string>
+    <string name="ce_admin_scan">Bütün kitabxanaları skan et</string>
+    <string name="ce_admin_scanning">Kitabxanalar skan edilir…</string>
+    <string name="ce_admin_dashboard">Veb idarə panelini aç</string>
+    <string name="ce_admin_restart">Serveri yenidən başlat</string>
+    <string name="ce_admin_restart_title">%1$s yenidən başladılsın?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="other">%1$d yayım dayanacaq.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Server bir müddət əlçatan olmayacaq.</string>
+    <string name="ce_admin_restart_confirm">Yenidən başlat</string>
+    <string name="ce_admin_restarting">Server yenidən başladılır…</string>
+    <string name="ce_admin_restarted">Server yenidən işləyir</string>
+    <string name="ce_admin_not_allowed">Artıq bu serverin administratoru deyilsiniz</string>
+    <string name="ce_admin_more_options">Digər seçimlər</string>
+    <string name="ce_admin_refresh_metadata">Metadatanı yenilə</string>
+    <string name="ce_admin_refresh_started">Server çatışmayan metadatanı axtarır</string>
+</resources>

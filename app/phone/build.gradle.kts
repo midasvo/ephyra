@@ -184,6 +184,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(libs.androidx.profileinstaller)
+    // CE (#1379): the server pages for administrators.
+    implementation(projects.admin)
     implementation(projects.core)
     implementation(projects.downloads)
     implementation(projects.application)

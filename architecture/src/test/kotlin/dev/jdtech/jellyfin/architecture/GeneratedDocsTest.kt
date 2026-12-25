@@ -138,6 +138,11 @@ object ArchitectureModel {
                 ),
             "setup" to
                 Module(Layer.FEATURE, "Server discovery, signing in and the onboarding flow."),
+            "admin" to
+                Module(
+                    Layer.FEATURE,
+                    "Managing the server, for its administrator: the view models of the Server row and page and of Refresh metadata; the screens are in the phone app.",
+                ),
             "settings" to
                 Module(
                     Layer.FEATURE,

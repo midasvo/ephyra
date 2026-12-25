@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Server</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d ström</item>
+        <item quantity="other">%1$d strömmar</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d omkodas</string>
+    <string name="ce_admin_nothing_playing">Inget spelas upp</string>
+    <string name="ce_admin_restart_needed">Omstart krävs</string>
+    <string name="ce_admin_update_available">Uppdatering tillgänglig</string>
+    <string name="ce_admin_version">Version %1$s</string>
+    <string name="ce_admin_free_space">%1$s ledigt av %2$s</string>
+    <string name="ce_admin_now_playing">Spelas nu</string>
+    <string name="ce_admin_no_user">Ingen användare</string>
+    <string name="ce_admin_paused">Pausad</string>
+    <string name="ce_admin_direct_play">Direktuppspelning</string>
+    <string name="ce_admin_remux">Ompaketering</string>
+    <string name="ce_admin_transcoding">Omkodning</string>
+    <string name="ce_admin_reason_container">Behållaren stöds inte</string>
+    <string name="ce_admin_reason_video_codec">Videokodeken stöds inte</string>
+    <string name="ce_admin_reason_video_profile">Videoprofilen stöds inte</string>
+    <string name="ce_admin_reason_video_range">HDR-formatet stöds inte</string>
+    <string name="ce_admin_reason_resolution">Upplösningen stöds inte</string>
+    <string name="ce_admin_reason_audio_codec">Ljudkodeken stöds inte</string>
+    <string name="ce_admin_reason_audio_channels">För många ljudkanaler</string>
+    <string name="ce_admin_reason_subtitle_codec">Undertextformatet stöds inte</string>
+    <string name="ce_admin_reason_bitrate">För hög bithastighet</string>
+    <string name="ce_admin_reason_direct_play_error">Direktuppspelningen misslyckades</string>
+    <string name="ce_admin_send_message">Skicka meddelande</string>
+    <string name="ce_admin_message">Meddelande</string>
+    <string name="ce_admin_send">Skicka</string>
+    <string name="ce_admin_message_sent">Meddelandet har skickats</string>
+    <string name="ce_admin_stop">Stoppa uppspelning</string>
+    <string name="ce_admin_stopping">Stoppar…</string>
+    <string name="ce_admin_not_supported">Alla åtgärder fungerar inte med %1$s</string>
+    <string name="ce_admin_no_control">Ditt konto kan inte styra andra användares enheter</string>
+    <string name="ce_admin_scan">Skanna alla bibliotek</string>
+    <string name="ce_admin_scanning">Skannar bibliotek…</string>
+    <string name="ce_admin_dashboard">Öppna webbpanelen</string>
+    <string name="ce_admin_restart">Starta om servern</string>
+    <string name="ce_admin_restart_title">Starta om %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d ström stoppas.</item>
+        <item quantity="other">%1$d strömmar stoppas.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Servern är borta en liten stund.</string>
+    <string name="ce_admin_restart_confirm">Starta om</string>
+    <string name="ce_admin_restarting">Servern startar om…</string>
+    <string name="ce_admin_restarted">Servern är tillbaka</string>
+    <string name="ce_admin_not_allowed">Du är inte längre administratör för den här servern</string>
+    <string name="ce_admin_more_options">Fler alternativ</string>
+    <string name="ce_admin_refresh_metadata">Uppdatera metadata</string>
+    <string name="ce_admin_refresh_started">Servern letar efter metadata som saknas</string>
+</resources>

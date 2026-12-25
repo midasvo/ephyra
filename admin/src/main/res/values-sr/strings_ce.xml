@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Сервер</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d стрим</item>
+        <item quantity="few">%1$d стрима</item>
+        <item quantity="other">%1$d стримова</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Транскодирање: %1$d</string>
+    <string name="ce_admin_nothing_playing">Ништа се не репродукује</string>
+    <string name="ce_admin_restart_needed">Потребно је поновно покретање</string>
+    <string name="ce_admin_update_available">Доступно је ажурирање</string>
+    <string name="ce_admin_version">Верзија %1$s</string>
+    <string name="ce_admin_free_space">%1$s слободно од %2$s</string>
+    <string name="ce_admin_now_playing">Сада се репродукује</string>
+    <string name="ce_admin_no_user">Нема корисника</string>
+    <string name="ce_admin_paused">Паузирано</string>
+    <string name="ce_admin_direct_play">Директна репродукција</string>
+    <string name="ce_admin_remux">Промена контејнера</string>
+    <string name="ce_admin_transcoding">Транскодирање</string>
+    <string name="ce_admin_reason_container">Контејнер није подржан</string>
+    <string name="ce_admin_reason_video_codec">Видео кодек није подржан</string>
+    <string name="ce_admin_reason_video_profile">Видео профил није подржан</string>
+    <string name="ce_admin_reason_video_range">HDR формат није подржан</string>
+    <string name="ce_admin_reason_resolution">Резолуција није подржана</string>
+    <string name="ce_admin_reason_audio_codec">Аудио кодек није подржан</string>
+    <string name="ce_admin_reason_audio_channels">Превише аудио канала</string>
+    <string name="ce_admin_reason_subtitle_codec">Формат титлова није подржан</string>
+    <string name="ce_admin_reason_bitrate">Превисок битрејт</string>
+    <string name="ce_admin_reason_direct_play_error">Директна репродукција није успела</string>
+    <string name="ce_admin_send_message">Пошаљи поруку</string>
+    <string name="ce_admin_message">Порука</string>
+    <string name="ce_admin_send">Пошаљи</string>
+    <string name="ce_admin_message_sent">Порука је послата</string>
+    <string name="ce_admin_stop">Заустави репродукцију</string>
+    <string name="ce_admin_stopping">Заустављање…</string>
+    <string name="ce_admin_not_supported">Не раде све радње са апликацијом %1$s</string>
+    <string name="ce_admin_no_control">Ваш налог не може да управља уређајима других корисника</string>
+    <string name="ce_admin_scan">Скенирај све библиотеке</string>
+    <string name="ce_admin_scanning">Скенирање библиотека…</string>
+    <string name="ce_admin_dashboard">Отвори веб контролну таблу</string>
+    <string name="ce_admin_restart">Поново покрени сервер</string>
+    <string name="ce_admin_restart_title">Поново покренути %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Зауставиће се %1$d стрим.</item>
+        <item quantity="few">Зауставиће се %1$d стрима.</item>
+        <item quantity="other">Зауставиће се %1$d стримова.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Сервер накратко неће бити доступан.</string>
+    <string name="ce_admin_restart_confirm">Поново покрени</string>
+    <string name="ce_admin_restarting">Сервер се поново покреће…</string>
+    <string name="ce_admin_restarted">Сервер поново ради</string>
+    <string name="ce_admin_not_allowed">Више нисте администратор овог сервера</string>
+    <string name="ce_admin_more_options">Још опција</string>
+    <string name="ce_admin_refresh_metadata">Освежи метаподатке</string>
+    <string name="ce_admin_refresh_started">Сервер тражи метаподатке који недостају</string>
+</resources>

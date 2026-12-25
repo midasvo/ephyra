@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.presentation.admin.serverRow
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsGroupCard
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -74,6 +75,7 @@ fun SettingsScreen(
     navigateToSubtitleStyle: () -> Unit,
     navigateToHomeRows: () -> Unit,
     navigateToProfilePin: () -> Unit,
+    navigateToServerPage: () -> Unit,
     navigateToExternalRatings: () -> Unit,
     navigateBack: () -> Unit,
     viewModel: SettingsPageViewModel = settingsPageViewModel(SettingsPage.of(indexes)),
@@ -156,6 +158,10 @@ fun SettingsScreen(
                 }
             }
         },
+        // CE (#1379): above everything else, and only on the first page.
+        header =
+            if (SettingsPage.of(indexes) == SettingsPage.ROOT) serverRow(navigateToServerPage)
+            else null,
     )
 }
 
@@ -182,6 +188,7 @@ private fun SettingsScreenLayout(
     @StringRes title: Int,
     state: SettingsState,
     onAction: (SettingsAction) -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val contentPadding = PaddingValues(all = MaterialTheme.spacings.default)
 
@@ -213,6 +220,7 @@ private fun SettingsScreenLayout(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (header != null) item(key = "header") { header() }
             items(state.preferenceGroups) { group ->
                 SettingsGroupCard(
                     group = group,

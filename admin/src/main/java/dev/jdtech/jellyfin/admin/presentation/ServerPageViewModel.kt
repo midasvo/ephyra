@@ -1,0 +1,310 @@
+package dev.jdtech.jellyfin.admin.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.admin.R
+import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.server.model.LibraryScan
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerStream
+import dev.jdtech.jellyfin.domain.server.model.SystemStatus
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
+import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.utils.LoadErrorText
+import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
+
+/**
+ * CE (#1379): the Server page: how the server is doing and what plays from it, and what an
+ * administrator can do about it. It asks the server every few seconds while [poll] runs, which the
+ * screen does only while it is visible.
+ */
+@HiltViewModel
+class ServerPageViewModel
+@Inject
+constructor(private val server: MediaServer, private val permissions: AccountPermissions) :
+    ViewModel() {
+    private val _state =
+        MutableStateFlow(
+            ServerPageState(dashboardUrl = server.administration.status.dashboardUrl()),
+        )
+    val state = _state.asStateFlow()
+
+    private val eventsChannel = Channel<ServerPageEvent>(Channel.BUFFERED)
+    val events = eventsChannel.receiveAsFlow()
+
+    /** Ends the wait between two looks at the server. */
+    private val lookNow = Channel<Unit>(Channel.CONFLATED)
+
+    /** The looks since the scan was asked for, in which the server did not say it runs. */
+    private var looksSinceScanRequest = 0
+
+    /** For each stream asked to stop, the looks in which it still played. */
+    private val looksSinceStop = mutableMapOf<ServerStreamId, Int>()
+
+    /** The looks since the restart was asked for, and whether the server was away in one. */
+    private var looksSinceRestart = 0
+    private var wasAway = false
+
+    /** Looks at the server until it is cancelled. */
+    suspend fun poll(): Unit = coroutineScope {
+        // Again on every return to the page and after a scan: they change little, and a disk that
+        // sleeps keeps the server busy with them, so the rest does not wait for them.
+        var details: Job? = null
+        while (true) {
+            val scanned = _state.value.scan.running
+            val answered = look()
+            val scanEnded = scanned && !_state.value.scan.running
+            if (answered && (details == null || scanEnded)) {
+                details?.cancel()
+                details = launch { loadDetails() }
+            }
+            withTimeoutOrNull(interval()) { lookNow.receive() }
+        }
+    }
+
+    private fun interval(): Duration =
+        _state.value.let { if (it.scanning || it.restarting) BUSY_INTERVAL else INTERVAL }
+
+    /** What changes all the time. Whether the server answered. */
+    private suspend fun look(): Boolean {
+        try {
+            val administration = server.administration
+            coroutineScope {
+                val status = async { administration.status.status() }
+                val streams = async { administration.streams.streams() }
+                val scan = async { administration.libraryScan.current() }
+                onAnswer(status.await(), streams.await(), scan.await())
+            }
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onLookFailed(e)
+            return false
+        }
+    }
+
+    private suspend fun onAnswer(
+        status: SystemStatus,
+        streams: List<ServerStream>,
+        scan: LibraryScan,
+    ) {
+        val playing = streams.map { it.id }.toSet()
+        looksSinceStop.keys.retainAll(playing)
+        looksSinceStop.replaceAll { _, looks -> looks + 1 }
+        looksSinceStop.values.removeAll { it > MAX_LOOKS_FOR_STOP }
+
+        val requested =
+            _state.value.scanRequested &&
+                !scan.running &&
+                ++looksSinceScanRequest < MAX_LOOKS_FOR_SCAN
+        val restarting = _state.value.restarting && !isBack()
+        val returned = _state.value.restarting && !restarting
+
+        _state.update {
+            it.copy(
+                status = status,
+                streams = streams,
+                scan = scan,
+                scanRequested = requested,
+                error = null,
+                controlsOthers = permissions.value.controlOtherDevices,
+                userId = server.session.userId,
+                stopping = looksSinceStop.keys.toSet(),
+                openStreamId = it.openStreamId?.takeIf { id -> id in playing },
+                restarting = restarting,
+            )
+        }
+        if (returned) show(R.string.ce_admin_restarted)
+    }
+
+    /**
+     * Whether an answer means the restart is over: the server was away in between. One that was
+     * back before a look could miss it counts as back after a while.
+     */
+    private fun isBack(): Boolean = wasAway || ++looksSinceRestart >= MAX_LOOKS_FOR_RESTART
+
+    private suspend fun onLookFailed(error: Exception) {
+        if (isRefused(error)) return
+        if (_state.value.restarting) {
+            wasAway = true
+            _state.update { it.copy(streams = emptyList(), openStreamId = null, error = null) }
+            return
+        }
+        Timber.w(error, "Could not ask how the server is doing")
+        _state.update { it.copy(error = LoadErrorText.reason(error)) }
+    }
+
+    /** Whether the user is no administrator any more, which closes the page. */
+    private suspend fun isRefused(error: Exception): Boolean {
+        val refused =
+            error.serverExceptionOrNull() is ServerException.NotAllowed &&
+                permissions.lostAdministrator()
+        if (refused) close()
+        return refused
+    }
+
+    private suspend fun close() {
+        show(R.string.ce_admin_not_allowed)
+        eventsChannel.send(ServerPageEvent.Close)
+    }
+
+    /** The space and the counts, each left out when the server cannot say. */
+    private suspend fun loadDetails(): Unit = coroutineScope {
+        val status = server.administration.status
+        launch {
+            optional { status.storage() }?.let { new -> _state.update { it.copy(storage = new) } }
+        }
+        launch {
+            optional { status.mediaCounts() }
+                ?.let { new -> _state.update { it.copy(counts = new) } }
+        }
+    }
+
+    private suspend fun <T> optional(request: suspend () -> T): T? =
+        try {
+            request()
+        } catch (e: ServerException) {
+            Timber.w(e, "The server left out a detail")
+            null
+        }
+
+    fun onAction(action: ServerPageAction) {
+        when (action) {
+            is ServerPageAction.OnRetry -> lookNow.trySend(Unit)
+            is ServerPageAction.OnStreamClick -> _state.update { it.copy(openStreamId = action.id) }
+            is ServerPageAction.OnStreamDismiss -> _state.update { it.copy(openStreamId = null) }
+            is ServerPageAction.OnStopStream -> stop(action.id)
+            is ServerPageAction.OnSendMessage -> sendMessage(action.id, action.text)
+            is ServerPageAction.OnScanClick -> scan()
+            is ServerPageAction.OnRestartClick ->
+                _state.update { it.copy(restartDialogOpen = true) }
+            is ServerPageAction.OnRestartDismiss ->
+                _state.update { it.copy(restartDialogOpen = false) }
+            is ServerPageAction.OnRestartConfirm -> restart()
+            // The screen's own.
+            is ServerPageAction.OnBackClick,
+            is ServerPageAction.OnDashboardClick -> Unit
+        }
+    }
+
+    private fun stop(id: ServerStreamId) {
+        if (id in _state.value.stopping) return
+        looksSinceStop[id] = 0
+        _state.update { it.copy(stopping = it.stopping + id) }
+        request(
+            onFailure = {
+                looksSinceStop -= id
+                _state.update { it.copy(stopping = it.stopping - id) }
+            },
+            refusal = ::controlRefusal,
+        ) {
+            server.administration.streams.stop(id)
+        }
+    }
+
+    private fun sendMessage(id: ServerStreamId, text: String) {
+        if (text.isBlank()) return
+        request(refusal = ::controlRefusal) {
+            server.administration.streams.sendMessage(
+                id = id,
+                title = _state.value.status?.name.orEmpty(),
+                text = text.trim(),
+            )
+            show(R.string.ce_admin_message_sent)
+        }
+    }
+
+    private fun scan() {
+        if (_state.value.scanning) return
+        looksSinceScanRequest = 0
+        _state.update { it.copy(scanRequested = true) }
+        request(onFailure = { _state.update { it.copy(scanRequested = false) } }) {
+            server.administration.libraryScan.start()
+            looksSinceScanRequest = 0
+        }
+    }
+
+    private fun restart() {
+        if (_state.value.restarting) return
+        looksSinceRestart = 0
+        wasAway = false
+        _state.update { it.copy(restartDialogOpen = false, restarting = true) }
+        request(onFailure = { _state.update { it.copy(restarting = false) } }) {
+            // The server may do this for anyone on its network (see SystemStatusPort.restart), so
+            // its own refusal does not guard it: the permission is asked for anew.
+            if (!permissions.refresh().administrator) throw ServerException.NotAllowed()
+            server.administration.status.restart()
+            looksSinceRestart = 0
+        }
+    }
+
+    /** Why the server refused a stop or a message: the user may not control others' devices. */
+    private fun controlRefusal(): UiText? =
+        if (permissions.value.controlOtherDevices) null
+        else UiText.StringResource(R.string.ce_admin_no_control)
+
+    /**
+     * Sends what the user asked for, then looks at the server for what came of it. [refusal] is
+     * what to say when the server refuses it to someone who still is an administrator.
+     */
+    private fun request(
+        onFailure: () -> Unit = {},
+        refusal: () -> UiText? = { null },
+        block: suspend () -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "The server did not do what was asked")
+                onFailure()
+                if (!isRefused(e)) {
+                    val refused = e.serverExceptionOrNull() is ServerException.NotAllowed
+                    val text = (if (refused) refusal() else null) ?: LoadErrorText.reason(e)
+                    eventsChannel.send(ServerPageEvent.ShowMessage(text))
+                }
+            }
+            lookNow.trySend(Unit)
+        }
+    }
+
+    private suspend fun show(message: Int) {
+        eventsChannel.send(ServerPageEvent.ShowMessage(UiText.StringResource(message)))
+    }
+
+    private companion object {
+        val INTERVAL = 5.seconds
+
+        /** While something is under way that the user waits for. */
+        val BUSY_INTERVAL = 2.seconds
+
+        /** A scan that never showed up in as many looks was over before it could. */
+        const val MAX_LOOKS_FOR_SCAN = 3
+
+        /** A device that still plays after as many looks did not listen. */
+        const val MAX_LOOKS_FOR_STOP = 3
+
+        /** A minute, at [BUSY_INTERVAL]. */
+        const val MAX_LOOKS_FOR_RESTART = 30
+    }
+}

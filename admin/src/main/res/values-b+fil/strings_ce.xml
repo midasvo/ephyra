@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Server</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d stream</item>
+        <item quantity="other">%1$d na stream</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d ang tina-transcode</string>
+    <string name="ce_admin_nothing_playing">Walang pinapatugtog</string>
+    <string name="ce_admin_restart_needed">Kailangang i-restart</string>
+    <string name="ce_admin_update_available">May update</string>
+    <string name="ce_admin_version">Bersyon %1$s</string>
+    <string name="ce_admin_free_space">%1$s ang bakante sa %2$s</string>
+    <string name="ce_admin_now_playing">Pinapatugtog ngayon</string>
+    <string name="ce_admin_no_user">Walang user</string>
+    <string name="ce_admin_paused">Naka-pause</string>
+    <string name="ce_admin_direct_play">Direktang pag-play</string>
+    <string name="ce_admin_remux">Pag-remux</string>
+    <string name="ce_admin_transcoding">Pag-transcode</string>
+    <string name="ce_admin_reason_container">Hindi suportado ang container</string>
+    <string name="ce_admin_reason_video_codec">Hindi suportado ang video codec</string>
+    <string name="ce_admin_reason_video_profile">Hindi suportado ang video profile</string>
+    <string name="ce_admin_reason_video_range">Hindi suportado ang HDR format</string>
+    <string name="ce_admin_reason_resolution">Hindi suportado ang resolution</string>
+    <string name="ce_admin_reason_audio_codec">Hindi suportado ang audio codec</string>
+    <string name="ce_admin_reason_audio_channels">Masyadong maraming audio channel</string>
+    <string name="ce_admin_reason_subtitle_codec">Hindi suportado ang format ng subtitle</string>
+    <string name="ce_admin_reason_bitrate">Masyadong mataas ang bitrate</string>
+    <string name="ce_admin_reason_direct_play_error">Nabigo ang direktang pag-play</string>
+    <string name="ce_admin_send_message">Magpadala ng mensahe</string>
+    <string name="ce_admin_message">Mensahe</string>
+    <string name="ce_admin_send">Ipadala</string>
+    <string name="ce_admin_message_sent">Naipadala ang mensahe</string>
+    <string name="ce_admin_stop">Ihinto ang pag-play</string>
+    <string name="ce_admin_stopping">Inihihinto…</string>
+    <string name="ce_admin_not_supported">Hindi lahat ng aksyon ay gumagana sa %1$s</string>
+    <string name="ce_admin_no_control">Hindi makokontrol ng account mo ang mga device ng ibang user</string>
+    <string name="ce_admin_scan">I-scan ang lahat ng library</string>
+    <string name="ce_admin_scanning">Sina-scan ang mga library…</string>
+    <string name="ce_admin_dashboard">Buksan ang web dashboard</string>
+    <string name="ce_admin_restart">I-restart ang server</string>
+    <string name="ce_admin_restart_title">I-restart ang %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Hihinto ang %1$d stream.</item>
+        <item quantity="other">Hihinto ang %1$d na stream.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Mawawala sandali ang server.</string>
+    <string name="ce_admin_restart_confirm">I-restart</string>
+    <string name="ce_admin_restarting">Nagre-restart ang server…</string>
+    <string name="ce_admin_restarted">Bumalik na ang server</string>
+    <string name="ce_admin_not_allowed">Hindi ka na administrator ng server na ito</string>
+    <string name="ce_admin_more_options">Higit pang opsyon</string>
+    <string name="ce_admin_refresh_metadata">I-refresh ang metadata</string>
+    <string name="ce_admin_refresh_started">Hinahanap ng server ang kulang na metadata</string>
+</resources>

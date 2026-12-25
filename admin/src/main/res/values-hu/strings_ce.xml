@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Szerver</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d adatfolyam</item>
+        <item quantity="other">%1$d adatfolyam</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Átkódolás: %1$d</string>
+    <string name="ce_admin_nothing_playing">Semmi sem megy</string>
+    <string name="ce_admin_restart_needed">Újraindítás szükséges</string>
+    <string name="ce_admin_update_available">Frissítés érhető el</string>
+    <string name="ce_admin_version">Verzió: %1$s</string>
+    <string name="ce_admin_free_space">%1$s szabad, összesen %2$s</string>
+    <string name="ce_admin_now_playing">Most megy</string>
+    <string name="ce_admin_no_user">Nincs felhasználó</string>
+    <string name="ce_admin_paused">Szüneteltetve</string>
+    <string name="ce_admin_direct_play">Közvetlen lejátszás</string>
+    <string name="ce_admin_remux">Újracsomagolás</string>
+    <string name="ce_admin_transcoding">Átkódolás</string>
+    <string name="ce_admin_reason_container">A konténer nem támogatott</string>
+    <string name="ce_admin_reason_video_codec">A videokodek nem támogatott</string>
+    <string name="ce_admin_reason_video_profile">A videoprofil nem támogatott</string>
+    <string name="ce_admin_reason_video_range">A HDR-formátum nem támogatott</string>
+    <string name="ce_admin_reason_resolution">A felbontás nem támogatott</string>
+    <string name="ce_admin_reason_audio_codec">A hangkodek nem támogatott</string>
+    <string name="ce_admin_reason_audio_channels">Túl sok hangcsatorna</string>
+    <string name="ce_admin_reason_subtitle_codec">A feliratformátum nem támogatott</string>
+    <string name="ce_admin_reason_bitrate">Túl magas bitráta</string>
+    <string name="ce_admin_reason_direct_play_error">A közvetlen lejátszás sikertelen</string>
+    <string name="ce_admin_send_message">Üzenet küldése</string>
+    <string name="ce_admin_message">Üzenet</string>
+    <string name="ce_admin_send">Küldés</string>
+    <string name="ce_admin_message_sent">Üzenet elküldve</string>
+    <string name="ce_admin_stop">Lejátszás leállítása</string>
+    <string name="ce_admin_stopping">Leállítás…</string>
+    <string name="ce_admin_not_supported">Nem minden művelet működik ezzel: %1$s</string>
+    <string name="ce_admin_no_control">A fiókod nem vezérelheti más felhasználók eszközeit</string>
+    <string name="ce_admin_scan">Összes könyvtár átvizsgálása</string>
+    <string name="ce_admin_scanning">Könyvtárak átvizsgálása…</string>
+    <string name="ce_admin_dashboard">Webes vezérlőpult megnyitása</string>
+    <string name="ce_admin_restart">Szerver újraindítása</string>
+    <string name="ce_admin_restart_title">Újraindítod ezt: %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d adatfolyam leáll.</item>
+        <item quantity="other">%1$d adatfolyam leáll.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">A szerver egy ideig nem lesz elérhető.</string>
+    <string name="ce_admin_restart_confirm">Újraindítás</string>
+    <string name="ce_admin_restarting">A szerver újraindul…</string>
+    <string name="ce_admin_restarted">A szerver újra elérhető</string>
+    <string name="ce_admin_not_allowed">Már nem vagy ennek a szervernek a rendszergazdája</string>
+    <string name="ce_admin_more_options">További lehetőségek</string>
+    <string name="ce_admin_refresh_metadata">Metaadatok frissítése</string>
+    <string name="ce_admin_refresh_started">A szerver a hiányzó metaadatokat keresi</string>
+</resources>

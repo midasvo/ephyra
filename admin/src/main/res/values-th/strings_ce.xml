@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">เซิร์ฟเวอร์</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="other">%1$d สตรีม</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">กำลังแปลงรหัส %1$d</string>
+    <string name="ce_admin_nothing_playing">ไม่มีอะไรกำลังเล่น</string>
+    <string name="ce_admin_restart_needed">ต้องรีสตาร์ท</string>
+    <string name="ce_admin_update_available">มีอัปเดต</string>
+    <string name="ce_admin_version">เวอร์ชัน %1$s</string>
+    <string name="ce_admin_free_space">ว่าง %1$s จาก %2$s</string>
+    <string name="ce_admin_now_playing">กำลังเล่น</string>
+    <string name="ce_admin_no_user">ไม่มีผู้ใช้</string>
+    <string name="ce_admin_paused">หยุดชั่วคราว</string>
+    <string name="ce_admin_direct_play">เล่นโดยตรง</string>
+    <string name="ce_admin_remux">เปลี่ยนคอนเทนเนอร์</string>
+    <string name="ce_admin_transcoding">แปลงรหัส</string>
+    <string name="ce_admin_reason_container">ไม่รองรับคอนเทนเนอร์</string>
+    <string name="ce_admin_reason_video_codec">ไม่รองรับตัวแปลงสัญญาณวิดีโอ</string>
+    <string name="ce_admin_reason_video_profile">ไม่รองรับโปรไฟล์วิดีโอ</string>
+    <string name="ce_admin_reason_video_range">ไม่รองรับรูปแบบ HDR</string>
+    <string name="ce_admin_reason_resolution">ไม่รองรับความละเอียด</string>
+    <string name="ce_admin_reason_audio_codec">ไม่รองรับตัวแปลงสัญญาณเสียง</string>
+    <string name="ce_admin_reason_audio_channels">ช่องเสียงมากเกินไป</string>
+    <string name="ce_admin_reason_subtitle_codec">ไม่รองรับรูปแบบคำบรรยาย</string>
+    <string name="ce_admin_reason_bitrate">บิตเรตสูงเกินไป</string>
+    <string name="ce_admin_reason_direct_play_error">เล่นโดยตรงไม่สำเร็จ</string>
+    <string name="ce_admin_send_message">ส่งข้อความ</string>
+    <string name="ce_admin_message">ข้อความ</string>
+    <string name="ce_admin_send">ส่ง</string>
+    <string name="ce_admin_message_sent">ส่งข้อความแล้ว</string>
+    <string name="ce_admin_stop">หยุดเล่น</string>
+    <string name="ce_admin_stopping">กำลังหยุด…</string>
+    <string name="ce_admin_not_supported">บางคำสั่งใช้กับ %1$s ไม่ได้</string>
+    <string name="ce_admin_no_control">บัญชีของคุณควบคุมอุปกรณ์ของผู้ใช้อื่นไม่ได้</string>
+    <string name="ce_admin_scan">สแกนไลบรารีทั้งหมด</string>
+    <string name="ce_admin_scanning">กำลังสแกนไลบรารี…</string>
+    <string name="ce_admin_dashboard">เปิดแดชบอร์ดบนเว็บ</string>
+    <string name="ce_admin_restart">รีสตาร์ทเซิร์ฟเวอร์</string>
+    <string name="ce_admin_restart_title">รีสตาร์ท %1$s หรือไม่</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="other">%1$d สตรีมจะหยุด</item>
+    </plurals>
+    <string name="ce_admin_restart_away">เซิร์ฟเวอร์จะใช้งานไม่ได้ชั่วครู่</string>
+    <string name="ce_admin_restart_confirm">รีสตาร์ท</string>
+    <string name="ce_admin_restarting">เซิร์ฟเวอร์กำลังรีสตาร์ท…</string>
+    <string name="ce_admin_restarted">เซิร์ฟเวอร์กลับมาแล้ว</string>
+    <string name="ce_admin_not_allowed">คุณไม่ได้เป็นผู้ดูแลเซิร์ฟเวอร์นี้แล้ว</string>
+    <string name="ce_admin_more_options">ตัวเลือกเพิ่มเติม</string>
+    <string name="ce_admin_refresh_metadata">รีเฟรชข้อมูลเมตา</string>
+    <string name="ce_admin_refresh_started">เซิร์ฟเวอร์กำลังค้นหาข้อมูลเมตาที่ขาดหายไป</string>
+</resources>

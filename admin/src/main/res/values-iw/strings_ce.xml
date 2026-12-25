@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">שרת</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">הזרמה %1$d</item>
+        <item quantity="other">%1$d הזרמות</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d בהמרה</string>
+    <string name="ce_admin_nothing_playing">לא מתנגן כלום</string>
+    <string name="ce_admin_restart_needed">נדרשת הפעלה מחדש</string>
+    <string name="ce_admin_update_available">יש עדכון זמין</string>
+    <string name="ce_admin_version">גרסה %1$s</string>
+    <string name="ce_admin_free_space">%1$s פנויים מתוך %2$s</string>
+    <string name="ce_admin_now_playing">מתנגן עכשיו</string>
+    <string name="ce_admin_no_user">אין משתמש</string>
+    <string name="ce_admin_paused">מושהה</string>
+    <string name="ce_admin_direct_play">ניגון ישיר</string>
+    <string name="ce_admin_remux">אריזה מחדש</string>
+    <string name="ce_admin_transcoding">המרה</string>
+    <string name="ce_admin_reason_container">המכל לא נתמך</string>
+    <string name="ce_admin_reason_video_codec">מקודד הווידאו לא נתמך</string>
+    <string name="ce_admin_reason_video_profile">פרופיל הווידאו לא נתמך</string>
+    <string name="ce_admin_reason_video_range">פורמט ה-HDR לא נתמך</string>
+    <string name="ce_admin_reason_resolution">הרזולוציה לא נתמכת</string>
+    <string name="ce_admin_reason_audio_codec">מקודד השמע לא נתמך</string>
+    <string name="ce_admin_reason_audio_channels">יותר מדי ערוצי שמע</string>
+    <string name="ce_admin_reason_subtitle_codec">פורמט הכתוביות לא נתמך</string>
+    <string name="ce_admin_reason_bitrate">קצב הסיביות גבוה מדי</string>
+    <string name="ce_admin_reason_direct_play_error">הניגון הישיר נכשל</string>
+    <string name="ce_admin_send_message">שליחת הודעה</string>
+    <string name="ce_admin_message">הודעה</string>
+    <string name="ce_admin_send">שליחה</string>
+    <string name="ce_admin_message_sent">ההודעה נשלחה</string>
+    <string name="ce_admin_stop">עצירת הניגון</string>
+    <string name="ce_admin_stopping">בעצירה…</string>
+    <string name="ce_admin_not_supported">לא כל הפעולות עובדות עם %1$s</string>
+    <string name="ce_admin_no_control">החשבון שלך לא יכול לשלוט במכשירים של משתמשים אחרים</string>
+    <string name="ce_admin_scan">סריקת כל הספריות</string>
+    <string name="ce_admin_scanning">הספריות נסרקות…</string>
+    <string name="ce_admin_dashboard">פתיחת לוח הבקרה באינטרנט</string>
+    <string name="ce_admin_restart">הפעלת השרת מחדש</string>
+    <string name="ce_admin_restart_title">להפעיל מחדש את %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">הזרמה %1$d תיעצר.</item>
+        <item quantity="other">%1$d הזרמות ייעצרו.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">השרת לא יהיה זמין לזמן קצר.</string>
+    <string name="ce_admin_restart_confirm">הפעלה מחדש</string>
+    <string name="ce_admin_restarting">השרת מופעל מחדש…</string>
+    <string name="ce_admin_restarted">השרת חזר</string>
+    <string name="ce_admin_not_allowed">כבר אין לך הרשאת ניהול בשרת הזה</string>
+    <string name="ce_admin_more_options">אפשרויות נוספות</string>
+    <string name="ce_admin_refresh_metadata">רענון המטא-נתונים</string>
+    <string name="ce_admin_refresh_started">השרת מחפש מטא-נתונים חסרים</string>
+</resources>

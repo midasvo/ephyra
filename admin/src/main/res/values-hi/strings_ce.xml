@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">सर्वर</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d स्ट्रीम</item>
+        <item quantity="other">%1$d स्ट्रीम</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d ट्रांसकोड हो रही</string>
+    <string name="ce_admin_nothing_playing">कुछ भी नहीं चल रहा</string>
+    <string name="ce_admin_restart_needed">रीस्टार्ट ज़रूरी है</string>
+    <string name="ce_admin_update_available">अपडेट उपलब्ध है</string>
+    <string name="ce_admin_version">संस्करण %1$s</string>
+    <string name="ce_admin_free_space">%2$s में से %1$s खाली</string>
+    <string name="ce_admin_now_playing">अभी चल रहा है</string>
+    <string name="ce_admin_no_user">कोई उपयोगकर्ता नहीं</string>
+    <string name="ce_admin_paused">रुका हुआ</string>
+    <string name="ce_admin_direct_play">डायरेक्ट प्ले</string>
+    <string name="ce_admin_remux">रीमक्सिंग</string>
+    <string name="ce_admin_transcoding">ट्रांसकोडिंग</string>
+    <string name="ce_admin_reason_container">कंटेनर समर्थित नहीं है</string>
+    <string name="ce_admin_reason_video_codec">वीडियो कोडेक समर्थित नहीं है</string>
+    <string name="ce_admin_reason_video_profile">वीडियो प्रोफ़ाइल समर्थित नहीं है</string>
+    <string name="ce_admin_reason_video_range">HDR फ़ॉर्मैट समर्थित नहीं है</string>
+    <string name="ce_admin_reason_resolution">रिज़ॉल्यूशन समर्थित नहीं है</string>
+    <string name="ce_admin_reason_audio_codec">ऑडियो कोडेक समर्थित नहीं है</string>
+    <string name="ce_admin_reason_audio_channels">बहुत ज़्यादा ऑडियो चैनल</string>
+    <string name="ce_admin_reason_subtitle_codec">सबटाइटल फ़ॉर्मैट समर्थित नहीं है</string>
+    <string name="ce_admin_reason_bitrate">बिटरेट बहुत ज़्यादा है</string>
+    <string name="ce_admin_reason_direct_play_error">डायरेक्ट प्ले विफल रहा</string>
+    <string name="ce_admin_send_message">संदेश भेजें</string>
+    <string name="ce_admin_message">संदेश</string>
+    <string name="ce_admin_send">भेजें</string>
+    <string name="ce_admin_message_sent">संदेश भेजा गया</string>
+    <string name="ce_admin_stop">प्लेबैक रोकें</string>
+    <string name="ce_admin_stopping">रोका जा रहा है…</string>
+    <string name="ce_admin_not_supported">%1$s के साथ हर कार्रवाई काम नहीं करती</string>
+    <string name="ce_admin_no_control">आपका खाता दूसरे उपयोगकर्ताओं के डिवाइस नियंत्रित नहीं कर सकता</string>
+    <string name="ce_admin_scan">सभी लाइब्रेरी स्कैन करें</string>
+    <string name="ce_admin_scanning">लाइब्रेरी स्कैन हो रही हैं…</string>
+    <string name="ce_admin_dashboard">वेब डैशबोर्ड खोलें</string>
+    <string name="ce_admin_restart">सर्वर रीस्टार्ट करें</string>
+    <string name="ce_admin_restart_title">%1$s को रीस्टार्ट करें?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d स्ट्रीम रुक जाएगी।</item>
+        <item quantity="other">%1$d स्ट्रीम रुक जाएँगी।</item>
+    </plurals>
+    <string name="ce_admin_restart_away">सर्वर थोड़ी देर उपलब्ध नहीं रहेगा।</string>
+    <string name="ce_admin_restart_confirm">रीस्टार्ट करें</string>
+    <string name="ce_admin_restarting">सर्वर रीस्टार्ट हो रहा है…</string>
+    <string name="ce_admin_restarted">सर्वर वापस आ गया है</string>
+    <string name="ce_admin_not_allowed">अब आप इस सर्वर के एडमिनिस्ट्रेटर नहीं हैं</string>
+    <string name="ce_admin_more_options">और विकल्प</string>
+    <string name="ce_admin_refresh_metadata">मेटाडेटा रीफ़्रेश करें</string>
+    <string name="ce_admin_refresh_started">सर्वर छूटा हुआ मेटाडेटा खोज रहा है</string>
+</resources>

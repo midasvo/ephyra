@@ -46,6 +46,7 @@ import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadState
 import dev.jdtech.jellyfin.domain.downloads.model.downloadState
+import dev.jdtech.jellyfin.presentation.admin.ItemAdministrationMenu
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalServerStatus
@@ -283,6 +284,8 @@ fun ItemButtonsBar(
                         }
                     }
                 }
+                // CE (#1379): what only an administrator can do with the item.
+                if (!serverAway) ItemAdministrationMenu(item.id)
             }
             if (currentDownloaderState != null) {
                 AnimatedVisibility(currentDownloaderState.isDownloading) {

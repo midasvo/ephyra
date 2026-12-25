@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Serveris</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d srautas</item>
+        <item quantity="few">%1$d srautai</item>
+        <item quantity="many">%1$d srauto</item>
+        <item quantity="other">%1$d srautų</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Perkoduojama: %1$d</string>
+    <string name="ce_admin_nothing_playing">Niekas neleidžiama</string>
+    <string name="ce_admin_restart_needed">Reikia paleisti iš naujo</string>
+    <string name="ce_admin_update_available">Yra atnaujinimas</string>
+    <string name="ce_admin_version">Versija %1$s</string>
+    <string name="ce_admin_free_space">Laisva %1$s iš %2$s</string>
+    <string name="ce_admin_now_playing">Dabar leidžiama</string>
+    <string name="ce_admin_no_user">Nėra naudotojo</string>
+    <string name="ce_admin_paused">Pristabdyta</string>
+    <string name="ce_admin_direct_play">Tiesioginis atkūrimas</string>
+    <string name="ce_admin_remux">Perpakavimas</string>
+    <string name="ce_admin_transcoding">Perkodavimas</string>
+    <string name="ce_admin_reason_container">Konteineris nepalaikomas</string>
+    <string name="ce_admin_reason_video_codec">Vaizdo kodekas nepalaikomas</string>
+    <string name="ce_admin_reason_video_profile">Vaizdo profilis nepalaikomas</string>
+    <string name="ce_admin_reason_video_range">HDR formatas nepalaikomas</string>
+    <string name="ce_admin_reason_resolution">Raiška nepalaikoma</string>
+    <string name="ce_admin_reason_audio_codec">Garso kodekas nepalaikomas</string>
+    <string name="ce_admin_reason_audio_channels">Per daug garso kanalų</string>
+    <string name="ce_admin_reason_subtitle_codec">Subtitrų formatas nepalaikomas</string>
+    <string name="ce_admin_reason_bitrate">Per didelė sparta</string>
+    <string name="ce_admin_reason_direct_play_error">Tiesioginis atkūrimas nepavyko</string>
+    <string name="ce_admin_send_message">Siųsti žinutę</string>
+    <string name="ce_admin_message">Žinutė</string>
+    <string name="ce_admin_send">Siųsti</string>
+    <string name="ce_admin_message_sent">Žinutė išsiųsta</string>
+    <string name="ce_admin_stop">Stabdyti atkūrimą</string>
+    <string name="ce_admin_stopping">Stabdoma…</string>
+    <string name="ce_admin_not_supported">Su „%1$s“ veikia ne visi veiksmai</string>
+    <string name="ce_admin_no_control">Jūsų paskyra negali valdyti kitų naudotojų įrenginių</string>
+    <string name="ce_admin_scan">Nuskaityti visas bibliotekas</string>
+    <string name="ce_admin_scanning">Nuskaitomos bibliotekos…</string>
+    <string name="ce_admin_dashboard">Atidaryti žiniatinklio skydelį</string>
+    <string name="ce_admin_restart">Paleisti serverį iš naujo</string>
+    <string name="ce_admin_restart_title">Paleisti %1$s iš naujo?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Sustos %1$d srautas.</item>
+        <item quantity="few">Sustos %1$d srautai.</item>
+        <item quantity="many">Sustos %1$d srauto.</item>
+        <item quantity="other">Sustos %1$d srautų.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Serveris kurį laiką bus nepasiekiamas.</string>
+    <string name="ce_admin_restart_confirm">Paleisti iš naujo</string>
+    <string name="ce_admin_restarting">Serveris paleidžiamas iš naujo…</string>
+    <string name="ce_admin_restarted">Serveris vėl veikia</string>
+    <string name="ce_admin_not_allowed">Jūs nebesate šio serverio administratorius</string>
+    <string name="ce_admin_more_options">Daugiau parinkčių</string>
+    <string name="ce_admin_refresh_metadata">Atnaujinti metaduomenis</string>
+    <string name="ce_admin_refresh_started">Serveris ieško trūkstamų metaduomenų</string>
+</resources>

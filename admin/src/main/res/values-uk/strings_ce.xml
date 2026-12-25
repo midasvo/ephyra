@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Сервер</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d потік</item>
+        <item quantity="few">%1$d потоки</item>
+        <item quantity="many">%1$d потоків</item>
+        <item quantity="other">%1$d потоку</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Перекодується: %1$d</string>
+    <string name="ce_admin_nothing_playing">Нічого не відтворюється</string>
+    <string name="ce_admin_restart_needed">Потрібен перезапуск</string>
+    <string name="ce_admin_update_available">Доступне оновлення</string>
+    <string name="ce_admin_version">Версія %1$s</string>
+    <string name="ce_admin_free_space">Вільно %1$s з %2$s</string>
+    <string name="ce_admin_now_playing">Зараз відтворюється</string>
+    <string name="ce_admin_no_user">Немає користувача</string>
+    <string name="ce_admin_paused">Призупинено</string>
+    <string name="ce_admin_direct_play">Пряме відтворення</string>
+    <string name="ce_admin_remux">Зміна контейнера</string>
+    <string name="ce_admin_transcoding">Перекодування</string>
+    <string name="ce_admin_reason_container">Контейнер не підтримується</string>
+    <string name="ce_admin_reason_video_codec">Відеокодек не підтримується</string>
+    <string name="ce_admin_reason_video_profile">Відеопрофіль не підтримується</string>
+    <string name="ce_admin_reason_video_range">Формат HDR не підтримується</string>
+    <string name="ce_admin_reason_resolution">Роздільна здатність не підтримується</string>
+    <string name="ce_admin_reason_audio_codec">Аудіокодек не підтримується</string>
+    <string name="ce_admin_reason_audio_channels">Забагато аудіоканалів</string>
+    <string name="ce_admin_reason_subtitle_codec">Формат субтитрів не підтримується</string>
+    <string name="ce_admin_reason_bitrate">Зависокий бітрейт</string>
+    <string name="ce_admin_reason_direct_play_error">Помилка прямого відтворення</string>
+    <string name="ce_admin_send_message">Надіслати повідомлення</string>
+    <string name="ce_admin_message">Повідомлення</string>
+    <string name="ce_admin_send">Надіслати</string>
+    <string name="ce_admin_message_sent">Повідомлення надіслано</string>
+    <string name="ce_admin_stop">Зупинити відтворення</string>
+    <string name="ce_admin_stopping">Зупинка…</string>
+    <string name="ce_admin_not_supported">Не всі дії працюють із %1$s</string>
+    <string name="ce_admin_no_control">Ваш обліковий запис не може керувати пристроями інших користувачів</string>
+    <string name="ce_admin_scan">Сканувати всі медіатеки</string>
+    <string name="ce_admin_scanning">Сканування медіатек…</string>
+    <string name="ce_admin_dashboard">Відкрити вебпанель</string>
+    <string name="ce_admin_restart">Перезапустити сервер</string>
+    <string name="ce_admin_restart_title">Перезапустити %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Зупиниться %1$d потік.</item>
+        <item quantity="few">Зупиняться %1$d потоки.</item>
+        <item quantity="many">Зупиняться %1$d потоків.</item>
+        <item quantity="other">Зупиниться %1$d потоку.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Сервер буде недовго недоступний.</string>
+    <string name="ce_admin_restart_confirm">Перезапустити</string>
+    <string name="ce_admin_restarting">Сервер перезапускається…</string>
+    <string name="ce_admin_restarted">Сервер знову працює</string>
+    <string name="ce_admin_not_allowed">Ви більше не адміністратор цього сервера</string>
+    <string name="ce_admin_more_options">Інші параметри</string>
+    <string name="ce_admin_refresh_metadata">Оновити метадані</string>
+    <string name="ce_admin_refresh_started">Сервер шукає відсутні метадані</string>
+</resources>
