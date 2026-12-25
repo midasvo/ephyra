@@ -79,6 +79,23 @@ object ProjectTree {
      */
     fun inJellyfinAdapter(path: String): Boolean = path.startsWith("$JELLYFIN_ADAPTER_MODULE/")
 
+    /**
+     * The server adapters: one module per server type (ADR 0001). The rules that hold for "a server
+     * adapter" read this list (#1368), so a second one is added here and is checked like the first.
+     * What is Jellyfin's alone (its SDK, `java.util.UUID`, names that start with `Jellyfin`) stays
+     * with [JELLYFIN_ADAPTER_MODULE].
+     */
+    val SERVER_ADAPTER_MODULES = listOf(JELLYFIN_ADAPTER_MODULE)
+
+    /** Every adapter module: Room, the server adapters, the external ratings, the device. */
+    val ADAPTER_MODULES =
+        listOf("data") + SERVER_ADAPTER_MODULES + listOf("ratings/mdblist", "device")
+
+    /** Whether the file at [path] is in a server adapter. */
+    fun inServerAdapter(path: String): Boolean = SERVER_ADAPTER_MODULES.any {
+        path.startsWith("$it/")
+    }
+
     fun relativePath(file: File): String =
         file.absoluteFile.normalize().relativeTo(root).path.replace('\\', '/')
 

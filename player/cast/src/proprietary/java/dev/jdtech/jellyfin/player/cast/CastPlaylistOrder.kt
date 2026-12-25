@@ -3,11 +3,11 @@ package dev.jdtech.jellyfin.player.cast
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaStatus
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.domain.common.model.looksLikeJellyfinId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import org.json.JSONObject
 
 /**
  * The playlist's order, as far as it is known. A PlaylistManager returns a neighbour once, so the
@@ -156,15 +156,22 @@ internal fun MediaStatus.queueInsertPosition(current: ItemId, itemId: ItemId, be
         before = before,
     )
 
-/** The Jellyfin item [this] media was built for, from the custom data the sender gave it. */
-internal fun MediaInfo.castItemId(): ItemId? = customData?.optString("itemId")?.castItemIdOrNull()
+/** The item [this] media was built for, from the custom data the sender gave it. */
+internal fun MediaInfo.castItemId(): ItemId? = customData.castItemIdOrNull()
 
 /**
- * The item id a receiver's custom data names, or null when it names none: empty, or not an id this
- * app sent (another sender's media on the receiver). Before #773 the `UUID` parse rejected those;
- * an id is opaque text now, so its form is checked instead.
+ * The item id a receiver's custom data names, or null when it names none: no id, or media this app
+ * did not send (another sender's media on the receiver). An id is opaque text, whatever its form
+ * (#1368), so what tells this app's media apart is what only this app puts next to the id: its
+ * media token (#1141), its playback data (#767), or the server's answer a version before #767 sent.
  */
-internal fun String.castItemIdOrNull(): ItemId? = takeIf { it.looksLikeJellyfinId() }?.toItemId()
+internal fun JSONObject?.castItemIdOrNull(): ItemId? {
+    if (this == null || !isCastMediaOfThisApp()) return null
+    return optString("itemId").takeIf { it.isNotBlank() }?.toItemId()
+}
+
+private fun JSONObject.isCastMediaOfThisApp(): Boolean =
+    hasCastMediaToken() || has(CastCustomData.KEY) || has(LEGACY_PLAYBACK_INFO_KEY)
 
 /** Holds one receiver visit; missing initial status is supplied by its first matching update. */
 internal class CastQueueVisit(

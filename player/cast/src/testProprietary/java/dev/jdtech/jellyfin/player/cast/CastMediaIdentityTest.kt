@@ -34,8 +34,12 @@ class CastMediaIdentityTest {
         val status = media(JSONObject().put("itemId", id).apply { stampCastMediaToken() })
         assertEquals(queue.castMediaToken(), receiverQueueItem(7, queue, status).mediaToken)
         assertEquals(status.castMediaToken(), receiverQueueItem(7, null, status).mediaToken)
-        val legacyQueue = media(JSONObject().put("itemId", id))
+        // Media a version before the token (#1141) sent: the id and the playback data of #767.
+        val legacyQueue = media(JSONObject().put("itemId", id).put(CastCustomData.KEY, "{}"))
         assertNull(receiverQueueItem(7, legacyQueue, status).mediaToken)
+        // #1368: another sender's media is not this app's, whatever its id looks like.
+        val otherSender = media(JSONObject().put("itemId", id))
+        assertEquals(status.castMediaToken(), receiverQueueItem(7, otherSender, status).mediaToken)
         val foreignQueue = media(JSONObject().apply { stampCastMediaToken() })
         assertEquals(status.castMediaToken(), receiverQueueItem(7, foreignQueue, status).mediaToken)
         assertEquals(id.toItemId(), receiverQueueItem(7, foreignQueue, status).itemId)

@@ -56,7 +56,7 @@ class ActiveServerTest {
                 .keys
                 .forEach { add("$it: calls the SDK client's update") }
             code
-                .filterKeys { ProjectTree.inJellyfinAdapter(it) }
+                .filterKeys { ProjectTree.inServerAdapter(it) }
                 .filterValues { ADAPTER_WRITE.containsMatchIn(it) }
                 .keys
                 .forEach { add("$it: sets the user or uses a session past the holder") }

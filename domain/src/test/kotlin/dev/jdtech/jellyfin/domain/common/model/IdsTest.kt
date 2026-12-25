@@ -6,7 +6,6 @@ import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.Serializable
@@ -55,16 +54,6 @@ class IdsTest {
         val read =
             ObjectInputStream(ByteArrayInputStream(bytes.toByteArray())).use { it.readObject() }
         assertEquals(ids, read)
-    }
-
-    @Test
-    fun `only the dashed lowercase form looks like a Jellyfin id`() {
-        assertTrue(STORED.looksLikeJellyfinId())
-        assertFalse(STORED.uppercase().looksLikeJellyfinId())
-        assertFalse(STORED.replace("-", "").looksLikeJellyfinId())
-        assertFalse("1-2-3-4-5".looksLikeJellyfinId())
-        assertFalse("home-cache".looksLikeJellyfinId())
-        assertFalse("".looksLikeJellyfinId())
     }
 
     @Test
@@ -144,7 +133,6 @@ class IdsTest {
         for (id in ids) {
             assertEquals(36, id.length, id)
             assertTrue(RANDOM_FORM.matches(id), id)
-            assertTrue(id.looksLikeJellyfinId(), id)
             assertEquals(id, java.util.UUID.fromString(id).toString())
             assertEquals(4, java.util.UUID.fromString(id).version(), id)
         }

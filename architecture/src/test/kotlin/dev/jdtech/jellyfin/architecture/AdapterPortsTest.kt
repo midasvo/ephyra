@@ -8,18 +8,19 @@ import kotlin.test.assertTrue
 
 /**
  * R22 (#966). An adapter implements its own ports and composes nothing: no production file of an
- * adapter module (`data`, `server/jellyfin`, `ratings/mdblist`, `device`) names a port that another
- * adapter implements. `data` naming `MediaServer` or one of its parts, or `server/jellyfin` naming
- * a store of `data`, would be application logic in an adapter: what uses two adapters goes in
- * `application`, over their ports (as the repository does since #966; it was in `data`, over
- * `MediaServer` and the DAO).
+ * adapter module (`data`, the server adapters, `ratings/mdblist`, `device`) names a port that
+ * another adapter implements and it does not. `data` naming `MediaServer` or one of its parts, or
+ * `server/jellyfin` naming a store of `data`, would be application logic in an adapter: what uses
+ * two adapters goes in `application`, over their ports (as the repository does since #966; it was
+ * in `data`, over `MediaServer` and the DAO).
  *
  * A port is an interface declared in a `port` package of `domain`
  * (`domain/.../domain/<area>/port/`) or in `application`, read with Konsist; the adapter that
  * implements it is the module with a class or object that has it among its written parents. The
  * parents are compared by simple name, as no two ports share one (R21 checks that). A port nobody
- * implements, or one more than one adapter implements, belongs to no single adapter and is left
- * out. A file names a port when the name appears in its code, comments removed.
+ * implements is left out. A port can have more than one adapter (#1368): every server adapter
+ * implements `MediaServer`, and each of them may name it, while `data` may not. A file names a port
+ * when the name appears in its code, comments removed.
  *
  * No exceptions since #1012 handed `server/jellyfin` a `DeviceDecoders` value of `domain` instead
  * of `DeviceCodecs`.
@@ -31,8 +32,9 @@ class AdapterPortsTest {
         val ports = portNames(ProjectTree.productionKotlinFiles.filterKeys(::isPortFile))
         val owners = ownersOf(ports)
         assertTrue(
-            owners["MediaServer"] == "server/jellyfin" && owners["StoredItems"] == "data",
-            "R22 does not see MediaServer in server/jellyfin or StoredItems in data, so it reads " +
+            ProjectTree.SERVER_ADAPTER_MODULES.all { it in owners["MediaServer"].orEmpty() } &&
+                owners["StoredItems"] == setOf("data"),
+            "R22 does not see MediaServer in every server adapter or StoredItems in data, so it reads " +
                 "the wrong files: $owners",
         )
 
@@ -44,7 +46,8 @@ class AdapterPortsTest {
         assertTrue(
             found.isEmpty(),
             found.joinToString("\n") { (path, port) ->
-                "$path names $port, a port of ${owners.getValue(port)}. An adapter implements its " +
+                "$path names $port, a port of ${owners.getValue(port).sorted().joinToString()}. " +
+                    "An adapter implements its " +
                     "own ports and composes nothing (R22): what uses two adapters goes in " +
                     "application, over their ports (docs/areas/architecture.md, recipe 5)."
             },
@@ -54,7 +57,11 @@ class AdapterPortsTest {
     /** The scanner finds a port by name in code, not in a comment, and not as part of a name. */
     @Test
     fun `R22 finds a port named in code only`() {
-        val owners = mapOf("MediaServer" to "server/jellyfin", "StoredItems" to "data")
+        val owners =
+            mapOf(
+                "MediaServer" to setOf("server/jellyfin", "server/other"),
+                "StoredItems" to setOf("data"),
+            )
         val text =
             """
             package dev.jdtech.jellyfin.repository
@@ -69,10 +76,12 @@ class AdapterPortsTest {
 
         assertEquals(listOf("MediaServer"), namedPorts(text, owners, adapter = "data"))
         assertEquals(listOf("StoredItems"), namedPorts(text, owners, adapter = "server/jellyfin"))
+        // #1368: a port two server adapters implement is each one's own.
+        assertEquals(listOf("StoredItems"), namedPorts(text, owners, adapter = "server/other"))
     }
 
     private companion object {
-        val ADAPTERS = listOf("data", "server/jellyfin", "ratings/mdblist", "device")
+        val ADAPTERS = ProjectTree.ADAPTER_MODULES
 
         fun isPortFile(path: String): Boolean =
             (path.startsWith("domain/src/main/") && "/port/" in path) ||
@@ -91,8 +100,8 @@ class AdapterPortsTest {
         fun portNames(files: Map<String, File>): Set<String> =
             scope(files).interfaces(includeNested = true).map { it.name }.toSet()
 
-        /** Port to the one adapter that implements it, for the [ports] exactly one implements. */
-        fun ownersOf(ports: Set<String>): Map<String, String> {
+        /** Port to the adapters that implement it, for the [ports] an adapter implements. */
+        fun ownersOf(ports: Set<String>): Map<String, Set<String>> {
             val implementers = mutableMapOf<String, MutableSet<String>>()
             for (adapter in ADAPTERS) {
                 val declarations = scope(adapterFiles(adapter))
@@ -104,15 +113,19 @@ class AdapterPortsTest {
                     .filter { it in ports }
                     .forEach { implementers.getOrPut(it) { mutableSetOf() } += adapter }
             }
-            return implementers.filterValues { it.size == 1 }.mapValues { it.value.single() }
+            return implementers
         }
 
         /** The ports of [owners] that are not [adapter]'s and that [source] names in its code. */
-        fun namedPorts(source: String, owners: Map<String, String>, adapter: String): List<String> {
+        fun namedPorts(
+            source: String,
+            owners: Map<String, Set<String>>,
+            adapter: String,
+        ): List<String> {
             val code = UuidBoundaryTest.withoutComments(source)
             return owners
-                .filter { (port, owner) ->
-                    owner != adapter && Regex("\\b$port\\b").containsMatchIn(code)
+                .filter { (port, implementers) ->
+                    adapter !in implementers && Regex("\\b$port\\b").containsMatchIn(code)
                 }
                 .keys
                 .sorted()

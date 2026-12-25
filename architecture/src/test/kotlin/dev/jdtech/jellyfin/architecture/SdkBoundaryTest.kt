@@ -104,12 +104,17 @@ class SdkBoundaryTest {
     }
 
     /**
-     * R7 (#758). The apps are the composition root: no other module depends on the adapter module,
-     * so no feature module reaches into it and an Emby adapter can sit next to it. No baseline.
+     * R7 (#758). The apps are the composition root: no other module depends on a server adapter's
+     * module, so no feature module reaches into one and an Emby adapter can sit next to Jellyfin's
+     * (#1368: the rule holds for each of them). No baseline.
      */
     @Test
-    fun `R7 only the apps depend on the Jellyfin adapter module`() {
-        val markers = adapterDependencyMarkers(ProjectTree.JELLYFIN_ADAPTER_MODULE)
+    fun `R7 only the apps depend on a server adapter module`() {
+        ProjectTree.SERVER_ADAPTER_MODULES.forEach(::assertOnlyTheAppsDependOn)
+    }
+
+    private fun assertOnlyTheAppsDependOn(adapter: String) {
+        val markers = adapterDependencyMarkers(adapter)
         val dependents =
             ProjectTree.moduleBuildFiles
                 .filter { (_, file) ->
@@ -121,14 +126,14 @@ class SdkBoundaryTest {
         assertTrue(
             others.isEmpty(),
             others.joinToString("\n") {
-                "$it/build.gradle.kts depends on ${ProjectTree.JELLYFIN_ADAPTER_MODULE}. Only " +
+                "$it/build.gradle.kts depends on $adapter. Only " +
                     "${APP_MODULES.sorted().joinToString(" and ")} may: use a port from domain " +
                     "instead (${TARGET_DOC})."
             },
         )
         assertTrue(
             APP_MODULES.all { it in dependents },
-            "Not every app depends on ${ProjectTree.JELLYFIN_ADAPTER_MODULE}, so the check " +
+            "Not every app depends on $adapter, so the check " +
                 "looks for the wrong text: ${dependents.sorted()}",
         )
     }

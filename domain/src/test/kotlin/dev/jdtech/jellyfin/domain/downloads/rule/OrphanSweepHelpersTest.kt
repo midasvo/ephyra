@@ -160,10 +160,27 @@ class OrphanSweepHelpersTest {
         assertFalse(shouldDeleteOrphanArtwork(itemId.asString(), now + 1, now, emptySet()))
     }
 
+    // #1368: an id is opaque text. A server that numbers its items has ids like `104`, and its
+    // adapter hands them out with the server's id in front (#718).
     @Test
-    fun `folder whose name is not an item id is kept`() {
-        assertFalse(shouldDeleteOrphanArtwork("home-cache", old, now, emptySet()))
-        assertFalse(shouldDeleteOrphanArtwork("1-2-3-4-5", old, now, emptySet()))
+    fun `artwork of an item whose id is no UUID is swept like any other`() {
+        val numbered = "dea0c7aaa962409d8c8a8026ed0f34d3.104".toItemId()
+        assertTrue(shouldDeleteOrphanArtwork(numbered.asString(), old, now, emptySet()))
+        assertFalse(shouldDeleteOrphanArtwork(numbered.asString(), old, now, setOf(numbered)))
+        assertFalse(shouldDeleteOrphanArtwork(numbered.asString(), fresh, now, emptySet()))
+    }
+
+    @Test
+    fun `artwork is kept when a row has its name in another case`() {
+        val upper = itemId.asString().uppercase()
+        assertFalse(shouldDeleteOrphanArtwork(upper, old, now, setOf(itemId)))
+        assertTrue(shouldDeleteOrphanArtwork(upper, old, now, emptySet()))
+    }
+
+    @Test
+    fun `a folder without a name is kept`() {
+        assertFalse(shouldDeleteOrphanArtwork("", old, now, emptySet()))
+        assertFalse(shouldDeleteOrphanArtwork(" ", old, now, emptySet()))
     }
 
     // ── shouldPruneEmptyDir ───────────────────────────────────────────────────

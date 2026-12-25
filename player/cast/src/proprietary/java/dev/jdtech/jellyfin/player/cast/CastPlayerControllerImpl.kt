@@ -391,9 +391,8 @@ constructor(
         castAudio.forget()
     }
 
-    /** The Jellyfin id of the item the receiver has loaded now, from its custom data. */
-    private fun remoteItemId(): ItemId? =
-        remoteMediaClient?.currentItem?.media?.customData?.optString("itemId")?.castItemIdOrNull()
+    /** The id of the item the receiver has loaded now, from its custom data. */
+    private fun remoteItemId(): ItemId? = remoteMediaClient?.currentItem?.media?.castItemId()
 
     private fun receiverItems(): ReceiverItems {
         val status = remoteMediaClient?.mediaStatus ?: return ReceiverItems(null, null)
@@ -610,7 +609,7 @@ constructor(
     private fun restoreRemoteItem() {
         val client = remoteMediaClient ?: return
         val media = client.currentItem?.media ?: return
-        val itemId = media.customData?.optString("itemId")?.castItemIdOrNull() ?: return
+        val itemId = media.castItemId() ?: return
         // An item a version before #767 loaded has the server's whole answer instead. What cannot
         // be read at all brings the item back without its tracks.
         val customData = media.customData

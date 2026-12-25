@@ -15,6 +15,9 @@ internal fun JSONObject.stampCastMediaToken() {
     put(MEDIA_TOKEN, "$senderScope:${mediaSequence.incrementAndGet().toString(36)}")
 }
 
+/** Whether this custom data carries the token [stampCastMediaToken] puts on this app's media. */
+internal fun JSONObject.hasCastMediaToken(): Boolean = optString(MEDIA_TOKEN).isNotBlank()
+
 internal fun MediaInfo.castMediaToken(): String? =
     customData?.optString(MEDIA_TOKEN)?.takeIf { it.isNotBlank() }
 

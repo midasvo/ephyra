@@ -140,10 +140,21 @@ class HomeRowsTest {
         assertNull(HomeRows.decode(null))
         assertEquals(
             listOf(HomeRowConfig(NEXT_UP, visible = false)),
-            HomeRows.decode(
-                "next_up,,0;favorites,,1;genres,,1;latest,,1;latest,not-a-uuid,1;broken",
-            ),
+            HomeRows.decode("next_up,,0;favorites,,1;genres,,1;latest,,1;next_up,104,1;broken"),
         )
+    }
+
+    // #1368: an id is opaque text. A server that numbers its libraries has ids like `3`, which
+    // its adapter hands out with the server's id in front (#718).
+    @Test
+    fun `a library whose id is no UUID keeps its row`() {
+        val library = "dea0c7aaa962409d8c8a8026ed0f34d3.3".toItemId()
+        val rows = listOf(HomeRowConfig(NEXT_UP), HomeRowConfig(HomeRowType.LATEST, library, false))
+
+        assertEquals(rows, HomeRows.decode(HomeRows.encode(rows)))
+        val resolved =
+            HomeRows.resolve(HomeRows.decode(HomeRows.encode(rows)), listOf(library), legacy)
+        assertTrue(HomeRowConfig(HomeRowType.LATEST, library, false) in resolved)
     }
 
     @Test

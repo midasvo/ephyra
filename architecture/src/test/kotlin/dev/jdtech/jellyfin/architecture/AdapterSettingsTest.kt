@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class AdapterSettingsTest {
 
     @Test
-    fun `R17 no production file of data, server jellyfin, ratings mdblist, device or downloads names AppPreferences`() {
+    fun `R17 no production file of an adapter module or downloads names AppPreferences`() {
         val files = ProjectTree.productionKotlinFiles
         MODULES.forEach { module ->
             assertTrue(
@@ -68,7 +68,7 @@ class AdapterSettingsTest {
     }
 
     private companion object {
-        val MODULES = listOf("data", "server/jellyfin", "ratings/mdblist", "device", "downloads")
+        val MODULES = ProjectTree.ADAPTER_MODULES + "downloads"
 
         val NAME = Regex("""\bAppPreferences\b""")
 

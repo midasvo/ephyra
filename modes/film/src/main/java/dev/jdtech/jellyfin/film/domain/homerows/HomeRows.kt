@@ -2,7 +2,6 @@ package dev.jdtech.jellyfin.film.domain.homerows
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.asString
-import dev.jdtech.jellyfin.domain.common.model.looksLikeJellyfinId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 
 /** CE (#142): the rows Home can show. [id] is what gets stored, so it never changes. */
@@ -127,10 +126,9 @@ object HomeRows {
             if (parts.size != 3) return@mapNotNull null
             val type =
                 HomeRowType.entries.firstOrNull { it.id == parts[0] } ?: return@mapNotNull null
-            val libraryId =
-                if (parts[1].isEmpty()) null
-                else if (parts[1].looksLikeJellyfinId()) parts[1].toItemId()
-                else return@mapNotNull null
+            // #1368: an id is opaque text, whatever its form: another server type has other ids
+            // than Jellyfin's. A library that is gone is dropped by [resolve], not here.
+            val libraryId = parts[1].takeIf { it.isNotEmpty() }?.toItemId()
             if ((type == HomeRowType.LATEST) != (libraryId != null)) return@mapNotNull null
             HomeRowConfig(type, libraryId, parts[2] == "1")
         }
