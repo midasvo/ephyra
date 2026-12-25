@@ -150,7 +150,7 @@ Then on an emulator: start a download, cut the server off with `iptables` (see a
 - [#281](https://github.com/midasvo/ephyra/issues/281): no Offline Mode; stored copies while the server is away, reachability banner.
 - [#560](https://github.com/midasvo/ephyra/issues/560): the pump service runs as long as the queue has work.
 - [#1054](https://github.com/midasvo/ephyra/issues/1054): Home shows the downloads while the server is away (rows from `StoredItemLists`; a new DAO query, no schema change).
-- [#718](https://github.com/midasvo/ephyra/issues/718) (closed by the adapter rule: ids are unique across servers) and [#724](https://github.com/midasvo/ephyra/pull/724): stored copies looked up by the current server.
+- [#718](https://github.com/midasvo/ephyra/issues/718) (closed without server-scoped keys: an adapter hands out ids that are unique across servers, and the one Jellyfin clash that stays is accepted) and [#724](https://github.com/midasvo/ephyra/pull/724): stored copies looked up by the current server.
 - [#848](https://github.com/midasvo/ephyra/issues/848): a failed finalize is not shown as completed.
 - [#850](https://github.com/midasvo/ephyra/issues/850): `If-Range` on resume.
 - [#897](https://github.com/midasvo/ephyra/issues/897): `DownloadState` instead of the suffix in every file (R13).
