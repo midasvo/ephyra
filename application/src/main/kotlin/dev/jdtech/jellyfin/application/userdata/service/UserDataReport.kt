@@ -27,9 +27,12 @@ import kotlinx.coroutines.withContext
  * CE (#1356): the row of a show or a season is sent by no sync, so it never holds a change the
  * server did not get: nothing is written before [report], [change] is applied once [report] reached
  * the server, and a failure of [report] is thrown, so the page does not change. Until #1356 the
- * page of a downloaded show said played or favourite, and the server never heard of it. An item
- * without a row is different, as it was: its failure is not thrown. The request and the write of a
- * show's row run to their end also when the caller is cancelled meanwhile.
+ * page of a downloaded show said played or favourite, and the server never heard of it. The request
+ * and the write of a show's row run to their end also when the caller is cancelled meanwhile.
+ *
+ * CE (#1390): an item without a row keeps nothing of a change the server did not get either. With
+ * [throwWithoutRow] its failure is thrown: a mark passes true, so the page does not change. The
+ * playback reports leave it false: a report that fails is lost, and the player goes on.
  *
  * Returns whether [report] reached the server. #966: over [DownloadUserData], moved from `data`.
  */
@@ -39,6 +42,7 @@ suspend fun writeAndReport(
     userId: UserId,
     itemId: ItemId,
     change: (PlayState) -> PlayState,
+    throwWithoutRow: Boolean = false,
     report: suspend () -> Unit,
 ): Boolean {
     val marked = userData.writeAndMarkToBeSynced(userId, itemId, change)
@@ -55,7 +59,8 @@ suspend fun writeAndReport(
         report()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        if (throwWithoutRow && marked.written == null) throw e
         // Marked again in case a concurrent call that reached the server took the mark off.
         if (marked.marked || userData.markToBeSynced(userId, itemId)) {
             syncRequester.request()
