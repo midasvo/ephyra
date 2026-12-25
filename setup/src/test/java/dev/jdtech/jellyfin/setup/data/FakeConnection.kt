@@ -37,6 +37,7 @@ class FakeServerConnector(
     override var capabilities: ServerCapabilities = ServerCapabilities.ALL
 
     var onLogin: suspend (String, String) -> AuthenticatedUser = { _, _ -> unexpected() }
+    var onLoginWithQuickConnect: suspend (String) -> AuthenticatedUser = { unexpected() }
     var onPublicUsers: suspend () -> List<PublicUser> = { unexpected() }
     var onEndSession: suspend (String) -> Boolean = { unexpected() }
 
@@ -74,8 +75,10 @@ class FakeServerConnector(
     override suspend fun quickConnectState(address: String, secret: String): QuickConnectState =
         unexpected()
 
-    override suspend fun loginWithQuickConnect(address: String, secret: String): AuthenticatedUser =
-        unexpected()
+    override suspend fun loginWithQuickConnect(address: String, secret: String): AuthenticatedUser {
+        calls += "loginWithQuickConnect" to address
+        return onLoginWithQuickConnect(secret)
+    }
 
     override suspend fun authorizeQuickConnect(
         address: String,

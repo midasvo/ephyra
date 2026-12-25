@@ -5,13 +5,20 @@ import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.ServerLocalNetworkBlock
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.login.LoginAction
+import dev.jdtech.jellyfin.setup.presentation.login.LoginEvent
 import dev.jdtech.jellyfin.setup.presentation.login.LoginViewModel
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceTimeBy
@@ -34,6 +41,7 @@ class LoginQuickConnectTest {
     private var polls = 0
     private var logins = 0
     private var loginFails = false
+    private var approved = false
 
     @BeforeEach
     fun setUp() {
@@ -169,8 +177,127 @@ class LoginQuickConnectTest {
             runCurrent()
         }
 
+    @Test
+    fun `a code approved while a password login is out keeps its user`() =
+        runTest(scheduler) {
+            // #1364: the password answer came after Quick Connect had finished the setup, and
+            // swapped the user under Home.
+            val passwordAnswer = CompletableDeferred<Unit>()
+            var signedIn: String? = null
+            val repository =
+                object : SetupRepository by fakeRepository() {
+                    override suspend fun login(username: String, password: String): Boolean {
+                        passwordAnswer.await()
+                        signedIn = username
+                        return true
+                    }
+
+                    override suspend fun loginWithSecret(secret: String): Boolean {
+                        signedIn = "the user who approved the code"
+                        return true
+                    }
+                }
+            val viewModel =
+                LoginViewModel(
+                    repository,
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+            viewModel.onAction(LoginAction.OnLoginClick("user", "password"))
+            runCurrent()
+            assertTrue(viewModel.state.value.isLoading)
+
+            approved = true
+            advanceTimeBy(5_000L)
+            runCurrent()
+            assertEquals("the user who approved the code", signedIn)
+
+            passwordAnswer.complete(Unit)
+            runCurrent()
+
+            assertEquals("the user who approved the code", signedIn)
+            assertFalse(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.error)
+        }
+
+    @Test
+    fun `a password login that lost reports nothing and stops loading`() =
+        runTest(scheduler) {
+            // #1364: the repository says another login was saved first.
+            val repository =
+                object : SetupRepository by fakeRepository() {
+                    override suspend fun login(username: String, password: String) = false
+                }
+            val viewModel =
+                LoginViewModel(
+                    repository,
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            val events = mutableListOf<LoginEvent>()
+            backgroundScope.launch { viewModel.events.collect { events += it } }
+
+            viewModel.onAction(LoginAction.OnLoginClick("user", "password"))
+            runCurrent()
+
+            assertEquals(emptyList(), events)
+            assertFalse(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.error)
+        }
+
+    @Test
+    fun `going to the server list stops a password login that is out`() =
+        runTest(scheduler) {
+            val passwordAnswer = CompletableDeferred<Boolean>()
+            val repository =
+                object : SetupRepository by fakeRepository() {
+                    override suspend fun login(username: String, password: String) =
+                        passwordAnswer.await()
+                }
+            val viewModel =
+                LoginViewModel(
+                    repository,
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            val events = mutableListOf<LoginEvent>()
+            backgroundScope.launch { viewModel.events.collect { events += it } }
+            viewModel.onAction(LoginAction.OnLoginClick("user", "password"))
+            runCurrent()
+
+            viewModel.onAction(LoginAction.OnChangeServerClick)
+            passwordAnswer.complete(true)
+            runCurrent()
+
+            assertEquals(emptyList(), events)
+            assertFalse(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.error)
+        }
+
+    @Test
+    fun `a login that times out as a cancellation still stops loading`() =
+        runTest(scheduler) {
+            // A timeout inside the request is a CancellationException too; nobody stopped this
+            // login, so the button must work again.
+            val repository =
+                object : SetupRepository by fakeRepository() {
+                    override suspend fun login(username: String, password: String): Boolean =
+                        throw CancellationException("timed out")
+                }
+            val viewModel =
+                LoginViewModel(
+                    repository,
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+
+            viewModel.onAction(LoginAction.OnLoginClick("user", "password"))
+            runCurrent()
+
+            assertFalse(viewModel.state.value.isLoading)
+            assertNotNull(viewModel.state.value.error)
+        }
+
     private fun result(code: String) =
-        QuickConnectState(code = code, secret = "secret-$code", authenticated = false)
+        QuickConnectState(code = code, secret = "secret-$code", authenticated = approved)
 
     private fun fakeRepository(): SetupRepository =
         fakeProxy(SetupRepository::class.java.classLoader, arrayOf(SetupRepository::class.java)) {
@@ -189,7 +316,7 @@ class LoginQuickConnectTest {
                 "login" -> {
                     if (loginFails) throw IllegalStateException("refused")
                     logins++
-                    Unit
+                    true
                 }
                 "toString" -> "FakeSetupRepository"
                 "hashCode" -> 0
