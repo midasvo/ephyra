@@ -17,8 +17,8 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
     private var lastInteractionAtMs: Long = 0L
 
     /**
-     * CE (#1381): the item the prompt last came up for, until the user seeks back in it or its next
-     * end has gone on without asking.
+     * CE (#1381): the item the prompt last came up for, until the user confirms the prompt or seeks
+     * back in the item, another item plays, or the item's next end has gone on without asking.
      */
     private var askedItemId: String? = null
 
@@ -27,6 +27,7 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
 
     /** Reset internal counters. Call when a fresh playback session starts. */
     fun reset(nowMs: Long) {
+        forgetAsked()
         autoAdvanceCount = 0
         lastInteractionAtMs = nowMs
     }
@@ -67,21 +68,22 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
      * CE (#1381): the player is at [positionMs] of [itemId]; call it a few times a second. A seek
      * back of more than [SEEK_BACK_TOLERANCE_MS] in the item the prompt came up for forgets that
      * item: the user watches a part of it again and can fall asleep there, so its end may ask
-     * again. Another item changes nothing: an item played again starts before the position the
-     * prompt came up at.
+     * again. Another item that plays (Next, an item picked or opened) forgets it too: the user left
+     * it, and it may later resume close to its end.
      */
     fun onPosition(itemId: String?, positionMs: Long) {
-        if (askedItemId == null || itemId != askedItemId) return
-        if (positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) askedItemId = null
+        if (askedItemId == null || itemId == null) return
+        val left = itemId != askedItemId
+        if (left || positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) forgetAsked()
         askedUpToMs = maxOf(askedUpToMs, positionMs)
     }
 
-    /** CE (#1381): the item the prompt came up for has gone on: a later end of it may ask again. */
+    /** CE (#1381): the prompt is dealt with, so a later end of its item may ask again. */
     fun forgetAsked() {
         askedItemId = null
     }
 
-    /** CE (#1381): the prompt came up for [itemId] and the user did not seek back in it since. */
+    /** CE (#1381): the prompt came up for [itemId] and the user neither sought back nor left it. */
     fun alreadyAsked(itemId: String?): Boolean = itemId != null && itemId == askedItemId
 
     /** True if either threshold has been crossed. */

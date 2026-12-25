@@ -374,13 +374,13 @@ class EndOfItemStepsTest {
     }
 
     @Test
-    fun `A8 an item played again from the start after its prompt asks at its end`() {
+    fun `A8 an item the user left after its prompt asks at its end when it plays again`() {
         val (steps, _) = steps(autoAdvanceThreshold = 1)
         assertEquals(asks, steps.advanceFrom("a"))
         steps.tick("a", 100_000L)
-        // Next, then Previous.
+        // Next, then back to the item, which resumes close to its end.
         steps.tick("b", 5_000L)
-        steps.tick("a", 0L)
+        steps.tick("a", 99_000L)
 
         assertEquals(asks, steps.advanceFrom("a"))
     }
@@ -403,6 +403,16 @@ class EndOfItemStepsTest {
         steps.tick("a", 40_000L)
         steps.tick("a", 99_900L)
 
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A11 after Yes the item asks again when it ends once more`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        assertTrue(steps.confirmStillWatching(hasNextItem = true, wallNowMs = wallStart))
+
+        // Played again later, resumed close to its end, with no tick in between.
         assertEquals(asks, steps.advanceFrom("a"))
     }
 

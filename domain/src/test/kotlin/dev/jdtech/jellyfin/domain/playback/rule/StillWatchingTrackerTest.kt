@@ -22,8 +22,7 @@ class StillWatchingTrackerTest {
         tracker.onPosition("a", 98_000L)
         assertTrue(tracker.alreadyAsked("a"))
         assertFalse(tracker.alreadyAsked("b"))
-        // Another item's position says nothing about this one.
-        tracker.onPosition("b", 0L)
+        // An item without an id says nothing about this one.
         tracker.onPosition(null, 0L)
         assertTrue(tracker.alreadyAsked("a"))
 
@@ -45,6 +44,18 @@ class StillWatchingTrackerTest {
 
         tracker.forgetAsked()
         assertFalse(tracker.alreadyAsked("b"))
+    }
+
+    @Test
+    fun `another item that plays or a new session forgets the item asked for`() {
+        val tracker = StillWatchingTracker(autoAdvanceThreshold = 1, inactivityThresholdMs = OFF)
+        tracker.onAsked("a", 100_000L)
+        tracker.onPosition("b", 100_000L)
+        assertFalse(tracker.alreadyAsked("a"))
+
+        tracker.onAsked("a", 100_000L)
+        tracker.reset(nowMs = 0L)
+        assertFalse(tracker.alreadyAsked("a"))
     }
 
     @Test

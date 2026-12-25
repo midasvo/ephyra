@@ -91,6 +91,7 @@ class EndOfItemSteps(
      * The user confirmed the prompt: the tracker starts again, and the player goes on if it can.
      */
     fun confirmStillWatching(hasNextItem: Boolean, wallNowMs: Long): Boolean {
+        stillWatching.forgetAsked()
         stillWatching.onUserInteraction(nowMs = wallNowMs)
         return hasNextItem
     }
