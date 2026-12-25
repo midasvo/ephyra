@@ -76,18 +76,28 @@ class TvBufferingIndicatorTest {
 
     // #1351: the screen stays on only while the player means to play.
 
+    private fun keeps(playWhenReady: Boolean, state: Int, loading: Boolean = false) =
+        keepsScreenOn(playWhenReady, state, loading)
+
     @Test
     fun `playing and buffering to play keep the screen on`() {
-        assertTrue(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_READY))
-        assertTrue(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_BUFFERING))
+        assertTrue(keeps(playWhenReady = true, state = Player.STATE_READY))
+        assertTrue(keeps(playWhenReady = true, state = Player.STATE_BUFFERING))
+    }
+
+    @Test
+    fun `an item that is still loading keeps the screen on, whatever the idle player says`() {
+        assertTrue(keeps(playWhenReady = true, state = Player.STATE_IDLE, loading = true))
+        assertTrue(keeps(playWhenReady = false, state = Player.STATE_IDLE, loading = true))
     }
 
     @Test
     fun `paused, ended or stopped lets the screen go off`() {
         // A pause by the user, the sleep timer or the still-watching prompt.
-        assertFalse(keepsScreenOn(playWhenReady = false, playbackState = Player.STATE_READY))
-        assertFalse(keepsScreenOn(playWhenReady = false, playbackState = Player.STATE_BUFFERING))
-        assertFalse(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_ENDED))
-        assertFalse(keepsScreenOn(playWhenReady = true, playbackState = Player.STATE_IDLE))
+        assertFalse(keeps(playWhenReady = false, state = Player.STATE_READY))
+        assertFalse(keeps(playWhenReady = false, state = Player.STATE_BUFFERING))
+        assertFalse(keeps(playWhenReady = true, state = Player.STATE_ENDED))
+        // Idle with nothing loading: a load or a playback that failed.
+        assertFalse(keeps(playWhenReady = true, state = Player.STATE_IDLE))
     }
 }
