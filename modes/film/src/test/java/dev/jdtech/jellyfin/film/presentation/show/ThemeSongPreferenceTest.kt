@@ -8,7 +8,7 @@ import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
@@ -37,10 +37,10 @@ import org.junit.jupiter.api.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ThemeSongPreferenceTest {
-    private val showId = ContractLibrary.series.id
+    private val showId = FakeContractLibrary.series.id
     private val url = "https://jellyfin.test/Audio/2/stream?static=true"
     private val library =
-        object : FakeLibrary by ContractLibrary {
+        object : FakeLibrary by FakeContractLibrary {
             override val themeSongs = mapOf(showId to url)
         }
 

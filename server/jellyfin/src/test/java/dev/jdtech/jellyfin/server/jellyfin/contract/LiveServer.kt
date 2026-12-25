@@ -3,7 +3,6 @@ package dev.jdtech.jellyfin.server.jellyfin.contract
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.repository.StandInServer.Request
 import dev.jdtech.jellyfin.repository.StandInServer.Response
-import dev.jdtech.jellyfin.testing.ContractLibrary
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import java.net.HttpURLConnection
 import java.net.URI
@@ -20,7 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * #771: the Docker test server behind the contract tests' stand-in, when `EPHYRA_TEST_SERVER` is
- * set. It presents [ContractLibrary] from the server's own items:
+ * set. It presents [JellyfinContractLibrary] from the server's own items:
  *
  * - The adapter only ever sees the library's fixed ids. Each request has them replaced by the
  *   server's, each answer the other way round. An id of the server the library does not name
@@ -28,7 +27,7 @@ import kotlinx.serialization.json.jsonPrimitive
  *   token or image tag of the server, and the same server gives the same recordings.
  * - The adapter's token is `token`; the requests go out with the token of this class's own login,
  *   and a token the adapter got from a login of its own is translated like an id.
- * - Before every test the user data of the library is set as [ContractLibrary] has it.
+ * - Before every test the user data of the library is set as [JellyfinContractLibrary] has it.
  */
 internal class LiveServer
 private constructor(
@@ -60,10 +59,13 @@ private constructor(
             )
         token = login.text("AccessToken")
         userId = login.getValue("User").jsonObject.text("Id")
-        link(ContractLibrary.userId.asString().n(), userId)
-        link(ContractLibrary.server.id.asString(), json(get("/System/Info/Public")).text("Id"))
+        link(JellyfinContractLibrary.userId.asString().n(), userId)
+        link(
+            JellyfinContractLibrary.server.id.asString(),
+            json(get("/System/Info/Public")).text("Id"),
+        )
 
-        val library = ContractLibrary
+        val library = JellyfinContractLibrary
         library.movies.forEach { movie ->
             find("Movie", movie.name)?.let { link(movie.id.asString().n(), it) }
         }
@@ -107,7 +109,7 @@ private constructor(
         userDataItems =
             (library.movies + library.episodes).mapNotNull { fakeToReal[it.id.asString().n()] }
         check(userDataItems.size == library.movies.size + library.episodes.size) {
-            "the test server does not have every item of ContractLibrary"
+            "the test server does not have every item of JellyfinContractLibrary"
         }
         notOnServer = buildSet {
             if (boxSet == null) add(Part.BOX_SET)
@@ -137,14 +139,14 @@ private constructor(
     private fun realSecrets(text: String): String =
         SECRET.replace(text) { secretFakeToReal[it.value.lowercase()] ?: it.value }
 
-    /** Sets the user data of the library on the server as [ContractLibrary] has it. */
+    /** Sets the user data of the library on the server as [JellyfinContractLibrary] has it. */
     fun resetUserData() {
         val user = "?userId=$userId"
         for (id in userDataItems) {
             call("DELETE", "/UserFavoriteItems/$id$user")
             call("DELETE", "/UserPlayedItems/$id$user")
         }
-        for (item in ContractLibrary.items) {
+        for (item in JellyfinContractLibrary.items) {
             val id = fakeToReal[item.id.asString().n()] ?: continue
             if (item.favorite) call("POST", "/UserFavoriteItems/$id$user")
             if (item.played) call("POST", "/UserPlayedItems/$id$user")
@@ -292,8 +294,8 @@ private constructor(
                 LiveServer(
                     it,
                     System.getenv("EPHYRA_TEST_USER")?.takeIf(String::isNotBlank)
-                        ?: ContractLibrary.USER_NAME,
-                    System.getenv("EPHYRA_TEST_PASSWORD") ?: ContractLibrary.PASSWORD,
+                        ?: JellyfinContractLibrary.userName,
+                    System.getenv("EPHYRA_TEST_PASSWORD") ?: JellyfinContractLibrary.password,
                 )
             }
         }

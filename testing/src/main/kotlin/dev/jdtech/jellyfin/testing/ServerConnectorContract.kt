@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * The contract of [ServerConnector] (#771): finding the server of [ContractLibrary] and logging in
- * as [ContractLibrary.USER_NAME]. Quick Connect is tested only where the server type has it.
+ * as [ContractLibrary.userName]. Quick Connect is tested only where the server type has it.
  */
 abstract class ServerConnectorContract {
     abstract fun connector(): ServerConnector
@@ -32,7 +32,8 @@ abstract class ServerConnectorContract {
     /** An address where nothing answers: the connection is refused. */
     abstract val unreachableAddress: String
 
-    private val library = ContractLibrary
+    /** The library of the server of [connector], with the ids of its server type. */
+    protected abstract val library: ContractLibrary
 
     @Test
     fun `resolving an address gives the server's id and name`() = runTest {
@@ -54,9 +55,9 @@ abstract class ServerConnectorContract {
     @Test
     fun `the right password logs in, and the session can be ended`() = runTest {
         val connector = connector()
-        val user = connector.login(address, library.USER_NAME, library.PASSWORD)
+        val user = connector.login(address, library.userName, library.password)
 
-        assertEquals(library.USER_NAME, user.name)
+        assertEquals(library.userName, user.name)
         assertEquals(library.server.id, user.serverId)
         assertTrue(user.accessToken.isNotBlank())
         assertTrue(connector.endSession(address, user.accessToken))
@@ -66,7 +67,7 @@ abstract class ServerConnectorContract {
     fun `a wrong password is HTTP 401`() = runTest {
         val error =
             assertFailsWith<ServerException> {
-                connector().login(address, library.USER_NAME, library.WRONG_PASSWORD)
+                connector().login(address, library.userName, library.wrongPassword)
             }
 
         assertEquals(401, assertIs<ServerException.HttpStatus>(error).status)
@@ -76,7 +77,7 @@ abstract class ServerConnectorContract {
     fun `a failing server gives an error status`() = runTest {
         val error =
             assertFailsWith<ServerException> {
-                connector().login(failingAddress, library.USER_NAME, library.PASSWORD)
+                connector().login(failingAddress, library.userName, library.password)
             }
 
         assertIs<ServerException.HttpStatus>(error)
@@ -86,7 +87,7 @@ abstract class ServerConnectorContract {
     fun `a login where nothing answers gives an unanswered failure`() = runTest {
         val error =
             assertFailsWith<ServerException> {
-                connector().login(unreachableAddress, library.USER_NAME, library.PASSWORD)
+                connector().login(unreachableAddress, library.userName, library.password)
             }
 
         assertTrue(error.isUnanswered(), "not unanswered: $error")
@@ -112,14 +113,14 @@ abstract class ServerConnectorContract {
         assumeTrue(connector.capabilities.quickConnect)
         assumeTrue(connector.quickConnectEnabled(address), "Quick Connect is off")
         val started = connector.startQuickConnect(address)
-        val user = connector.login(address, library.USER_NAME, library.PASSWORD)
+        val user = connector.login(address, library.userName, library.password)
 
         val approval = connector.authorizeQuickConnect(address, user.accessToken, started.code)
 
         assertEquals(QuickConnectApproval.APPROVED, approval)
         assertTrue(connector.quickConnectState(address, started.secret).authenticated)
         val other = connector.loginWithQuickConnect(address, started.secret)
-        assertEquals(library.USER_NAME, other.name)
+        assertEquals(library.userName, other.name)
         assertTrue(connector.endSession(address, other.accessToken))
         // Not asserted: in this test both "devices" are one client, and Jellyfin keeps one token
         // per device, so the approval may already have replaced this one.
@@ -131,7 +132,7 @@ abstract class ServerConnectorContract {
         val connector = connector()
         assumeTrue(connector.capabilities.quickConnect)
         assumeTrue(connector.quickConnectEnabled(address), "Quick Connect is off")
-        val user = connector.login(address, library.USER_NAME, library.PASSWORD)
+        val user = connector.login(address, library.userName, library.password)
 
         val approval = connector.authorizeQuickConnect(address, user.accessToken, UNKNOWN_CODE)
 

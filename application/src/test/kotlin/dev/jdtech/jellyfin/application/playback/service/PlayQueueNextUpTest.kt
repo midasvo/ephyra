@@ -4,7 +4,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Chapter
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.server.model.ServerException
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import dev.jdtech.jellyfin.testing.FakeRepositoryStores
@@ -24,13 +24,13 @@ import org.junit.jupiter.api.Test
  * given chapters here; its trickplay is the library's.
  */
 class PlayQueueNextUpTest {
-    private val seriesId = ContractLibrary.series.id
-    private val episodeId = ContractLibrary.nextUp.id
+    private val seriesId = FakeContractLibrary.series.id
+    private val episodeId = FakeContractLibrary.nextUp.id
 
     private val library =
-        object : FakeLibrary by ContractLibrary {
+        object : FakeLibrary by FakeContractLibrary {
             override val items =
-                ContractLibrary.items.map {
+                FakeContractLibrary.items.map {
                     if (it.id == episodeId) {
                         (it as Episode).copy(
                             chapters = listOf(Chapter(0L, "Opening"), Chapter(60_000L, "Part One")),

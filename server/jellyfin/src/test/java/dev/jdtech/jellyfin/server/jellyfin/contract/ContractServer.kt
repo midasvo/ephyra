@@ -3,7 +3,6 @@ package dev.jdtech.jellyfin.server.jellyfin.contract
 import dev.jdtech.jellyfin.repository.StandInServer
 import dev.jdtech.jellyfin.repository.StandInServer.Request
 import dev.jdtech.jellyfin.repository.StandInServer.Response
-import dev.jdtech.jellyfin.testing.ContractLibrary
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import java.io.File
 import java.util.Base64
@@ -33,7 +32,8 @@ import org.junit.jupiter.api.extension.TestExecutionExceptionHandler
  * - With the environment variable `EPHYRA_TEST_SERVER` (the base URL of the Docker test server,
  *   `docs/dev-environment.md`) it passes every request on to that server as `EPHYRA_TEST_USER`
  *   (default `contract`, password `EPHYRA_TEST_PASSWORD`, default empty), after it set the user
- *   data of [ContractLibrary] on it. See [LiveServer] for how ids and tokens are translated.
+ *   data of [JellyfinContractLibrary] on it. See [LiveServer] for how ids and tokens are
+ *   translated.
  * - With `-Dcontract.record=true` as well, it writes what the live server answered as the test's
  *   recordings. Hand-written recordings (marked `"handwritten": true`) are kept.
  *
@@ -51,7 +51,7 @@ class ContractServer : BeforeEachCallback, AfterEachCallback, TestExecutionExcep
     val baseUrl: String
         get() = standIn.baseUrl
 
-    /** The parts of [ContractLibrary] the server holds no data for. */
+    /** The parts of [JellyfinContractLibrary] the server holds no data for. */
     val notOnServer: Set<Part>
         get() = live?.notOnServer ?: emptySet()
 

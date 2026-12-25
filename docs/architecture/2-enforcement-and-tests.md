@@ -125,7 +125,8 @@ tests are written once.
 
 ### The fixed data
 
-One small library, described in code (`ContractLibrary`): a movie with a resume position, a
+One small library, described in code (`ContractLibrary`, with the ids and the product name of the
+server type as parameters): a movie with a resume position, a
 favourite movie, a series with two seasons of three episodes of which one is played, a box set,
 one person, an item with two media sources, an item with an external subtitle, segments on one
 episode. Each implementation has to present that library:

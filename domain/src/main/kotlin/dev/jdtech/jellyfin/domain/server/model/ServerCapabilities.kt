@@ -30,7 +30,10 @@ data class ServerCapabilities(
     val autoPlayNextSetting: Boolean,
     /** The socket that keeps the app's session listed on the server. */
     val sessionSocket: Boolean,
-    /** A download transcoded by the server down to a chosen bitrate. */
+    /**
+     * A download transcoded by the server down to a chosen bitrate. A server without it ignores the
+     * cap of a download and gives the file itself.
+     */
     val cappedDownloadTranscode: Boolean,
 ) {
     companion object {

@@ -22,7 +22,7 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
-import dev.jdtech.jellyfin.testing.ContractLibrary
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -63,12 +63,12 @@ class RoomStoredReadsTest {
 
     private val serverId = "server-1".toServerId()
     private val otherServer = "server-2".toServerId()
-    private val userId = ContractLibrary.userId
+    private val userId = FakeContractLibrary.userId
 
-    private val movie = ContractLibrary.movieWithResume
-    private val favorite = ContractLibrary.favoriteMovie
-    private val episode = ContractLibrary.season1Episodes[0]
-    private val secondEpisode = ContractLibrary.season1Episodes[1]
+    private val movie = FakeContractLibrary.movieWithResume
+    private val favorite = FakeContractLibrary.favoriteMovie
+    private val episode = FakeContractLibrary.season1Episodes[0]
+    private val secondEpisode = FakeContractLibrary.season1Episodes[1]
 
     /** [item] stored for [server] with its user data and a local source at [path]. */
     private suspend fun storeMovie(item: Movie, path: String = "/movies/${item.id.value}.mkv") {
@@ -79,7 +79,12 @@ class RoomStoredReadsTest {
 
     private suspend fun storeEpisodes() {
         for (e in listOf(episode, secondEpisode)) {
-            store.insertEpisode(e, ContractLibrary.series, ContractLibrary.season1, serverId)
+            store.insertEpisode(
+                e,
+                FakeContractLibrary.series,
+                FakeContractLibrary.season1,
+                serverId,
+            )
             store.storeUserDataOfDownload(userId, e)
             store.insertSource(e.id, e.sources.first(), "/shows/${e.id.value}.mkv", 2L, null, false)
         }
@@ -110,13 +115,13 @@ class RoomStoredReadsTest {
         assertNotNull(store.episodeOfServer(episode.id, serverId))
         assertNull(store.episodeOfServer(episode.id, otherServer))
         assertEquals(
-            ContractLibrary.series.name,
-            assertNotNull(store.showOfServer(ContractLibrary.series.id, serverId))
+            FakeContractLibrary.series.name,
+            assertNotNull(store.showOfServer(FakeContractLibrary.series.id, serverId))
                 .load(userId)
                 .name,
         )
-        assertNotNull(store.seasonOfServer(ContractLibrary.season1.id, serverId))
-        assertNull(store.showOfServer(ContractLibrary.series.id, otherServer))
+        assertNotNull(store.seasonOfServer(FakeContractLibrary.season1.id, serverId))
+        assertNull(store.showOfServer(FakeContractLibrary.series.id, otherServer))
         assertEquals(movie.runtimeTicks, store.runtimeTicks(movie.id))
     }
 
@@ -125,16 +130,16 @@ class RoomStoredReadsTest {
         runBlocking {
             storeEpisodes()
 
-            val seasons = store.seasonsOfShow(ContractLibrary.series.id, serverId)
-            assertEquals(listOf(ContractLibrary.season1.id), seasons.load(userId).map { it.id })
-            val ofSeason = store.episodesOfSeason(ContractLibrary.season1.id, serverId)
+            val seasons = store.seasonsOfShow(FakeContractLibrary.series.id, serverId)
+            assertEquals(listOf(FakeContractLibrary.season1.id), seasons.load(userId).map { it.id })
+            val ofSeason = store.episodesOfSeason(FakeContractLibrary.season1.id, serverId)
             assertEquals(listOf(episode.id, secondEpisode.id), ofSeason.load(userId).map { it.id })
-            val ofSeries = store.episodesOfSeries(ContractLibrary.series.id, serverId)
+            val ofSeries = store.episodesOfSeries(FakeContractLibrary.series.id, serverId)
             assertEquals(2, ofSeries.size)
             assertEquals(listOf(secondEpisode.id), ofSeries.slice(1, 5).load(userId).map { it.id })
-            assertEquals(0, store.episodesOfSeries(ContractLibrary.series.id, otherServer).size)
+            assertEquals(0, store.episodesOfSeries(FakeContractLibrary.series.id, otherServer).size)
             assertEquals(
-                listOf(ContractLibrary.series.id),
+                listOf(FakeContractLibrary.series.id),
                 store.showsOfServer(serverId).load(userId).map { it.id },
             )
         }
@@ -170,17 +175,17 @@ class RoomStoredReadsTest {
 
     @Test
     fun `a show stored before it had a language gets it with a later download`() = runBlocking {
-        val show = ContractLibrary.series
+        val show = FakeContractLibrary.series
         store.insertEpisode(
             episode,
             show.copy(originalLanguage = null),
-            ContractLibrary.season1,
+            FakeContractLibrary.season1,
             serverId,
         )
         store.insertEpisode(
             secondEpisode,
             show.copy(originalLanguage = "ja"),
-            ContractLibrary.season1,
+            FakeContractLibrary.season1,
             serverId,
         )
 
@@ -382,7 +387,7 @@ class RoomStoredReadsTest {
         val preference =
             SeriesTrackPreference(
                 userId = userId,
-                seriesId = ContractLibrary.series.id,
+                seriesId = FakeContractLibrary.series.id,
                 trackType = 1,
                 disabled = false,
                 language = "nld",
@@ -393,7 +398,7 @@ class RoomStoredReadsTest {
         servers.saveTrackPreference(preference.copy(title = "Nederlands"))
         assertEquals(
             listOf(preference.copy(title = "Nederlands")),
-            servers.trackPreferences(userId, ContractLibrary.series.id),
+            servers.trackPreferences(userId, FakeContractLibrary.series.id),
         )
     }
 
@@ -406,8 +411,8 @@ class RoomStoredReadsTest {
         storeMovie(movie)
         storeMovie(favorite)
         storeEpisodes()
-        val series = ContractLibrary.series.id
-        val season = ContractLibrary.season1.id
+        val series = FakeContractLibrary.series.id
+        val season = FakeContractLibrary.season1.id
         val movies = StoredLibraries.MOVIES
 
         for ((server, expected) in listOf(serverId to true, otherServer to false)) {

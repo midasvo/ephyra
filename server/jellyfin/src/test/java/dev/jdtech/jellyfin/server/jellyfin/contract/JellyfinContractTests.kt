@@ -9,7 +9,6 @@ import dev.jdtech.jellyfin.server.jellyfin.JellyfinDeviceProfiles
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinMediaServer
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinServerConnector
 import dev.jdtech.jellyfin.server.jellyfin.toUuid
-import dev.jdtech.jellyfin.testing.ContractLibrary
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import dev.jdtech.jellyfin.testing.ItemContract
 import dev.jdtech.jellyfin.testing.ItemExtrasContract
@@ -35,7 +34,7 @@ private fun jellyfinAt(baseUrl: String): MediaServer {
     val api =
         JellyfinApi(context).apply {
             api.update(baseUrl = baseUrl, accessToken = LiveServer.FAKE_TOKEN)
-            userId = ContractLibrary.userId.toUuid()
+            userId = JellyfinContractLibrary.userId.toUuid()
         }
     return JellyfinMediaServer(api, JellyfinDeviceProfiles())
 }
@@ -69,6 +68,7 @@ private class FailingServers : Closeable {
 class JellyfinItemContractTest : ItemContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override val notOnServer: Set<Part>
         get() = contract.notOnServer
@@ -89,6 +89,7 @@ class JellyfinItemContractTest : ItemContract() {
 class JellyfinItemListContractTest : ItemListContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override val notOnServer: Set<Part>
         get() = contract.notOnServer
@@ -109,6 +110,7 @@ class JellyfinItemListContractTest : ItemListContract() {
 class JellyfinItemExtrasContractTest : ItemExtrasContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override val notOnServer: Set<Part>
         get() = contract.notOnServer
@@ -129,6 +131,7 @@ class JellyfinItemExtrasContractTest : ItemExtrasContract() {
 class JellyfinServerInfoContractTest : ServerInfoContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override val notOnServer: Set<Part>
         get() = contract.notOnServer
@@ -149,6 +152,7 @@ class JellyfinServerInfoContractTest : ServerInfoContract() {
 class JellyfinUserDataContractTest : UserDataContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override fun server(): MediaServer = jellyfinAt(contract.baseUrl)
 
@@ -166,6 +170,7 @@ class JellyfinUserDataContractTest : UserDataContract() {
 class JellyfinPlaybackContractTest : PlaybackContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override val notOnServer: Set<Part>
         get() = contract.notOnServer
@@ -186,6 +191,7 @@ class JellyfinPlaybackContractTest : PlaybackContract() {
 class JellyfinServerConnectorContractTest : ServerConnectorContract() {
     @JvmField @RegisterExtension val contract = ContractServer()
     private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
 
     override fun connector(): ServerConnector =
         JellyfinServerConnector(JellyfinApi(StandInServer.context()))

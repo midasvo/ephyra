@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 
 /** #771: what the fake does beyond the contract, as the Jellyfin client does it. */
 class FakeMediaServerTest {
-    private val library = ContractLibrary
+    private val library = FakeContractLibrary
 
     @Test
     fun `a failing server still builds URLs and switches server`() {
