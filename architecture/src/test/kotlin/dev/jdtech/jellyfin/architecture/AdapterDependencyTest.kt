@@ -55,7 +55,7 @@ class AdapterDependencyTest {
     }
 
     private companion object {
-        val ADAPTER_MODULES = setOf("data", "server/jellyfin", "ratings/mdblist", "device")
+        val ADAPTER_MODULES = ProjectTree.ADAPTER_MODULES.toSet()
 
         /** The feature layer, as docs/architecture/modules.md has it. */
         val FEATURE_MODULES =

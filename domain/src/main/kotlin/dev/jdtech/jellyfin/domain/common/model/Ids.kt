@@ -150,17 +150,6 @@ fun String.toServerAddressId(): ServerAddressId = ServerAddressId(this)
 /** The media stream id whose stored text is this. It only wraps the text, as [toItemId]. */
 fun String.toMediaStreamId(): MediaStreamId = MediaStreamId(this)
 
-private val JELLYFIN_ID_FORM = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-
-/**
- * Whether this text has the form the Jellyfin adapter gives every id (dashed lowercase UUID). Only
- * for the few places that must tell an id the app wrote from other text found next to it: a folder
- * name in the artwork folders, a stored home-row entry, the hash behind a user's colour. Before the
- * flip (#773) they found out by parsing the text as a `UUID`; this keeps their answers. A second
- * server type with other ids needs its own rule there.
- */
-fun String.looksLikeJellyfinId(): Boolean = JELLYFIN_ID_FORM.matches(this)
-
 /**
  * The string form of the id (see the top of this file): what Room stores, routes carry and the
  * server is sent.

@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
  * (`domain/.../domain/common/model/Ids.kt`), not the `String` they wrap. The way back is quiet: a
  * parameter or property `serverId: String` compiles, and code then hands the id on as text where
  * the type would have stopped a mix-up with a user id or an address. So no production file outside
- * the Jellyfin adapter (`server/jellyfin`, which maps the SDK's strings) declares one of these
- * names with a `String` type.
+ * a server adapter (`server/jellyfin`, which maps the server's strings) declares one of these names
+ * with a `String` type.
  *
  * No exceptions. The serialized forms that once kept the id as text (the navigation routes, the
  * Cast receiver's custom data) hold the typed id since #918: the ids are `@Serializable` and write
@@ -21,14 +21,14 @@ class StringIdsTest {
     @Test
     fun `R10 no production signature outside the adapter types a server or source id as String`() {
         val files =
-            ProjectTree.productionKotlinFiles.filterKeys { !ProjectTree.inJellyfinAdapter(it) }
+            ProjectTree.productionKotlinFiles.filterKeys { !ProjectTree.inServerAdapter(it) }
         assertTrue(
             files.size >= UuidBoundaryTest.MIN_FILES,
             "Only ${files.size} production Kotlin files found",
         )
         assertTrue(
             ProjectTree.productionKotlinFiles.any { (path, file) ->
-                !ProjectTree.inJellyfinAdapter(path) &&
+                !ProjectTree.inServerAdapter(path) &&
                     TYPED.containsMatchIn(UuidBoundaryTest.withoutComments(file.readText()))
             },
             "No file declares a ServerId or MediaSourceId by these names, so the check looks for " +
@@ -39,8 +39,8 @@ class StringIdsTest {
         assertEquals(
             emptyList(),
             offenders,
-            "These files declare a server or media source id as a String outside the Jellyfin " +
-                "adapter (${ProjectTree.JELLYFIN_ADAPTER_MODULE}). Use ServerId or MediaSourceId " +
+            "These files declare a server or media source id as a String outside a server " +
+                "adapter (${ProjectTree.SERVER_ADAPTER_MODULES.joinToString()}). Use ServerId or MediaSourceId " +
                 "and their helpers (toServerId(), toMediaSourceId(), asString(), see Ids.kt). A " +
                 "@Serializable class can hold them too: they serialize as their plain string.",
         )

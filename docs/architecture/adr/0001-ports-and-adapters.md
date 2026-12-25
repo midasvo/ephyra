@@ -92,8 +92,8 @@ All five were decided on 2026-11-21. Nothing in the plan waits for a decision an
   title cut to 180 bytes (`buildDownloadPath`), and a name is at most 255. Nothing outside the
   adapter may read what is in an id (R10). Three places still
   told an id by its GUID form when this was decided (a stored home row, the orphan sweep of
-  artwork, the item on a Cast receiver); #1368 removes them, and it comes before any adapter with
-  other ids. One clash is left as it was: a Jellyfin server set up again over the same media
+  artwork, the item on a Cast receiver); #1368 removed them, before any adapter with other
+  ids. One clash is left as it was: a Jellyfin server set up again over the same media
   paths and added a second time hands out the same ids, and the last download owns the item
   (#724). The alternative, the server in every primary key, was a Room migration of eight tables
   to keep those two copies side by side, which no one had asked for.

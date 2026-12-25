@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.domain.downloads.rule
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.domain.common.model.looksLikeJellyfinId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
 import java.io.File
@@ -52,7 +52,9 @@ fun shouldDeleteOrphanFile(
  * Returns true if the folder `files/images/<dirName>` or `files/trickplay/<dirName>` belongs to no
  * movie, show, season or episode row ([knownItemIds], every server and user) and its newest file is
  * at least [minAgeMs] old. Only the download code writes there, always for an item it has a row
- * for. A name that is not an item id is never deleted.
+ * for, and names the folder after the item's id. An id is opaque text (#1368), so the name's form
+ * says nothing: every folder there is an item's. A folder is kept when a row has its name in any
+ * case, as a file system that folds case gives it back.
  */
 fun shouldDeleteOrphanArtwork(
     dirName: String,
@@ -61,10 +63,9 @@ fun shouldDeleteOrphanArtwork(
     knownItemIds: Set<ItemId>,
     minAgeMs: Long = ORPHAN_MIN_AGE_MS,
 ): Boolean {
-    val name = dirName.lowercase()
-    if (!name.looksLikeJellyfinId()) return false
-    val id = name.toItemId()
-    if (id in knownItemIds) return false
+    if (dirName.isBlank()) return false
+    if (dirName.toItemId() in knownItemIds) return false
+    if (knownItemIds.any { it.asString().equals(dirName, ignoreCase = true) }) return false
     return isOldEnough(newestModified, now, minAgeMs)
 }
 
