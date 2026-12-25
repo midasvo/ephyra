@@ -21,7 +21,6 @@ import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
-import dev.jdtech.jellyfin.domain.catalog.model.ImageSize
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -692,13 +691,6 @@ constructor(
             }
         }
 
-    private fun Uri.toCastOptimizeImageUri(isEpisodeOrBackdrop: Boolean = false): Uri {
-        val size =
-            if (isEpisodeOrBackdrop) ImageSize(1280, 720, quality = 70)
-            else ImageSize(480, 720, quality = 70)
-        return mediaServer.images.sizedUrl(toString(), size).let(Uri::parse)
-    }
-
     /**
      * Asks the server how the receiver can play [item] and builds what the receiver loads.
      * [audioStreamIndex] is the audio track the user chose, `null` for the item's default.
@@ -729,9 +721,8 @@ constructor(
                     item.indexNumber?.let { putInt(MediaMetadata.KEY_EPISODE_NUMBER, it) }
                     item.parentIndexNumber?.let { putInt(MediaMetadata.KEY_SEASON_NUMBER, it) }
                     item.artworkUri?.let {
-                        addImage(
-                            WebImage(it.toCastOptimizeImageUri(isEpisodeOrBackdrop = isEpisode)),
-                        )
+                        val url = mediaServer.images.castArtworkUrl(it.toString(), isEpisode)
+                        addImage(WebImage(Uri.parse(url)))
                     }
                 }
 
