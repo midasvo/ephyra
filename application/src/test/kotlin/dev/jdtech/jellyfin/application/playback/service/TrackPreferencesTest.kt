@@ -443,6 +443,19 @@ class TrackPreferencesTest {
     }
 
     @Test
+    fun `audio is not kept once the player lists no audio or subtitle track`() = runTest {
+        // An item without either gets no onTracks, so it does not end the kept pick by itself.
+        val preferences = preferences()
+        val id = movie.itemId.toString()
+        preferences.onTracks(id, 2, movie)
+        preferences.remember(movie, TrackKind.AUDIO, listOf(english, dutch), -1)
+
+        preferences.noTracks()
+
+        assertSame(TracksChoice.Reset, preferences.onTracks(id, 3, movie))
+    }
+
+    @Test
     fun `audio is not kept for another item, nor after coming back`() = runTest {
         val preferences = preferences()
         val id = movie.itemId.toString()

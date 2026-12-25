@@ -266,6 +266,15 @@ class TrackPreferences(
     }
 
     /**
+     * The player lists no audio or subtitle track: nothing plays, or an item without either, which
+     * gets no [onTracks]. An audio pick kept for the item before it (#1343) ends here, so it is not
+     * there again when that item comes back with more tracks.
+     */
+    fun noTracks() {
+        audioKeptFor = null
+    }
+
+    /**
      * The player's items have new streams: their choice is applied again when their tracks come.
      */
     fun tracksReplaced() {
