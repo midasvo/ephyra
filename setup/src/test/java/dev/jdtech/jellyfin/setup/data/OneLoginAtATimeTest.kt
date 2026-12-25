@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.data
 
 import android.app.Application
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -11,12 +12,18 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess
+import dev.jdtech.jellyfin.setup.domain.ServerLocalNetworkBlock
+import dev.jdtech.jellyfin.setup.presentation.login.LoginAction
+import dev.jdtech.jellyfin.setup.presentation.login.LoginEvent
+import dev.jdtech.jellyfin.setup.presentation.login.LoginViewModel
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asServerId
 import dev.jdtech.jellyfin.testing.fakeRole
@@ -25,13 +32,21 @@ import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Test
@@ -39,12 +54,14 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
+import timber.log.Timber
 
 /**
  * #1364: a password login and a Quick Connect login can be out at once. The user Room names as
  * current and the user on the client must be the same one afterwards, whatever the order, and also
  * when a login is cancelled halfway its writes.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class OneLoginAtATimeTest {
@@ -302,5 +319,94 @@ class OneLoginAtATimeTest {
 
         assertSignedIn(bob)
         assertEquals(emptyList(), ended.toList())
+    }
+
+    /** Every log line written during [block], with the text of its exception. */
+    private suspend fun logged(block: suspend () -> Unit): List<String> {
+        val lines = Collections.synchronizedList(mutableListOf<String>())
+        val tree =
+            object : Timber.Tree() {
+                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                    lines += message
+                }
+            }
+        Timber.plant(tree)
+        try {
+            block()
+        } finally {
+            Timber.uproot(tree)
+        }
+        return lines.toList()
+    }
+
+    @Test
+    fun `a login that lost ends cleanly when the server cannot sign it out`() = runLogins {
+        connector.onLoginWithQuickConnect = { carol.authenticated() }
+        val failures: List<suspend (String) -> Boolean> =
+            listOf(
+                { _ -> false },
+                { token -> throw IllegalStateException("refused $token") },
+            )
+
+        failures.forEach { failure ->
+            connector.onEndSession = failure
+            var signedIn: Boolean? = null
+            val lines = logged {
+                signedIn = passwordLoginWhile { repository.loginWithSecret("secret") }
+            }
+
+            assertEquals(false, signedIn)
+            assertEquals("endSession" to address, connector.calls.last())
+            assertSignedIn(carol)
+            assertEquals(setOf(alice.id, carol.id), users.keys.toSet())
+            assertEquals(emptyList(), lines.filter { "token-" in it })
+        }
+    }
+
+    @Test
+    fun `the login screen shows nothing of a password login that Quick Connect stopped`() {
+        // The real view model on the real repository: a stopped login gets a
+        // CancellationException there, not false.
+        Dispatchers.setMain(Dispatchers.Default.limitedParallelism(1))
+        try {
+            runLogins {
+                connector.onStartQuickConnect = {
+                    QuickConnectState(code = "123456", secret = "secret", authenticated = true)
+                }
+                connector.onLoginWithQuickConnect = { carol.authenticated() }
+                val answer = Gate()
+                connector.onLogin = { _, _ ->
+                    answer.pass()
+                    bob.authenticated()
+                }
+                val viewModel =
+                    LoginViewModel(
+                        repository,
+                        ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                    )
+                val logins = viewModel.viewModelScope.coroutineContext.job
+
+                withContext(Dispatchers.Main) {
+                    viewModel.onAction(LoginAction.OnLoginClick("bob", "secret"))
+                }
+                answer.reached.await()
+                val passwordLogin = logins.children.single()
+                withContext(Dispatchers.Main) {
+                    viewModel.onAction(LoginAction.OnQuickConnectClick)
+                }
+                assertEquals(LoginEvent.Success, viewModel.events.first())
+                assertTrue(passwordLogin.isCancelled)
+                answer.release.complete(Unit)
+                passwordLogin.join()
+
+                assertSignedIn(carol)
+                assertEquals(listOf("token-bob"), ended.toList())
+                assertNull(viewModel.state.value.error)
+                assertFalse(viewModel.state.value.isLoading)
+                assertNull(withTimeoutOrNull(200L) { viewModel.events.first() })
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 }

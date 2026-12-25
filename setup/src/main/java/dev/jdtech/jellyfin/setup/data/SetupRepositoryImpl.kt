@@ -351,10 +351,29 @@ class SetupRepositoryImpl(
                     !refreshSavedUser(authenticated, server.serverId)
                 }
                 // Not under the lock: this waits for the server.
-                if (unused) connector.endSession(address, authenticated.accessToken)
+                if (unused) endUnusedSession(connector, address, authenticated.accessToken)
                 false
             }
         }
+
+    /**
+     * CE (#1364): best effort, as the login it belongs to is already over: a failure here must not
+     * reach the login screen. The exception's text is not logged, as it could name the token.
+     */
+    private suspend fun endUnusedSession(
+        connector: ServerConnector,
+        address: String,
+        accessToken: String,
+    ) {
+        val ended =
+            try {
+                connector.endSession(baseUrl = address, accessToken = accessToken)
+            } catch (e: Exception) {
+                Timber.w("Signing out an unused login failed: ${e::class.simpleName}")
+                return
+            }
+        if (!ended) Timber.w("The server did not sign out an unused login")
+    }
 
     /** Under [selection] and not cancellable, so Room and the client end on the same user. */
     private suspend fun saveAuthenticationResult(authenticated: AuthenticatedUser) {

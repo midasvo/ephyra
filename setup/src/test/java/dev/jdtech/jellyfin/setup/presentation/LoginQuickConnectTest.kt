@@ -296,6 +296,42 @@ class LoginQuickConnectTest {
             assertNotNull(viewModel.state.value.error)
         }
 
+    @Test
+    fun `a Quick Connect login that lost clears the code and reports nothing`() =
+        runTest(scheduler) {
+            // #1364: the repository says another login was saved first.
+            approved = true
+            val repository =
+                object : SetupRepository by fakeRepository() {
+                    override suspend fun loginWithSecret(secret: String) = false
+                }
+            val viewModel =
+                LoginViewModel(
+                    repository,
+                    ServerLocalNetworkBlock(FakeLocalNetworkAccess(), { null }),
+                )
+            val events = mutableListOf<LoginEvent>()
+            backgroundScope.launch { viewModel.events.collect { events += it } }
+
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+
+            assertEquals(1, initiated)
+            assertEquals(emptyList(), events)
+            assertNull(viewModel.state.value.quickConnectCode)
+            assertNull(viewModel.state.value.error)
+            assertFalse(viewModel.state.value.isLoading)
+
+            // Both buttons work again: a new code, and a password login.
+            approved = false
+            viewModel.onAction(LoginAction.OnQuickConnectClick)
+            runCurrent()
+            assertEquals("000002", viewModel.state.value.quickConnectCode)
+            viewModel.onAction(LoginAction.OnLoginClick("user", "password"))
+            runCurrent()
+            assertEquals(listOf<LoginEvent>(LoginEvent.Success), events)
+        }
+
     private fun result(code: String) =
         QuickConnectState(code = code, secret = "secret-$code", authenticated = approved)
 
