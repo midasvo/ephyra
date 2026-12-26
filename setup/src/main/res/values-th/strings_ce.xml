@@ -71,6 +71,10 @@
     <string name="ce_quick_connect_approve_refused">เซิร์ฟเวอร์ปฏิเสธรหัส อาจปิด Quick Connect อยู่ หรือผู้ใช้นี้ไม่มีสิทธิ์อนุมัติรหัส</string>
     <string name="ce_address_auto_switch">สลับที่อยู่โดยอัตโนมัติ</string>
     <string name="ce_address_auto_switch_summary">เมื่อที่อยู่ที่ใช้อยู่ไม่ตอบสนอง แอปจะลองที่อยู่อื่นตามลำดับจากบนลงล่าง เมื่อเปลี่ยนเครือข่าย แอปจะกลับไปใช้ที่อยู่ลำดับสูงกว่าที่ตอบสนอง</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">รายการที่ดาวน์โหลดจากเซิร์ฟเวอร์นี้ %1$d รายการ (%2$s) จะถูกลบออกจากอุปกรณ์นี้ด้วย</item>
+    </plurals>
+    <string name="ce_remove_server_failed">นำ %1$s ออกไม่ได้ ลองอีกครั้งไหม</string>
     <string name="ce_address_move_up">เลื่อนขึ้น</string>
     <string name="ce_address_move_down">เลื่อนลง</string>
 </resources>

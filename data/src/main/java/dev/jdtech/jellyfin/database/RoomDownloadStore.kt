@@ -13,6 +13,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadUserData
 import dev.jdtech.jellyfin.application.downloads.port.DownloadedItemRows
 import dev.jdtech.jellyfin.application.downloads.port.MarkedUserData
 import dev.jdtech.jellyfin.application.downloads.port.QueuedDownloads
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.application.downloads.port.StoredMediaStream
 import dev.jdtech.jellyfin.application.downloads.port.StoredPendingDownload
 import dev.jdtech.jellyfin.application.downloads.port.StoredServer
@@ -224,6 +225,12 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
 
     override suspend fun episodeOrNull(id: ItemId, userId: UserId): Episode? =
         database.getEpisodeOrNull(id)?.toEpisode(database, userId)
+
+    override suspend fun itemsOfServer(serverId: ServerId): List<StoredItemRow> =
+        database.getMoviesByServerId(serverId).map { StoredItemRow(it.id) } +
+            database.getEpisodesByServerId(serverId).map {
+                StoredItemRow(it.id, seasonId = it.seasonId, seriesId = it.seriesId)
+            }
 
     override suspend fun deleteMovie(id: ItemId) {
         database.deleteMovie(id)

@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.application.downloads.port
 
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -53,6 +55,17 @@ data class StoredMediaStream(
  * server.
  */
 data class StoredServer(val serverId: ServerId?)
+
+/** CE (#1359): which stored movie or episode; only an episode has a [seasonId] and [seriesId]. */
+data class StoredItemRow(
+    val id: ItemId,
+    val seasonId: ItemId? = null,
+    val seriesId: ItemId? = null,
+) {
+    constructor(
+        item: Item,
+    ) : this(item.id, (item as? Episode)?.seasonId, (item as? Episode)?.seriesId)
+}
 
 /** A download waiting for a slot, kept so a restart queues it again. */
 data class StoredPendingDownload(

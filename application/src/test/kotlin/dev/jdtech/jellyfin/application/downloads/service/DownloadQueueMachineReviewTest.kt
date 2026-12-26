@@ -4,13 +4,15 @@ import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.testing.TestDownloadSettings
@@ -129,8 +131,10 @@ class DownloadQueueMachineReviewTest {
 
             queue.enqueue(first)
 
+            // CE (#1359): and it is for the server it was asked on.
+            val claimed = queued.copy(serverId = "server".toServerId())
             assertEquals(
-                listOf(failed, queued.withFacts { it.copy(smartQueued = false) }),
+                listOf(failed, claimed.withFacts { it.copy(smartQueued = false) }),
                 queue.entries.value,
             )
             assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
@@ -337,7 +341,9 @@ class DownloadQueueMachineReviewTest {
 
         override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) = Unit
 
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
+        override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) = Unit
+
+        override suspend fun deleteItem(item: Item) = Unit
 
         override suspend fun getProgress(downloadId: Long?) = error("Not used by the queue")
 

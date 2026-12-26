@@ -162,10 +162,12 @@ constructor(
             sourcesByEpisode
                 .mapValues { (_, sources) -> sources.filter { !DownloadFiles.isPartial(it.path) } }
                 .filterValues { it.isNotEmpty() }
-        val downloads = completed.mapValues { (_, sources) ->
+        val downloads = completed.mapValues { (id, sources) ->
             SmartDownload(
                 downloadedAt = sources.first().downloadedAt,
-                smartQueued = sources.first().smartQueued,
+                // CE (#1359): removing it takes every version, so one the user asked for, finished
+                // or not, keeps the episode.
+                smartQueued = sourcesByEpisode.getValue(id).all { it.smartQueued },
             )
         }
         val inFlightIds =
@@ -206,11 +208,8 @@ constructor(
         for (episode in plan.toDelete) {
             // The player may have opened or queued it since the plan was made.
             if (playbackEvents.holdsDownload(episode.id)) continue
-            val source = completed[episode.id]?.firstOrNull() ?: continue
-            val itemSource = downloadSources.itemSource(source)
-            if (playbackEvents.holdsDownload(episode.id)) continue
             Timber.i("Smart Downloads: removing watched ${episode.describe()}")
-            downloader.deleteItem(episode, itemSource)
+            downloader.deleteItem(episode)
         }
 
         val maxBitrate = if (earlier != null) earlier.downloadMaxBitrate else held?.maxBitrate

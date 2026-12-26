@@ -71,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">O servidor recusou o código. A Conexão Rápida pode estar desativada, ou este usuário não pode aprovar códigos.</string>
     <string name="ce_address_auto_switch">Trocar de endereço automaticamente</string>
     <string name="ce_address_auto_switch_summary">Quando o endereço em uso para de responder, o app tenta os outros a partir do topo. Depois de uma troca de rede, ele volta para um endereço mais acima que responda.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d download deste servidor (%2$s) também será excluído deste dispositivo.</item>
+        <item quantity="other">%1$d downloads deste servidor (%2$s) também serão excluídos deste dispositivo.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Não foi possível excluir %1$s. Tentar novamente?</string>
     <string name="ce_address_move_up">Mover para cima</string>
     <string name="ce_address_move_down">Mover para baixo</string>
 </resources>

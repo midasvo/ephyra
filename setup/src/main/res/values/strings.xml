@@ -120,6 +120,13 @@
     <string name="ce_quick_connect_approve_refused">The server refused the code. Quick Connect may be turned off, or this user may not approve codes.</string>
     <string name="ce_address_auto_switch">Switch addresses automatically</string>
     <string name="ce_address_auto_switch_summary">When the address in use stops answering, the app tries the others from the top. After a network change it goes back to a higher one that answers.</string>
+    <!-- CE (#1359): second paragraph of the "Remove server" dialog. %1$d is a number of downloads, %2$s their size, for example "1.4 GB" -->
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d download from this server (%2$s) will also be deleted from this device.</item>
+        <item quantity="other">%1$d downloads from this server (%2$s) will also be deleted from this device.</item>
+    </plurals>
+    <!-- CE (#1359): shown when removing a server failed, with the buttons "Confirm" and "Cancel". %1$s is the server's name -->
+    <string name="ce_remove_server_failed">%1$s could not be removed. Try again?</string>
     <string name="ce_address_move_up">Move up</string>
     <string name="ce_address_move_down">Move down</string>
 </resources>

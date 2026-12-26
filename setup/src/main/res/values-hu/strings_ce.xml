@@ -71,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">A szerver elutasította a kódot. Lehet, hogy a Gyors csatlakozás ki van kapcsolva, vagy ez a felhasználó nem hagyhat jóvá kódokat.</string>
     <string name="ce_address_auto_switch">Címek automatikus váltása</string>
     <string name="ce_address_auto_switch_summary">Ha a használt cím nem válaszol, az alkalmazás felülről kezdve kipróbálja a többit. Hálózatváltás után visszatér egy feljebb lévő, válaszoló címre.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d letöltés erről a szerverről (%2$s) szintén törlődik erről az eszközről.</item>
+        <item quantity="other">%1$d letöltés erről a szerverről (%2$s) szintén törlődik erről az eszközről.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">A(z) %1$s törlése nem sikerült. Megpróbálja újra?</string>
     <string name="ce_address_move_up">Mozgatás fel</string>
     <string name="ce_address_move_down">Mozgatás le</string>
 </resources>

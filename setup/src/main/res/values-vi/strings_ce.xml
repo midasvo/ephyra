@@ -71,6 +71,10 @@
     <string name="ce_quick_connect_approve_refused">Máy chủ đã từ chối mã. Kết nối nhanh có thể đã bị tắt, hoặc người dùng này không được chấp thuận mã.</string>
     <string name="ce_address_auto_switch">Tự động chuyển địa chỉ</string>
     <string name="ce_address_auto_switch_summary">Khi địa chỉ đang dùng ngừng phản hồi, ứng dụng thử các địa chỉ khác từ trên xuống. Sau khi đổi mạng, ứng dụng quay lại một địa chỉ ở trên có phản hồi.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">%1$d bản tải xuống từ máy chủ này (%2$s) cũng sẽ bị xóa khỏi thiết bị này.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Không thể xoá %1$s. Thử lại?</string>
     <string name="ce_address_move_up">Chuyển lên</string>
     <string name="ce_address_move_down">Chuyển xuống</string>
 </resources>

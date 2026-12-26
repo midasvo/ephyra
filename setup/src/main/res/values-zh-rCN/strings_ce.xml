@@ -71,6 +71,10 @@
     <string name="ce_quick_connect_approve_refused">服务器拒绝了此代码。可能已关闭快速连接，或此用户无权批准代码。</string>
     <string name="ce_address_auto_switch">自动切换地址</string>
     <string name="ce_address_auto_switch_summary">当前使用的地址不再响应时，应用会从上往下尝试其他地址。网络变化后，它会回到上方一个有响应的地址。</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">此服务器的 %1$d 个下载（%2$s）也将从此设备中删除。</item>
+    </plurals>
+    <string name="ce_remove_server_failed">无法删除 %1$s。要重试吗？</string>
     <string name="ce_address_move_up">上移</string>
     <string name="ce_address_move_down">下移</string>
 </resources>

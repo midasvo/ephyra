@@ -66,7 +66,7 @@ class RoomServerStore(private val database: ServerDatabaseDao) :
     override suspend fun setAutoSwitchAddress(id: ServerId, on: Boolean) =
         database.updateServerAutoSwitchAddress(id, on)
 
-    override suspend fun deleteServer(id: ServerId) = database.deleteServer(id)
+    override suspend fun deleteServer(id: ServerId) = database.deleteServerWithUserData(id)
 
     override suspend fun hasStoredMoviesOrShows(serverId: ServerId): Boolean =
         database.countMoviesByServerId(serverId) > 0 || database.countShowsByServerId(serverId) > 0

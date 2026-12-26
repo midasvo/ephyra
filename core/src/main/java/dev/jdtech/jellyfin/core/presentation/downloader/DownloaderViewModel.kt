@@ -98,9 +98,8 @@ constructor(
         viewModelScope.launch {
             // Ensure it's not tracked as an active download anymore
             downloadQueue.remove(item.id)
-            val source =
-                item.sources.firstOrNull { it.type == ItemSourceType.LOCAL } ?: return@launch
-            downloadDeleter.deleteItem(item = item, source = source)
+            if (item.sources.none { it.type == ItemSourceType.LOCAL }) return@launch
+            downloadDeleter.deleteItem(item)
             eventsChannel.send(DownloaderEvent.Deleted)
         }
     }
