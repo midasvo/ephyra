@@ -86,4 +86,14 @@ class EndOfItemTest {
         ends.pause()
         assertEquals(0, ends.count)
     }
+
+    /** #1400: mpv's player pauses with this reason, also at the end of an item. */
+    @Test
+    fun `a play that is refused the audio focus is not an end`() {
+        val ends = Ends()
+        ends.end()
+        ends.play()
+        ends.report(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        assertEquals(1, ends.count)
+    }
 }

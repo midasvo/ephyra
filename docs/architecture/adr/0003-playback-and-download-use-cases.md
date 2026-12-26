@@ -396,7 +396,9 @@ Line numbers are those of `main` at `41de995ad`. "VM" is `PlayerViewModel.kt`.
     `afterAutoPlay(ended, current, autoPlay)` returns `ItemLeft`, `EndWithoutAdvancing` or `GoOn`.
     `GoOn` and the countdown's `Advance` call `advance(hasNext, wallNow, monotonicNow)`, which
     returns `AskStillWatching(promptEndsAt)` or `Next`.
-  - The prompt confirmed: `confirmStillWatching(hasNext, wallNow)`, true to advance.
+  - The prompt confirmed: `confirmStillWatching(item, position, hasNext, wallNow)`, true to
+    advance. Since #1400 also for a play under the prompt; false after a seek back in the item, or
+    on another item.
   - The card: `upNext(facts, autoPlay, wallNow)`, with autoplay awaited first, returns
     `UpNextDecision`.
   - The outro skip: `atOutroSkip(target)` returns `Skip(target)`, `SleepTimerStops` or

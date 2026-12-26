@@ -61,7 +61,8 @@ class EndOfItemSteps(
      * only after a seek back too small to count. This goes for one end: the tracker then forgets
      * the item. While the prompt is on screen ([stillWatchingShown]) it has no answer yet, and a
      * seek back in the item, from [positionMs] where the prompt came up or from further on, makes
-     * its end a new one ([StillWatchingTracker.onPosition]).
+     * its end a new one ([StillWatchingTracker.onPosition]). A play under the prompt does not come
+     * here: it answers the prompt, see [confirmStillWatching].
      *
      * A prompt inside an outro is nearly impossible: [upNext] shows no countdown when the prompt is
      * due, so the minutes limit has to run out between that check and this call.
@@ -88,13 +89,43 @@ class EndOfItemSteps(
     }
 
     /**
-     * The user confirmed the prompt: the tracker starts again, and the player goes on if it can.
+     * The user confirmed the prompt, with "Yes" or with a play while it was on screen (#1400: a
+     * media key, a headset, the notification). The tracker starts again. [itemId] and [positionMs]
+     * are what the player is on now.
+     *
+     * @return true to go on to the next item. False to play on where the player is: the user sought
+     *   back in the item, or it is another item than the prompt came up for, whose next item was
+     *   never asked for.
      */
-    fun confirmStillWatching(hasNextItem: Boolean, wallNowMs: Long): Boolean {
+    fun confirmStillWatching(
+        itemId: String?,
+        positionMs: Long,
+        hasNextItem: Boolean,
+        wallNowMs: Long,
+    ): Boolean {
+        // The item and position of this moment: the last tick may be half a second old.
+        stillWatching.onPosition(itemId, positionMs)
+        val atPrompt = stillWatching.alreadyAsked(itemId)
         stillWatching.forgetAsked()
         stillWatching.onUserInteraction(nowMs = wallNowMs)
-        return hasNextItem
+        return atPrompt && hasNextItem
     }
+
+    /**
+     * CE (#1400): a seek to [positionMs] of [itemId], told at once. mpv's position still reads the
+     * old place until it reports the seek, so a play right after it would look like one at the
+     * prompt.
+     */
+    fun onSeek(itemId: String?, positionMs: Long) = stillWatching.onSeek(itemId, positionMs)
+
+    /**
+     * CE (#1400): the player moved to item [itemId], or loaded it again. The tracker forgets the
+     * item the prompt came up for when it is left.
+     *
+     * @return true when a prompt on screen has to go, since it did not come up for this item; false
+     *   for a reload of the item it came up for, also after a seek back in it.
+     */
+    fun leavesStillWatchingItem(itemId: String?): Boolean = stillWatching.onItemChanged(itemId)
 
     /**
      * The "Up next" card at the current position, a few times a second and at an outro skip. The

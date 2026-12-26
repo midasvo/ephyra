@@ -44,6 +44,14 @@ class EndOfItemStepsTest {
         positionMs: Long = 100_000L,
     ) = advance(itemId, positionMs, hasNextItem, promptShown, wallNowMs, monotonicNowMs)
 
+    /** The prompt answered, with "Yes" or a play, while the player is on [itemId]. */
+    private fun EndOfItemSteps.confirmFrom(
+        itemId: String,
+        positionMs: Long = 100_000L,
+        hasNextItem: Boolean = true,
+        wallNowMs: Long = wallStart,
+    ) = confirmStillWatching(itemId, positionMs, hasNextItem, wallNowMs)
+
     /** What the view model's ticks tell the steps while [itemId] stands or plays at a position. */
     private fun EndOfItemSteps.tick(
         itemId: String,
@@ -251,7 +259,7 @@ class EndOfItemStepsTest {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1, inactivityMs = HOUR_MS)
         steps.advanceFrom("a", true, wallStart, monotonicNow)
 
-        assertTrue(steps.confirmStillWatching(hasNextItem = true, wallNowMs = wallStart + HOUR_MS))
+        assertTrue(steps.confirmFrom("a", wallNowMs = wallStart + HOUR_MS))
         assertEquals(0, tracker.currentAutoAdvanceCount)
         assertFalse(tracker.shouldPrompt(wallStart + 2 * HOUR_MS - 1))
     }
@@ -260,7 +268,7 @@ class EndOfItemStepsTest {
     fun `C2 a confirmed prompt without a next item does not go on`() {
         val (steps, _) = steps()
 
-        assertFalse(steps.confirmStillWatching(hasNextItem = false, wallNowMs = wallStart))
+        assertFalse(steps.confirmFrom("a", hasNextItem = false))
     }
 
     // After the prompt (#1381). A tick stands for the view model's update every half second.
@@ -410,10 +418,98 @@ class EndOfItemStepsTest {
     fun `A11 after Yes the item asks again when it ends once more`() {
         val (steps, _) = steps(autoAdvanceThreshold = 1)
         assertEquals(asks, steps.advanceFrom("a"))
-        assertTrue(steps.confirmStillWatching(hasNextItem = true, wallNowMs = wallStart))
+        assertTrue(steps.confirmFrom("a"))
 
         // Played again later, resumed close to its end, with no tick in between.
         assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    // A play while the prompt is on screen (#1400), which answers it as "Yes" does.
+
+    @Test
+    fun `A12 a play under the prompt goes on once and counts the user as there`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 2)
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+        assertEquals(asks, steps.advanceFrom("b"))
+        steps.tick("b", 100_000L, promptShown = true)
+
+        assertTrue(steps.confirmFrom("b"))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        // A tap on "Yes" that comes after it, on the next item: that item plays on.
+        assertFalse(steps.confirmFrom("c", positionMs = 0L))
+        // The next item is below the limit again, and the one after it asks.
+        assertEquals(Advance.Next, steps.advanceFrom("c"))
+        assertEquals(asks, steps.advanceFrom("d"))
+    }
+
+    @Test
+    fun `A13 an answer after the player moved on by itself does not go on once more`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+
+        assertFalse(steps.confirmFrom("b", positionMs = 0L))
+    }
+
+    @Test
+    fun `A14 an answer after a seek back under the prompt plays on in the item`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        // No tick between the seek and the play.
+        assertFalse(steps.confirmFrom("a", positionMs = 90_000L))
+        // Its end is a new one.
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A15 the prompt closes when another item plays, not when its own item is loaded again`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+
+        assertFalse(steps.leavesStillWatchingItem("a"))
+        assertTrue(steps.leavesStillWatchingItem("b"))
+        assertEquals(asks, steps.advanceFrom("a"))
+        assertTrue(steps.leavesStillWatchingItem(null))
+    }
+
+    @Test
+    fun `A16 the item left and played again before a tick asks at its end`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.leavesStillWatchingItem("b")
+        steps.leavesStillWatchingItem("a")
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A17 a reload of the item after a seek back under the prompt keeps the prompt`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 40_000L, promptShown = true)
+
+        assertFalse(steps.leavesStillWatchingItem("a"))
+        // The seek back still counts: a play goes on in the item.
+        assertFalse(steps.confirmFrom("a", positionMs = 40_000L))
+    }
+
+    @Test
+    fun `A18 a seek back counts at once, while the position still reads the old place`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.onSeek("a", 90_000L)
+
+        assertFalse(steps.confirmFrom("a", positionMs = 100_000L))
+    }
+
+    @Test
+    fun `A19 a seek past the real end after the prompt is no seek back when the player stands there`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        // Stop, then a seek to the container's duration, 5 s past where the file ends.
+        steps.onSeek("a", 105_000L)
+        steps.tick("a", 100_000L)
+
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
     }
 
     // The "Up next" card: updateUpNext.

@@ -27,7 +27,9 @@ import kotlinx.coroutines.launch
  * The dialog renders a ticking countdown to [PlayerViewModel.UiState.stillWatchingEndsAtMs]. The
  * actual pause-and-stop logic is owned by the ViewModel — once its timer elapses it clears
  * `showStillWatching` and the activity dismisses us. The dialog is non-cancelable for the back
- * button / outside-touch so the only paths out are the two explicit buttons or that timeout.
+ * button / outside-touch so the only paths out are the two explicit buttons, that timeout, and a
+ * play or an item change from outside the dialog (a media key, the notification, #1400), which the
+ * ViewModel closes it for too.
  */
 class StillWatchingDialogFragment : DialogFragment() {
     private val viewModel: PlayerViewModel
