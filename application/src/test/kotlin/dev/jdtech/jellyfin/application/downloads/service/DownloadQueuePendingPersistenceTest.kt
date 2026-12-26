@@ -204,6 +204,31 @@ class DownloadQueuePendingPersistenceTest {
         assertEquals(OLD_DOWNLOAD_ID, downloader.starts.last().resumeDownloadId)
     }
 
+    // #1340: a restart must not make a picked version one the downloader may choose again.
+    @Test
+    fun `a restored partial names the version that was picked for it, or none`() = runTest {
+        for (picked in listOf("360p".toMediaSourceId(), null)) {
+            downloader.active =
+                listOf(
+                    Downloader.ActiveDownload(
+                        item = item,
+                        downloadId = OLD_DOWNLOAD_ID,
+                        maxBitrate = null,
+                        smartQueued = false,
+                        sourceId = picked,
+                    ),
+                )
+            downloader.startResult = DownloadStart.Started(DOWNLOAD_ID)
+
+            val queue = queue()
+            queue.restoreAll()
+
+            awaitEntry(queue) { it.stage is DownloadStage.Running }
+            assertEquals(picked, queue.entries.value.single().stage.facts.sourceId)
+            assertEquals(picked, downloader.starts.last().sourceId)
+        }
+    }
+
     @Test
     fun `restoreAll skips leftover pending row when active source exists and drops it on resume`() =
         runTest {

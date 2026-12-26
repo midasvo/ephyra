@@ -36,7 +36,7 @@ data class UserDataEntity(
     /**
      * CE (#1418): the server a marked row is to be sent to. Two copies of a server share their user
      * and item ids, so those do not tell. Null on a row that is not marked, and on the rows a build
-     * before schema 30 left marked: those go to the server the user is saved on.
+     * before schema 31 left marked: those go to the server the user is saved on.
      */
     @ColumnInfo(defaultValue = "NULL") val markedOn: ServerId? = null,
 )

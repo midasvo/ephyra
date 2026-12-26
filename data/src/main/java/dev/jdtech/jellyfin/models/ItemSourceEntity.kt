@@ -54,6 +54,12 @@ data class ItemSourceEntity(
     @ColumnInfo(defaultValue = "NULL") val likeName: String? = null,
     @ColumnInfo(defaultValue = "NULL") val likeHeight: Int? = null,
     @ColumnInfo(defaultValue = "NULL") val likeBitrate: Int? = null,
+    /**
+     * CE (#1340): true when somebody picked this version, false when the downloader chose it. A
+     * restart reads it back, so that Retry does not take another version in place of a picked one.
+     * False for a row from before schema 30, which does not say.
+     */
+    @ColumnInfo(defaultValue = "0") val picked: Boolean = false,
 )
 
 fun ItemSource.toItemSourceEntity(itemId: ItemId, path: String): ItemSourceEntity {

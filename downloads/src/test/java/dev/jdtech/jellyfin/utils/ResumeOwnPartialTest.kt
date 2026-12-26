@@ -267,6 +267,23 @@ class ResumeOwnPartialTest {
     }
 
     @Test
+    fun `the last request for a partial says whether its version is picked`(): Unit = runBlocking {
+        val item = onePartial()
+        suspend fun restored() = downloader.getActiveDownloads().single().sourceId
+        assertNull(restored())
+
+        downloader.downloadItem(item, sourceId = firstSource)
+        // The engine's failed task says nothing about the row.
+        assertEquals(firstSource, restored())
+        // A recovery is no request: the row stays as it is.
+        downloader.downloadItem(item, resumeDownloadId = FIRST_ID)
+        assertEquals(firstSource, restored())
+
+        downloader.downloadItem(item)
+        assertNull(restored())
+    }
+
+    @Test
     fun `a request for another version, or another cap, does not go on with the partial`(): Unit =
         runBlocking {
             // #1304: the retry of a failed download asks again, and may ask for something else.

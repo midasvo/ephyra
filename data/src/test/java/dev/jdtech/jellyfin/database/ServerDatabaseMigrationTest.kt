@@ -96,6 +96,9 @@ class ServerDatabaseMigrationTest {
     /** #1355: the last schema before a marked row says which part of it is to be sent. */
     @Test fun `schema 28 migrates with its data`() = migratesWithData(28)
 
+    /** #1340: the last schema before a source row says whether its version was picked. */
+    @Test fun `schema 29 migrates with its data`() = migratesWithData(29)
+
     /**
      * CE (#1355): rows of schema 28 are kept as they are and a marked one is sent whole, because
      * nothing says what changed in it. The new column is the only change.
@@ -114,7 +117,7 @@ class ServerDatabaseMigrationTest {
                     described
                 }
 
-            helper.runMigrationsAndValidate(29, MIGRATIONS).apply {
+            helper.runMigrationsAndValidate(latest, MIGRATIONS).apply {
                 assertEquals(
                     listOf(
                         listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0"),
@@ -125,24 +128,27 @@ class ServerDatabaseMigrationTest {
                         (0..6).toList(),
                     ),
                 )
-                assertEquals(before + UNSENT_PART_COLUMN, describeSchema())
+                assertEquals(
+                    before + UNSENT_PART_COLUMN + SOURCE_PICKED_COLUMN + MARKED_ON_COLUMN,
+                    describeSchema(),
+                )
                 close()
             }
         }
 
     /** #1418: the last schema before a marked row says which server it is for. */
-    @Test fun `schema 29 migrates with its data`() = migratesWithData(29)
+    @Test fun `schema 30 migrates with its data`() = migratesWithData(30)
 
     /**
-     * CE (#1418): rows of schema 29 are kept as they are, and a marked one names no server, because
+     * CE (#1418): rows of schema 30 are kept as they are, and a marked one names no server, because
      * nothing says where it was marked. The new column is the only change.
      */
     @Test
-    fun `schema 29 user data migrates without a server`() =
+    fun `schema 30 user data migrates without a server`() =
         runBlocking<Unit> {
             val before =
-                helper.createDatabase(29).run {
-                    insertRows(29)
+                helper.createDatabase(30).run {
+                    insertRows(30)
                     execSQL(
                         "INSERT INTO userdata (userId, itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart) VALUES ('$USER', '$EPISODE', 1, 0, 0, 1, NULL, 2)",
                     )
@@ -151,7 +157,7 @@ class ServerDatabaseMigrationTest {
                     described
                 }
 
-            helper.runMigrationsAndValidate(30, MIGRATIONS).apply {
+            helper.runMigrationsAndValidate(31, MIGRATIONS).apply {
                 assertEquals(
                     listOf(
                         listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0", null),
@@ -256,6 +262,7 @@ class ServerDatabaseMigrationTest {
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
                         UNSENT_PART_COLUMN -
+                        SOURCE_PICKED_COLUMN -
                         MARKED_ON_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
@@ -293,6 +300,7 @@ class ServerDatabaseMigrationTest {
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
                         UNSENT_PART_COLUMN -
+                        SOURCE_PICKED_COLUMN -
                         MARKED_ON_COLUMN,
                     message = "the migration changed more than the movies table's new column",
                 )
@@ -1060,6 +1068,8 @@ class ServerDatabaseMigrationTest {
 
         /** CE (#1355): which part of a marked row is to be sent. */
         const val UNSENT_PART_COLUMN = "userdata column unsentPart INTEGER 1 0 0"
+        /** CE (#1340): whether somebody picked the version of a download. */
+        const val SOURCE_PICKED_COLUMN = "sources column picked INTEGER 1 0 0"
         /** CE (#1418): the server a marked row is for. */
         const val MARKED_ON_COLUMN = "userdata column markedOn TEXT 0 NULL 0"
         /** CE (#1167): the order of a server's addresses and its automatic switch. */

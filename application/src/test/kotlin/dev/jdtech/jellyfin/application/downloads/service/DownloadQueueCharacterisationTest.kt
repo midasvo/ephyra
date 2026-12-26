@@ -5,14 +5,18 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.downloads.port.StoredSource
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
+import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.FakeDownloader.SavedPending
@@ -350,6 +354,50 @@ class DownloadQueueCharacterisationTest {
 
         queue.restore(first, RESTORED_ID + 1)
         assertEquals(RESTORED_ID, entry(queue, first).downloadId)
+    }
+
+    // #1340: the item page of a failed download hands it back to the queue.
+    @Test
+    fun `row 33, a restored download keeps the version picked for it`() = runTest {
+        val row =
+            StoredSource(
+                id = "360p".toMediaSourceId(),
+                itemId = first.id,
+                name = "360p",
+                type = ItemSourceType.LOCAL,
+                path = "/downloads/e1.mkv.download",
+                downloadId = RESTORED_ID,
+            )
+        for (picked in listOf(true, false)) {
+            database.stored = row.copy(picked = picked)
+            val queue = queue()
+            queue.restore(first, RESTORED_ID)
+
+            assertEquals(row.id.takeIf { picked }, entry(queue, first).stage.facts.sourceId)
+        }
+    }
+
+    // #1340: its Retry then keeps to the cap, and to what the series is like.
+    @Test
+    fun `row 33, a restored download keeps its cap and what it is like`() = runTest {
+        val like = EarlierVersion("360p", height = 360, bitrate = 1_900_000)
+        database.stored =
+            StoredSource(
+                id = "360p".toMediaSourceId(),
+                itemId = first.id,
+                name = "360p",
+                type = ItemSourceType.LOCAL,
+                path = "/downloads/e1.mkv.download",
+                downloadId = RESTORED_ID,
+                downloadMaxBitrate = 2_000_000,
+                like = like,
+            )
+        val queue = queue()
+        queue.restore(first, RESTORED_ID)
+
+        val facts = entry(queue, first).stage.facts
+        assertEquals(2_000_000, facts.maxBitrate)
+        assertEquals(like, facts.like)
     }
 
     // Row 18: a failed finalize ends with the failure notice.
@@ -751,7 +799,14 @@ class DownloadQueueCharacterisationTest {
 
         fun cleared(itemId: ItemId) = calls.filter { it.second == itemId }.map { it.first }
 
-        val sources = queueSources(onClearSmartQueued = { calls.add("clearSmartQueued" to it) })
+        /** The row of a download a screen hands to the queue. */
+        @Volatile var stored: StoredSource? = null
+
+        val sources =
+            queueSources(
+                onClearSmartQueued = { calls.add("clearSmartQueued" to it) },
+                sourceByDownloadId = { id -> stored?.takeIf { it.downloadId == id } },
+            )
     }
 
     private class FakeConnectivity : NetworkConnectivity {

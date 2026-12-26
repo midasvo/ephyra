@@ -105,6 +105,8 @@ sealed interface DownloadEvent {
         val maxBitrate: Int?,
         val smartQueued: Boolean,
         val addedAt: Long,
+        /** The version somebody picked for it, null when the downloader chose one (#1340). */
+        val sourceId: MediaSourceId? = null,
         /** What the partial was meant to be like, from its source row (#1326). */
         val like: EarlierVersion? = null,
     ) : DownloadEvent
@@ -120,6 +122,16 @@ sealed interface DownloadEvent {
         val like: EarlierVersion? = null,
     ) : DownloadEvent
 
-    /** A detail screen found [downloadId] still downloading and hands it to the queue (row 33). */
-    data class Reattached(val itemId: ItemId, val downloadId: Long) : DownloadEvent
+    /**
+     * A detail screen found [downloadId] still downloading and hands it to the queue (row 33). The
+     * version picked for it, its cap and what it is like come from its source row, as for
+     * [RestoredPartial] (#1340).
+     */
+    data class Reattached(
+        val itemId: ItemId,
+        val downloadId: Long,
+        val sourceId: MediaSourceId? = null,
+        val maxBitrate: Int? = null,
+        val like: EarlierVersion? = null,
+    ) : DownloadEvent
 }

@@ -250,8 +250,14 @@ class DownloadTransitionTest {
 
     @Test
     fun `row 10a, a version that is gone waits for the user, not for the server`() {
-        // Also an item the server has no version of at all (#1304).
-        for (reason in listOf(DownloadFailure.VersionGone, DownloadFailure.NoSources)) {
+        // Also an item the server has no version of at all (#1304), and a file that is another
+        // download's (#1340).
+        for (reason in
+            listOf(
+                DownloadFailure.VersionGone,
+                DownloadFailure.NoSources,
+                DownloadFailure.FileInUse,
+            )) {
             val gone = starting.on(StartFailed(ATTEMPT, reason, online = true), NOW)
 
             assertEquals(
@@ -565,6 +571,15 @@ class DownloadTransitionTest {
             Transition(restored.stage),
             restored.stage.on(RestoredPending(item, null, false, NOW - 60_000L), NOW),
         )
+    }
+
+    @Test
+    fun `rows 29 and 33, a download found in the rows keeps the version picked for it`() {
+        val picked = "360p".toMediaSourceId()
+        val partial = RestoredPartial(item, null, smartQueued = false, NOW, sourceId = picked)
+        for (event in listOf(partial, Reattached(item, 9L, picked))) {
+            assertEquals(picked, null.on(event, NOW).stage?.facts?.sourceId)
+        }
     }
 
     @Test

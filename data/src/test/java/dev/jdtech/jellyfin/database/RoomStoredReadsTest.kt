@@ -359,9 +359,7 @@ class RoomStoredReadsTest {
     @Test
     fun `a user data write is marked, and the mark comes off only while the row holds it`() =
         runBlocking {
-            room
-                .getServerDatabaseDao()
-                .insertServer(ServerEntity(serverId, "Server", null, userId))
+            room.getServerDatabaseDao().insertServer(ServerEntity(serverId, "Server", null, userId))
             storeMovie(movie)
 
             val marked =
