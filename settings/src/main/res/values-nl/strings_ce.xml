@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Postergrootte</string>
     <string name="ce_poster_size_small">Klein</string>
     <string name="ce_poster_size_medium">Gemiddeld</string>
+    <string name="ce_pref_hide_server_management">Serverbeheer verbergen</string>
+    <string name="ce_pref_hide_server_management_summary">Voor dit profiel op dit apparaat</string>
 </resources>

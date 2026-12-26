@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Plakatstorleik</string>
     <string name="ce_poster_size_small">Liten</string>
     <string name="ce_poster_size_medium">Middels</string>
+    <string name="ce_pref_hide_server_management">Gøym tenaradministrasjon</string>
+    <string name="ce_pref_hide_server_management_summary">For denne profilen på denne eininga</string>
 </resources>

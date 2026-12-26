@@ -215,7 +215,7 @@ areas:
   - id: server-admin
     title: Server administration
     summary: "Managing the server from the phone app: the Server page (streams, library scan, restart) and Refresh metadata, for an administrator."
-    keywords: [admin, administrator, administration, server page, server row, dashboard, streams, now playing, who is watching, stop playback, send message, transcode reason, library scan, scan libraries, refresh metadata, restart server, restart needed, free space, permissions, policy, not allowed, 403, UserPermissions, AccountPermissions, ServerAdministration, ServerStream, ServerPageViewModel, ServerRowViewModel, ItemMetadataViewModel, ProfileLockCheckViewModel]
+    keywords: [admin, administrator, administration, server page, server row, dashboard, streams, now playing, who is watching, stop playback, send message, transcode reason, library scan, scan libraries, refresh metadata, restart server, restart needed, free space, permissions, policy, not allowed, 403, UserPermissions, AccountPermissions, ServerManagement, hide server management, ServerAdministration, ServerStream, ServerPageViewModel, ServerRowViewModel, ItemMetadataViewModel, ProfileLockCheckViewModel]
     paths:
       - admin/src/main/java/dev/jdtech/jellyfin/admin/presentation/
       - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/admin/

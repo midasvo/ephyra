@@ -277,4 +277,6 @@
     <string name="ce_pref_poster_size">Размер постеров</string>
     <string name="ce_poster_size_small">Маленький</string>
     <string name="ce_poster_size_medium">Средний</string>
+    <string name="ce_pref_hide_server_management">Скрыть управление сервером</string>
+    <string name="ce_pref_hide_server_management_summary">Для этого профиля на этом устройстве</string>
 </resources>

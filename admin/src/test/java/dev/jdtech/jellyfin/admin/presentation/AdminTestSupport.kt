@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.admin.presentation
 
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.application.server.service.ServerManagement
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.server.model.SystemStatus
@@ -14,6 +15,7 @@ import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
+import dev.jdtech.jellyfin.testing.FakeServerManagementSettings
 import kotlin.test.assertIs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +35,13 @@ internal suspend fun permissionsOf(
     server: MediaServer,
     active: ActiveServerHolder = signedIn(),
 ): AccountPermissions = AccountPermissions(server, active).also { it.refresh() }
+
+/** For who has not hidden it, unless [settings] say so. */
+internal fun managementOf(
+    permissions: AccountPermissions,
+    active: ActiveServerHolder = signedIn(),
+    settings: FakeServerManagementSettings = FakeServerManagementSettings(),
+): ServerManagement = ServerManagement(permissions, active, settings)
 
 /** [fake] with [beforeStatus] and [beforePermissions] run before it answers those. */
 internal class HookedServer(private val fake: FakeMediaServer) : MediaServer by fake {

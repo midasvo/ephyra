@@ -29,7 +29,10 @@ import dev.jdtech.jellyfin.utils.ObserveAsEvents
 /** CE (#1379): what an administrator can do with an item from its page. */
 data class ItemAdministration(val onRefreshMetadata: (ItemId) -> Unit)
 
-/** Null for everyone but an administrator, and where nothing provides it (previews, tests). */
+/**
+ * Null for everyone but an administrator, for one who hid it, and where nothing provides it
+ * (previews, tests).
+ */
 val LocalItemAdministration = compositionLocalOf<ItemAdministration?> { null }
 
 /** What [LocalItemAdministration] is for the user in use. One for all item pages. */

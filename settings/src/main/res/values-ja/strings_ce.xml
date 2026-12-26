@@ -271,4 +271,6 @@
     <string name="ce_pref_poster_size">ポスターのサイズ</string>
     <string name="ce_poster_size_small">小</string>
     <string name="ce_poster_size_medium">中</string>
+    <string name="ce_pref_hide_server_management">サーバー管理を隠す</string>
+    <string name="ce_pref_hide_server_management_summary">このデバイスのこのプロフィールのみ</string>
 </resources>

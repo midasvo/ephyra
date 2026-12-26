@@ -273,4 +273,6 @@
     <string name="ce_playback_log_empty">অ্যাপ চালুর পর থেকে কিছু চালানো হয়নি</string>
     <string name="ce_playback_log_saved">প্লেব্যাক লগ %1$s-এ সংরক্ষিত হয়েছে</string>
     <string name="ce_playback_log_save_failed">প্লেব্যাক লগ সংরক্ষণ করা যায়নি</string>
+    <string name="ce_pref_hide_server_management">সার্ভার ব্যবস্থাপনা লুকান</string>
+    <string name="ce_pref_hide_server_management_summary">এই ডিভাইসে এই প্রোফাইলের জন্য</string>
 </resources>

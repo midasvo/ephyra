@@ -275,4 +275,6 @@
     <string name="ce_playback_log_empty">Kopš lietotnes palaišanas nekas nav atskaņots</string>
     <string name="ce_playback_log_saved">Atskaņošanas žurnāls saglabāts: %1$s</string>
     <string name="ce_playback_log_save_failed">Neizdevās saglabāt atskaņošanas žurnālu</string>
+    <string name="ce_pref_hide_server_management">Slēpt servera pārvaldību</string>
+    <string name="ce_pref_hide_server_management_summary">Šim profilam šajā ierīcē</string>
 </resources>

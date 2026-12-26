@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppCaches
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -24,10 +28,12 @@ import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SubtitleStyleSettingsViewModel
+import dev.jdtech.jellyfin.testing.FakeContractLibrary
+import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -182,7 +188,7 @@ class SettingsPagesTest {
 
     @Test
     fun `the top page opens each page below it by its path`() {
-        val settings = SettingsViewModel(tree())
+        val settings = topPage(tree())
         val categories = settings.rows().filterIsInstance<PreferenceCategory>()
         val below = SettingsPage.entries.filter { it.parent == SettingsPage.ROOT }
 
@@ -198,9 +204,37 @@ class SettingsPagesTest {
     }
 
     @Test
+    fun `only an administrator on the phone can hide the server management, and show it again`() {
+        val name = SettingsR.string.ce_pref_hide_server_management
+        val active =
+            ActiveServerHolder(
+                ActiveServer(serverId = "server".toServerId(), userId = FakeContractLibrary.userId),
+            )
+        val permissions = AccountPermissions(FakeMediaServer(), active)
+        val phone = topPage(tree(), active, permissions)
+        assertTrue(phone.rows().none { it.nameStringResource == name })
+
+        // The answer comes while the page is open: the row is there without another load.
+        runBlocking { permissions.refresh() }
+        shadowOf(Looper.getMainLooper()).idle()
+        val rows = phone.state.value.preferenceGroups.flatMap { it.preferences }
+        assertTrue(rows.any { it.nameStringResource == name })
+
+        phone.onAction(
+            SettingsAction.OnUpdate(phone.row<PreferenceSwitch>(name).copy(value = true)),
+        )
+        assertTrue(phone.row<PreferenceSwitch>(name).value)
+        val account = assertNotNull(active.value.account)
+        assertTrue(appPreferences.getValue(appPreferences.hideServerManagement(account)))
+
+        val tv = topPage(tree(AppVariant.TV), active, permissions)
+        assertTrue(tv.rows().none { it.nameStringResource == name })
+    }
+
+    @Test
     fun `the profile row is a PIN on TV and a lock on phone`() {
-        val tv = SettingsViewModel(tree(AppVariant.TV)).rows().map { it.nameStringResource }
-        val phone = SettingsViewModel(tree(AppVariant.PHONE)).rows().map { it.nameStringResource }
+        val tv = topPage(tree(AppVariant.TV)).rows().map { it.nameStringResource }
+        val phone = topPage(tree(AppVariant.PHONE)).rows().map { it.nameStringResource }
 
         assertTrue(SettingsR.string.ce_settings_profile_pin in tv)
         assertTrue(SettingsR.string.ce_settings_profile_lock in phone)

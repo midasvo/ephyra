@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Poszter mérete</string>
     <string name="ce_poster_size_small">Kicsi</string>
     <string name="ce_poster_size_medium">Közepes</string>
+    <string name="ce_pref_hide_server_management">Szerverkezelés elrejtése</string>
+    <string name="ce_pref_hide_server_management_summary">Ennél a profilnál ezen az eszközön</string>
 </resources>

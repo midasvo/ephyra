@@ -4,10 +4,10 @@ Status: the first slice of [#1379](https://github.com/midasvo/ephyra/issues/1379
 
 ## Start here
 
-- An administrator has a Server row at the top of Settings, and a menu with Refresh metadata on the page of a movie, show, season or episode. Nobody else sees either.
+- An administrator has a Server row at the top of Settings, and a menu with Refresh metadata on the page of a movie, show, season or episode. Nobody else sees either, nor does an administrator who turned on Hide server management.
 - The view models are in the module `admin`: `ServerRowViewModel`, `ServerPageViewModel`, `ItemMetadataViewModel`. The screens are in `app/phone/.../presentation/admin/`.
 - They call `MediaServer.administration`, four small ports (`SystemStatusPort`, `ServerStreamsPort`, `LibraryScanPort`, `ItemMetadataPort`). `JellyfinAdministration` implements them.
-- What the user may do is `UserPermissions`, kept by `AccountPermissions` for the account in use.
+- What the user may do is `UserPermissions`, kept by `AccountPermissions` for the account in use. Whether the app offers the management at all is `ServerManagement`: an administrator who has not hidden it. A new way in to it asks `ServerManagement`, not the permission.
 - **Never restart the shared test server.** Jellyfin lets any caller on the local network restart it, administrator or not. The restart is tested with `FakeMediaServer` only.
 - Test fast: `./gradlew :admin:testDebugUnitTest`.
 
@@ -16,6 +16,8 @@ Status: the first slice of [#1379](https://github.com/midasvo/ephyra/issues/1379
 `AccountPermissionsRefresher` asks the server for the user's permissions each time the app comes to the foreground, when the account changes, and when a server that did not answer is back. `AccountPermissions` holds the answer with the account it is for, so another user or server starts without any. A failed request takes nothing away. `refresh` returns what the server said, and no permission at all when a switch came in between.
 
 The Server row shows what plays and whether a restart is needed. It is hidden while the server is away, and a summary is shown only for the account it was read for. A profile's PIN does not guard the row, nor Refresh metadata.
+
+**Hide server management** is a switch in Settings, below Users and Profile lock. It takes the Server row and the item menu away for one user of one server on this device (`ServerManagementSettings`, stored by `AppPreferences.hideServerManagement`). Only an administrator sees the switch. It stays there when it is on, because it is the way back, and it asks for no PIN. The permissions are still read then, or the switch would be gone too. TV does not have it, as it has no server management.
 
 The Server page asks for the PIN or pattern of a profile that has one, on every visit, also when the profile is unlocked (`ProfileLockCheckViewModel` in `setup`). The page's own view model is created after that, so nothing is fetched before.
 
@@ -38,6 +40,7 @@ A 403 is `ServerException.NotAllowed`. The page then reads the permissions again
 | [`domain/.../server/port/ServerAdministration.kt`](../../domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ServerAdministration.kt) | The four ports together; `NoServerAdministration` for a server type without them |
 | [`JellyfinAdministration.kt`](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinAdministration.kt), [`AdministrationMappers.kt`](../../server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/mappers/AdministrationMappers.kt) | The Jellyfin side |
 | [`AccountPermissions.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/server/service/AccountPermissions.kt), [`AccountPermissionsRefresher.kt`](../../core/src/main/java/dev/jdtech/jellyfin/core/session/AccountPermissionsRefresher.kt) | What the user may do, and when it is asked |
+| [`ServerManagement.kt`](../../application/src/main/kotlin/dev/jdtech/jellyfin/application/server/service/ServerManagement.kt) | Whether the app offers the management: the permission and the switch together |
 
 ## Rules
 

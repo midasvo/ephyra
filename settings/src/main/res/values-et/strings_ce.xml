@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Plakati suurus</string>
     <string name="ce_poster_size_small">Väike</string>
     <string name="ce_poster_size_medium">Keskmine</string>
+    <string name="ce_pref_hide_server_management">Peida serveri haldus</string>
+    <string name="ce_pref_hide_server_management_summary">Selle profiili jaoks selles seadmes</string>
 </resources>

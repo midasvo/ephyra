@@ -273,4 +273,6 @@
     <string name="ce_playback_log_empty">از زمان شروع برنامه چیزی پخش نشده است</string>
     <string name="ce_playback_log_saved">گزارش پخش در %1$s ذخیره شد</string>
     <string name="ce_playback_log_save_failed">ذخیره گزارش پخش ممکن نبود</string>
+    <string name="ce_pref_hide_server_management">پنهان کردن مدیریت سرور</string>
+    <string name="ce_pref_hide_server_management_summary">برای این نمایه در این دستگاه</string>
 </resources>

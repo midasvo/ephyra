@@ -11,6 +11,8 @@ import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.server.port.KnownServerState
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.application.server.service.ServerManagement
+import dev.jdtech.jellyfin.application.settings.port.ServerManagementSettings
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
@@ -53,6 +55,15 @@ object RepositoryModule {
         server: MediaServer,
         active: ActiveServerHolder,
     ): AccountPermissions = AccountPermissions(server, active)
+
+    /** CE (#1379): whether the app offers the management of the server in use. */
+    @Singleton
+    @Provides
+    fun provideServerManagement(
+        permissions: AccountPermissions,
+        active: ActiveServerHolder,
+        settings: ServerManagementSettings,
+    ): ServerManagement = ServerManagement(permissions, active, settings)
 
     /** #899: the repository asks the user data sync to run through this. */
     @Provides
