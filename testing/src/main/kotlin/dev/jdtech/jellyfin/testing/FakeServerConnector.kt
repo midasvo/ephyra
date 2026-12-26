@@ -62,8 +62,8 @@ class FakeServerConnector(
     override suspend fun findAddress(address: String, serverId: ServerId): String? =
         library.address.takeIf { at(address) && serverId == library.server.id }
 
-    override suspend fun answersAt(address: String, serverId: ServerId): Boolean =
-        address !in failingAddresses && at(address) && serverId == library.server.id
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean? =
+        if (address in failingAddresses || !at(address)) null else serverId == library.server.id
 
     override suspend fun loginDisclaimer(address: String): String? {
         requireServer(address)

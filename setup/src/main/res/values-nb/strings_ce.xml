@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s ble nektet. For å bruke det må du tillate «%2$s» under Tillatelser i systeminnstillingene.</string>
     <string name="ce_quick_connect_error_expired">Hurtigtilkoblingskoden er utløpt. Trykk på Hurtigtilkobling for å få en ny kode.</string>
     <string name="ce_quick_connect_error_disabled">Hurtigtilkobling er slått av på denne serveren. Logg inn med brukernavn og passord.</string>
+    <string name="ce_login_error_other_server">En annen server svarer nå på %1$s. Hvis du har installert serveren din på nytt, legger du den til igjen fra serverlisten.</string>
     <string name="ce_quick_connect_approve">Godkjenn en hurtigtilkoblingskode</string>
     <string name="ce_quick_connect_approve_message">Skriv inn koden som den andre enheten viser. Den enheten blir da logget inn som deg.</string>
     <string name="ce_quick_connect_approve_code">Kode</string>

@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s ditolak. Untuk menggunakannya, benarkan \"%2$s\" di bawah Kebenaran dalam tetapan sistem.</string>
     <string name="ce_quick_connect_error_expired">Kod Quick Connect telah tamat tempoh. Tekan Quick Connect untuk mendapatkan kod baharu.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect dimatikan pada pelayan ini. Log masuk dengan nama pengguna dan kata laluan anda.</string>
+    <string name="ce_login_error_other_server">Pelayan lain kini menjawab di %1$s. Jika anda memasang semula pelayan anda, tambahkannya sekali lagi daripada senarai pelayan.</string>
     <string name="ce_quick_connect_approve">Luluskan kod Quick Connect</string>
     <string name="ce_quick_connect_approve_message">Masukkan kod yang dipaparkan pada peranti lain. Peranti itu akan log masuk dengan akaun anda.</string>
     <string name="ce_quick_connect_approve_code">Kod</string>

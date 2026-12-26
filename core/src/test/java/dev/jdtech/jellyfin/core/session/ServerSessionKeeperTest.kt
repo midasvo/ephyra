@@ -75,15 +75,18 @@ class ServerSessionKeeperTest {
     private var capabilities = ServerCapabilities.ALL
     private var readCapabilities: () -> ServerCapabilities = { capabilities }
 
-    /** Whether the saved server answers at the address asked (#1349), and what was asked. */
-    private var savedServerAnswers: suspend () -> Boolean = { true }
+    /**
+     * Whether the saved server answers at the address asked (#1349), null for not known (#1360),
+     * and what was asked.
+     */
+    private var savedServerAnswers: suspend () -> Boolean? = { true }
     private val idChecks = mutableListOf<Pair<String, String>>()
     private val connector =
         object : ServerConnector by FakeServerConnector() {
             override suspend fun answersAt(
                 address: String,
                 serverId: ServerId,
-            ): Boolean {
+            ): Boolean? {
                 idChecks += address to serverId.asString()
                 return savedServerAnswers()
             }
@@ -188,6 +191,19 @@ class ServerSessionKeeperTest {
             assertEquals(1, session.tokenChecks)
             assertNull(database.getServerCurrentUser(SERVER.toServerId()))
         }
+
+    @Test
+    fun `a 401 signs nobody out when it is not known who is at the address`() = runBlocking {
+        // #1360: a slow server, a redirect or an error status.
+        session.tokenCheck = { false }
+        savedServerAnswers = { null }
+
+        unauthorized(TOKEN)
+
+        assertEquals(listOf(ADDRESS to SERVER), idChecks)
+        assertEquals(0, session.tokenChecks, "the token is not sent for a check")
+        assertSignedIn()
+    }
 
     @Test
     fun `an id check that fails signs nobody out`() = runBlocking {

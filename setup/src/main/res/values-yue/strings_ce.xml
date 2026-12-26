@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s已被拒絕。要使用嘅話，請喺系統設定嘅「權限」入面允許「%2$s」。</string>
     <string name="ce_quick_connect_error_expired">Quick Connect 嘅代碼已經過期。撳 Quick Connect 攞過個新代碼。</string>
     <string name="ce_quick_connect_error_disabled">呢部伺服器已經關咗 Quick Connect。請用用戶名同密碼登入。</string>
+    <string name="ce_login_error_other_server">而家喺 %1$s 回應嘅係另一部伺服器。如果你重新安裝過伺服器，請喺伺服器清單再加入一次。</string>
     <string name="ce_quick_connect_approve">批准 Quick Connect 代碼</string>
     <string name="ce_quick_connect_approve_message">輸入另一部裝置顯示嘅代碼。嗰部裝置就會用你嘅身份登入。</string>
     <string name="ce_quick_connect_approve_code">代碼</string>

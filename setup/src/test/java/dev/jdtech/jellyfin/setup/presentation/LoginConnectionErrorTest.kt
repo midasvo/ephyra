@@ -120,6 +120,22 @@ class LoginConnectionErrorTest {
     }
 
     @Test
+    fun `another server at the saved address is named, with the way to add it`() = runTest {
+        // CE (#1360): this was "Unknown error".
+        failure = ServerException.OtherServer("http://10.0.2.2:8096")
+
+        for (action in
+            listOf(LoginAction.OnLoginClick("demo", ""), LoginAction.OnQuickConnectClick)) {
+            val viewModel = viewModel(denied = true)
+            viewModel.onAction(action)
+
+            val error = viewModel.state.value.error as UiText.StringResource
+            assertEquals(SetupR.string.ce_login_error_other_server, error.resId)
+            assertEquals(listOf<Any>("http://10.0.2.2:8096"), error.args.toList())
+        }
+    }
+
+    @Test
     fun `quick connect that cannot reach the server says so instead of the exception text`() =
         runTest {
             failure = unreachable

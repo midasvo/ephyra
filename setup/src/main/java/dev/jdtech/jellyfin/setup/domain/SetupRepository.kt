@@ -69,6 +69,12 @@ interface SetupRepository {
     /**
      * Signs in and makes that user the current one. CE (#1364): false when another login finished
      * first, or another user or server was put on meanwhile; that one stays.
+     *
+     * CE (#1360): throws [dev.jdtech.jellyfin.domain.server.model.ServerException.OtherServer] when
+     * another server than the saved one answers at the address. When the check before the login
+     * reads its id, nothing is sent there. When only the login's answer shows it (the check could
+     * not tell, or the server changed in between), the password or secret was sent; the new session
+     * is then ended, best effort, and nothing is saved.
      */
     suspend fun login(username: String, password: String): Boolean
 

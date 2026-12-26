@@ -107,6 +107,8 @@
     <string name="ce_permission_permanently_denied">%1$s was denied. To use it, allow \"%2$s\" under Permissions in the system settings.</string>
     <string name="ce_quick_connect_error_expired">The Quick Connect code has expired. Press Quick Connect for a new code.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect is turned off on this server. Log in with your username and password.</string>
+    <!-- CE (#1360): a login to a saved server that has another id now. %1$s is the address -->
+    <string name="ce_login_error_other_server">Another server now answers at %1$s. If you reinstalled your server, add it again from the server list.</string>
     <!-- CE (#855): approving the Quick Connect code of another device, from the profile sheet -->
     <string name="ce_quick_connect_approve">Approve a Quick Connect code</string>
     <string name="ce_quick_connect_approve_message">Enter the code that the other device shows. That device is then signed in as you.</string>

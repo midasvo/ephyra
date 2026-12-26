@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s-এর অনুমতি দেওয়া হয়নি। এটি ব্যবহার করতে সিস্টেম সেটিংসের অনুমতি বিভাগে ‘%2$s’ চালু করুন।</string>
     <string name="ce_quick_connect_error_expired">Quick Connect কোডের মেয়াদ শেষ। নতুন কোড পেতে Quick Connect চাপুন।</string>
     <string name="ce_quick_connect_error_disabled">এই সার্ভারে Quick Connect বন্ধ। ব্যবহারকারীর নাম ও পাসওয়ার্ড দিয়ে লগ ইন করুন।</string>
+    <string name="ce_login_error_other_server">%1$s ঠিকানায় এখন অন্য একটি সার্ভার সাড়া দিচ্ছে। আপনি সার্ভারটি পুনরায় ইনস্টল করে থাকলে সার্ভারের তালিকা থেকে সেটি আবার যোগ করুন।</string>
     <string name="ce_quick_connect_approve">Quick Connect কোড অনুমোদন করুন</string>
     <string name="ce_quick_connect_approve_message">অন্য ডিভাইসে দেখানো কোডটি লিখুন। এরপর সেই ডিভাইসে আপনার অ্যাকাউন্টে সাইন ইন হবে।</string>
     <string name="ce_quick_connect_approve_code">কোড</string>

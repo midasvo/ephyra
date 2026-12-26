@@ -14,9 +14,11 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerAddress
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
@@ -280,6 +282,108 @@ class SetupRepositoryConnectorTest {
             )
         }
 
+    /** [login] ends in [T], with nothing sent to the server and nothing changed in the app. */
+    private inline fun <reified T : ServerException> assertRefused(
+        noinline login: suspend () -> Unit,
+    ): T {
+        val error = assertFailsWith<T> { runBlocking { login() } }
+        assertEquals(emptyList(), connector.calls.toList())
+        assertEquals(emptyList(), writes.toList())
+        assertTrue(session.uses.isEmpty())
+        return error
+    }
+
+    @Test
+    fun `no login goes to another server at the saved address`() {
+        connector.onAnswersAt = { _, _ -> false }
+
+        for (login in
+            listOf<suspend () -> Unit>(
+                { repository.login("bob", "secret") },
+                { repository.loginWithSecret("secret") },
+                { repository.initiateQuickConnect() },
+            )) {
+            assertEquals(
+                other.address,
+                assertRefused<ServerException.OtherServer>(login).address,
+            )
+        }
+    }
+
+    /** Bob, as the server with [serverId] signs him in. */
+    private fun bobFrom(serverId: String) =
+        AuthenticatedUser(
+            UUID.randomUUID().toString().toUserId(),
+            "bob",
+            serverId.toServerId(),
+            "token-b",
+            null,
+        )
+
+    @Test
+    fun `an ordinary login asks who is there once and sends its password once`() = runBlocking {
+        connector.onLogin = { _, _ -> bobFrom("a") }
+
+        assertTrue(repository.login("bob", "secret"))
+
+        assertEquals(listOf(other.address), connector.answersAtCalls.toList())
+        assertEquals(listOf("login" to other.address), connector.calls.toList())
+    }
+
+    @Test
+    fun `a login goes ahead when it is not known who is there`() = runBlocking {
+        // A slow server, a redirect, an error status or an answer without an id.
+        connector.onAnswersAt = { _, _ -> null }
+        val bob = bobFrom("a")
+        connector.onLogin = { _, _ -> bob }
+        connector.onLoginWithQuickConnect = { bob }
+        connector.onStartQuickConnect = { QuickConnectState("123456", "secret", false) }
+
+        assertTrue(repository.login("bob", "secret"))
+        assertEquals("123456", repository.initiateQuickConnect().code)
+        assertTrue(repository.loginWithSecret("secret"))
+
+        assertEquals(List(3) { other.address }, connector.answersAtCalls.toList())
+        assertEquals(
+            listOf("login", "startQuickConnect", "loginWithQuickConnect"),
+            connector.calls.map { it.first },
+        )
+        assertEquals(bob.id, server.currentUserId)
+        assertEquals("token-b", session.accessToken)
+    }
+
+    @Test
+    fun `a server that is down gives the failure of the login itself`() {
+        connector.onAnswersAt = { _, _ -> null }
+        connector.onLogin = { _, _ -> throw ServerException.Timeout() }
+
+        assertFailsWith<ServerException.Timeout> {
+            runBlocking { repository.login("bob", "secret") }
+        }
+
+        assertEquals(listOf("login" to other.address), connector.calls.toList())
+        assertEquals(emptyList(), writes.toList())
+    }
+
+    @Test
+    fun `a login another server answered after all is signed out there and not saved`() {
+        for (check in listOf(null, true)) {
+            val ended = mutableListOf<String>()
+            connector.onAnswersAt = { _, _ -> check }
+            connector.onEndSession = { ended.add(it) }
+            connector.onLogin = { _, _ -> bobFrom("reinstalled") }
+
+            assertFailsWith<ServerException.OtherServer> {
+                runBlocking { repository.login("bob", "secret") }
+            }
+
+            assertEquals(listOf("token-b"), ended)
+            assertEquals(setOf(alice.id), users.keys.toSet())
+            assertEquals(emptyList(), writes.toList())
+            assertTrue(session.uses.isEmpty())
+        }
+    }
+
     @Test
     fun `the public users come from the client's address and belong to the server asked about`() =
         runBlocking {
@@ -358,13 +462,16 @@ class SetupRepositoryConnectorTest {
         val removal = launch { repository.deleteServer("a".toServerId()) }
         withTimeout(5_000) { deleting.await() }
 
-        assertEquals(ActiveServer.NONE, session.active.value)
-        assertNull(preferences.currentServerId())
-        assertEquals(emptyList(), repository.getServers())
-        assertFalse(repository.setCurrentServer("a".toServerId()))
-        assertEquals(ActiveServer.NONE, session.active.value)
-
-        release.complete(Unit)
+        try {
+            assertEquals(ActiveServer.NONE, session.active.value)
+            assertNull(preferences.currentServerId())
+            assertEquals(emptyList(), repository.getServers())
+            assertFalse(repository.setCurrentServer("a".toServerId()))
+            assertEquals(ActiveServer.NONE, session.active.value)
+        } finally {
+            // The removal cannot be cancelled: a failure above would wait for it for ever.
+            release.complete(Unit)
+        }
         removal.join()
         assertEquals(ActiveServer.NONE, session.active.value)
         assertNull(preferences.currentServerId())

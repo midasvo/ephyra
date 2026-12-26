@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">ไม่ได้รับอนุญาตให้ใช้ %1$s หากต้องการใช้ ให้อนุญาต \"%2$s\" ในหัวข้อสิทธิ์ของการตั้งค่าระบบ</string>
     <string name="ce_quick_connect_error_expired">รหัส Quick Connect หมดอายุแล้ว แตะ Quick Connect เพื่อขอรหัสใหม่</string>
     <string name="ce_quick_connect_error_disabled">เซิร์ฟเวอร์นี้ปิด Quick Connect อยู่ ให้เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน</string>
+    <string name="ce_login_error_other_server">ขณะนี้มีเซิร์ฟเวอร์อื่นตอบกลับที่ %1$s หากคุณติดตั้งเซิร์ฟเวอร์ใหม่ ให้เพิ่มเซิร์ฟเวอร์อีกครั้งจากรายการเซิร์ฟเวอร์</string>
     <string name="ce_quick_connect_approve">อนุมัติรหัส Quick Connect</string>
     <string name="ce_quick_connect_approve_message">ป้อนรหัสที่แสดงบนอีกอุปกรณ์ เพื่อให้อุปกรณ์นั้นเข้าสู่ระบบด้วยบัญชีของคุณ</string>
     <string name="ce_quick_connect_approve_code">รหัส</string>

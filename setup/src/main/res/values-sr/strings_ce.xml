@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Дозвола %1$s је одбијена. У одељку Дозволе у системским подешавањима одобрите „%2$s“.</string>
     <string name="ce_quick_connect_error_expired">Код за брзо повезивање је истекао. За нови код изаберите Брзо повезивање.</string>
     <string name="ce_quick_connect_error_disabled">Брзо повезивање је искључено на овом серверу. Пријавите се корисничким именом и лозинком.</string>
+    <string name="ce_login_error_other_server">На адреси %1$s сада одговара други сервер. Ако сте поново инсталирали свој сервер, додајте га поново са листе сервера.</string>
     <string name="ce_quick_connect_approve">Одобрите код за брзо повезивање</string>
     <string name="ce_quick_connect_approve_message">Унесите код приказан на другом уређају. Тај уређај ће се пријавити на ваш налог.</string>
     <string name="ce_quick_connect_approve_code">Код</string>
