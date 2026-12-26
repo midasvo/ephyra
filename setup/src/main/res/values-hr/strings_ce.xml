@@ -79,4 +79,6 @@
     <string name="ce_remove_server_failed">%1$s nije moguće ukloniti. Pokušati ponovno?</string>
     <string name="ce_address_move_up">Pomakni gore</string>
     <string name="ce_address_move_down">Pomakni dolje</string>
+    <string name="ce_password_show">Prikaži lozinku</string>
+    <string name="ce_password_hide">Sakrij lozinku</string>
 </resources>

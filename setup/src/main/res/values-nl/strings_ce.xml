@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s kon niet worden verwijderd. Opnieuw proberen?</string>
     <string name="ce_address_move_up">Omhoog</string>
     <string name="ce_address_move_down">Omlaag</string>
+    <string name="ce_password_show">Wachtwoord tonen</string>
+    <string name="ce_password_hide">Wachtwoord verbergen</string>
 </resources>

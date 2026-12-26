@@ -89,7 +89,7 @@ fun UsersScreen(
 }
 
 @Composable
-private fun UsersScreenLayout(
+internal fun UsersScreenLayout(
     state: UsersState,
     showBack: Boolean = true,
     onAction: (UsersAction) -> Unit,
@@ -187,7 +187,7 @@ private fun UsersScreenLayout(
             ) {
                 Icon(
                     painter = painterResource(CoreR.drawable.ic_arrow_left),
-                    contentDescription = null,
+                    contentDescription = stringResource(CoreR.string.navigate_back),
                 )
             }
         }
@@ -195,11 +195,19 @@ private fun UsersScreenLayout(
             onClick = { onAction(UsersAction.OnChangeServerClick) },
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_server), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_server),
+                contentDescription = stringResource(SetupR.string.ce_users_switch_server),
+            )
         }
         ExtendedFloatingActionButton(
             onClick = { onAction(UsersAction.OnAddClick) },
-            icon = { Icon(painterResource(CoreR.drawable.ic_plus), contentDescription = null) },
+            icon = {
+                Icon(
+                    painterResource(CoreR.drawable.ic_plus),
+                    contentDescription = stringResource(SetupR.string.users_btn_add_user),
+                )
+            },
             text = { Text(text = stringResource(SetupR.string.users_btn_add_user)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
         )

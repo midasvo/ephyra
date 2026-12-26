@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s حذف نشد. دوباره امتحان می‌کنید؟</string>
     <string name="ce_address_move_up">انتقال به بالا</string>
     <string name="ce_address_move_down">انتقال به پایین</string>
+    <string name="ce_password_show">نمایش گذرواژه</string>
+    <string name="ce_password_hide">پنهان کردن گذرواژه</string>
 </resources>

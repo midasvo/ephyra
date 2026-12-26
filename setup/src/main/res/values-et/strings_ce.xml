@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">Serverit %1$s ei õnnestunud eemaldada. Kas proovida uuesti?</string>
     <string name="ce_address_move_up">Liiguta üles</string>
     <string name="ce_address_move_down">Liiguta alla</string>
+    <string name="ce_password_show">Näita parooli</string>
+    <string name="ce_password_hide">Peida parool</string>
 </resources>

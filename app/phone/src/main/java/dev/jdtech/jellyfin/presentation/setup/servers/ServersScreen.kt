@@ -94,7 +94,7 @@ fun ServersScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ServersScreenLayout(
+internal fun ServersScreenLayout(
     state: ServersState,
     showBack: Boolean = true,
     onAction: (ServersAction) -> Unit,
@@ -159,13 +159,18 @@ private fun ServersScreenLayout(
             ) {
                 Icon(
                     painter = painterResource(CoreR.drawable.ic_arrow_left),
-                    contentDescription = null,
+                    contentDescription = stringResource(CoreR.string.navigate_back),
                 )
             }
         }
         ExtendedFloatingActionButton(
             onClick = { onAction(ServersAction.OnAddClick) },
-            icon = { Icon(painterResource(CoreR.drawable.ic_plus), contentDescription = null) },
+            icon = {
+                Icon(
+                    painterResource(CoreR.drawable.ic_plus),
+                    contentDescription = stringResource(SetupR.string.servers_btn_add_server),
+                )
+            },
             text = { Text(text = stringResource(SetupR.string.servers_btn_add_server)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
         )

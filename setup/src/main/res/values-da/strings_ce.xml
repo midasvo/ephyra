@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s kunne ikke fjernes. Vil du prøve igen?</string>
     <string name="ce_address_move_up">Flyt op</string>
     <string name="ce_address_move_down">Flyt ned</string>
+    <string name="ce_password_show">Vis adgangskode</string>
+    <string name="ce_password_hide">Skjul adgangskode</string>
 </resources>

@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">Impossibile rimuovere %1$s. Riprovare?</string>
     <string name="ce_address_move_up">Sposta su</string>
     <string name="ce_address_move_down">Sposta giù</string>
+    <string name="ce_password_show">Mostra password</string>
+    <string name="ce_password_hide">Nascondi password</string>
 </resources>

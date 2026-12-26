@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s সরানো যায়নি। আবার চেষ্টা করবেন?</string>
     <string name="ce_address_move_up">ওপরে সরান</string>
     <string name="ce_address_move_down">নিচে সরান</string>
+    <string name="ce_password_show">পাসওয়ার্ড দেখান</string>
+    <string name="ce_password_hide">পাসওয়ার্ড লুকান</string>
 </resources>
