@@ -568,6 +568,15 @@ class DownloadTransitionTest {
     }
 
     @Test
+    fun `rows 29 and 33, a download found in the rows keeps the version picked for it`() {
+        val picked = "360p".toMediaSourceId()
+        val partial = RestoredPartial(item, null, smartQueued = false, NOW, sourceId = picked)
+        for (event in listOf(partial, Reattached(item, 9L, picked))) {
+            assertEquals(picked, null.on(event, NOW).stage?.facts?.sourceId)
+        }
+    }
+
+    @Test
     fun `row 30, a restored pending row is queued with the time it was added`() {
         assertEquals(
             Transition(Queued(DownloadFacts(item, 2_000_000, smartQueued = true, 1_234L))),

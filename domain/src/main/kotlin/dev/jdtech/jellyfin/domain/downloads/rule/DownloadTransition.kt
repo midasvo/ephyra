@@ -91,6 +91,7 @@ fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
                     event.maxBitrate,
                     event.smartQueued,
                     event.addedAt,
+                    sourceId = event.sourceId,
                     like = event.like,
                 ),
             )
@@ -370,7 +371,13 @@ private fun DownloadStage?.reattached(event: DownloadEvent.Reattached, now: Long
     } else {
         Transition(
             Running(
-                DownloadFacts(event.itemId, maxBitrate = null, smartQueued = false, addedAt = now),
+                DownloadFacts(
+                    event.itemId,
+                    maxBitrate = null,
+                    smartQueued = false,
+                    addedAt = now,
+                    sourceId = event.sourceId,
+                ),
                 Transfer(event.downloadId, startedAt = now, isTranscode = false),
             ),
         )

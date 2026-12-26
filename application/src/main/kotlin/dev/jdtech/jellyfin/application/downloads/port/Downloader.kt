@@ -94,7 +94,23 @@ interface Downloader : DownloadDeleter {
          * version again, because the partial's own is gone, then still compares with the choice.
          */
         val like: EarlierVersion? = null,
-    )
+        /**
+         * The version somebody picked for it (#1340): once that one is gone no other is taken. Null
+         * when the downloader chose the version, which it may then do again.
+         */
+        val sourceId: MediaSourceId? = null,
+    ) {
+        /** What the queue is told when this partial is found at process start (row 29). */
+        fun restoredEvent(addedAt: Long) =
+            DownloadEvent.RestoredPartial(
+                item.id,
+                maxBitrate,
+                smartQueued,
+                addedAt,
+                sourceId,
+                like,
+            )
+    }
 
     /** A persisted queued-but-not-started download. */
     data class PendingDownload(

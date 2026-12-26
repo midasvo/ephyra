@@ -115,7 +115,8 @@ What limits the design:
 - `Downloader.downloadItem` had two forms, with and without a source. It has one now, with an
   optional version, and asks the server once per start instead of twice.
 - `DownloadFacts` and the pending row carry the version; the row of a download in progress does
-  not need it, because a resume reads the source row.
+  not need it, because a resume reads the source row. (It does, for a Retry after that resume
+  failed: see "What #1340 changed".)
 
 ## What the third PR found
 
@@ -204,9 +205,30 @@ the comparison to the queue, and the downloader does the rest at the start.
   and the first episode downloaded as 360p: the fourth took 720p and stored nothing it was meant
   to be like, and the fifth then took 720p, though it has 360p.
 
+## What #1340 changed
+
+Decision 6 did not hold across a restart. A partial restored at process start named no version, so
+when its version had left the server the resume failed as gone, and Retry then took the default.
+
+- A source row says whether somebody picked its version (`sources.picked`, schema 30). A restored
+  partial names its version when it was picked (`ActiveDownload.sourceId`,
+  `DownloadEvent.RestoredPartial`), and so does one an item page hands to the queue
+  (`DownloadEvent.Reattached`). Retry then fails with the same text as without the restart.
+- The row had the id of the version taken, but not whether anybody asked for that version.
+  Always naming it would need no migration. But a download under the cap set in Settings
+  (decision 5), or one that follows its series (decision 4), would then fail on every Retry after a
+  restart, where the rule would pick another version without one. Nor can it be worked out from
+  what the row had: a movie that took the rule's pick and one whose version was picked look the
+  same.
+- Keeping the pending row while the download runs would need no migration either. A stop between
+  the end of a download and the removal of that row would then queue a finished item again.
+- A row from before schema 30 counts as not picked, so it behaves as it did.
+- A new request that goes on with a partial says again whether its version is picked
+  (`setSourcePicked`). A Retry or a restart is no new request and leaves the row alone.
+
 ## Consequences
 
-- A Room migration (25 to 26, and 27 to 28 for #1309), so the PR gets an independent review.
+- A Room migration (25 to 26, 27 to 28 for #1309, and 29 to 30 for #1340), so the PR gets an independent review.
 - New strings (where an entry comes from, the failure text, the Downloads screen's line) in all 38
   languages.
 - `DownloaderImpl` no longer takes the first source: it is given one, or asks the rule of

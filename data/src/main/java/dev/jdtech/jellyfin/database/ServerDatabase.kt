@@ -42,7 +42,7 @@ import dev.jdtech.jellyfin.models.UserEntity
             PendingDownloadDto::class,
             SeriesTrackPreferenceDto::class,
         ],
-    version = 29,
+    version = 30,
     autoMigrations =
         [
             AutoMigration(from = 2, to = 3),
@@ -82,6 +82,9 @@ import dev.jdtech.jellyfin.models.UserEntity
             // CE (#1355): which part of a marked row is to be sent (userdata.unsentPart), 0 for
             // the rows there are: everything.
             AutoMigration(from = 28, to = 29),
+            // CE (#1340): whether somebody picked the version of a download (sources.picked), 0 for
+            // the rows there are: they do not say.
+            AutoMigration(from = 29, to = 30),
         ],
 )
 @ColumnTypeConverters(Converters::class)

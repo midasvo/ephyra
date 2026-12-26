@@ -96,6 +96,9 @@ class ServerDatabaseMigrationTest {
     /** #1355: the last schema before a marked row says which part of it is to be sent. */
     @Test fun `schema 28 migrates with its data`() = migratesWithData(28)
 
+    /** #1340: the last schema before a source row says whether its version was picked. */
+    @Test fun `schema 29 migrates with its data`() = migratesWithData(29)
+
     /**
      * CE (#1355): rows of schema 28 are kept as they are and a marked one is sent whole, because
      * nothing says what changed in it. The new column is the only change.
@@ -125,7 +128,7 @@ class ServerDatabaseMigrationTest {
                         (0..6).toList(),
                     ),
                 )
-                assertEquals(before + UNSENT_PART_COLUMN, describeSchema())
+                assertEquals(before + UNSENT_PART_COLUMN + SOURCE_PICKED_COLUMN, describeSchema())
                 close()
             }
         }
@@ -218,7 +221,8 @@ class ServerDatabaseMigrationTest {
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
-                        UNSENT_PART_COLUMN,
+                        UNSENT_PART_COLUMN -
+                        SOURCE_PICKED_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
@@ -254,7 +258,8 @@ class ServerDatabaseMigrationTest {
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
-                        UNSENT_PART_COLUMN,
+                        UNSENT_PART_COLUMN -
+                        SOURCE_PICKED_COLUMN,
                     message = "the migration changed more than the movies table's new column",
                 )
                 assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
@@ -1020,6 +1025,8 @@ class ServerDatabaseMigrationTest {
             }
         /** CE (#1355): which part of a marked row is to be sent. */
         const val UNSENT_PART_COLUMN = "userdata column unsentPart INTEGER 1 0 0"
+        /** CE (#1340): whether somebody picked the version of a download. */
+        const val SOURCE_PICKED_COLUMN = "sources column picked INTEGER 1 0 0"
         /** CE (#1167): the order of a server's addresses and its automatic switch. */
         val ADDRESS_ORDER_COLUMNS =
             listOf(
