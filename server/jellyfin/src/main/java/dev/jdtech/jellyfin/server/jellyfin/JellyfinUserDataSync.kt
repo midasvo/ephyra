@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
+import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -85,6 +86,27 @@ internal class JellyfinUserDataSync(
                         played = data.played,
                         // Null leaves the server's date as it is.
                         lastPlayedDate = data.lastPlayedDate,
+                    ),
+            )
+        }
+    }
+
+    override suspend fun setProgress(
+        itemId: ItemId,
+        played: Boolean,
+        positionTicks: Long,
+        lastPlayedDate: LocalDateTime?,
+    ) {
+        serverCall {
+            api.userDataApi.updateItemUserData(
+                itemId = itemId.toUuid(),
+                userId = userId.toUuid(),
+                // Without a favourite the server leaves its own as it is (Jellyfin 12.4.0).
+                data =
+                    UpdateUserItemDataDto(
+                        playbackPositionTicks = positionTicks,
+                        played = played,
+                        lastPlayedDate = lastPlayedDate,
                     ),
             )
         }

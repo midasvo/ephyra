@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 
 /**
  * What the user data sync reads and writes in the local database (#899, part B). The decisions of
@@ -49,18 +50,11 @@ interface PendingUserDataStore {
     suspend fun refreshFromServer(account: AccountKey, itemId: ItemId, state: PlayState): Int
 
     /**
-     * Another device played the item later, or only the favourite changed here (#1355): replaces
-     * the row's progress with [server]'s and counts the row as sent, but only while it still holds
-     * [sent]. The row's favourite is kept. Returns 1 when the row was taken over.
+     * The server and the row agree on [stored], after the sync sent what it had to: writes [stored]
+     * into the row and counts it as sent, but only while the row still holds [sent]. Returns 1 when
+     * the row was written.
      */
-    suspend fun takeServerProgress(
-        account: AccountKey,
-        sent: PendingUserData,
-        server: PlayState,
-    ): Int
-
-    /** Marks the row of [itemId], sent whole, as sent, but only while it still holds [sent]. */
-    suspend fun clearToBeSynced(account: AccountKey, itemId: ItemId, sent: PlayState)
+    suspend fun storeSynced(account: AccountKey, sent: PendingUserData, stored: PlayState): Int
 
     /** Unmarks the row of [itemId] without sending it: the item is gone from the server. */
     suspend fun dropToBeSynced(account: AccountKey, itemId: ItemId)
@@ -70,13 +64,13 @@ interface PendingUserDataStore {
 }
 
 /**
- * A row of the user data still to be sent: the item and the state the row holds. CE (#1355):
- * [onlyFavorite] when the favourite is all that changed here since the server last had the row.
+ * A row of the user data still to be sent: the item, the state the row holds and, CE (#1355), which
+ * part of it changed here since the server last had the row.
  */
 data class PendingUserData(
     val itemId: ItemId,
     val state: PlayState,
-    val onlyFavorite: Boolean = false,
+    val part: UnsentPart = UnsentPart.EVERYTHING,
 )
 
 /** A saved server as the sync visits it. */

@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 
 /**
  * #967: the user data a download stores with its item, and what of it is still to be sent to the
@@ -41,36 +42,36 @@ interface DownloadUserData {
      * rows of movies and episodes only. The answer says so ([MarkedUserData.notSynced]), and the
      * caller applies the change with [updatePlayState] once the server has it.
      *
-     * CE (#1355): [onlyFavorite] says [change] touches the favourite alone. The sync then sends the
-     * favourite alone, unless the row has another change that is still to be sent.
+     * CE (#1355): [part] is what [change] can touch, and all the sync sends, unless another part of
+     * the row is still to be sent.
      */
     suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.EVERYTHING,
         change: (PlayState) -> PlayState,
     ): MarkedUserData
 
     /**
      * #966: marks the user data of [itemId] for [userId] to be sent; false without a row, or when
-     * it was marked already. [onlyFavorite] as in [writeAndMarkToBeSynced].
+     * it was marked already. [part] as in [writeAndMarkToBeSynced].
      */
     suspend fun markToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.EVERYTHING,
     ): Boolean
 
     /**
      * #966: takes the mark off the user data of [itemId] for [userId], only while it still holds
      * [written]: a later change keeps its mark. CE (#1355): and only while what the row has to send
-     * is still [onlyFavorite], as it was marked.
+     * is still [part], as it was marked.
      */
     suspend fun clearToBeSynced(
         userId: UserId,
         itemId: ItemId,
         written: PlayState,
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.EVERYTHING,
     )
 
     /**

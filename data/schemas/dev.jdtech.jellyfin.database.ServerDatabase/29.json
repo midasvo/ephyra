@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 29,
-    "identityHash": "a386ff2b90cce66d7931e2c503a72037",
+    "identityHash": "a944989f856568cf2ece42af39dbcc5b",
     "entities": [
       {
         "tableName": "servers",
@@ -821,7 +821,7 @@
       },
       {
         "tableName": "userdata",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`userId` TEXT NOT NULL, `itemId` TEXT NOT NULL, `played` INTEGER NOT NULL, `favorite` INTEGER NOT NULL, `playbackPositionTicks` INTEGER NOT NULL, `toBeSynced` INTEGER NOT NULL, `lastPlayedDate` INTEGER, `syncOnlyFavorite` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`userId`, `itemId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`userId` TEXT NOT NULL, `itemId` TEXT NOT NULL, `played` INTEGER NOT NULL, `favorite` INTEGER NOT NULL, `playbackPositionTicks` INTEGER NOT NULL, `toBeSynced` INTEGER NOT NULL, `lastPlayedDate` INTEGER, `unsentPart` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`userId`, `itemId`))",
         "fields": [
           {
             "fieldPath": "userId",
@@ -865,8 +865,8 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "syncOnlyFavorite",
-            "columnName": "syncOnlyFavorite",
+            "fieldPath": "unsentPart",
+            "columnName": "unsentPart",
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
@@ -1119,7 +1119,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a386ff2b90cce66d7931e2c503a72037')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a944989f856568cf2ece42af39dbcc5b')"
     ]
   }
 }

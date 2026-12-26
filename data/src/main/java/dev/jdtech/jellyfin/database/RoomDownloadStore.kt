@@ -40,6 +40,7 @@ import dev.jdtech.jellyfin.domain.playback.rule.originalLanguageCode
 import dev.jdtech.jellyfin.domain.playback.rule.storedOriginalLanguage
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.MediaStreamEntity
 import dev.jdtech.jellyfin.models.PendingDownloadDto
@@ -317,7 +318,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     override suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
@@ -328,7 +329,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
-            database.writeAndMarkToBeSynced(userId, itemId, onlyFavorite) {
+            database.writeAndMarkToBeSynced(userId, itemId, part) {
                 database.updatePlayState(userId, itemId, change)
                 written = database.getUserData(itemId, userId)?.toPlayState()
             }
@@ -338,14 +339,14 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     override suspend fun markToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean,
-    ): Boolean = database.markUserDataToBeSynced(userId, itemId, onlyFavorite) > 0
+        part: UnsentPart,
+    ): Boolean = database.markUserDataToBeSynced(userId, itemId, part) > 0
 
     override suspend fun clearToBeSynced(
         userId: UserId,
         itemId: ItemId,
         written: PlayState,
-        onlyFavorite: Boolean,
+        part: UnsentPart,
     ) {
         database.clearUserDataToBeSynced(
             userId = userId,
@@ -354,7 +355,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
             favorite = written.favorite,
             playbackPositionTicks = written.positionTicks,
             lastPlayedDate = written.lastPlayedMillis,
-            onlyFavorite = onlyFavorite,
+            part = part,
         )
     }
 

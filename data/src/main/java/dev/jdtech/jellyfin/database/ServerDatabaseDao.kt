@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemTrickplayInfoEntity
@@ -632,7 +633,7 @@ interface ServerDatabaseDao {
     suspend fun getAllUserDataToBeSynced(serverId: ServerId, userId: UserId): List<UserDataEntity>
 
     @Query(
-        "UPDATE userdata SET toBeSynced = :toBeSynced, syncOnlyFavorite = 0 " +
+        "UPDATE userdata SET toBeSynced = :toBeSynced, unsentPart = 0 " +
             "WHERE itemId = :itemId AND userId = :userId",
     )
     suspend fun setUserDataToBeSynced(userId: UserId, itemId: ItemId, toBeSynced: Boolean)
@@ -646,26 +647,25 @@ interface ServerDatabaseDao {
 
     /**
      * Marks a row as still to be sent to the server. Returns 1 when this call marked it, 0 when it
-     * was marked already or there is no row (the item is not stored). CE (#1355): [onlyFavorite]
-     * says the favourite is all this change touched. A row that was marked already keeps what it
-     * says, see [sendWholeUserData].
+     * was marked already or there is no row (the item is not stored). CE (#1355): [part] is what
+     * there is to send. A row that was marked already keeps its own, see [setUnsentPart].
      */
     @Query(
-        "UPDATE userdata SET toBeSynced = 1, syncOnlyFavorite = :onlyFavorite " +
+        "UPDATE userdata SET toBeSynced = 1, unsentPart = :part " +
             "WHERE itemId = :itemId AND userId = :userId AND toBeSynced = 0",
     )
     suspend fun markUserDataToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.EVERYTHING,
     ): Int
 
-    /** CE (#1355): a marked row has more than its favourite to send from here on. */
+    /** CE (#1355): what a marked row has to send from here on. */
     @Query(
-        "UPDATE userdata SET syncOnlyFavorite = 0 " +
+        "UPDATE userdata SET unsentPart = :part " +
             "WHERE itemId = :itemId AND userId = :userId AND toBeSynced = 1",
     )
-    suspend fun sendWholeUserData(userId: UserId, itemId: ItemId)
+    suspend fun setUnsentPart(userId: UserId, itemId: ItemId, part: UnsentPart)
 
     /**
      * CE (#1356): whether [itemId] is a stored show or season. Their user data rows are sent by no
@@ -683,19 +683,20 @@ interface ServerDatabaseDao {
      * marked, so it cannot land between the write and the mark and replace what was just written.
      * Returns what [markUserDataToBeSynced] returns.
      *
-     * CE (#1355): [onlyFavorite] says [write] changes the favourite alone. The row is sent as a
-     * favourite only while every change since the server last had it was one.
+     * CE (#1355): [part] is what [write] can change. On a row that was marked already it is added
+     * to what the row has to send ([UnsentPart.plus]).
      */
     @Transaction
     suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.EVERYTHING,
         write: suspend ServerDatabaseDao.() -> Unit,
     ): Int {
         write()
-        if (!onlyFavorite) sendWholeUserData(userId, itemId)
-        return markUserDataToBeSynced(userId, itemId, onlyFavorite)
+        val row = getUserData(itemId, userId)
+        if (row?.toBeSynced == true) setUnsentPart(userId, itemId, row.unsentPart + part)
+        return markUserDataToBeSynced(userId, itemId, part)
     }
 
     /**
@@ -752,46 +753,48 @@ interface ServerDatabaseDao {
     ): Int
 
     /**
-     * CE (#635): another device played the item after this one did, so its progress replaces the
-     * row's and the row counts as sent. Only while the row still holds what the sync read
-     * (`sent*`), as [clearUserDataToBeSynced] does: a write in between keeps the row marked. The
-     * row's favourite is kept; the sync sends it on its own. Returns 1 when the row was taken over.
-     * CE (#1355): also for a row with only its favourite to send, whatever the dates.
+     * CE (#635): the server and the row agree on the given values, after the sync sent what it had
+     * to: they replace the row's and the row counts as sent. They are the server's progress when
+     * another device played the item later, and, CE (#1355), the server's values for whatever did
+     * not change here. Only while the row still holds what the sync read (`sent*`), as
+     * [clearUserDataToBeSynced] does: a write in between keeps the row marked. Returns 1 when the
+     * row was written.
      */
     @Query(
-        "UPDATE userdata SET played = :played, playbackPositionTicks = :playbackPositionTicks, " +
-            "lastPlayedDate = :lastPlayedDate, toBeSynced = 0, syncOnlyFavorite = 0 " +
+        "UPDATE userdata SET played = :played, favorite = :favorite, " +
+            "playbackPositionTicks = :playbackPositionTicks, " +
+            "lastPlayedDate = :lastPlayedDate, toBeSynced = 0, unsentPart = 0 " +
             "WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 1 " +
             "AND played = :sentPlayed " +
             "AND favorite = :sentFavorite AND playbackPositionTicks = :sentPlaybackPositionTicks " +
-            "AND lastPlayedDate IS :sentLastPlayedDate " +
-            "AND syncOnlyFavorite = :sentOnlyFavorite",
+            "AND lastPlayedDate IS :sentLastPlayedDate AND unsentPart = :sentPart",
     )
-    suspend fun takeServerProgress(
+    suspend fun storeSyncedUserData(
         userId: UserId,
         itemId: ItemId,
         played: Boolean,
+        favorite: Boolean,
         playbackPositionTicks: Long,
         lastPlayedDate: Long?,
         sentPlayed: Boolean,
         sentFavorite: Boolean,
         sentPlaybackPositionTicks: Long,
         sentLastPlayedDate: Long?,
-        sentOnlyFavorite: Boolean = false,
+        sentPart: UnsentPart = UnsentPart.EVERYTHING,
     ): Int
 
     /**
      * Marks a row as sent, but only while it still holds the values that were sent: a write that
-     * failed during the sync keeps the row marked. CE (#1355): and while [onlyFavorite] still
-     * holds: a mark made meanwhile that left the values as they were was not sent with a favourite.
+     * failed during the request keeps the row marked. CE (#1355): and while [part] is still all it
+     * has to send: another part changed meanwhile was not sent.
      */
     @Query(
-        "UPDATE userdata SET toBeSynced = 0, syncOnlyFavorite = 0 " +
+        "UPDATE userdata SET toBeSynced = 0, unsentPart = 0 " +
             "WHERE itemId = :itemId AND userId = :userId " +
             "AND played = :played AND favorite = :favorite " +
             "AND playbackPositionTicks = :playbackPositionTicks " +
             "AND lastPlayedDate IS :lastPlayedDate " +
-            "AND syncOnlyFavorite = :onlyFavorite",
+            "AND unsentPart = :part",
     )
     suspend fun clearUserDataToBeSynced(
         userId: UserId,
@@ -800,7 +803,7 @@ interface ServerDatabaseDao {
         favorite: Boolean,
         playbackPositionTicks: Long,
         lastPlayedDate: Long?,
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.EVERYTHING,
     )
 
     // CE (#775): the lists Room answers while the server is away, see StoredLists. Only the rows of

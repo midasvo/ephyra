@@ -27,6 +27,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
@@ -68,6 +69,7 @@ class SyncWorkerRunTest {
     private val preferences =
         AppPreferences(context.getSharedPreferences("sync-worker-run", Context.MODE_PRIVATE))
     private val port = FakeUserDataSyncPort()
+    private val playback = PlaybackEvents()
     private val opened = mutableListOf<Triple<String, String?, UserId>>()
 
     @AfterEach fun close() = room.close()
@@ -167,11 +169,11 @@ class SyncWorkerRunTest {
     }
 
     /** #1355: a favourite made while the server is away, as the repository writes it. */
-    private suspend fun favoriteOffline() = offline(onlyFavorite = true) { it.withFavorite(true) }
+    private suspend fun favoriteOffline() = offline(UnsentPart.FAVORITE) { it.withFavorite(true) }
 
     /** #1355: [change] as the repository writes it while the server is away. */
     private suspend fun offline(
-        onlyFavorite: Boolean = false,
+        part: UnsentPart = UnsentPart.PROGRESS,
         change: (PlayState) -> PlayState,
     ) {
         writeAndReport(
@@ -180,7 +182,7 @@ class SyncWorkerRunTest {
             USER_ID,
             ITEM_ID,
             change,
-            onlyFavorite = onlyFavorite,
+            part = part,
         ) {
             throw ServerException.Unreachable()
         }
@@ -235,7 +237,7 @@ class SyncWorkerRunTest {
                                 RoomPendingUserDataStore(database),
                                 mapOf(ServerType.JELLYFIN to ports),
                                 SmartDownloadChecker.None,
-                                PlaybackEvents(),
+                                playback,
                                 DataChangeEvents(),
                             )
                     },
@@ -407,6 +409,110 @@ class SyncWorkerRunTest {
             assertEquals(listOf(sent(false, true, LOCAL_POSITION, LOCAL_PLAYED)), port.writes)
         }
 
+    /** The server's row, a favourite since another device made it one; last played before here. */
+    private fun favoriteElsewhere(lastPlayed: LocalDateTime = LOCAL_PLAYED) {
+        onServer(lastPlayed)
+        port.userData = port.userData.mapValues { it.value.copy(favorite = true) }
+    }
+
+    @Test
+    fun `progress made offline leaves the favourite of another device, 1355`() = runBlocking {
+        val watched = LOCAL_PLAYED.plusHours(2)
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        offline { it.progressed(LOCAL_POSITION + 1, at = epochMillisOf(watched)) }
+        favoriteElsewhere()
+        // The item is open in the player, so no refresh hides what the sync itself wrote.
+        playback.onPlaying(ITEM_ID)
+
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(
+            listOf("setProgress ${ITEM_ID.asString()} false ${LOCAL_POSITION + 1} $watched"),
+            port.writes,
+        )
+        val row = assertNotNull(database.getUserData(ITEM_ID, USER_ID))
+        assertTrue(row.favorite)
+        assertEquals(LOCAL_POSITION + 1, row.playbackPositionTicks)
+        assertEquals(epochMillisOf(watched), row.lastPlayedDate)
+        assertFalse(row.toBeSynced)
+        assertEquals(UnsentPart.EVERYTHING, row.unsentPart)
+    }
+
+    @Test
+    fun `a played mark made offline leaves the favourite of another device, 1355`() = runBlocking {
+        val marked = LOCAL_PLAYED.plusHours(2)
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        offline { it.markedPlayed(epochMillisOf(marked)) }
+        favoriteElsewhere()
+        playback.onPlaying(ITEM_ID)
+
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(listOf("setProgress ${ITEM_ID.asString()} true 0 $marked"), port.writes)
+        val row = assertNotNull(database.getUserData(ITEM_ID, USER_ID))
+        assertTrue(row.favorite)
+        assertTrue(row.played)
+        assertFalse(row.toBeSynced)
+    }
+
+    @Test
+    fun `progress that loses to a later play takes its favourite too, 1355`() = runBlocking {
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        offline { it.progressed(LOCAL_POSITION + 1, epochMillisOf(LOCAL_PLAYED.plusHours(1))) }
+        favoriteElsewhere(lastPlayed = LOCAL_PLAYED.plusHours(2))
+        playback.onPlaying(ITEM_ID)
+
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(emptyList(), port.writes)
+        val row = assertNotNull(database.getUserData(ITEM_ID, USER_ID))
+        assertTrue(row.favorite)
+        assertEquals(SERVER_POSITION, row.playbackPositionTicks)
+        assertFalse(row.toBeSynced)
+    }
+
+    @Test
+    fun `progress is sent when the server has no user data of the item, 1355`() = runBlocking {
+        val watched = LOCAL_PLAYED.plusHours(2)
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        offline { it.progressed(LOCAL_POSITION + 1, at = epochMillisOf(watched)) }
+
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(
+            listOf("setProgress ${ITEM_ID.asString()} false ${LOCAL_POSITION + 1} $watched"),
+            port.writes,
+        )
+    }
+
+    @Test
+    fun `a favourite made while the sync sends progress is sent by the next run, 1355`() =
+        runBlocking {
+            val watched = LOCAL_PLAYED.plusHours(2)
+            storeServer()
+            storeMovie()
+            storeSyncedRow()
+            offline { it.progressed(LOCAL_POSITION, at = epochMillisOf(watched)) }
+            onServer(lastPlayed = LOCAL_PLAYED)
+            port.whileWriting = { favoriteOffline() }
+
+            assertEquals(ListenableWorker.Result.retry(), run())
+            assertTrue(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+            port.whileWriting = {}
+            port.calls.clear()
+            assertEquals(ListenableWorker.Result.success(), run())
+
+            assertEquals(listOf(sent(false, true, LOCAL_POSITION, watched)), port.writes)
+        }
+
     @Test
     fun `a favourite of an item gone from the server drops its row, 1355`() = runBlocking {
         storeServer()
@@ -528,7 +634,12 @@ class SyncWorkerRunTest {
 
         /** The calls that write user data. */
         val writes: List<String>
-            get() = calls.filter { it.startsWith("putUserData") || it.startsWith("setFavorite") }
+            get() = calls.filter {
+                it.startsWith("putUserData") || it.startsWith("set")
+            }
+
+        /** Runs while a write is on its way to the server. */
+        var whileWriting: suspend () -> Unit = {}
 
         override suspend fun userDataOf(itemIds: List<ItemId>): Map<ItemId, ServerUserData> {
             calls += "userDataOf ${itemIds.map { it.asString() }}"
@@ -537,6 +648,18 @@ class SyncWorkerRunTest {
 
         override suspend fun putUserData(data: ServerUserData) {
             calls += "putUserData $data"
+            whileWriting()
+            failPut?.let { throw it }
+        }
+
+        override suspend fun setProgress(
+            itemId: ItemId,
+            played: Boolean,
+            positionTicks: Long,
+            lastPlayedDate: LocalDateTime?,
+        ) {
+            calls += "setProgress ${itemId.asString()} $played $positionTicks $lastPlayedDate"
+            whileWriting()
             failPut?.let { throw it }
         }
 

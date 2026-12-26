@@ -93,7 +93,7 @@ class ServerDatabaseMigrationTest {
     // should be like.
     @Test fun `schema 27 migrates with its data`() = migratesWithData(27)
 
-    /** #1355: the last schema before a marked row says that only its favourite is to be sent. */
+    /** #1355: the last schema before a marked row says which part of it is to be sent. */
     @Test fun `schema 28 migrates with its data`() = migratesWithData(28)
 
     /**
@@ -121,11 +121,11 @@ class ServerDatabaseMigrationTest {
                         listOf(EPISODE, "1", "0", "0", "0", null, "0"),
                     ),
                     rowsOf(
-                        "SELECT itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, syncOnlyFavorite FROM userdata ORDER BY itemId",
+                        "SELECT itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart FROM userdata ORDER BY itemId",
                         (0..6).toList(),
                     ),
                 )
-                assertEquals(before + ONLY_FAVORITE_COLUMN, describeSchema())
+                assertEquals(before + UNSENT_PART_COLUMN, describeSchema())
                 close()
             }
         }
@@ -218,7 +218,7 @@ class ServerDatabaseMigrationTest {
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
-                        ONLY_FAVORITE_COLUMN,
+                        UNSENT_PART_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
@@ -254,7 +254,7 @@ class ServerDatabaseMigrationTest {
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
-                        ONLY_FAVORITE_COLUMN,
+                        UNSENT_PART_COLUMN,
                     message = "the migration changed more than the movies table's new column",
                 )
                 assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
@@ -1018,8 +1018,8 @@ class ServerDatabaseMigrationTest {
             listOf("movies", "shows", "episodes").map {
                 "$it column originalLanguage TEXT 0 NULL 0"
             }
-        /** CE (#1355): whether a marked row has only its favourite to send. */
-        const val ONLY_FAVORITE_COLUMN = "userdata column syncOnlyFavorite INTEGER 1 0 0"
+        /** CE (#1355): which part of a marked row is to be sent. */
+        const val UNSENT_PART_COLUMN = "userdata column unsentPart INTEGER 1 0 0"
         /** CE (#1167): the order of a server's addresses and its automatic switch. */
         val ADDRESS_ORDER_COLUMNS =
             listOf(

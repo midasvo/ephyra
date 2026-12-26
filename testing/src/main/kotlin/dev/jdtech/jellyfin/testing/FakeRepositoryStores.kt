@@ -23,6 +23,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -31,11 +32,11 @@ import kotlinx.coroutines.Dispatchers
  * is still to be sent. Only an item with a row is written, as in Room; [put] makes one.
  */
 class FakeDownloadUserData : DownloadUserData {
-    /** [onlyFavorite] is false on a row that is not marked, as in Room (#1355). */
+    /** [part] is everything on a row that is not marked, as in Room (#1355). */
     data class Row(
         val state: PlayState,
         val toBeSynced: Boolean = false,
-        val onlyFavorite: Boolean = false,
+        val part: UnsentPart = UnsentPart.EVERYTHING,
     )
 
     val rows = mutableMapOf<Pair<UserId, ItemId>, Row>()
@@ -67,7 +68,7 @@ class FakeDownloadUserData : DownloadUserData {
     override suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         updatePlayState(userId, itemId, change)
@@ -75,7 +76,7 @@ class FakeDownloadUserData : DownloadUserData {
         rows[userId to itemId] =
             row.copy(
                 toBeSynced = true,
-                onlyFavorite = onlyFavorite && (!row.toBeSynced || row.onlyFavorite),
+                part = if (row.toBeSynced) row.part + part else part,
             )
         return MarkedUserData(marked = !row.toBeSynced, written = row.state)
     }
@@ -83,11 +84,11 @@ class FakeDownloadUserData : DownloadUserData {
     override suspend fun markToBeSynced(
         userId: UserId,
         itemId: ItemId,
-        onlyFavorite: Boolean,
+        part: UnsentPart,
     ): Boolean {
         val row = rows[userId to itemId] ?: return false
         if (row.toBeSynced) return false
-        rows[userId to itemId] = row.copy(toBeSynced = true, onlyFavorite = onlyFavorite)
+        rows[userId to itemId] = row.copy(toBeSynced = true, part = part)
         return true
     }
 
@@ -95,11 +96,11 @@ class FakeDownloadUserData : DownloadUserData {
         userId: UserId,
         itemId: ItemId,
         written: PlayState,
-        onlyFavorite: Boolean,
+        part: UnsentPart,
     ) {
         val row = rows[userId to itemId] ?: return
-        if (row.state == written && row.onlyFavorite == onlyFavorite)
-            rows[userId to itemId] = row.copy(toBeSynced = false, onlyFavorite = false)
+        if (row.state == written && row.part == part)
+            rows[userId to itemId] = row.copy(toBeSynced = false, part = UnsentPart.EVERYTHING)
     }
 
     override suspend fun updatePlayState(

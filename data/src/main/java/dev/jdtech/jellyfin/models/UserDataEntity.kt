@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -26,11 +27,11 @@ data class UserDataEntity(
      */
     val lastPlayedDate: Long? = null,
     /**
-     * CE (#1355): whether the favourite is all that changed here since the server last had this
-     * row, so the sync sends the favourite alone. False on a row that is not marked. On a marked
-     * row false sends the whole row, as for the rows a build before schema 29 left marked.
+     * CE (#1355): the part of a marked row that changed here since the server last had it, stored
+     * as [UnsentPart.stored]. Everything on a row that is not marked, and on the rows a build
+     * before schema 29 left marked.
      */
-    @ColumnInfo(defaultValue = "0") val syncOnlyFavorite: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val unsentPart: UnsentPart = UnsentPart.EVERYTHING,
 )
 
 fun Item.toUserDataEntity(userId: UserId): UserDataEntity {

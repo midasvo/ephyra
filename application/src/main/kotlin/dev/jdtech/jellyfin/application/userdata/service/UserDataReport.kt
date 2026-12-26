@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -34,8 +35,8 @@ import kotlinx.coroutines.withContext
  * [throwWithoutRow] its failure is thrown: a mark passes true, so the page does not change. The
  * playback reports leave it false: a report that fails is lost, and the player goes on.
  *
- * CE (#1355): [onlyFavorite] says [change] touches the favourite alone, so a sync sends just that
- * and leaves the progress another device may have cleared.
+ * CE (#1355): [part] is what [change] can touch: the favourite, the progress, or everything when
+ * unsure. A sync sends that part alone and leaves the rest as another device may have set it.
  *
  * Returns whether [report] reached the server. #966: over [DownloadUserData], moved from `data`.
  */
@@ -46,10 +47,10 @@ suspend fun writeAndReport(
     itemId: ItemId,
     change: (PlayState) -> PlayState,
     throwWithoutRow: Boolean = false,
-    onlyFavorite: Boolean = false,
+    part: UnsentPart = UnsentPart.EVERYTHING,
     report: suspend () -> Unit,
 ): Boolean {
-    val marked = userData.writeAndMarkToBeSynced(userId, itemId, onlyFavorite, change)
+    val marked = userData.writeAndMarkToBeSynced(userId, itemId, part, change)
     if (marked.notSynced) {
         // Not cancellable: a caller that goes away while the request is out (the page is left)
         // must not leave the server with a mark the row lacks until the next refresh (#1389).
@@ -66,14 +67,14 @@ suspend fun writeAndReport(
     } catch (e: Exception) {
         if (throwWithoutRow && marked.written == null) throw e
         // Marked again in case a concurrent call that reached the server took the mark off.
-        if (marked.marked || userData.markToBeSynced(userId, itemId, onlyFavorite)) {
+        if (marked.marked || userData.markToBeSynced(userId, itemId, part)) {
             syncRequester.request()
         }
         return false
     }
     val row = marked.written
     if (marked.marked && row != null) {
-        userData.clearToBeSynced(userId, itemId, row, onlyFavorite)
+        userData.clearToBeSynced(userId, itemId, row, part)
     }
     return true
 }

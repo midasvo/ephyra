@@ -31,6 +31,17 @@ interface UserDataSyncPort {
     /** Writes the position, played state, favourite and (when not null) last played date. */
     suspend fun putUserData(data: ServerUserData)
 
+    /**
+     * CE (#1355): writes the played state, the position and (when not null) the last played date;
+     * the favourite stays as it is.
+     */
+    suspend fun setProgress(
+        itemId: ItemId,
+        played: Boolean,
+        positionTicks: Long,
+        lastPlayedDate: LocalDateTime?,
+    )
+
     /** Writes the favourite alone; the position and the played state stay as they are. */
     suspend fun setFavorite(itemId: ItemId, favorite: Boolean)
 
