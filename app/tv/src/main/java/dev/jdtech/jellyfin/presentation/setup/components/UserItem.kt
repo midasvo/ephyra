@@ -25,6 +25,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -103,6 +106,10 @@ fun UserItem(
                     ),
                 modifier =
                     Modifier.size(UserItemAvatarSize)
+                        // The name and the caption are drawn under the face, outside it.
+                        .semantics {
+                            contentDescription = listOfNotNull(user.name, caption).joinToString()
+                        }
                         .then(
                             if (focusRequester != null) Modifier.focusRequester(focusRequester)
                             else Modifier,
@@ -179,6 +186,8 @@ fun UserItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            // The face already says it; a screen reader would read it twice.
+            modifier = Modifier.clearAndSetSemantics {},
         )
         if (caption != null) {
             Text(
@@ -187,6 +196,7 @@ fun UserItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
     }

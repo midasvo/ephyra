@@ -33,6 +33,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.switchState
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
@@ -65,7 +66,7 @@ fun TvProfilePinScreen(viewModel: ProfilePinSettingsViewModel = hiltViewModel())
 }
 
 @Composable
-private fun TvProfilePinLayout(
+internal fun TvProfilePinLayout(
     state: ProfilePinSettingsState,
     onAction: (ProfilePinSettingsAction) -> Unit,
 ) {
@@ -186,7 +187,10 @@ private fun PinRow(
         border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(if (checked != null) Modifier.switchState(checked) else Modifier),
     ) {
         Row(
             modifier = Modifier.padding(MaterialTheme.spacings.default),
