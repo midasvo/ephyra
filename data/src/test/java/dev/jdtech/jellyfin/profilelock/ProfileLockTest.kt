@@ -9,6 +9,8 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asUserId
 import dev.jdtech.jellyfin.testing.kotlinName
@@ -19,6 +21,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
@@ -36,7 +41,14 @@ class ProfileLockTest {
             serverId = "s".toServerId(),
         )
     private val users = mutableMapOf(alice.id to alice, bob.id to bob)
-    private val lock = ProfileLock(fakeStore(users).role(), fakeStore(users).role())
+    private val active =
+        ActiveServerHolder(ActiveServer(serverId = "s".toServerId(), userId = alice.id))
+    private val lock = newLock()
+
+    /** The lock of a process that starts now. */
+    private fun newLock() = ProfileLock(fakeStore(users).role(), fakeStore(users).role(), active)
+
+    private fun putOn(user: User?) = active.onSameServer { it.copy(userId = user?.id) }
 
     @Test
     fun `set, verify and clear a PIN`() = runBlocking {
@@ -66,7 +78,7 @@ class ProfileLockTest {
     fun `setting a PIN unlocks that profile`() = runBlocking {
         lock.setPin(alice.id, "1234")
 
-        assertEquals(setOf(alice.id), lock.unlockedUserIds.value)
+        assertFalse(lock.isLocked(users[alice.id]))
         assertFalse(lock.needsPinToSwitch(alice.id))
     }
 
@@ -74,20 +86,21 @@ class ProfileLockTest {
     fun `switching to another profile locks the first one again`() = runBlocking {
         lock.setPin(alice.id, "1234")
         lock.unlock(bob.id)
+        putOn(bob)
 
         assertTrue(lock.needsPinToSwitch(alice.id))
         assertFalse(lock.needsPinToSwitch(bob.id))
         // Bob is current now, and his profile is open.
-        assertFalse(ProfileLock.isLockedOnStart(users[bob.id], lock.unlockedUserIds.value))
+        assertFalse(lock.isLocked(users[bob.id]))
     }
 
     @Test
     fun `a new process starts locked`() = runBlocking {
         lock.setPin(alice.id, "1234")
-        val restarted = ProfileLock(fakeStore(users).role(), fakeStore(users).role())
+        val restarted = newLock()
 
         assertTrue(restarted.needsPinToSwitch(alice.id))
-        assertTrue(ProfileLock.isLockedOnStart(users[alice.id], restarted.unlockedUserIds.value))
+        assertTrue(restarted.isLocked(users[alice.id]))
     }
 
     @Test
@@ -95,9 +108,88 @@ class ProfileLockTest {
         lock.setPin(alice.id, "1234")
         lock.setPinOnStart(alice.id, false)
 
-        assertFalse(ProfileLock.isLockedOnStart(users[alice.id], emptySet()))
-        assertFalse(ProfileLock.isLockedOnStart(users[bob.id], emptySet()))
-        assertFalse(ProfileLock.isLockedOnStart(null, emptySet()))
+        val restarted = newLock()
+
+        assertFalse(restarted.isLocked(users[alice.id]))
+        assertFalse(restarted.isLocked(users[bob.id]))
+        assertFalse(restarted.isLocked(null))
+    }
+
+    @Test
+    fun `#1384 another user who is put on without an unlock locks the first one`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        putOn(bob)
+
+        assertTrue(lock.needsPinToSwitch(alice.id))
+        assertFalse(lock.needsPinToSwitch(bob.id))
+        assertFalse(lock.isLocked(users[bob.id]))
+    }
+
+    @Test
+    fun `#1384 a profile that comes back without its PIN is locked`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        // Also when the start does not ask: this is not the start.
+        lock.setPinOnStart(alice.id, false)
+        val here = active.value
+        active.switchTo(ActiveServer(serverId = "other".toServerId(), userId = bob.id))
+        active.switchTo(here)
+
+        assertTrue(lock.needsPinToSwitch(alice.id))
+        assertTrue(lock.isLocked(users[alice.id]))
+
+        lock.unlock(alice.id)
+
+        assertFalse(lock.needsPinToSwitch(alice.id))
+        assertFalse(lock.isLocked(users[alice.id]))
+    }
+
+    @Test
+    fun `#1384 a sign-out locks the profile`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        putOn(null)
+
+        assertTrue(lock.needsPinToSwitch(alice.id))
+    }
+
+    @Test
+    fun `#1384 another address or token does not lock the profile`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        active.onSameServer { it.copy(baseUrl = "http://other", accessToken = "new") }
+
+        assertFalse(lock.needsPinToSwitch(alice.id))
+        assertFalse(lock.isLocked(users[alice.id]))
+    }
+
+    @Test
+    fun `the lock does not show at any step of an ordinary switch`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        lock.setPin(bob.id, "4321")
+        lock.unlock(alice.id)
+
+        lock.unlock(bob.id)
+        assertFalse(lock.isLocked(users[alice.id]))
+        // The database first, then the client, and the other way round for a late report.
+        assertFalse(lock.isLocked(users[bob.id]))
+        putOn(bob)
+        assertFalse(lock.isLocked(users[alice.id]))
+        assertFalse(lock.isLocked(users[bob.id]))
+    }
+
+    @Test
+    fun `#1384 the lock is reported again for each turn and each unlock`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        val reported = mutableListOf<Boolean>()
+        val collecting =
+            launch(Dispatchers.Unconfined) {
+                lock.observeLocked(flowOf(users[alice.id])).collect { reported += it }
+            }
+        putOn(bob)
+        putOn(alice)
+        assertTrue(reported.last())
+
+        lock.unlock(alice.id)
+        assertFalse(reported.last())
+        collecting.cancel()
     }
 
     @Test
@@ -166,9 +258,9 @@ class ProfileLockTest {
         lock.setPattern(alice.id, listOf(0, 3, 6, 7))
         assertFalse(lock.needsPinToSwitch(alice.id))
 
-        val restarted = ProfileLock(fakeStore(users).role(), fakeStore(users).role())
+        val restarted = newLock()
         assertTrue(restarted.needsPinToSwitch(alice.id))
-        assertTrue(ProfileLock.isLockedOnStart(users[alice.id], restarted.unlockedUserIds.value))
+        assertTrue(restarted.isLocked(users[alice.id]))
     }
 
     companion object {

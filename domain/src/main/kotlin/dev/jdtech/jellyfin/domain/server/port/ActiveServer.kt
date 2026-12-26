@@ -45,6 +45,12 @@ data class ActiveServer(
 }
 
 /**
+ * CE (#1384): one stretch of time in which the same user of the same server is on. [number] goes up
+ * each time another one is put on, so a user who left and came back has a new turn.
+ */
+data class AccountTurn(val userId: UserId?, val number: Long)
+
+/**
  * #899: holds the [ActiveServer], the only place that does. One instance for the whole app (a
  * singleton in Hilt), read by the server selector (`CurrentMediaServer`), the adapters' HTTP layer,
  * the session keeper and the reachability probe.
@@ -73,15 +79,32 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
      */
     val serverChanges: StateFlow<Long> = changes.asStateFlow()
 
+    private val turns = MutableStateFlow(AccountTurn(initial.userId, number = 0L))
+
+    /**
+     * CE (#1384): the turn of the user who is on. Every way to another user or server ends it: a
+     * login, a switch, a sign-out, a removal. A new address or token does not. It is up to date
+     * when the write returns.
+     */
+    val accountTurn: StateFlow<AccountTurn> = turns.asStateFlow()
+
     private fun countChange(before: ActiveServer, after: ActiveServer) {
         if (before.type != after.type || before.serverId != after.serverId) {
             changes.update { it + 1 }
         }
+        if (before.serverId != after.serverId || before.userId != after.userId) {
+            turns.update { AccountTurn(after.userId, it.number + 1) }
+        }
     }
+
+    /** Held by each write, so the turns follow the order of the values. */
+    private val writing = Any()
 
     /** Puts [server] on, whatever was on before. */
     fun switchTo(server: ActiveServer) {
-        countChange(before = state.getAndUpdate { server }, after = server)
+        synchronized(writing) {
+            countChange(before = state.getAndUpdate { server }, after = server)
+        }
     }
 
     /**
@@ -89,18 +112,23 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
      * something else was put on meanwhile.
      */
     fun switchTo(server: ActiveServer, expected: ActiveServer): Boolean =
-        state.compareAndSet(expected, server).also { done ->
-            if (done) countChange(before = expected, after = server)
+        synchronized(writing) {
+            state.compareAndSet(expected, server).also { done ->
+                if (done) countChange(before = expected, after = server)
+            }
         }
 
     /**
      * Changes the address, the token or the user of the server in use, from the value that is on
-     * when it applies (retried when another write comes in between). The type and the server id
-     * stay what they are: changing those is a switch.
+     * when it applies (no other write comes in between). The type and the server id stay what they
+     * are: changing those is a switch.
      */
     fun onSameServer(change: (ActiveServer) -> ActiveServer) {
-        state.update { current ->
-            change(current).copy(type = current.type, serverId = current.serverId)
+        synchronized(writing) {
+            val before = state.value
+            val after = change(before).copy(type = before.type, serverId = before.serverId)
+            state.value = after
+            countChange(before, after)
         }
     }
 }

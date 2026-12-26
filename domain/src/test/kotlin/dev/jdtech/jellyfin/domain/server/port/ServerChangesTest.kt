@@ -44,4 +44,23 @@ class ServerChangesTest {
         assertEquals(true, holder.switchTo(b, expected = a))
         assertEquals(1, holder.serverChanges.value)
     }
+
+    @Test
+    fun `#1384 each user or server put on starts a turn, and coming back starts another`() {
+        val alice = "alice".toUserId()
+        holder.onSameServer { it.copy(userId = alice, accessToken = "t") }
+        assertEquals(AccountTurn(alice, 1), holder.accountTurn.value)
+
+        holder.onSameServer { it.copy(baseUrl = "http://c", accessToken = "u") }
+        holder.switchTo(holder.value.copy(type = "emby"))
+        assertEquals(AccountTurn(alice, 1), holder.accountTurn.value)
+
+        val before = holder.value
+        holder.switchTo(b.copy(userId = alice))
+        assertEquals(AccountTurn(alice, 2), holder.accountTurn.value)
+        holder.switchTo(before, expected = holder.value)
+        assertEquals(AccountTurn(alice, 3), holder.accountTurn.value)
+        holder.onSameServer { it.copy(userId = null, accessToken = null) }
+        assertEquals(AccountTurn(null, 4), holder.accountTurn.value)
+    }
 }

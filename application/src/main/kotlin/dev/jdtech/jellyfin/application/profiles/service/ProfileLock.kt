@@ -7,19 +7,25 @@ import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.model.hasPin
 import dev.jdtech.jellyfin.domain.server.model.profileLockType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
  * CE (#299): the local PIN of a profile, and which profile this process has unlocked.
  *
  * The PIN is a salted hash on the user's row ([User.pinHash]); it never leaves the device. A
- * profile stays unlocked until the app switches to another profile or the process ends. Removing
- * the user or its server, or signing in again (which rewrites the row), removes the PIN.
+ * profile stays unlocked until the app leaves it or the process ends. Removing the user or its
+ * server, or signing in again (which rewrites the row), removes the PIN.
+ *
+ * #1384: an unlock is for one turn of the user on [active] ([ActiveServerHolder.accountTurn]).
+ * Everything that changes the user or the server writes there, so whatever ends the turn locks the
+ * profile, and no caller has to say so.
  *
  * Since #330 the lock can also be an unlock pattern ([User.lockType]), offered on phone only. A
  * profile has one lock at a time: setting a pattern replaces its PIN and the other way round.
@@ -29,19 +35,28 @@ import kotlinx.coroutines.withContext
 class ProfileLock(
     private val storedUsers: StoredUsers,
     private val userLocks: UserLocks,
+    private val active: ActiveServerHolder,
     /** Where the deliberately slow hashing runs. */
     private val hashDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    private val _unlockedUserIds = MutableStateFlow<Set<UserId>>(emptySet())
+    /** [userId] is unlocked while turn [number] lasts. */
+    private data class Unlock(val userId: UserId, val number: Long)
 
     /**
-     * The profiles unlocked, or switched to without a PIN, in this process. Only the last one
-     * counts for a switch ([needsPinToSwitch]); the earlier ones stay in the set so the start lock
-     * does not flash on the old profile while the database catches up with a switch.
+     * [valid] holds the unlocks for this turn and the next: right before a switch both the profile
+     * that is on and the one that comes are open. [earlier] holds every profile unlocked in this
+     * process, for the moments in which the database and [active] name different users
+     * ([isLocked]).
      */
-    val unlockedUserIds: StateFlow<Set<UserId>> = _unlockedUserIds.asStateFlow()
+    private data class Unlocks(
+        val valid: Set<Unlock> = emptySet(),
+        val earlier: Set<UserId> = emptySet(),
+    )
 
-    @Volatile private var lastUnlockedUserId: UserId? = null
+    private val unlocks = MutableStateFlow(Unlocks())
+
+    /** The turn the process started in; only there can [User.pinOnStart] leave out the lock. */
+    private val startTurn = active.accountTurn.value.number
 
     suspend fun hasPin(userId: UserId): Boolean = storedUsers.user(userId)?.hasPin == true
 
@@ -109,19 +124,49 @@ class ProfileLock(
         return withContext(hashDispatcher) { ProfilePinHasher.verify(entry, salt, hash) }
     }
 
+    /** Whether [userId] is on, and was unlocked for this turn. */
+    private fun isOpen(userId: UserId): Boolean {
+        val turn = active.accountTurn.value
+        return turn.userId == userId && Unlock(userId, turn.number) in unlocks.value.valid
+    }
+
     /** Whether switching to [userId] has to ask for its PIN first. */
-    suspend fun needsPinToSwitch(userId: UserId): Boolean =
-        userId != lastUnlockedUserId && hasPin(userId)
+    suspend fun needsPinToSwitch(userId: UserId): Boolean = !isOpen(userId) && hasPin(userId)
 
-    /** Marks [userId] as the unlocked profile; switching to any other profile asks again. */
+    /**
+     * Unlocks [userId] until the app leaves that profile. When it is not on yet, the unlock is for
+     * the next turn: call this right before the switch.
+     */
     fun unlock(userId: UserId) {
-        lastUnlockedUserId = userId
-        _unlockedUserIds.value += userId
+        val turn = active.accountTurn.value
+        val number = if (turn.userId == userId) turn.number else turn.number + 1
+        unlocks.update { now ->
+            Unlocks(
+                valid =
+                    now.valid.filterTo(HashSet()) { it.number >= turn.number } +
+                        Unlock(userId, number),
+                earlier = now.earlier + userId,
+            )
+        }
     }
 
-    companion object {
-        /** Whether [user], the profile the app is in, has to be unlocked before Home shows. */
-        fun isLockedOnStart(user: User?, unlockedUserIds: Set<UserId>): Boolean =
-            user != null && user.hasPin && user.pinOnStart && user.id !in unlockedUserIds
+    /**
+     * Whether [user], the current user in the database, has to be unlocked before Home shows. The
+     * profile the process starts in can go without ([User.pinOnStart]). One the app came to later
+     * cannot, for example by picking its server.
+     *
+     * A switch writes the database and [active] one after the other, and the database reports it
+     * later still. While the two name different users, a profile unlocked earlier stays open, so
+     * the lock does not flash on the one the app is leaving.
+     */
+    fun isLocked(user: User?): Boolean {
+        if (user == null || !user.hasPin) return false
+        val turn = active.accountTurn.value
+        if (turn.userId != user.id) return user.pinOnStart && user.id !in unlocks.value.earlier
+        return !isOpen(user.id) && (user.pinOnStart || turn.number != startTurn)
     }
+
+    /** [isLocked] for each current user [users] reports, again on each unlock and each turn. */
+    fun observeLocked(users: Flow<User?>): Flow<Boolean> =
+        combine(users, unlocks, active.accountTurn) { user, _, _ -> isLocked(user) }
 }
