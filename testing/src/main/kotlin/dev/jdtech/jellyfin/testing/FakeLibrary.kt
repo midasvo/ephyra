@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Library
 import dev.jdtech.jellyfin.domain.catalog.model.Person
 import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.model.ServerStream
@@ -52,4 +53,7 @@ interface FakeLibrary {
 
     /** #1379: what is playing from the server. */
     val streams: List<ServerStream>
+
+    /** #1413: a device [userId] is signed in on that plays nothing. */
+    val idleDevice: ServerStreamId
 }

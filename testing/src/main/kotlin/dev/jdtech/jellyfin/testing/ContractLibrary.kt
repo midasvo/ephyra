@@ -165,6 +165,9 @@ open class ContractLibrary(
 
     override val streams = listOf(stream)
 
+    /** #1413: another device of the user, signed in and playing nothing. */
+    override val idleDevice = ServerStreamId(id(602).asString().replace("-", ""))
+
     /**
      * An item with an external subtitle. A movie: the test server has no episode with one (#771
      * asked for an episode; the contract only needs an item).

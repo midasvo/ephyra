@@ -743,6 +743,10 @@ class FakeMediaServer(
 
         @Volatile var playing: List<ServerStream> = library.streams
 
+        /** Who is signed in on the devices that play nothing. */
+        @Volatile
+        var idle: Map<ServerStreamId, UserId?> = mapOf(library.idleDevice to library.userId)
+
         @Volatile var scan = LibraryScan(running = false)
 
         /** Whether a stop ends the stream. Off, the device ignores what the server passes on. */
@@ -774,21 +778,27 @@ class FakeMediaServer(
                 block()
             }
 
-        private val ServerStream.own: Boolean
-            get() = userId == (session.userId ?: library.userId)
+        /** Everyone on a device, playing or not. */
+        private val devices: Map<ServerStreamId, UserId?>
+            get() = idle + playing.associate { it.id to it.userId }
 
-        /** For the device that plays [id]: the user's own, or with the permission for others'. */
+        private fun mayControl(user: UserId?): Boolean =
+            user.isSelf || userPermissions.controlOtherDevices
+
+        private val UserId?.isSelf: Boolean
+            get() = this == (session.userId ?: library.userId)
+
+        /** For the device of [id]: the user's own, or with the permission for others'. */
         private suspend fun control(
             name: String,
             id: ServerStreamId,
-            block: suspend (ServerStream) -> Unit,
+            block: suspend () -> Unit,
         ) =
             answerAnyone(name) {
-                val stream = playing.firstOrNull { it.id == id } ?: notFound()
-                if (!stream.own && !userPermissions.controlOtherDevices) {
-                    throw ServerException.NotAllowed()
-                }
-                block(stream)
+                val devices = devices
+                if (id !in devices) notFound()
+                if (!mayControl(devices[id])) throw ServerException.NotAllowed()
+                block()
             }
 
         override suspend fun status(): SystemStatus = answerAnyone("status") { systemStatus }
@@ -812,13 +822,25 @@ class FakeMediaServer(
             }
 
         override suspend fun streams(): List<ServerStream> =
-            answerAnyone("streams") { playing.filter { userPermissions.administrator || it.own } }
+            answerAnyone("streams") {
+                playing.filter { userPermissions.administrator || it.userId.isSelf }
+            }
+
+        override suspend fun userOf(id: ServerStreamId): UserId? =
+            answerAnyone("userOf") {
+                devices[id]?.takeIf { userPermissions.administrator || it.isSelf }
+            }
 
         override suspend fun stop(id: ServerStreamId) =
-            control("stop", id) { stream -> if (devicesListen) playing = playing - stream }
+            control("stop", id) {
+                if (devicesListen) {
+                    idle = devices
+                    playing = playing.filterNot { it.id == id }
+                }
+            }
 
         override suspend fun sendMessage(id: ServerStreamId, title: String, text: String) =
-            control("sendMessage", id) { stream -> messages += Triple(stream.id, title, text) }
+            control("sendMessage", id) { messages += Triple(id, title, text) }
 
         override suspend fun start() =
             administer("startScan") {

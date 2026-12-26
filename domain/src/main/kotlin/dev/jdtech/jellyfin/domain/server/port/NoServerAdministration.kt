@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.domain.server.port
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.MediaCounts
 import dev.jdtech.jellyfin.domain.server.model.ServerException
@@ -35,6 +36,8 @@ class NoServerAdministration(
     override val streams =
         object : ServerStreamsPort {
             override suspend fun streams(): List<ServerStream> = fail()
+
+            override suspend fun userOf(id: ServerStreamId): UserId? = fail()
 
             override suspend fun stop(id: ServerStreamId) = fail()
 

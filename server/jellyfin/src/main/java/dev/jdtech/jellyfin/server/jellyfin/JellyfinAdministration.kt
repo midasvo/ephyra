@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.server.jellyfin
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.MediaCounts
 import dev.jdtech.jellyfin.domain.server.model.ServerException
@@ -20,10 +21,12 @@ import dev.jdtech.jellyfin.server.jellyfin.mappers.toMediaCounts
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toServerStorage
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toServerStream
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toSystemStatus
+import dev.jdtech.jellyfin.server.jellyfin.mappers.user
 import kotlinx.coroutines.CoroutineScope
 import org.jellyfin.sdk.model.api.MessageCommand
 import org.jellyfin.sdk.model.api.MetadataRefreshMode
 import org.jellyfin.sdk.model.api.PlaystateCommand
+import org.jellyfin.sdk.model.api.SessionInfoDto
 
 /**
  * CE (#1379): a Jellyfin server's administration, over the app's client and for the user it is
@@ -77,10 +80,15 @@ class JellyfinAdministration(
             ?.let { "$it/web/#/dashboard" }
 
     override suspend fun streams(): List<ServerStream> = call {
-        api.sessionApi.getSessions(activeWithinSeconds = ACTIVE_WITHIN_SECONDS).content.mapNotNull {
-            it.toServerStream(api.baseUrl())
-        }
+        sessions().mapNotNull { it.toServerStream(api.baseUrl()) }
     }
+
+    override suspend fun userOf(id: ServerStreamId): UserId? = call {
+        sessions().firstOrNull { it.id == id.value }?.user()
+    }
+
+    private suspend fun sessions(): List<SessionInfoDto> =
+        api.sessionApi.getSessions(activeWithinSeconds = ACTIVE_WITHIN_SECONDS).content
 
     override suspend fun stop(id: ServerStreamId) {
         call { api.sessionApi.sendPlaystateCommand(id.value, PlaystateCommand.STOP) }
