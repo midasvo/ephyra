@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadProgress
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSettings
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
+import dev.jdtech.jellyfin.application.downloads.service.finishesInAnothersFile
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.core.Constants
@@ -265,7 +266,12 @@ internal constructor(
             for (src in downloadSources.activeDownloadSources()) {
                 val finalPath = DownloadFiles.finalPath(src.path)
                 val finalFile = File(finalPath)
-                if (finalFile.exists() && finalFile.length() > 0) {
+                // CE (#1412): the file can be another version's, from an older build.
+                if (
+                    finalFile.exists() &&
+                        finalFile.length() > 0 &&
+                        !downloadSources.finishesInAnothersFile(src)
+                ) {
                     downloadSources.setSourceDownloaded(
                         src.id,
                         finalPath,

@@ -83,6 +83,8 @@ class VersionAfterRestartTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val engines = mutableListOf<MediaDownloadEngine>()
 
+    @Volatile private var serverAway = false
+
     /** The versions the server has of the movie, the default one first. */
     @Volatile private var offered = listOf(large, small)
 
@@ -127,7 +129,9 @@ class VersionAfterRestartTest {
                 method,
                 _ ->
                 when (method.kotlinName) {
-                    "getMediaSources" -> offered.map(::version)
+                    "getMediaSources" ->
+                        if (serverAway) throw IOException("away") else offered.map(::version)
+                    "getMovie" -> runBlocking { movie() }
                     "getServerSegments" -> emptyList<Any>()
                     "getUserId" -> userId
                     else -> throw IllegalStateException(method.kotlinName)
@@ -198,21 +202,24 @@ class VersionAfterRestartTest {
         stopApp()
         offered = offered - store.sources(movieId).single().id
 
-        val queue =
-            DownloadQueue(
-                downloader = newDownloader(),
-                settings = TestDownloadSettings(),
-                downloadSources = store,
-                pump = DownloadPump {},
-                failureNotice = DownloadFailureNotice {},
-                texts = DownloadQueueTexts { DownloadText.Dynamic("") },
-                currentServerId = TestCurrentServerId(serverId),
-                scope = scope,
-            )
+        val queue = newQueue()
         queue.restoreAll()
         assertEquals(DownloadFailure.VersionGone, queue.awaitFailure().reason)
         return queue
     }
+
+    /** The queue of a new process. */
+    private fun newQueue() =
+        DownloadQueue(
+            downloader = newDownloader(),
+            settings = TestDownloadSettings(),
+            downloadSources = store,
+            pump = DownloadPump {},
+            failureNotice = DownloadFailureNotice {},
+            texts = DownloadQueueTexts { DownloadText.Dynamic("") },
+            currentServerId = TestCurrentServerId(serverId),
+            scope = scope,
+        )
 
     private suspend fun DownloadQueue.awaitFailure() =
         withTimeout(TIMEOUT_MS) { entries.first { it.single().stage is DownloadStage.Failed } }
@@ -245,6 +252,33 @@ class VersionAfterRestartTest {
         }
 
     @Test
+    fun `a request for another version stays that when the server is away`(): Unit = runBlocking {
+        // A failed 360p with a partial file, and the user asks for 720p instead.
+        val movie = movie()
+        assertIs<DownloadStart.Started>(newDownloader().downloadItem(movie, sourceId = small))
+        stopApp()
+        serverAway = true
+        val queue = newQueue()
+        queue.enqueue(movie, sourceId = large)
+        assertIs<DownloadFailure.StartError>(queue.awaitFailure().reason)
+
+        // The item page hands a partial it finds to the queue.
+        for (row in store.sources(movieId)) queue.restore(movie, row.downloadId!!)
+        assertEquals(large, queue.entries.value.single().stage.facts.sourceId)
+
+        // The app stops, and the server is back at the next start.
+        stopApp()
+        serverAway = false
+        val restarted = newQueue()
+        restarted.restoreAll()
+        withTimeout(TIMEOUT_MS) {
+            restarted.entries.first { it.singleOrNull()?.stage is DownloadStage.Running }
+        }
+        assertEquals(large, restarted.entries.value.single().stage.facts.sourceId)
+        assertEquals(large, store.sources(movieId).single().id)
+    }
+
+    @Test
     fun `a version nobody picked is chosen again on Retry`(): Unit = runBlocking {
         val queue = failedAfterRestart(picked = null)
 
@@ -254,9 +288,9 @@ class VersionAfterRestartTest {
     }
 
     @Test
-    fun `a start does not write to the file of a partial it leaves alone`(): Unit = runBlocking {
-        // A restore brought back two partials on one path. The first one's row went with its
-        // version; its entry starts again, by its own id, while the other's transfer runs.
+    fun `a start does not touch a partial it leaves alone`(): Unit = runBlocking {
+        // A restore brought back two partials. The first one's row went with its version; its
+        // entry starts again, by its own id, while the other's transfer runs.
         val downloader = newDownloader()
         val movie = movie()
         val other =
@@ -264,26 +298,27 @@ class VersionAfterRestartTest {
         val row = store.sources(movieId).single()
         File(row.path).writeText("part")
 
-        for (request in
-            listOf<suspend () -> DownloadStart>(
-                { downloader.downloadItem(movie, sourceId = small, resumeDownloadId = GONE_ID) },
-                // The same version under a cap has that file too.
-                {
-                    downloader.downloadItem(
-                        movie,
-                        maxBitrate = 2_000_000,
-                        resumeDownloadId = GONE_ID,
-                        sourceId = large,
-                    )
-                },
-            )) {
-            val start = request()
+        // The same version under a cap would replace the row and the file.
+        val same =
+            downloader.downloadItem(
+                movie,
+                maxBitrate = 2_000_000,
+                resumeDownloadId = GONE_ID,
+                sourceId = large,
+            )
+        assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(same).reason)
+        assertEquals(listOf(row), store.sources(movieId))
+        assertEquals(setOf(other.downloadId), engines.single().liveTaskIds().toSet())
 
-            assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(start).reason)
-            assertEquals(row, store.sources(movieId).single())
-            assertEquals("part", File(row.path).readText())
-            assertEquals(setOf(other.downloadId), engines.single().liveTaskIds().toSet())
-        }
+        // Another version has a file of its own (#1412).
+        val own = downloader.downloadItem(movie, sourceId = small, resumeDownloadId = GONE_ID)
+        assertIs<DownloadStart.Started>(own)
+        assertEquals(row, store.sources(movieId).single { it.id == large })
+        assertEquals("part", File(row.path).readText())
+        assertEquals(
+            setOf(other.downloadId, own.downloadId),
+            engines.single().liveTaskIds().toSet(),
+        )
     }
 
     private object Online : NetworkConnectivity {
