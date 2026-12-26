@@ -587,11 +587,19 @@ class SetupRepositoryImpl(
         // CE (#1364): as a login does, so one that is still out does not replace this user.
         withContext(NonCancellable) {
             val server = getCurrentServer() ?: return@withContext
-            val user = storedUsers.user(userId) ?: return@withContext
+            // CE (#1427): not a user of another server, whose token would go to this one.
+            val user = savedUser(userId, server.id) ?: return@withContext
             // #988: only the user column, not the row as read above.
             storedUsers.setCurrentUser(server.id, user.id)
 
-            active.onSameServer { it.copy(accessToken = user.accessToken, userId = user.id) }
+            // Halfway a server switch the client is on the next server already.
+            active.onSameServer {
+                if (it.serverId == server.id) {
+                    it.copy(accessToken = user.accessToken, userId = user.id)
+                } else {
+                    it
+                }
+            }
             signIns++
         }
     }

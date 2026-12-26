@@ -18,7 +18,9 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     val currentServer = Preference<String?>("pref_current_server", null)
     // CE (#250): the session the API client starts with, a copy of what the database says for
     // [currentServer], so the client is built without waiting for Room. Not a user setting.
-    val sessionServerId = Preference<String?>("pref_session_server_id", null)
+    // CE (#1427): under a new key, so the first start after the update reads the database: the copy
+    // of an older version can hold the token of the same user on a copy of the server.
+    val sessionServerId = Preference<String?>("pref_session_server", null)
     val sessionBaseUrl = Preference<String?>("pref_session_base_url", null)
     val sessionAccessToken = Preference<String?>("pref_session_access_token", null)
     val sessionUserId = Preference<String?>("pref_session_user_id", null)

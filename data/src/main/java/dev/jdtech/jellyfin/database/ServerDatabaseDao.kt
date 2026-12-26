@@ -177,7 +177,11 @@ interface ServerDatabaseDao {
     @Query("SELECT * FROM servers WHERE id = :id")
     fun observeServer(id: ServerId): Flow<ServerEntity?>
 
-    @Query("SELECT currentUserId FROM servers WHERE id = :id")
+    /** CE (#1427): see [getServerCurrentUser]. */
+    @Query(
+        "SELECT id FROM users WHERE serverId = :id AND " +
+            "id = (SELECT currentUserId FROM servers WHERE id = :id)",
+    )
     fun observeServerCurrentUserId(id: ServerId): Flow<UserId?>
 
     @Query("DELETE FROM servers WHERE id = :id") suspend fun deleteServer(id: ServerId)
@@ -249,13 +253,21 @@ interface ServerDatabaseDao {
     @Query("UPDATE users SET pinOnStart = :pinOnStart WHERE id = :id")
     suspend fun updateUserPinOnStart(id: UserId, pinOnStart: Boolean)
 
+    /** CE (#1427): see [getServerCurrentUser]. */
     @Query(
-        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
+        "SELECT * FROM users WHERE serverId = :serverId AND " +
+            "id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )
     fun observeServerCurrentUser(serverId: ServerId): Flow<UserEntity?>
 
+    /**
+     * CE (#1427): only while the user is saved for this server. Copies of one server share their
+     * user ids, and a user id has one row: after a sign-in on the copy it is the copy's, and this
+     * server has no current user until someone signs in on it again.
+     */
     @Query(
-        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
+        "SELECT * FROM users WHERE serverId = :serverId AND " +
+            "id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )
     suspend fun getServerCurrentUser(serverId: ServerId): UserEntity?
 
