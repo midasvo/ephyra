@@ -691,7 +691,7 @@ constructor(
         audioStreamIndex: Int? = null,
         subtitleTrackId: Int? = null,
         defaultSubtitle: Boolean = true,
-        playedOn: PlaybackOrigin = owners.current,
+        playedOn: PlaybackOrigin,
     ): BuiltMedia? {
         val owner = playedOn.ofNewStream() ?: return null
         val server = owner.server()
@@ -924,7 +924,7 @@ constructor(
 
         val built =
             try {
-                buildMedia(item) ?: return
+                buildMedia(item, playedOn = owners.of(current)) ?: return
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1117,6 +1117,7 @@ constructor(
                         audioStreamIndex = track.id,
                         subtitleTrackId = current.subtitleTracks.firstOrNull { it.selected }?.id,
                         defaultSubtitle = false,
+                        playedOn = owners.of(currentItemId),
                     )
                 } catch (e: CancellationException) {
                     if (pendingLoad == load) revert(restoreAudio = remoteMediaClient === client)

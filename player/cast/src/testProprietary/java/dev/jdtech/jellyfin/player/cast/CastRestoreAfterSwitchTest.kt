@@ -346,6 +346,47 @@ class CastRestoreAfterSwitchTest {
         assertEquals(emptyList(), sent)
     }
 
+    /** [onA]'s cast was picked up, and [otherUser] started another that has no answer yet. */
+    private fun startAsOtherUser() {
+        restoreOn(onA)
+        active.switchTo(otherUser)
+        answer = listOf(source)
+        receiver.waiting = mutableListOf()
+        streams.clear()
+        controller.playItem(movie.id, "Movie", startFromBeginning = false)
+        assertEquals(listOf<String?>("token-b"), streams)
+        sent.clear()
+    }
+
+    @Test
+    fun `an audio track picked before the receiver answers a start is for who started it`() {
+        startAsOtherUser()
+
+        controller.setAudioTrack(Track(1, null, null, null, false, true), movie.id)
+
+        assertEquals(listOf<String?>("token-b", "token-b"), streams)
+        assertEquals(otherUser.account, accountOn(receiver.loads.last().mediaInfo))
+        receiver.answerAll()
+        report()
+        assertEquals(listOf("start token-b", "progress token-b"), sent)
+    }
+
+    /** The answer to the start is ignored then: the audio track was the newer load. */
+    @Test
+    fun `an audio track picked after one that failed is for who started the cast too`() {
+        startAsOtherUser()
+        answer = emptyList()
+        controller.setAudioTrack(Track(1, null, null, null, false, true), movie.id)
+        receiver.answerAll()
+        streams.clear()
+        answer = listOf(source)
+
+        controller.setAudioTrack(Track(2, null, null, null, false, true), movie.id)
+
+        assertEquals(listOf<String?>("token-b"), streams)
+        assertEquals(otherUser.account, accountOn(receiver.loads.last().mediaInfo))
+    }
+
     @Test
     fun `an episode queued as another user is reported as them, and the one before is not`() {
         answer = listOf(source)
@@ -465,10 +506,19 @@ class ShadowReceiverClient {
     val inserted = mutableListOf<MediaQueueItem>()
     var accepts = true
 
+    /** When set, the answers to the loads wait here for [answerAll]. */
+    var waiting: MutableList<() -> Unit>? = null
+
+    fun answerAll() {
+        val answers = waiting.orEmpty().toList()
+        waiting = null
+        answers.forEach { it() }
+    }
+
     @Implementation
     fun load(request: MediaLoadRequestData): PendingResult<RemoteMediaClient.MediaChannelResult> {
         loads += request
-        return Answered(accepts)
+        return Answered(accepts, waiting)
     }
 
     @Implementation
@@ -481,8 +531,10 @@ class ShadowReceiverClient {
         return Answered(true)
     }
 
-    private class Answered(private val accepts: Boolean) :
-        PendingResult<RemoteMediaClient.MediaChannelResult>() {
+    private class Answered(
+        private val accepts: Boolean,
+        private val waiting: MutableList<() -> Unit>? = null,
+    ) : PendingResult<RemoteMediaClient.MediaChannelResult>() {
         private val result =
             object : RemoteMediaClient.MediaChannelResult {
                 override fun getStatus() = if (accepts) Status(0) else Status(13)
@@ -502,7 +554,9 @@ class ShadowReceiverClient {
 
         override fun setResultCallback(
             callback: ResultCallback<in RemoteMediaClient.MediaChannelResult>,
-        ) = callback.onResult(result)
+        ) {
+            waiting?.add { callback.onResult(result) } ?: callback.onResult(result)
+        }
 
         override fun setResultCallback(
             callback: ResultCallback<in RemoteMediaClient.MediaChannelResult>,

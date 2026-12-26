@@ -14,9 +14,11 @@ import java.util.concurrent.ConcurrentHashMap
 internal class CastOwners(active: ActiveServerHolder) {
     private val byItem = ConcurrentHashMap<ItemId, PlaybackOrigin>()
 
-    /** The owner of what plays here, and the account the next streams are asked for as. */
-    var current = PlaybackOrigin(active)
-        private set
+    /**
+     * The owner of what the receiver was last seen to play. It is behind while a load is on its
+     * way, so a new stream is asked for as the owner [of] its item.
+     */
+    private var current = PlaybackOrigin(active)
 
     /** The stream of [itemId] was asked for as [owner]. */
     fun put(itemId: ItemId, owner: PlaybackOrigin) {
