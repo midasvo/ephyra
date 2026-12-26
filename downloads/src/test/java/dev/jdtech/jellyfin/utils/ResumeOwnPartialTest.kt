@@ -345,7 +345,7 @@ class ResumeOwnPartialTest {
 
     @Test
     fun `two partial rows that share one file both resume the first`(): Unit = runBlocking {
-        // The download path has no source id: two rows the app wrote for one item share a file,
+        // Before #1412 the path had no source id: two rows an older build wrote share a file,
         // and two transfers into it would overwrite each other.
         storeTwoPartials(sharedFile = true)
         val item = downloader.getActiveDownloads().first().item

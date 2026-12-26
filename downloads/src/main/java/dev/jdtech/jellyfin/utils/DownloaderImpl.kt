@@ -2,7 +2,6 @@ package dev.jdtech.jellyfin.utils
 
 import android.content.Context
 import android.os.Environment
-import android.os.StatFs
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -24,8 +23,12 @@ import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.application.downloads.port.StoredMediaStream
 import dev.jdtech.jellyfin.application.downloads.port.StoredPendingDownload
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
-import dev.jdtech.jellyfin.application.downloads.service.partialFor
+import dev.jdtech.jellyfin.application.downloads.service.RowsAtStart
+import dev.jdtech.jellyfin.application.downloads.service.finishesInAnothersFile
+import dev.jdtech.jellyfin.application.downloads.service.isFileInUse
+import dev.jdtech.jellyfin.application.downloads.service.partialForStart
 import dev.jdtech.jellyfin.application.downloads.service.partialOf
+import dev.jdtech.jellyfin.application.downloads.service.rowsAtStart
 import dev.jdtech.jellyfin.application.downloads.service.versionToCompare
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
@@ -70,10 +73,10 @@ import dev.jdtech.jellyfin.domain.downloads.rule.sidecarStreams
 import dev.jdtech.jellyfin.domain.downloads.rule.sourceFinalize
 import dev.jdtech.jellyfin.domain.downloads.rule.sweepActiveSource
 import dev.jdtech.jellyfin.domain.downloads.rule.trackFinalize
-import dev.jdtech.jellyfin.domain.downloads.rule.transferPercent
 import dev.jdtech.jellyfin.domain.downloads.rule.trickplaySheetCount
 import dev.jdtech.jellyfin.domain.downloads.rule.versionLike
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
+import dev.jdtech.jellyfin.utils.download.toProgress
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -171,16 +174,25 @@ class DownloaderImpl(
 
         // ---- RESUME BRANCH -------------------------------------------------------
         // CE (#718): only this server's partial files; another server's copy of the item gives way
-        // in the fresh branch. Which partial goes on, and which gives way, is `partialFor`.
+        // in the fresh branch. Which partial goes on, and which gives way, is `partialForStart`.
         val partial =
             try {
-                partialsOfServer(item, serverId)
-                    .partialFor(resumeDownloadId, sourceId, maxBitrate, like)
+                downloadSources.partialForStart(
+                    partialsOfServer(item, serverId),
+                    resumeDownloadId,
+                    sourceId,
+                    maxBitrate,
+                    like,
+                )
             } catch (e: Exception) {
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
             }
-        partial?.replace?.downloadId?.let { cancelDownload(item, it) }
+        // CE (#1412): a new request is a choice for something else, so what it replaces goes now:
+        // it would come back in its place at the next start. A recovery waits until it can go on.
+        if (partial != null && partial.restart == null) {
+            remove(item, downloadSources.rowsAtStart(item.id, serverId, partial.replace))
+        }
 
         val existingSource = partial?.resume
         val existingDownloadId = existingSource?.downloadId
@@ -245,19 +257,30 @@ class DownloaderImpl(
         // DB row, writing to disk and consuming bandwidth indefinitely.
         val sources =
             try {
-                media.getMediaSources(item.id, true, transcodeDolbyVision, maxBitrate)
+                // The answer also holds the downloads on the device.
+                media.getMediaSources(item.id, true, transcodeDolbyVision, maxBitrate).filter {
+                    it.type == ItemSourceType.REMOTE
+                }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to resolve media sources for ${item.name}")
                 return@coroutineScope DownloadStart.Failed(DownloadFailure.StartError(e))
             }
         // CE (#1294): the version asked for, or the rule's pick when none was named.
         // An episode that names none repeats the series' nearest earlier download (decision 4).
-        val compared = downloadSources.versionToCompare(item, serverId, maxBitrate, sourceId, like)
+        val named = sourceId ?: partial?.restart
+        val compared = downloadSources.versionToCompare(item, serverId, maxBitrate, named, like)
         val source =
-            downloadSource(sources, capped = maxBitrate != null, named = sourceId, like = compared)
+            downloadSource(sources, capped = maxBitrate != null, named = named, like = compared)
                 ?: return@coroutineScope DownloadStart.Failed(
-                    if (sourceId != null) DownloadFailure.VersionGone
-                    else DownloadFailure.NoSources,
+                    if (named == null || sources.isEmpty()) DownloadFailure.NoSources
+                    else
+                        DownloadFailure.VersionGone.also {
+                            // As in the resume branch: that partial can never be finished.
+                            if (partial?.restart != null) {
+                                val gone = partial.replace
+                                remove(item, downloadSources.rowsAtStart(item.id, serverId, gone))
+                            }
+                        },
                 )
         var mintedDownloadId: Long? = null
         try {
@@ -270,27 +293,17 @@ class DownloaderImpl(
                 }
             val dirs = context.getExternalFilesDirs(null)
             val storageLocation =
-                run {
-                    // Try requested index first; silently fall back to index 0 if unavailable.
-                    val requested = dirs.getOrNull(storageIndex)
-                    if (
-                        requested != null &&
-                            Environment.getExternalStorageState(requested) ==
-                                Environment.MEDIA_MOUNTED
-                    ) {
-                        requested
-                    } else {
-                        dirs.getOrNull(0)?.takeIf {
-                            Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED
-                        }
-                    }
-                } ?: return@coroutineScope DownloadStart.Failed(DownloadFailure.StorageUnavailable)
+                dirs.mountedVolume(storageIndex)
+                    ?: return@coroutineScope DownloadStart.Failed(
+                        DownloadFailure.StorageUnavailable,
+                    )
             val extension = guessExtension(source.path)
             val relativePath = buildDownloadPath(item, source.id, extension)
             val destFile =
                 File(storageLocation, DownloadFiles.partialPath("downloads/$relativePath"))
-            // CE (#1340): not into the file of a partial that this start leaves alone.
-            if (partialsOfServer(item, serverId).any { it.path == destFile.absolutePath }) {
+            // CE (#1340, #1412): a file is one download's.
+            val rows = downloadSources.rowsAtStart(item.id, serverId, partial?.replace.orEmpty())
+            if (downloadSources.isFileInUse(destFile.absolutePath, source.id, rows)) {
                 return@coroutineScope DownloadStart.Failed(DownloadFailure.FileInUse)
             }
             // source.size is always the original file size, even when a quality cap
@@ -303,18 +316,19 @@ class DownloaderImpl(
                 } else {
                     source.size
                 }
-            val stats = StatFs(storageLocation.path)
-            if (stats.availableBytes < expectedSize) {
+            val available = storageLocation.availableBytes(whenGone = rows.goes.map { it.path })
+            if (available < expectedSize) {
                 return@coroutineScope DownloadStart.Failed(
-                    DownloadFailure.NotEnoughStorage(expectedSize, stats.availableBytes),
+                    DownloadFailure.NotEnoughStorage(expectedSize, available),
                 )
             }
 
             // CE (#718): the download can no longer be refused, and nothing is written yet: another
-            // server's copy of the item gives way now (it may have the same path). What can still
-            // fail after this is local (the engine start, the Room inserts), and the catch below
-            // removes this download then.
+            // server's copy of the item gives way now (it may have the same path), and so do the
+            // partials that this start replaces (#1412). What can still fail after this is local
+            // (the engine start, the Room inserts), and the catch below removes this download then.
             releaseOtherServersCopy(item, serverId)
+            remove(item, rows)
 
             destFile.parentFile?.mkdirs()
             // A leftover .download file from a previous failed/cancelled attempt with no DB
@@ -392,9 +406,10 @@ class DownloaderImpl(
                 }
             }
             try {
-                // CE (#718): a download that failed before another server's copy gave way has
-                // nothing of its own in Room; deleting by the item's id would take that copy.
-                if (!isStoredForAnotherServer(item, serverId)) {
+                // CE (#718, #1412): a download that failed before the others gave way has nothing
+                // of its own in Room; deleting here would take another server's copy, or the
+                // partial of this version that the start was to replace.
+                if (mintedDownloadId != null) {
                     deleteVersion(item, media.getMediaSources(item.id).first { it.id == source.id })
                 }
             } catch (e: Exception) {
@@ -411,6 +426,12 @@ class DownloaderImpl(
         engine.cancel(downloadId)
         val source = downloadSources.sourceByDownloadId(downloadId) ?: return
         deleteVersion(item, downloadSources.itemSource(source))
+    }
+
+    /** CE (#1412): makes way for a start: the rows and files that go, and what writes to them. */
+    private suspend fun remove(item: Item, rows: RowsAtStart) {
+        rows.transfersToStop.forEach { engine.cancel(it) }
+        rows.goes.forEach { deleteVersion(item, downloadSources.itemSource(it)) }
     }
 
     /**
@@ -967,26 +988,14 @@ class DownloaderImpl(
 
     /**
      * A `.download` row whose file has its final name already: only the rename of a finished
-     * transfer makes that file. A task the engine knows is still this session's, and left alone.
+     * transfer makes that file, unless it is another version's (#1412). A task the engine knows is
+     * still this session's, and left alone.
      */
-    private fun renamedBeforeStop(source: StoredSource, downloadId: Long): Boolean {
-        if (engine.snapshot(downloadId) != null) return false
+    private suspend fun renamedBeforeStop(source: StoredSource, downloadId: Long): Boolean {
+        if (engine.snapshot(downloadId) != null || File(source.path).exists()) return false
+        if (downloadSources.finishesInAnothersFile(source)) return false
         val finalFile = File(DownloadFiles.finalPath(source.path))
-        return !File(source.path).exists() && finalFile.isFile && finalFile.length() > 0
-    }
-
-    /**
-     * The port's view of an engine snapshot; the engine speaks [EngineStatus] since #970's step 7.
-     */
-    private fun MediaDownloadEngine.Snapshot.toProgress(): Downloader.Progress {
-        val progress =
-            transferPercent(
-                succeeded = status == EngineStatus.SUCCEEDED,
-                running = status == EngineStatus.RUNNING,
-                bytesDownloaded = bytesDownloaded,
-                totalBytes = totalBytes,
-            )
-        return Downloader.Progress(status, progress, bytesDownloaded, totalBytes, httpStatus)
+        return finalFile.isFile && finalFile.length() > 0
     }
 
     override suspend fun sweepOrphans() =

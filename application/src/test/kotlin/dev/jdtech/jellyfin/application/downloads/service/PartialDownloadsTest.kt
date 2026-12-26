@@ -35,8 +35,11 @@ class PartialDownloadsTest {
     fun `a new request goes on with the partial it asks for, and replaces any other`() {
         assertEquals(PartialForStart(large), listOf(large).start(null, large))
         assertEquals(PartialForStart(large), listOf(large).start(null, null))
-        assertEquals(PartialForStart(replace = large), listOf(large).start(null, small))
-        assertEquals(PartialForStart(replace = large), listOf(large).start(null, null, cap = 1))
+        assertEquals(PartialForStart(replace = listOf(large)), listOf(large).start(null, small))
+        assertEquals(
+            PartialForStart(replace = listOf(large)),
+            listOf(large).start(null, null, cap = 1),
+        )
     }
 
     @Test
@@ -54,5 +57,25 @@ class PartialDownloadsTest {
 
         assertEquals(PartialForStart(first), listOf(first, second).start(1L, first))
         assertEquals(PartialForStart(first), listOf(first, second).start(2L, second))
+    }
+
+    @Test
+    fun `a new request replaces every partial in the file, and the one of its version`() {
+        val first = partial("720p", 1L, file = "movie")
+        val second = partial("360p", 2L, file = "movie")
+
+        assertEquals(
+            PartialForStart(replace = listOf(first, second)),
+            listOf(first, second).start(null, null, cap = 1),
+        )
+        assertEquals(
+            PartialForStart(replace = listOf(large, small)),
+            listOf(large, small).start(null, small, cap = 1),
+        )
+        // One in a file of its own that nobody asks for stays.
+        assertEquals(
+            PartialForStart(replace = listOf(large)),
+            listOf(large, small).start(null, null, cap = 1),
+        )
     }
 }
