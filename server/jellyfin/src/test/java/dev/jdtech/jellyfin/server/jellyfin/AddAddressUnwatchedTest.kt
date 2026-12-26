@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import dev.jdtech.jellyfin.domain.server.port.WatchedRequest
 import java.net.InetSocketAddress
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -130,9 +131,9 @@ class AddAddressUnwatchedTest {
             // The token of the server in use does not go to another address.
             assertEquals(false, "secret" in requests.single())
 
-            // Another server answers there, or nobody does.
+            // Another server answers there, or nobody does (#1360: null, not known).
             assertEquals(false, connector.answersAt(stubAddress, "another server".toServerId()))
-            assertEquals(false, connector.answersAt("http://127.0.0.1:9", serverId.toServerId()))
+            assertNull(connector.answersAt("http://127.0.0.1:9", serverId.toServerId()))
 
             // A redirect is not followed: the answer has to come from the address itself.
             val redirecting = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -145,7 +146,7 @@ class AddAddressUnwatchedTest {
             try {
                 val before = requests.size
                 val elsewhere = "http://127.0.0.1:${redirecting.address.port}"
-                assertEquals(false, connector.answersAt(elsewhere, serverId.toServerId()))
+                assertNull(connector.answersAt(elsewhere, serverId.toServerId()))
                 assertEquals(before, requests.size)
             } finally {
                 redirecting.stop(0)
@@ -154,6 +155,61 @@ class AddAddressUnwatchedTest {
             assertEquals(0, watcher.calls.get())
             assertEquals(inUse, jellyfinApi.api.baseUrl)
         } finally {
+            server.stop(0)
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `only an id that can be read says who is at an address`() = runBlocking {
+        // #1360: a login is refused on false, so anything else than another id has to be null.
+        val context: Context = RuntimeEnvironment.getApplication()
+        Settings.Secure.putString(context.contentResolver, Settings.Secure.ANDROID_ID, "test")
+        val connector = JellyfinServerConnector(JellyfinApi(context))
+        val other = """{"Id":"other","ServerName":"Ephyra Test","Version":"10.11.0"}"""
+        val stalled = CountDownLatch(1)
+
+        val executor = Executors.newCachedThreadPool()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        fun answer(path: String, status: Int, body: String, before: () -> Unit = {}) {
+            server.createContext("/$path/System/Info/Public") { exchange ->
+                before()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.responseHeaders.add("Location", "/other/System/Info/Public")
+                exchange.sendResponseHeaders(status, body.toByteArray().size.toLong())
+                exchange.responseBody.use { it.write(body.toByteArray()) }
+            }
+        }
+        answer("other", 200, other)
+        // Servers the discovery rates as unsuitable (resolve throws for them) do say who they are.
+        answer("outdated", 200, """{"Id":"other","ServerName":"Old","Version":"10.3.0"}""")
+        answer("emby", 200, """{"Id":"other","Version":"4.8.0.0","ProductName":"Emby Server"}""")
+        answer("no-id", 200, """{"ServerName":"Ephyra Test","Version":"10.11.0"}""")
+        answer("blank-id", 200, """{"Id":"","ServerName":"Ephyra Test"}""")
+        answer("html", 200, "<html>Sign in to this network</html>")
+        for (status in listOf(302, 307, 308, 401, 403, 404, 500, 503)) {
+            answer("$status", status, other)
+        }
+        answer("stalled", 200, other) { stalled.await() }
+        server.executor = executor
+        server.start()
+        try {
+            suspend fun ask(path: String) =
+                connector.answersAt(
+                    "http://127.0.0.1:${server.address.port}/$path",
+                    serverId.toServerId(),
+                )
+
+            for (path in listOf("other", "outdated", "emby")) {
+                assertEquals(false, ask(path), path)
+            }
+            for (path in
+                listOf("no-id", "blank-id", "html", "302", "307", "308", "401", "403", "404") +
+                    listOf("500", "503", "stalled")) {
+                assertNull(ask(path), path)
+            }
+        } finally {
+            stalled.countDown()
             server.stop(0)
             executor.shutdownNow()
         }

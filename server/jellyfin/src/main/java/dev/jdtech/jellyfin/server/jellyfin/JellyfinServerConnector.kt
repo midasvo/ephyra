@@ -96,15 +96,15 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
      * makes from an address (`:8096` and `:8920` next to a default port), and one that is dropped
      * holds it for the SDK's 3.5 s.
      */
-    override suspend fun answersAt(address: String, serverId: ServerId): Boolean =
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean? =
         withContext(Dispatchers.IO) {
             try {
                 val info = api.unwatchedClient(address).systemApi.getPublicSystemInfo().content
-                info.id == serverId.asString()
+                info.id?.takeIf { it.isNotBlank() }?.let { it == serverId.asString() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                false
+                null
             }
         }
 

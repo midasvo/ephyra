@@ -127,7 +127,7 @@ class SetupRepositoryImpl(
             val connector = connectors.ofStoredType(server.type)
             val address = checkNotNull(server.baseUrl) { "No server is set" }
             // CE (#1360): no code from another server, which the user would approve for nothing.
-            requireSavedServer(connector, address, server.serverId)
+            refuseOtherServer(connector, address, server.serverId)
             connector.startQuickConnect(address)
         }
 
@@ -345,11 +345,11 @@ class SetupRepositoryImpl(
             val connector = connectors.ofStoredType(server.type)
             val address = checkNotNull(server.baseUrl) { "No server is set" }
 
-            requireSavedServer(connector, address, server.serverId)
+            refuseOtherServer(connector, address, server.serverId)
 
             withContext(NonCancellable) {
                 val authenticated = authenticate(connector, address)
-                // CE (#1360): the server changed between the check and the login. A user of a
+                // CE (#1360): the check could not tell, or the server changed since. A user of a
                 // server that is not saved cannot be stored.
                 if (server.serverId != null && authenticated.serverId != server.serverId) {
                     endUnusedSession(connector, address, authenticated.accessToken)
@@ -370,28 +370,23 @@ class SetupRepositoryImpl(
         }
 
     /**
-     * CE (#1360): throws unless the saved server [serverId] answers at [address], so that no
-     * password or Quick Connect secret goes to another one. Neither question carries a token.
+     * CE (#1360): throws when the id of another server than the saved [serverId] is read at
+     * [address]; the login then sends nothing there. The question carries no token.
      *
-     * [ServerConnector.answersAt] is also false when nothing answers in time.
-     * [ServerConnector.resolve] gives the id that does answer, and only that is reported as
-     * [ServerException.OtherServer]. It can have found the server on another port, which says
-     * nothing about [address].
+     * Only an id that was read refuses the login. When it is not known who is there (a slow server,
+     * a redirect, an error), the login goes ahead with its own timeouts and errors, so another
+     * server can still get the password or secret. [signIn] compares the id in its answer and then
+     * ends the new session, best effort.
      */
-    private suspend fun requireSavedServer(
+    private suspend fun refuseOtherServer(
         connector: ServerConnector,
         address: String,
         serverId: ServerId?,
     ) {
-        if (serverId == null || connector.answersAt(address, serverId)) return
-        val found =
-            try {
-                connector.resolve(address)
-            } catch (e: ServerConnectException) {
-                throw ServerException.Unreachable(e)
-            }
-        if (found.address.trimEnd('/') != address.trimEnd('/')) throw ServerException.Unreachable()
-        if (found.info.id != serverId) throw ServerException.OtherServer(address)
+        if (serverId == null) return
+        if (connector.answersAt(address, serverId) == false) {
+            throw ServerException.OtherServer(address)
+        }
     }
 
     /**
