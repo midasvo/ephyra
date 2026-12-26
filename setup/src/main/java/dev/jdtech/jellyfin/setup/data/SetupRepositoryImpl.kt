@@ -575,31 +575,36 @@ class SetupRepositoryImpl(
      */
     override suspend fun deleteUser(userId: UserId) =
         withContext(NonCancellable) {
-            val user = storedUsers.user(userId) ?: return@withContext
-            // CE (#334): its token will not work any more, so it cannot stay the current user.
-            val server = storedServers.server(user.serverId)
-            if (server?.currentUserId == userId) {
-                storedUsers.clearCurrentUser(server.id)
-                active.onSameServer {
-                    if (it.userId == userId) it.copy(accessToken = null, userId = null) else it
+            // Under the lock, so [setCurrentUser] does not put on a user who is half removed.
+            val user = selection.withLock {
+                val user = storedUsers.user(userId) ?: return@withContext
+                // CE (#334): its token will not work any more, so it cannot stay the current user.
+                val server = storedServers.server(user.serverId)
+                if (server?.currentUserId == userId) {
+                    storedUsers.clearCurrentUser(server.id)
+                    active.onSameServer {
+                        if (it.userId == userId) it.copy(accessToken = null, userId = null) else it
+                    }
                 }
+                // Before the wait: a login of the same user meanwhile saves a row that stays.
+                storedUsers.deleteUser(userId)
+                user
             }
-            // Before the wait: a login of the same user meanwhile saves a row that stays.
-            storedUsers.deleteUser(userId)
             lastReports.awaitSent { it == AccountKey(user.serverId, userId) }
             endSessionOnServer(user)
         }
 
-    override suspend fun setCurrentUser(userId: UserId) = selection.withLock {
+    override suspend fun setCurrentUser(userId: UserId): Boolean = selection.withLock {
         // CE (#1364): as a login does, so one that is still out does not replace this user.
         withContext(NonCancellable) {
-            val server = getCurrentServer() ?: return@withContext
-            val user = storedUsers.user(userId) ?: return@withContext
+            val server = getCurrentServer() ?: return@withContext false
+            val user = storedUsers.user(userId) ?: return@withContext false
             // #988: only the user column, not the row as read above.
             storedUsers.setCurrentUser(server.id, user.id)
 
             active.onSameServer { it.copy(accessToken = user.accessToken, userId = user.id) }
             signIns++
+            true
         }
     }
 

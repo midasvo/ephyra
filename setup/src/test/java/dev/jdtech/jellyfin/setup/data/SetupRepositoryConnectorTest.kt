@@ -63,6 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -540,6 +541,19 @@ class SetupRepositoryConnectorTest {
             assertEquals("endSession token-a", writes.last())
             assertEquals(2_000L, testScheduler.currentTime)
         }
+
+    @Test
+    fun `a user cannot be chosen while the removal waits for the server`() = runTest {
+        play(onStop = { delay(500) })
+        val removal = launch { repository.deleteUser(alice.id) }
+        advanceTimeBy(100)
+
+        assertFalse(repository.setCurrentUser(alice.id))
+
+        assertNull(session.active.value.userId)
+        assertNull(server.currentUserId)
+        removal.join()
+    }
 
     @Test
     fun `removing another user does not wait for the video of the one in use`() = runTest {
