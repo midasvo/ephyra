@@ -445,9 +445,11 @@ class DownloaderImpl(
         if (storedServerOf(item)?.serverId == serverId) deleteCopy(item)
     }
 
-    /** Every source before the item, so what a cut-off deletion leaves is found by its server. */
+    // Every source before the item, so what a cut-off deletion leaves is found by its server. Read
+    // again after each: the queue can store another version while this runs.
     private suspend fun deleteCopy(item: StoredItemRow) {
-        for (source in downloadSources.sources(item.id)) {
+        while (true) {
+            val source = downloadSources.sources(item.id).firstOrNull() ?: break
             source.downloadId?.let { engine.cancel(it) }
             deleteSource(downloadSources.itemSource(source))
         }
@@ -468,11 +470,9 @@ class DownloaderImpl(
         deleteItem(item)
     }
 
-    /** CE (#718): whether Room holds [item] for a server other than [serverId]. */
-    private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId): Boolean {
-        val stored = storedServerOf(StoredItemRow(item)) ?: return false
-        return stored.serverId != serverId // "" or null, from before rows had one: another server.
-    }
+    /** CE (#718): whether another server than [serverId] stored [item], or no known one (""). */
+    private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId) =
+        storedServerOf(StoredItemRow(item))?.let { it.serverId != serverId } == true
 
     private suspend fun storedServerOf(item: StoredItemRow) =
         if (item.seasonId == null) downloadList.storedServerOfMovie(item.id)

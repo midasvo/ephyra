@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemExtras
 import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
+import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
 import dev.jdtech.jellyfin.application.downloads.port.DownloadList
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
@@ -21,6 +22,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
@@ -34,6 +36,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -67,6 +71,13 @@ class ShowLoadingTest {
     /** What Room has of season 1. */
     private var storedEpisodes = emptyList<Episode>()
     private val deleted = mutableListOf<ItemId>()
+    private val queued = MutableStateFlow(emptyList<DownloadEntry>())
+    private val queue =
+        object : DownloadQueuePort by DownloadQueuePort.None {
+            override val queueEntries = queued
+
+            override fun remove(id: ItemId) = queued.update { all -> all.filter { it.id != id } }
+        }
     private val deleter =
         object : DownloadDeleter {
             override suspend fun deleteItem(item: Item) {
@@ -239,6 +250,26 @@ class ShowLoadingTest {
             assertEquals(listOf(stored.id), deleted)
         }
 
+    @Test
+    fun `deleting the show's downloads drops an episode that is queued but has not started`() =
+        runTest(dispatcher) {
+            val waiting = episode(season1, canDownload = true)
+            val otherShow =
+                episode(season1, canDownload = true)
+                    .copy(id = UUID.randomUUID().toString().toItemId(), seriesId = season2)
+            queued.value =
+                listOf(waiting, otherShow).map { DownloadEntry(it, DownloadStageView.QUEUED) }
+            val viewModel = viewModel()
+            loaded(viewModel)
+
+            viewModel.deleteShowDownloads()
+            advanceUntilIdle()
+
+            assertEquals(listOf(otherShow.id), queued.value.map { it.id })
+            // It has no copy on the device.
+            assertEquals(emptyList(), deleted)
+        }
+
     /** Loads the show to its end, the download counts included. */
     private fun TestScope.loaded(viewModel: ShowViewModel): ShowState {
         viewModel.loadShow(showId)
@@ -259,7 +290,7 @@ class ShowLoadingTest {
             detailSettings = AppPreferencesDetailPageSettings(preferences),
             currentServer = AppPreferencesCurrentServerId(preferences),
             downloadDeleter = deleter,
-            downloadQueue = DownloadQueuePort.None,
+            downloadQueue = queue,
             downloadList = downloadStore(counts.toList()),
             defaultDispatcher = dispatcher,
             ioDispatcher = dispatcher,

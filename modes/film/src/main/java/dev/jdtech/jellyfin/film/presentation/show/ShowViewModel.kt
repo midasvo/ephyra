@@ -486,6 +486,10 @@ internal constructor(
 
     fun deleteShowDownloads() {
         viewModelScope.launch(ioDispatcher) {
+            // CE (#1359): the queue first: what has not started has no row to find it by below.
+            downloadQueue.queueEntries.value
+                .filter { (it.item as? Episode)?.seriesId == showId }
+                .forEach { downloadQueue.remove(it.id) }
             for (season in _state.value.seasons) {
                 val episodes =
                     catalog.getEpisodes(seriesId = showId, seasonId = season.id, offline = true)
