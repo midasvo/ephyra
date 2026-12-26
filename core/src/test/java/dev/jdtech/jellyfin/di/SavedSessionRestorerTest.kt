@@ -114,6 +114,23 @@ class SavedSessionRestorerTest {
     }
 
     @Test
+    fun `a copy of an older version is not used`() {
+        // #1427: it can hold the token of the same user on a copy of the server.
+        storeServer()
+        preferences.sharedPreferences
+            .edit()
+            .putString("pref_session_server_id", SERVER)
+            .putString(preferences.sessionBaseUrl.backendName, ADDRESS)
+            .putString(preferences.sessionAccessToken.backendName, "token-of-the-copy")
+            .putString(preferences.sessionUserId.backendName, USER_ID.asString())
+            .commit()
+
+        restorer.restore(session.active)
+
+        assertEquals(listOf(Use(ADDRESS, TOKEN, USER_ID)), session.uses.toList())
+    }
+
+    @Test
     fun `a copy that is behind is corrected once from Room`() {
         storeServer(token = "new-token")
         preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
