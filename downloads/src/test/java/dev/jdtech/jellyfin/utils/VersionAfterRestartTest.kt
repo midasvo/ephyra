@@ -287,6 +287,59 @@ class VersionAfterRestartTest {
         assertEquals(small, store.sources(movieId).single().id)
     }
 
+    // #1429: Smart Downloads removes only what it queued itself, and the source row says what.
+    @Test
+    fun `a failed smart download is the user's once they ask for it again`(): Unit = runBlocking {
+        val queue = failedSmartDownload()
+
+        queue.enqueue(movie())
+        withTimeout(TIMEOUT_MS) {
+            queue.entries.first {
+                val stage = it.single().stage
+                stage is DownloadStage.Failed && !stage.facts.smartQueued
+            }
+        }
+
+        assertEquals(false to false, markAfterRestart())
+    }
+
+    @Test
+    fun `a failed smart download stays one when Smart Downloads asks again or on Retry`(): Unit =
+        runBlocking {
+            val queue = failedSmartDownload()
+
+            queue.enqueue(movie(), smartQueued = true)
+            queue.awaitFailure()
+            queue.retryAndWait()
+
+            assertEquals(true to true, markAfterRestart())
+        }
+
+    /** A Smart Download with a partial row, in a queue where it failed as the server is away. */
+    private suspend fun failedSmartDownload(): DownloadQueue {
+        val started = newDownloader().downloadItem(movie(), smartQueued = true)
+        assertIs<DownloadStart.Started>(started)
+        stopApp()
+        serverAway = true
+        val queue = newQueue()
+        queue.restoreAll()
+        assertEquals(true, queue.awaitFailure().facts.smartQueued)
+        return queue
+    }
+
+    /** Restarts the app with the server back: the mark of the running entry, and of its row. */
+    private suspend fun markAfterRestart(): Pair<Boolean, Boolean> {
+        stopApp()
+        serverAway = false
+        val queue = newQueue()
+        queue.restoreAll()
+        withTimeout(TIMEOUT_MS) {
+            queue.entries.first { it.singleOrNull()?.stage is DownloadStage.Running }
+        }
+        return queue.entries.value.single().stage.facts.smartQueued to
+            store.sources(movieId).single().smartQueued
+    }
+
     @Test
     fun `a start does not touch a partial it leaves alone`(): Unit = runBlocking {
         // A restore brought back two partials. The first one's row went with its version; its

@@ -177,15 +177,13 @@ internal class RecordedNotices : DownloadFailureNotice {
 
 /**
  * The source rows the queue reads ([DownloadSources.sources], for a remove: none unless given) and
- * the Smart Downloads claim it makes ([DownloadSources.clearSmartQueued]: fails the test unless
- * given), and the row of a download a screen hands it ([DownloadSources.sourceByDownloadId]). The
- * queue calls nothing else of the store; a call to anything else fails the test.
+ * the Smart Downloads claim every user request makes ([DownloadSources.clearSmartQueued]), and the
+ * row of a download a screen hands it ([DownloadSources.sourceByDownloadId]). The queue calls
+ * nothing else of the store; a call to anything else fails the test.
  */
 internal fun queueSources(
     sources: (ItemId) -> List<StoredSource> = { emptyList() },
-    onClearSmartQueued: (ItemId) -> Unit = {
-        throw NotImplementedError("DownloadSources.clearSmartQueued")
-    },
+    onClearSmartQueued: (ItemId) -> Unit = {},
     sourceByDownloadId: (Long) -> StoredSource? = { null },
 ): DownloadSources =
     fakeProxy(DownloadSources::class.java.classLoader, arrayOf(DownloadSources::class.java)) {
@@ -198,15 +196,5 @@ internal fun queueSources(
             "clearSmartQueued" -> onClearSmartQueued(args!![0].asItemId())
             else -> throw NotImplementedError("DownloadSources.${method.kotlinName}")
         }
-    }
-        as DownloadSources
-
-/** A store the queue must not touch in a test: every call fails it. */
-internal fun unusedSources(): DownloadSources =
-    fakeProxy(DownloadSources::class.java.classLoader, arrayOf(DownloadSources::class.java)) {
-        _,
-        method,
-        _ ->
-        throw NotImplementedError("DownloadSources.${method.kotlinName}")
     }
         as DownloadSources

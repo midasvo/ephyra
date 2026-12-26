@@ -561,8 +561,8 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 
 | # | From | Event | To | Effects | Pinned by |
 |---|---|---|---|---|---|
-| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row | `DownloadQueueCharacterisationTest` |
-| 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row | `DownloadQueueCharacterisationTest` |
+| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row; asked for by the user, also `clearSmartQueued` on the rows it has (#1429) | `DownloadQueueCharacterisationTest` |
+| 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row; asked for by the user, also `clearSmartQueued` on the rows, as the start can go on with the partial one (#1429) | `DownloadQueueCharacterisationTest` |
 | 3 | Queued, Running, Paused or Finalizing, queued by Smart Downloads | Enqueue by the user | same stage, no longer Smart Downloads' | `clearSmartQueued` on the rows | `DownloadQueueCharacterisationTest` |
 | 4 | Queued, Running, Paused or Finalizing | any other Enqueue | unchanged | none | `DownloadQueueCharacterisationTest` |
 | 5 | Queued, not starting, `retryAt` passed, online, a slot free (Running and Paused count) | Start | Queued (`starting`, with an attempt id of its own, #1003) | call the downloader; the pending row stays until the start succeeds (#1002) | partly: `DownloadQueueNetworkTest`, `DownloadQueuePendingPersistenceTest` |
@@ -584,7 +584,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 20 | Running or Paused | EngineFailed, permanent (a 4xx but 408 and 429, #383) | Failed (server refused, with the status), not flagged | the failure notice | `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice; no pending row is saved | `DownloadQueueRetryTransitionTest`, `DownloadQueueCharacterisationTest` |
 | 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | `DownloadQueueCharacterisationTest` |
-| 23 | Failed | Retry | Queued (counters at 0, `addedAt` now) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
+| 23 | Failed | Retry | Queued (counters at 0, `addedAt` now), still Smart Downloads' when it was: this Retry (the Downloads screen, a season's episode list) repeats the download, and only an enqueue by the user claims it (#116, #1429). The retry button of an item page is such an enqueue: it asks for the quality first (row 2) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
 | 24 | Failed, flagged | ServerConfirmed | Queued (retry count at 0, original `addedAt` kept, #1124) | save the pending row with the queue timestamp | `DownloadTransitionTest`, `DownloadQueueServerReturnTest`, `DownloadQueueCharacterisationTest` |
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
@@ -594,7 +594,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
 | 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays for 30 days from its last write; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
 | 32 | (process start) | a partial row whose file was renamed before the stop (#848) | not in the queue | the downloader finishes the finalize inside the restore; when that fails the row stays for the next start and is never resumed (the partial file is gone) | `DownloadFinalizeFailureTest` |
-| 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task, with the cap of its source row and what it is like, and naming its version when that was picked (#1340); the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
+| 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task, with the cap of its source row, what it is like and its Smart Downloads mark (#1429), and naming its version when that was picked (#1340); the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
 
 Every other pair is not legal: the state stays as it is, there are no effects, and the queue logs
 it. Row 22 is not such a case: today it re-applies a confirmation that arrived while the poll was
