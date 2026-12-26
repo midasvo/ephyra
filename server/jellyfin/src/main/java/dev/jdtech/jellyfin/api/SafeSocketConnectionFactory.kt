@@ -22,15 +22,22 @@ import timber.log.Timber
  * #1011: wraps a [SocketConnectionFactory] so incoming socket messages that the SDK's
  * [ApiSerializer.decodeSocketMessage] cannot decode (such as an unknown `MessageType` or a non-UUID
  * id) are dropped and logged before `DefaultSocketApi` sees them and closes the socket.
+ *
+ * #1387: [onConnect] is told the URL and the token of every connection, right before it is made.
  */
-internal class SafeSocketConnectionFactory(private val delegate: SocketConnectionFactory) :
-    SocketConnectionFactory {
+internal class SafeSocketConnectionFactory(
+    private val delegate: SocketConnectionFactory,
+    private val onConnect: (url: String, accessToken: String) -> Unit = { _, _ -> },
+) : SocketConnectionFactory {
     override fun create(clientOptions: HttpClientOptions, scope: CoroutineScope): SocketConnection =
-        SafeSocketConnection(delegate.create(clientOptions, scope), scope)
+        SafeSocketConnection(delegate.create(clientOptions, scope), scope, onConnect)
 }
 
-private class SafeSocketConnection(private val delegate: SocketConnection, scope: CoroutineScope) :
-    SocketConnection {
+private class SafeSocketConnection(
+    private val delegate: SocketConnection,
+    scope: CoroutineScope,
+    private val onConnect: (url: String, accessToken: String) -> Unit,
+) : SocketConnection {
     override val state: StateFlow<SocketConnectionState> =
         FilteringStateFlow(delegate.state, scope) { item ->
             if (item !is SocketConnectionState.Message) true else canDecode(item.message)
@@ -44,8 +51,12 @@ private class SafeSocketConnection(private val delegate: SocketConnection, scope
         deviceName: String,
         accessToken: String,
         languages: List<String>,
-    ): Boolean =
-        delegate.connect(
+    ): Boolean {
+        // The delegate closes an open socket in connect too. Closed here first, so until then its
+        // messages are still those of the connection before.
+        delegate.disconnect()
+        onConnect(url, accessToken)
+        return delegate.connect(
             url,
             clientName,
             clientVersion,
@@ -54,6 +65,7 @@ private class SafeSocketConnection(private val delegate: SocketConnection, scope
             accessToken,
             languages,
         )
+    }
 
     override suspend fun send(message: String): Boolean = delegate.send(message)
 

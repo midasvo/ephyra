@@ -61,6 +61,9 @@ interface ServerSession {
      * A subscription of its own on the same socket as [keepAlive], so a failure here cannot close
      * the socket that keeps the session. A message that cannot be read is skipped. Completes at
      * once when the server has no session socket.
+     *
+     * #1387: each push names the account it was received for. Right after a switch that can still
+     * be the account before it.
      */
     fun userDataChanges(): Flow<UserDataPush>
 

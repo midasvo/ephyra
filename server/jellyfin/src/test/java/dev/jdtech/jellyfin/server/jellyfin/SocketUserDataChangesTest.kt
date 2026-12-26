@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
@@ -16,6 +17,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Collections
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -79,7 +81,7 @@ class SocketUserDataChangesTest {
                         .toLocalDateTime()
                 assertEquals(
                     UserDataPush(
-                        userId = USER.toUserId(),
+                        account = AccountKey("a".toServerId(), USER.toUserId()),
                         items =
                             listOf(
                                 PushedUserData(
@@ -152,6 +154,54 @@ class SocketUserDataChangesTest {
         }
     }
 
+    // #1387: a copy of a server has the same user ids and can have the same tokens.
+    @Test
+    fun `a push names the server the socket is connected to, not the one in use`() = runBlocking {
+        val received = Collections.synchronizedList(mutableListOf<UserDataPush>())
+        val collector =
+            launch(Dispatchers.IO) { session.userDataChanges().collect { received += it } }
+        try {
+            sockets.awaitConnects(1)
+            val conn = sockets.made.single()
+            delay(100)
+            // The switch is made and the socket is still on the server before it.
+            val moving = CompletableDeferred<Unit>()
+            sockets.beforeDisconnect = { moving.await() }
+            active.switchTo(
+                active.value.copy(serverId = "b".toServerId(), baseUrl = "http://b.test/jf/"),
+            )
+            conn.receive(userDataChanged(ITEM_HEX, MESSAGE_1))
+            withTimeout(2_000) { while (received.size < 1) delay(10) }
+            assertEquals("a", received.last().account.serverId.value)
+
+            moving.complete(Unit)
+            sockets.awaitConnects(2)
+            conn.receive(userDataChanged(ITEM_HEX, MESSAGE_2))
+            withTimeout(2_000) { while (received.size < 2) delay(10) }
+            assertEquals("b", received.last().account.serverId.value)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `a push after a change of user names the user of the message`() = runBlocking {
+        val received = Collections.synchronizedList(mutableListOf<UserDataPush>())
+        val collector =
+            launch(Dispatchers.IO) { session.userDataChanges().collect { received += it } }
+        try {
+            sockets.awaitConnects(1)
+            delay(100)
+            active.onSameServer { it.copy(userId = OTHER_USER.toUserId()) }
+            sockets.made.single().receive(userDataChanged(ITEM_HEX, MESSAGE_1))
+            withTimeout(2_000) { while (received.isEmpty()) delay(10) }
+
+            assertEquals(AccountKey("a".toServerId(), USER.toUserId()), received.single().account)
+        } finally {
+            collector.cancel()
+        }
+    }
+
     @Test
     fun `with only the user data subscription a new token reconnects the socket`() = runBlocking {
         val collector = launch(Dispatchers.IO) { session.userDataChanges().collect {} }
@@ -204,6 +254,9 @@ class SocketUserDataChangesTest {
         val connects: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val tokens: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+        /** Runs before an open socket closes. */
+        @Volatile var beforeDisconnect: suspend () -> Unit = {}
+
         override fun create(
             clientOptions: HttpClientOptions,
             scope: CoroutineScope,
@@ -245,6 +298,7 @@ class SocketUserDataChangesTest {
 
             override suspend fun disconnect() {
                 if (!open) return
+                beforeDisconnect()
                 open = false
                 disconnects++
                 _state.value = SocketConnectionState.Disconnected()

@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.api
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import dev.jdtech.jellyfin.application.server.port.NetworkTimeouts
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
@@ -265,7 +266,8 @@ class JellyfinApi(
     val api: ApiClient =
         ActiveServerClient(
             jellyfin = jellyfin,
-            socketConnections = SafeSocketConnectionFactory(socketConnections ?: okHttpFactory),
+            socketConnections =
+                SafeSocketConnectionFactory(socketConnections ?: okHttpFactory, ::onSocketConnect),
             httpClientOptions =
                 HttpClientOptions(
                     requestTimeout = requestTimeout.toDuration(DurationUnit.MILLISECONDS),
@@ -281,6 +283,29 @@ class JellyfinApi(
 
     /** #899: see [ActiveServerClient.serverMoved]. */
     internal fun socketMoved() = (api as ActiveServerClient).serverMoved()
+
+    /** #1387: where the socket connected last, and the server in use then if it went there. */
+    private class SocketTarget(val url: String, val token: String, val serverId: ServerId?)
+
+    @Volatile private var socketTarget: SocketTarget? = null
+
+    private fun onSocketConnect(url: String, token: String) {
+        // The SDK read the address and the token a moment ago: the holder may be on another by now.
+        val server = activeServer.value.takeIf { it.isSocketTarget(url, token) }
+        socketTarget = SocketTarget(url, token, server?.serverId)
+    }
+
+    /**
+     * #1387: the server whose socket is open, null when that is not known. After a switch this is
+     * the server before it until the socket has moved. The socket's own address and token are
+     * compared with the ones in use, as a switch away and straight back does not reconnect it.
+     */
+    internal fun socketServerId(): ServerId? {
+        val target = socketTarget ?: return null
+        val inUse = activeServer.value
+        return if (inUse.isSocketTarget(target.url, target.token)) inUse.serverId
+        else target.serverId
+    }
 
     /**
      * The user the client is signed in as, from the [snapshot]. #899: setting it is for the
@@ -507,6 +532,16 @@ private fun Request.hasAnotherTokenThan(inUse: String?): Boolean {
 }
 
 private val AUTHORIZATION_TOKEN = Regex("""Token="([^"]*)"""")
+
+/** #1387: whether a socket at [url] with [token] is one to this server, with its token in use. */
+private fun ActiveServer.isSocketTarget(url: String, token: String): Boolean {
+    if (token != accessToken) return false
+    val socket = url.toHttpUrlOrNull() ?: return false
+    val base = baseUrl?.toHttpUrlOrNull() ?: return false
+    // Exactly `<address>/socket`: another server can be under this one's path.
+    val path = base.encodedPathSegments.dropLastWhile { it.isEmpty() } + "socket"
+    return socket.isUnder(baseUrl) && socket.encodedPathSegments == path
+}
 
 /** Whether this URL is on the server at [baseUrl]: the same scheme, host and port, and its path. */
 private fun HttpUrl.isUnder(baseUrl: String?): Boolean {

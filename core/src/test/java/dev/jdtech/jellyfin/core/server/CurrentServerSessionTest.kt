@@ -2,7 +2,9 @@ package dev.jdtech.jellyfin.core.server
 
 import dev.jdtech.jellyfin.core.presentation.session.NoServerSession
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
@@ -370,6 +372,7 @@ class CurrentServerSessionTest {
     private companion object {
         val USER: UserId = "00000000-0000-0000-0000-00000000000a".toUserId()
 
-        fun push(number: Int) = UserDataPush("user-$number".toUserId(), emptyList())
+        fun push(number: Int) =
+            UserDataPush(AccountKey("server".toServerId(), "user-$number".toUserId()), emptyList())
     }
 }
