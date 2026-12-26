@@ -134,7 +134,8 @@ open class ContractLibrary(
     /** #1379: Long Movie, playing on another device and transcoded for it. */
     val stream =
         ServerStream(
-            id = ServerStreamId(id(601).asString()),
+            // Without dashes, as Jellyfin writes the id of a session.
+            id = ServerStreamId(id(601).asString().replace("-", "")),
             title = movieWithResume.name,
             userId = userId,
             userName = userName,
@@ -146,12 +147,16 @@ open class ContractLibrary(
             delivery = StreamDelivery.TRANSCODE,
             transcode =
                 StreamTranscode(
-                    reasons = listOf(TranscodeReason("VideoCodecNotSupported")),
-                    bitrate = 4_000_000,
+                    reasons =
+                        listOf(
+                            TranscodeReason("VideoCodecNotSupported"),
+                            TranscodeReason("AudioCodecNotSupported"),
+                        ),
+                    bitrate = 1_902_926,
                     videoCodec = "h264",
                     audioCodec = "aac",
-                    width = 1280,
-                    height = 720,
+                    width = 640,
+                    height = 360,
                 ),
             canStop = true,
             canShowMessages = true,

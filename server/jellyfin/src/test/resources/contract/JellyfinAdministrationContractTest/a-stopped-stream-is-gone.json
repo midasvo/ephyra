@@ -1,6 +1,6 @@
 [
     {
-        "request": "POST /Sessions/00000000-0000-0000-0000-000000000601/Playing/Stop",
+        "request": "POST /Sessions/00000000000000000000000000000601/Playing/Stop",
         "handwritten": true,
         "status": 204
     },
@@ -63,7 +63,7 @@
                     "SupportsPersistentIdentifier": true
                 },
                 "PlayableMediaTypes": [],
-                "Id": "00000000-0000-0000-0000-000000000601",
+                "Id": "00000000000000000000000000000601",
                 "UserId": "00000000000000000000000000000001",
                 "UserName": "contract",
                 "Client": "Contract Client",

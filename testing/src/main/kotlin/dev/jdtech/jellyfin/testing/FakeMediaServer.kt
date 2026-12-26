@@ -714,9 +714,10 @@ class FakeMediaServer(
     }
 
     /**
-     * #1379: the server's administration, for a user whose [userPermissions] say administrator.
-     * What it answers is set through its properties; what it was asked is in them too. A scan stays
-     * at its start until a test moves it on with [scan].
+     * #1379: the server's administration, for a user whose [userPermissions] say administrator. As
+     * on Jellyfin, anyone gets the status, the counts, a restart and their own streams. What it
+     * answers is set through its properties; what it was asked is in them too. A scan stays at its
+     * start until a test moves it on with [scan].
      */
     inner class Administration :
         ServerAdministration,
@@ -761,23 +762,41 @@ class FakeMediaServer(
         var restarts = 0
             private set
 
-        private suspend fun <T> administer(name: String, block: suspend () -> T): T =
+        private suspend fun <T> answerAnyone(name: String, block: suspend () -> T): T =
             call(name) {
-                if (!capabilities.administration || !userPermissions.administrator) {
-                    throw ServerException.NotAllowed()
-                }
+                if (!capabilities.administration) throw ServerException.NotAllowed()
                 block()
             }
 
-        private fun playing(id: ServerStreamId): ServerStream =
-            playing.firstOrNull { it.id == id } ?: notFound()
+        private suspend fun <T> administer(name: String, block: suspend () -> T): T =
+            answerAnyone(name) {
+                if (!userPermissions.administrator) throw ServerException.NotAllowed()
+                block()
+            }
 
-        override suspend fun status(): SystemStatus = administer("status") { systemStatus }
+        private val ServerStream.own: Boolean
+            get() = userId == (session.userId ?: library.userId)
+
+        /** For the device that plays [id]: the user's own, or with the permission for others'. */
+        private suspend fun control(
+            name: String,
+            id: ServerStreamId,
+            block: suspend (ServerStream) -> Unit,
+        ) =
+            answerAnyone(name) {
+                val stream = playing.firstOrNull { it.id == id } ?: notFound()
+                if (!stream.own && !userPermissions.controlOtherDevices) {
+                    throw ServerException.NotAllowed()
+                }
+                block(stream)
+            }
+
+        override suspend fun status(): SystemStatus = answerAnyone("status") { systemStatus }
 
         override suspend fun storage(): ServerStorage? = administer("storage") { serverStorage }
 
         override suspend fun mediaCounts(): MediaCounts =
-            administer("mediaCounts") {
+            answerAnyone("mediaCounts") {
                 MediaCounts(
                     movies = library.items.count { it is Movie },
                     shows = library.items.count { it is Show },
@@ -785,23 +804,21 @@ class FakeMediaServer(
                 )
             }
 
-        override suspend fun restart() = administer("restart") { restarts++ }.let {}
+        override suspend fun restart() = answerAnyone("restart") { restarts++ }.let {}
 
         override fun dashboardUrl(): String? =
             answer("dashboardUrl") {
                 session.baseUrl?.takeIf { capabilities.administration }?.let { "$it/dashboard" }
             }
 
-        override suspend fun streams(): List<ServerStream> = administer("streams") { playing }
+        override suspend fun streams(): List<ServerStream> =
+            answerAnyone("streams") { playing.filter { userPermissions.administrator || it.own } }
 
         override suspend fun stop(id: ServerStreamId) =
-            administer("stop") {
-                val stream = playing(id)
-                if (devicesListen) playing = playing - stream
-            }
+            control("stop", id) { stream -> if (devicesListen) playing = playing - stream }
 
         override suspend fun sendMessage(id: ServerStreamId, title: String, text: String) =
-            administer("sendMessage") { messages += Triple(playing(id).id, title, text) }
+            control("sendMessage", id) { stream -> messages += Triple(stream.id, title, text) }
 
         override suspend fun start() =
             administer("startScan") {
