@@ -58,7 +58,6 @@ internal fun StreamSheet(
     stream: ServerStream,
     stopping: Boolean,
     mayControl: Boolean,
-    onMessageClick: () -> Unit,
     onAction: (ServerPageAction) -> Unit,
 ) {
     ModalBottomSheet(
@@ -69,7 +68,7 @@ internal fun StreamSheet(
             stream = stream,
             stopping = stopping,
             mayControl = mayControl,
-            onMessageClick = onMessageClick,
+            onMessageClick = { onAction(ServerPageAction.OnMessageClick(stream.id)) },
             onStopClick = { onAction(ServerPageAction.OnStopClick(stream.id)) },
         )
     }
@@ -223,7 +222,11 @@ internal fun StopDialog(stream: ServerStream, onConfirm: () -> Unit, onDismiss: 
 
 /** Apart from the sheet: a stream that ends closes that, and the text would be lost with it. */
 @Composable
-internal fun MessageDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun MessageDialog(
+    stream: ServerStream,
+    onSend: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -236,6 +239,7 @@ internal fun MessageDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
                 value = text,
                 onValueChange = { text = it },
                 label = { Text(stringResource(AdminR.string.ce_admin_message)) },
+                supportingText = { Text(stream.whoAndWhere()) },
                 maxLines = 4,
                 keyboardOptions =
                     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

@@ -177,6 +177,17 @@ class AdministrationMappersTest {
     }
 
     @Test
+    fun `a drive counts once, however its letter is written`() {
+        assertEquals(
+            ServerStorage(freeBytes = 400_000, totalBytes = 1_000_000),
+            storage(
+                folder("D:\\", free = 400_000, used = 600_000),
+                folder("d:\\", free = 400_000, used = 600_000),
+            ),
+        )
+    }
+
+    @Test
     fun `two mounted disks of one size and fill count once, a known limit`() {
         // The answer is the same as for two mounts of one disk.
         assertEquals(

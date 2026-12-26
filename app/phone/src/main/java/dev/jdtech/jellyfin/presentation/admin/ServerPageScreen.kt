@@ -36,9 +36,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +66,7 @@ import dev.jdtech.jellyfin.admin.presentation.ServerPageState
 import dev.jdtech.jellyfin.admin.presentation.ServerPageViewModel
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.MediaCounts
@@ -175,24 +173,19 @@ private fun ServerPage(
             }
         },
     )
-    // The id of the stream a message is written to.
-    var messageTo by rememberSaveable { mutableStateOf<String?>(null) }
     state.openStream?.let {
         StreamSheet(
             stream = it,
             stopping = it.id in state.stopping,
             mayControl = state.mayControl(it),
-            onMessageClick = { messageTo = it.id.value },
             onAction = viewModel::onAction,
         )
     }
-    messageTo?.let { id ->
+    state.messageStream?.let { stream ->
         MessageDialog(
-            onSend = { text ->
-                messageTo = null
-                viewModel.onAction(ServerPageAction.OnSendMessage(ServerStreamId(id), text))
-            },
-            onDismiss = { messageTo = null },
+            stream = stream,
+            onSend = { viewModel.onAction(ServerPageAction.OnSendMessage(it)) },
+            onDismiss = { viewModel.onAction(ServerPageAction.OnMessageDismiss) },
         )
     }
     state.stopDialogStream?.let {
@@ -254,7 +247,8 @@ internal fun ServerPageLayout(state: ServerPageState, onAction: (ServerPageActio
             item(key = "header") { Header(status, state) }
             if (state.restarting) {
                 item(key = "restarting") { Restarting() }
-            } else {
+            } else if (state.streams.isNotEmpty() || state.error == null) {
+                // After an error an empty list does not mean that nothing plays.
                 nowPlaying(state.streams, onAction)
             }
             item(key = "actions") { Actions(state, onAction) }
@@ -625,6 +619,7 @@ internal val previewStreams =
     listOf(
         ServerStream(
             id = ServerStreamId("1"),
+            itemId = "pilot".toItemId(),
             title = "Pilot",
             showName = "Example Show",
             seasonNumber = 1,
@@ -650,6 +645,7 @@ internal val previewStreams =
         ),
         ServerStream(
             id = ServerStreamId("2"),
+            itemId = "movie".toItemId(),
             title = "Example Movie",
             userName = "Sam",
             deviceName = "Tablet",

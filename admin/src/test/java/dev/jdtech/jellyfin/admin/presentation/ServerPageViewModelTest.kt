@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.admin.R
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
@@ -143,6 +144,77 @@ class ServerPageViewModelTest {
         onAction(ServerPageAction.OnStopConfirm)
     }
 
+    private fun ServerPageViewModel.message(id: ServerStreamId, text: String) {
+        onAction(ServerPageAction.OnMessageClick(id))
+        onAction(ServerPageAction.OnSendMessage(text))
+    }
+
+    private val nextEpisode = stream.copy(itemId = "next".toItemId(), title = "Next")
+    private val someoneElse = stream.copy(userId = "someone-else".toUserId())
+
+    @Test
+    fun `the question closes when the device goes on to something else`() = runViewModelTest {
+        for (now in listOf(nextEpisode, someoneElse)) {
+            admin.playing = listOf(stream)
+            val (viewModel, polling) = openPage()
+            viewModel.onAction(ServerPageAction.OnStopClick(stream.id))
+            admin.playing = listOf(now)
+            advanceTimeBy(5_001)
+
+            assertNull(viewModel.state.value.stopDialogStream)
+            viewModel.onAction(ServerPageAction.OnStopConfirm)
+            runCurrent()
+            assertEquals(0, count("stop"))
+            polling.cancel()
+        }
+    }
+
+    @Test
+    fun `a confirm stops nothing that no look has seen yet`() = runViewModelTest {
+        for (now in listOf(nextEpisode, someoneElse)) {
+            admin.playing = listOf(stream)
+            val (viewModel, polling) = openPage()
+            viewModel.onAction(ServerPageAction.OnStopClick(stream.id))
+            admin.playing = listOf(now)
+
+            viewModel.onAction(ServerPageAction.OnStopConfirm)
+            runCurrent()
+
+            assertEquals(0, count("stop"))
+            assertEquals(emptySet(), viewModel.state.value.stopping)
+            assertEquals(listOf(now), viewModel.state.value.streams)
+            polling.cancel()
+        }
+    }
+
+    @Test
+    fun `a message is not sent to another user on the same device`() = runViewModelTest {
+        val (viewModel) = openPage()
+        viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
+        admin.playing = listOf(someoneElse)
+
+        viewModel.onAction(ServerPageAction.OnSendMessage("Hello"))
+        runCurrent()
+
+        assertEquals(emptyList(), admin.messages.toList())
+        assertEquals(listOf(CoreR.string.unknown_error), messages)
+    }
+
+    @Test
+    fun `a message still goes out after the next episode or the end`() = runViewModelTest {
+        val (viewModel) = openPage()
+        viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
+        admin.playing = listOf(nextEpisode)
+        advanceTimeBy(5_001)
+        assertEquals(stream, viewModel.state.value.messageStream)
+
+        viewModel.onAction(ServerPageAction.OnSendMessage("Hello"))
+        runCurrent()
+
+        assertEquals(1, admin.messages.size)
+        assertNull(viewModel.state.value.messageStream)
+    }
+
     @Test
     fun `a stop asks first, about the stream`() = runViewModelTest {
         val (viewModel) = openPage()
@@ -191,7 +263,7 @@ class ServerPageViewModelTest {
         val (viewModel) = openPage()
         server.failWith(ServerException.Timeout(), only = setOf("sendMessage"))
 
-        viewModel.onAction(ServerPageAction.OnSendMessage(stream.id, "Hello"))
+        viewModel.message(stream.id, "Hello")
         runCurrent()
 
         assertEquals(listOf(CoreR.string.download_error_server_unreachable), messages)
@@ -236,8 +308,8 @@ class ServerPageViewModelTest {
     fun `a message goes out under the server's name`() = runViewModelTest {
         val (viewModel) = openPage()
 
-        viewModel.onAction(ServerPageAction.OnSendMessage(stream.id, " Dinner is ready "))
-        viewModel.onAction(ServerPageAction.OnSendMessage(stream.id, "  "))
+        viewModel.message(stream.id, " Dinner is ready ")
+        viewModel.message(stream.id, "  ")
         runCurrent()
 
         assertEquals(
@@ -259,7 +331,7 @@ class ServerPageViewModelTest {
             viewModel.state.value.streams.map { viewModel.state.value.mayControl(it) },
         )
 
-        viewModel.onAction(ServerPageAction.OnSendMessage(ServerStreamId("others"), "Hello"))
+        viewModel.message(ServerStreamId("others"), "Hello")
         runCurrent()
 
         assertEquals(listOf(R.string.ce_admin_no_control), messages)
@@ -427,13 +499,54 @@ class ServerPageViewModelTest {
     @Test
     fun `a restart request that fails says why, and nothing is restarting`() = runViewModelTest {
         val (viewModel) = openPage()
-        server.failWith(ServerException.Timeout(), only = setOf("restart"))
+        for (status in listOf(400, 401, 500)) {
+            events.clear()
+            server.failWith(ServerException.HttpStatus(status), only = setOf("restart"))
 
+            viewModel.onAction(ServerPageAction.OnRestartConfirm)
+            runCurrent()
+
+            assertFalse(viewModel.state.value.restarting, "$status")
+            assertEquals(listOf(CoreR.string.ce_error_server_status), messages, "$status")
+        }
+    }
+
+    /** What a restart request can fail with after the server took it. */
+    private val lostAnswers =
+        listOf(IOException("reset"), ServerException.Timeout(), ServerException.HttpStatus(502))
+
+    @Test
+    fun `a restart whose answer was lost waits for the server as any other`() = runViewModelTest {
+        for (lost in lostAnswers) {
+            events.clear()
+            server.failWith(lost, only = setOf("restart"))
+            val (viewModel, polling) = openPage()
+            viewModel.onAction(ServerPageAction.OnRestartConfirm)
+            runCurrent()
+            assertTrue(viewModel.state.value.restarting, "$lost")
+            assertEquals(emptyList(), messages, "$lost")
+
+            server.failWith(ServerException.Timeout())
+            advanceTimeBy(2_001)
+            server.failWith(null)
+            advanceTimeBy(2_001)
+
+            assertFalse(viewModel.state.value.restarting, "$lost")
+            assertTrue(R.string.ce_admin_restarted in messages, "$lost")
+            polling.cancel()
+        }
+    }
+
+    @Test
+    fun `a lost answer of a server that never goes away ends after a minute`() = runViewModelTest {
+        val (viewModel) = openPage()
+        server.failWith(IOException("reset"), only = setOf("restart"))
         viewModel.onAction(ServerPageAction.OnRestartConfirm)
-        runCurrent()
+        advanceTimeBy(55_000)
+        assertTrue(viewModel.state.value.restarting)
 
+        advanceTimeBy(10_000)
         assertFalse(viewModel.state.value.restarting)
-        assertEquals(listOf(CoreR.string.download_error_server_unreachable), messages)
     }
 
     /** The page on [HOME], with [ELSEWHERE] to switch to; an administrator on both. */

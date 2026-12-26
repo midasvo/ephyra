@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.domain.server.model.StreamTranscode
 import dev.jdtech.jellyfin.domain.server.model.SystemStatus
 import dev.jdtech.jellyfin.domain.server.model.TranscodeReason
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
+import dev.jdtech.jellyfin.server.jellyfin.toItemId
 import dev.jdtech.jellyfin.server.jellyfin.toUserId
 import kotlin.math.abs
 import org.jellyfin.sdk.model.api.FolderStorageDto
@@ -55,7 +56,7 @@ internal fun SystemStorageDto.toServerStorage(): ServerStorage? =
     libraries
         .flatMap { it.folders }
         .filter { it.freeSpace >= 0 && it.usedSpace >= 0 }
-        .distinctBy { it.deviceId ?: it.path }
+        .distinctBy { if (it.isDrive) it.deviceId?.uppercase() else it.deviceId ?: it.path }
         .fold(emptyList<FolderStorageDto>()) { disks, disk ->
             if (disks.any { it.isSameDiskAs(disk) }) disks else disks + disk
         }
@@ -73,8 +74,8 @@ private val FolderStorageDto.totalSpace: Long
  * disk: then they are equally large and, but for what is written between two reads, equally full.
  *
  * Two real disks with the same size and nearly the same free space look just like that, and count
- * as one: nothing in the answer tells them apart. Drive letters do: there are no such mounts on
- * Windows.
+ * as one: nothing in the answer tells them apart. Windows has no such mounts, so there each drive
+ * letter counts by itself. That can still be wrong: two letters can be one network share.
  */
 private fun FolderStorageDto.isSameDiskAs(other: FolderStorageDto): Boolean =
     !(isDrive && other.isDrive) &&
@@ -108,6 +109,7 @@ internal fun SessionInfoDto.toServerStream(baseUrl: String): ServerStream? {
     val delivery = delivery()
     return ServerStream(
         id = ServerStreamId(id ?: return null),
+        itemId = item.id.toItemId(),
         title = item.name.orEmpty(),
         showName = item.seriesName,
         seasonNumber = item.parentIndexNumber.takeIf { item.seriesName != null },

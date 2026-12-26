@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.admin.R
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.ServerException
@@ -12,6 +13,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerStream
 import dev.jdtech.jellyfin.domain.server.model.SystemStatus
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.rule.isUnanswered
 import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.utils.LoadErrorText
@@ -163,7 +165,8 @@ internal constructor(
                 userId = server.session.userId,
                 stopping = looksSinceStop.keys.toSet(),
                 openStreamId = it.openStreamId?.takeIf { id -> id in playing },
-                stopDialogStreamId = it.stopDialogStreamId?.takeIf { id -> id in playing },
+                stopDialogStream =
+                    it.stopDialogStream?.takeIf { asked -> streams.any(asked::isSamePlayback) },
                 restarting = restarting,
             )
         }
@@ -190,7 +193,7 @@ internal constructor(
                     it.copy(
                         streams = emptyList(),
                         openStreamId = null,
-                        stopDialogStreamId = null,
+                        stopDialogStream = null,
                         error = null,
                     )
                 }
@@ -245,15 +248,17 @@ internal constructor(
             is ServerPageAction.OnStreamClick -> _state.update { it.copy(openStreamId = action.id) }
             is ServerPageAction.OnStreamDismiss -> _state.update { it.copy(openStreamId = null) }
             is ServerPageAction.OnStopClick ->
-                _state.update { it.copy(stopDialogStreamId = action.id) }
-            is ServerPageAction.OnStopDismiss ->
-                _state.update { it.copy(stopDialogStreamId = null) }
+                _state.update { it.copy(stopDialogStream = it.stream(action.id)) }
+            is ServerPageAction.OnStopDismiss -> _state.update { it.copy(stopDialogStream = null) }
             is ServerPageAction.OnStopConfirm -> {
-                val stream = _state.value.stopDialogStream
-                _state.update { it.copy(stopDialogStreamId = null) }
-                stream?.let { stop(it.id) }
+                val asked = _state.value.stopDialogStream
+                _state.update { it.copy(stopDialogStream = null) }
+                asked?.let(::stop)
             }
-            is ServerPageAction.OnSendMessage -> sendMessage(action.id, action.text)
+            is ServerPageAction.OnMessageClick ->
+                _state.update { it.copy(messageStream = it.stream(action.id)) }
+            is ServerPageAction.OnMessageDismiss -> _state.update { it.copy(messageStream = null) }
+            is ServerPageAction.OnSendMessage -> sendMessage(action.text)
             is ServerPageAction.OnScanClick -> scan()
             is ServerPageAction.OnRestartClick ->
                 _state.update { it.copy(restartDialogOpen = true) }
@@ -266,26 +271,41 @@ internal constructor(
         }
     }
 
-    private fun stop(id: ServerStreamId) {
+    private fun ServerPageState.stream(id: ServerStreamId): ServerStream? = streams.firstOrNull {
+        it.id == id
+    }
+
+    /** Stops what the user was [asked] about, and nothing the device went on to since. */
+    private fun stop(asked: ServerStream) {
+        val id = asked.id
         if (id in _state.value.stopping) return
         looksSinceStop[id] = 0
         _state.update { it.copy(stopping = it.stopping + id) }
-        request(
-            onFailure = {
-                looksSinceStop -= id
-                _state.update { it.copy(stopping = it.stopping - id) }
-            },
-            refusal = ::controlRefusal,
-        ) {
-            server.administration.streams.stop(id)
+        val notStopping = {
+            looksSinceStop -= id
+            _state.update { it.copy(stopping = it.stopping - id) }
+        }
+        request(onFailure = notStopping, refusal = ::controlRefusal) {
+            val streams = server.administration.streams
+            // Asked anew: the last look can be seconds old.
+            if (streams.streams().any(asked::isSamePlayback)) streams.stop(id) else notStopping()
         }
     }
 
-    private fun sendMessage(id: ServerStreamId, text: String) {
+    private fun sendMessage(text: String) {
+        val to = _state.value.messageStream ?: return
         if (text.isBlank()) return
+        _state.update { it.copy(messageStream = null) }
         request(refusal = ::controlRefusal) {
-            server.administration.streams.sendMessage(
-                id = id,
+            val streams = server.administration.streams
+            // Another user on the device now: the message is not for them. When nothing plays there
+            // any more the server does not say who it is, and the message goes out.
+            if (streams.streams().any { it.id == to.id && it.userId != to.userId }) {
+                show(CoreR.string.unknown_error)
+                return@request
+            }
+            streams.sendMessage(
+                id = to.id,
                 title = _state.value.status?.name.orEmpty(),
                 text = text.trim(),
             )
@@ -314,10 +334,23 @@ internal constructor(
             // server taken here, so a switch in between cannot restart another one.
             val inUse = active.value
             if (!permissions.refresh(inUse).administrator) throw ServerException.NotAllowed()
-            server.at(inUse).administration.status.restart()
+            try {
+                server.at(inUse).administration.status.restart()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The server may have taken it and gone down before it answered: the looks tell.
+                if (!e.mayHaveArrived()) throw e
+                Timber.w(e, "No answer to the restart")
+            }
             restartTaken = clock.markNow()
         }
     }
+
+    /** Whether a request that failed with this can have reached the server all the same. */
+    private fun Exception.mayHaveArrived(): Boolean =
+        isUnanswered() ||
+            (serverExceptionOrNull() as? ServerException.HttpStatus)?.status in GATEWAY_ERRORS
 
     /** Why the server refused a stop or a message: the user may not control others' devices. */
     private fun controlRefusal(): UiText? =
@@ -357,6 +390,9 @@ internal constructor(
 
     private companion object {
         val INTERVAL = 5.seconds
+
+        /** What a proxy answers for a server that is gone. */
+        val GATEWAY_ERRORS = 502..504
 
         /** While something is under way that the user waits for. */
         val BUSY_INTERVAL = 2.seconds

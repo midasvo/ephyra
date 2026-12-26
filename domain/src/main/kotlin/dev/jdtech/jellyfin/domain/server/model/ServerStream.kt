@@ -1,11 +1,15 @@
 package dev.jdtech.jellyfin.domain.server.model
 
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 
 /** CE (#1379): something a device is playing from the server right now, whoever is watching. */
 data class ServerStream(
+    /** Of the device: it stays the same when that goes on to something else ([isSamePlayback]). */
     val id: ServerStreamId,
+    /** What plays. */
+    val itemId: ItemId,
     /** The movie or episode; for anything else what the server calls it. */
     val title: String,
     /** The show of an episode. */
@@ -33,6 +37,10 @@ data class ServerStream(
     /** Whether the device shows messages. The server takes them either way. */
     val canShowMessages: Boolean = false,
 ) {
+    /** Whether [other] is the same device, still playing the same item for the same user. */
+    fun isSamePlayback(other: ServerStream): Boolean =
+        id == other.id && itemId == other.itemId && userId == other.userId
+
     /** How far along it is, from 0 to 1; null without an end. */
     val progress: Float?
         get() =

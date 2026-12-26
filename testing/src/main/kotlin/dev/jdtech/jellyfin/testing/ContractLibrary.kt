@@ -136,6 +136,7 @@ open class ContractLibrary(
         ServerStream(
             // Without dashes, as Jellyfin writes the id of a session.
             id = ServerStreamId(id(601).asString().replace("-", "")),
+            itemId = movieWithResume.id,
             title = movieWithResume.name,
             userId = userId,
             userName = userName,
