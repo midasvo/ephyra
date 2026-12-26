@@ -1119,7 +1119,7 @@ constructor(
         // closes.
         playbackEvents.onPlaying(newId)
         if (sleepTimer.onItemChanged(mediaItem?.mediaId)) updateSleepTimerState()
-        if (endOfItem.closesStillWatching(mediaItem?.mediaId)) dismissStillWatching()
+        if (endOfItem.leavesStillWatchingItem(mediaItem?.mediaId)) dismissStillWatching()
 
         viewModelScope.launch {
             try {

@@ -112,10 +112,13 @@ class EndOfItemSteps(
     }
 
     /**
-     * CE (#1400): the player moved to item [itemId]. True when a prompt on screen has to go, since
-     * it did not come up for this item; false for a reload of the item it came up for.
+     * CE (#1400): the player moved to item [itemId], or loaded it again. The tracker forgets the
+     * item the prompt came up for when it is left.
+     *
+     * @return true when a prompt on screen has to go, since it did not come up for this item; false
+     *   for a reload of the item it came up for, also after a seek back in it.
      */
-    fun closesStillWatching(itemId: String?): Boolean = !stillWatching.alreadyAsked(itemId)
+    fun leavesStillWatchingItem(itemId: String?): Boolean = stillWatching.onItemChanged(itemId)
 
     /**
      * The "Up next" card at the current position, a few times a second and at an outro skip. The

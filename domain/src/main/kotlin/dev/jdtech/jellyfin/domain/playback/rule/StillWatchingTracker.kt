@@ -25,9 +25,16 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
     /** The furthest position seen in [askedItemId], from where the prompt came up. */
     private var askedUpToMs: Long = 0L
 
+    /**
+     * CE (#1400): the item the prompt last came up for. Unlike [askedItemId] a seek back in the
+     * item keeps it; only a move to another item clears it.
+     */
+    private var promptItemId: String? = null
+
     /** Reset internal counters. Call when a fresh playback session starts. */
     fun reset(nowMs: Long) {
         forgetAsked()
+        promptItemId = null
         autoAdvanceCount = 0
         lastInteractionAtMs = nowMs
     }
@@ -61,6 +68,7 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
     /** CE (#1381): the prompt comes up for [itemId] at [positionMs], see [alreadyAsked]. */
     fun onAsked(itemId: String?, positionMs: Long) {
         askedItemId = itemId
+        promptItemId = itemId
         askedUpToMs = positionMs
     }
 
@@ -76,6 +84,20 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
         val left = itemId != askedItemId
         if (left || positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) forgetAsked()
         askedUpToMs = maxOf(askedUpToMs, positionMs)
+    }
+
+    /**
+     * CE (#1400): the player moved to [itemId], or loaded it again. When that is not the item the
+     * prompt came up for, that item is left and forgotten at once: the user may be back on it
+     * before the next [onPosition].
+     *
+     * @return whether the prompt's item is left, so a prompt still on screen has to go.
+     */
+    fun onItemChanged(itemId: String?): Boolean {
+        if (itemId != null && itemId == promptItemId) return false
+        promptItemId = null
+        forgetAsked()
+        return true
     }
 
     /** CE (#1381): the prompt is dealt with, so a later end of its item may ask again. */

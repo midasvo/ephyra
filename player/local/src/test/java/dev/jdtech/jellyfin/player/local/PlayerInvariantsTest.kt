@@ -631,7 +631,7 @@ class PlayerInvariantsTest {
         assertTrue(
             body("onMediaItemTransition")
                 .contains(
-                    "if (endOfItem.closesStillWatching(mediaItem?.mediaId)) dismissStillWatching()",
+                    "if (endOfItem.leavesStillWatchingItem(mediaItem?.mediaId)) dismissStillWatching()",
                 ),
             message = "an item transition must close the prompt",
         )

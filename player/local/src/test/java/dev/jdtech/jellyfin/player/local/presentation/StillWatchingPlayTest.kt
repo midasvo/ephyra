@@ -1,0 +1,134 @@
+package dev.jdtech.jellyfin.player.local.presentation
+
+import android.os.Looper
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.source.SilenceMediaSource
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
+import dev.jdtech.jellyfin.domain.playback.rule.SleepTimer
+import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
+import dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdown
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
+import org.robolectric.shadows.ShadowSystemClock
+
+/**
+ * CE (#1400): a play under the still-watching prompt, on a real ExoPlayer that pauses at the end of
+ * each item. The listener does what `PlayerViewModel` does: it answers the prompt from inside
+ * `onPlayWhenReadyChanged`, while ExoPlayer is about to move on by itself. The player has no
+ * renderers, so its clock alone plays the four items of a second.
+ */
+@ExtendWith(RobolectricExtension::class)
+@Config(sdk = [34])
+class StillWatchingPlayTest {
+    private val player =
+        ExoPlayer.Builder(
+                RuntimeEnvironment.getApplication(),
+                RenderersFactory { _, _, _, _, _ -> emptyArray() },
+            )
+            .setPauseAtEndOfMediaItems(true)
+            .build()
+    private val steps =
+        EndOfItemSteps(
+            SleepTimer(),
+            UpNextCountdown(),
+            StillWatchingTracker(autoAdvanceThreshold = 1, inactivityThresholdMs = 0L),
+            promptTimeoutSeconds = 30,
+        )
+    private var promptShown = false
+    private val itemsPlayed = mutableListOf<Int>()
+
+    private val listener =
+        object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                itemsPlayed += player.currentMediaItemIndex
+                if (steps.leavesStillWatchingItem(itemId())) promptShown = false
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                    val step = steps.advance(itemId(), player.currentPosition, true, false, 0L, 0L)
+                    promptShown = step is Advance.AskStillWatching
+                } else if (playWhenReady && promptShown) {
+                    promptShown = false
+                    val next =
+                        steps.confirmStillWatching(itemId(), player.currentPosition, true, 0L)
+                    if (next) player.seekToNextMediaItem()
+                    player.play()
+                }
+            }
+        }
+
+    private fun itemId() = player.currentMediaItemIndex.toString()
+
+    @AfterEach
+    fun release() {
+        player.release()
+    }
+
+    /** Lets the device's clock run, 10 ms at a time, until [done]. */
+    private fun runUntil(what: String, done: () -> Boolean) {
+        repeat(3_000) {
+            if (done()) return
+            ShadowSystemClock.advanceBy(Duration.ofMillis(10))
+            // The playback thread is a real one: give it time to do its work.
+            Thread.sleep(1)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        error("$what did not happen; on item ${player.currentMediaItemIndex}")
+    }
+
+    private fun playToTheEndOfTheFirstItem() {
+        val source = SilenceMediaSource.Factory().setDurationUs(1_000_000L)
+        player.setMediaSources(List(4) { source.createMediaSource() })
+        player.prepare()
+        player.play()
+        runUntil("the end of the first item") { !player.playWhenReady }
+        assertEquals(0, player.currentMediaItemIndex)
+        itemsPlayed.clear()
+    }
+
+    @Test
+    fun `a play under the prompt goes on exactly one item`() {
+        player.addListener(listener)
+        playToTheEndOfTheFirstItem()
+        assertTrue(promptShown)
+
+        player.play()
+
+        assertFalse(promptShown)
+        // Half of the second item: a second move would be the third by now.
+        runUntil("the second item") { player.currentPosition >= 500L }
+        assertEquals(1, player.currentMediaItemIndex)
+        assertEquals(listOf(1), itemsPlayed)
+        assertTrue(player.isPlaying)
+
+        // The next end asks again.
+        runUntil("the end of the second item") { !player.playWhenReady }
+        assertEquals(1, player.currentMediaItemIndex)
+        assertTrue(promptShown)
+    }
+
+    @Test
+    fun `without an answer ExoPlayer moves on by itself after a play at the end`() {
+        playToTheEndOfTheFirstItem()
+
+        player.play()
+
+        // Not from inside play(): this is why the answer cannot be posted.
+        assertEquals(0, player.currentMediaItemIndex)
+        runUntil("the move to the second item") { player.currentMediaItemIndex == 1 }
+    }
+}

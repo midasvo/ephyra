@@ -465,9 +465,31 @@ class EndOfItemStepsTest {
         val (steps, _) = steps(autoAdvanceThreshold = 1)
         assertEquals(asks, steps.advanceFrom("a"))
 
-        assertFalse(steps.closesStillWatching("a"))
-        assertTrue(steps.closesStillWatching("b"))
-        assertTrue(steps.closesStillWatching(null))
+        assertFalse(steps.leavesStillWatchingItem("a"))
+        assertTrue(steps.leavesStillWatchingItem("b"))
+        assertEquals(asks, steps.advanceFrom("a"))
+        assertTrue(steps.leavesStillWatchingItem(null))
+    }
+
+    @Test
+    fun `A16 the item left and played again before a tick asks at its end`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.leavesStillWatchingItem("b")
+        steps.leavesStillWatchingItem("a")
+
+        assertEquals(asks, steps.advanceFrom("a"))
+    }
+
+    @Test
+    fun `A17 a reload of the item after a seek back under the prompt keeps the prompt`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.tick("a", 40_000L, promptShown = true)
+
+        assertFalse(steps.leavesStillWatchingItem("a"))
+        // The seek back still counts: a play goes on in the item.
+        assertFalse(steps.confirmFrom("a", positionMs = 40_000L))
     }
 
     // The "Up next" card: updateUpNext.
