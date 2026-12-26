@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.models
 
 import android.app.Application
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.ServerStorage
 import dev.jdtech.jellyfin.domain.server.model.ServerStream
@@ -12,6 +13,7 @@ import dev.jdtech.jellyfin.server.jellyfin.mappers.toLibraryScan
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toServerStorage
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toServerStream
 import dev.jdtech.jellyfin.server.jellyfin.mappers.toUserPermissions
+import dev.jdtech.jellyfin.server.jellyfin.mappers.user
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -38,12 +40,19 @@ class AdministrationMappersTest {
         item: String? = MOVIE,
         playMethod: String = "DirectPlay",
         transcoding: String? = null,
-    ): ServerStream? {
+    ): ServerStream? = session(item, playMethod, transcoding).toServerStream("https://jf.example")
+
+    private fun session(
+        item: String? = MOVIE,
+        playMethod: String = "DirectPlay",
+        transcoding: String? = null,
+        userName: String = "Robin",
+    ): SessionInfoDto {
         val parts =
             listOfNotNull(
                 """"Id":"session"""",
                 """"UserId":"$USER"""",
-                """"UserName":"Robin"""",
+                """"UserName":"$userName"""",
                 """"DeviceName":"TV"""",
                 """"Client":"Ephyra"""",
                 """"LastActivityDate":"2026-12-25T18:00:00"""",
@@ -60,9 +69,10 @@ class AdministrationMappersTest {
                 item?.let { """"NowPlayingItem":$it""" },
                 transcoding?.let { """"TranscodingInfo":$it""" },
             )
-        return json
-            .decodeFromString(SessionInfoDto.serializer(), parts.joinToString(",", "{", "}"))
-            .toServerStream("https://jf.example")
+        return json.decodeFromString(
+            SessionInfoDto.serializer(),
+            parts.joinToString(",", "{", "}"),
+        )
     }
 
     private fun transcoding(videoDirect: Boolean, audioDirect: Boolean) =
@@ -72,6 +82,12 @@ class AdministrationMappersTest {
     @Test
     fun `a device that plays nothing is no stream`() {
         assertNull(stream(item = null))
+    }
+
+    @Test
+    fun `a device that plays nothing still has its user, and one without a name has nobody`() {
+        assertEquals(USER.toUserId(), session(item = null).user())
+        assertNull(session(item = null, userName = "").user())
     }
 
     @Test

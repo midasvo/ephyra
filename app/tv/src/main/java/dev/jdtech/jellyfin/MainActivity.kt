@@ -29,7 +29,6 @@ import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.Spoilers
 import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
-import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.setup.presentation.localnetwork.LocalNetworkBlockViewModel
@@ -48,7 +47,10 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var watchNextSync: WatchNextSync
 
-    /** A Watch Next program the user selected on the launcher (#138), until it is opened. */
+    /**
+     * A Watch Next program the user selected on the launcher (#138), until [NavigationRoot] opens
+     * it or drops it because it is another user's (#1408).
+     */
     private var watchNextLink by mutableStateOf<WatchNextLink?>(null)
 
     private var databaseReady = false
@@ -70,7 +72,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             databaseReady = (application as BaseApplication).databaseReady.await()
             if (databaseReady) {
-                watchNextLink = pendingWatchNextLink?.takeIf(::isCurrentUserLink)
+                watchNextLink = pendingWatchNextLink
                 pendingWatchNextLink = null
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     localNetworkBlockViewModel.refresh()
@@ -111,10 +113,11 @@ class MainActivity : ComponentActivity() {
                             hasServers = state.hasServers,
                             hasCurrentServer = state.hasCurrentServer,
                             hasCurrentUser = state.hasCurrentUser,
+                            currentUserId = state.currentUserId,
                             askUserOnStart = state.askUserOnStart,
                             profileLocked = state.profileLocked,
                             watchNextLink = watchNextLink,
-                            onWatchNextLinkOpened = { watchNextLink = null },
+                            onWatchNextLinkHandled = { watchNextLink = null },
                         )
                     }
                 }
@@ -146,7 +149,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val link = WatchNextLink.fromIntent(intent) ?: return
         if (databaseReady) {
-            if (isCurrentUserLink(link)) watchNextLink = link
+            watchNextLink = link
         } else {
             pendingWatchNextLink = link
         }
@@ -155,12 +158,11 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // The launcher's row is what the user sees next: bring it up to date with this session.
-        if (databaseReady) watchNextSync.requestSync()
+        if (!databaseReady) return
+        val state = viewModel.state.value
+        if (!state.isLoading && !state.hasCurrentUser) watchNextSync.requestSyncWithoutUser()
+        else watchNextSync.requestSync()
     }
-
-    /** A link for another user than the current one opens the app without playing it. */
-    private fun isCurrentUserLink(link: WatchNextLink): Boolean =
-        link.userId == serverSession.get().userId?.asString()
 
     private companion object {
         const val PENDING_WATCH_NEXT = "pending_watch_next"

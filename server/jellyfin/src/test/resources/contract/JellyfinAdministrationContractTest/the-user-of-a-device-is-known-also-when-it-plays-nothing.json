@@ -1,0 +1,210 @@
+[
+    {
+        "request": "GET /Sessions?activeWithinSeconds=960",
+        "status": 200,
+        "contentType": "application/json; charset=utf-8",
+        "json": [
+            {
+                "PlayState": {
+                    "CanSeek": false,
+                    "IsPaused": false,
+                    "IsMuted": false,
+                    "RepeatMode": "RepeatNone",
+                    "PlaybackOrder": "Default"
+                },
+                "AdditionalUsers": [],
+                "Capabilities": {
+                    "PlayableMediaTypes": [],
+                    "SupportedCommands": [],
+                    "SupportsMediaControl": false,
+                    "SupportsPersistentIdentifier": true
+                },
+                "RemoteEndPoint": "127.0.0.1",
+                "PlayableMediaTypes": [],
+                "Id": "00000000000000000000000000000602",
+                "UserId": "00000000000000000000000000000001",
+                "UserName": "contract",
+                "Client": "Contract Client",
+                "LastActivityDate": "2026-12-26T05:52:08.2369279Z",
+                "LastPlaybackCheckIn": "0001-01-01T00:00:00.0000000Z",
+                "DeviceName": "Contract Phone",
+                "DeviceId": "contract-phone",
+                "ApplicationVersion": "1.2.3",
+                "IsActive": true,
+                "SupportsMediaControl": false,
+                "SupportsRemoteControl": false,
+                "NowPlayingQueue": [],
+                "HasCustomDeviceName": false,
+                "ServerId": "00000000000000000000000000000002",
+                "SupportedCommands": []
+            },
+            {
+                "PlayState": {
+                    "PositionTicks": 1800000000,
+                    "CanSeek": true,
+                    "IsPaused": false,
+                    "IsMuted": false,
+                    "MediaSourceId": "00000000000000000000000000000101",
+                    "PlayMethod": "Transcode",
+                    "RepeatMode": "RepeatNone",
+                    "PlaybackOrder": "Default"
+                },
+                "AdditionalUsers": [],
+                "Capabilities": {
+                    "PlayableMediaTypes": [
+                        "Video"
+                    ],
+                    "SupportedCommands": [
+                        "DisplayMessage"
+                    ],
+                    "SupportsMediaControl": true,
+                    "SupportsPersistentIdentifier": true
+                },
+                "RemoteEndPoint": "127.0.0.1",
+                "PlayableMediaTypes": [
+                    "Video"
+                ],
+                "Id": "00000000000000000000000000000601",
+                "UserId": "00000000000000000000000000000001",
+                "UserName": "contract",
+                "Client": "Contract Client",
+                "LastActivityDate": "2026-12-26T05:52:08.6677107Z",
+                "LastPlaybackCheckIn": "2026-12-26T05:52:08.6677115Z",
+                "DeviceName": "Contract TV",
+                "NowPlayingItem": {
+                    "Name": "Long Movie (2016)",
+                    "ServerId": "00000000000000000000000000000002",
+                    "Id": "00000000000000000000000000000101",
+                    "DateCreated": "2026-11-11T12:54:49.3126047Z",
+                    "Container": "mkv",
+                    "ExternalUrls": [],
+                    "Path": "/media/movies/Long Movie (2016)/Long Movie (2016).mkv",
+                    "EnableMediaSourceDisplay": true,
+                    "ChannelId": null,
+                    "Taglines": [],
+                    "Genres": [],
+                    "RunTimeTicks": 7200230000,
+                    "ProductionYear": 2016,
+                    "ProviderIds": {},
+                    "IsFolder": false,
+                    "ParentId": "000000000000ec7303a316661bb56235",
+                    "Type": "Movie",
+                    "Studios": [],
+                    "GenreItems": [],
+                    "LocalTrailerCount": 0,
+                    "SpecialFeatureCount": 0,
+                    "MediaStreams": [
+                        {
+                            "Codec": "h264",
+                            "TimeBase": "1/1000",
+                            "VideoRange": "SDR",
+                            "VideoRangeType": "SDR",
+                            "AudioSpatialFormat": "None",
+                            "DisplayTitle": "360p H264 SDR",
+                            "NalLengthSize": "4",
+                            "IsInterlaced": false,
+                            "IsAVC": true,
+                            "BitRate": 236657,
+                            "BitDepth": 8,
+                            "RefFrames": 1,
+                            "IsDefault": false,
+                            "IsForced": false,
+                            "IsHearingImpaired": false,
+                            "IsOriginal": false,
+                            "Height": 360,
+                            "Width": 640,
+                            "AverageFrameRate": 24,
+                            "RealFrameRate": 24,
+                            "ReferenceFrameRate": 24,
+                            "Profile": "High",
+                            "Type": "Video",
+                            "AspectRatio": "16:9",
+                            "Index": 0,
+                            "IsExternal": false,
+                            "IsTextSubtitleStream": false,
+                            "SupportsExternalStream": false,
+                            "PixelFormat": "yuv420p",
+                            "Level": 30,
+                            "IsAnamorphic": false
+                        },
+                        {
+                            "Codec": "aac",
+                            "TimeBase": "1/1000",
+                            "VideoRange": "Unknown",
+                            "VideoRangeType": "Unknown",
+                            "AudioSpatialFormat": "None",
+                            "LocalizedDefault": "Default",
+                            "LocalizedExternal": "External",
+                            "LocalizedOriginal": "Original",
+                            "DisplayTitle": "AAC - Mono",
+                            "IsInterlaced": false,
+                            "ChannelLayout": "mono",
+                            "BitRate": 192000,
+                            "Channels": 1,
+                            "SampleRate": 44100,
+                            "IsDefault": false,
+                            "IsForced": false,
+                            "IsHearingImpaired": false,
+                            "IsOriginal": false,
+                            "Profile": "LC",
+                            "Type": "Audio",
+                            "Index": 1,
+                            "IsExternal": false,
+                            "IsTextSubtitleStream": false,
+                            "SupportsExternalStream": false
+                        }
+                    ],
+                    "VideoType": "VideoFile",
+                    "ImageTags": {},
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {},
+                    "Chapters": [],
+                    "Trickplay": {
+                        "00000000000000000000000000000101": {
+                            "320": {
+                                "Width": 320,
+                                "Height": 180,
+                                "TileWidth": 10,
+                                "TileHeight": 10,
+                                "ThumbnailCount": 72,
+                                "Interval": 10000,
+                                "Bandwidth": 4739
+                            }
+                        }
+                    },
+                    "LocationType": "FileSystem",
+                    "MediaType": "Video",
+                    "Width": 640,
+                    "Height": 360
+                },
+                "DeviceId": "contract-tv",
+                "ApplicationVersion": "1.2.3",
+                "TranscodingInfo": {
+                    "AudioCodec": "aac",
+                    "VideoCodec": "h264",
+                    "Container": "ts",
+                    "IsVideoDirect": false,
+                    "IsAudioDirect": false,
+                    "Bitrate": 1902926,
+                    "Width": 640,
+                    "Height": 360,
+                    "AudioChannels": 1,
+                    "HardwareAccelerationType": "none",
+                    "TranscodeReasons": [
+                        "VideoCodecNotSupported",
+                        "AudioCodecNotSupported"
+                    ]
+                },
+                "IsActive": true,
+                "SupportsMediaControl": true,
+                "SupportsRemoteControl": true,
+                "NowPlayingQueue": [],
+                "HasCustomDeviceName": false,
+                "ServerId": "00000000000000000000000000000002",
+                "SupportedCommands": [
+                    "DisplayMessage"
+                ]
+            }
+        ]
+    }
+]
