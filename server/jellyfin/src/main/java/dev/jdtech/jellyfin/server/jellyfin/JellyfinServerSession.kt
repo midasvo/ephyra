@@ -2,8 +2,10 @@ package dev.jdtech.jellyfin.server.jellyfin
 
 import androidx.annotation.VisibleForTesting
 import dev.jdtech.jellyfin.api.JellyfinApi
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
@@ -116,6 +118,11 @@ class JellyfinServerSession(
      * never gets here (#1011); one that cannot be mapped is logged and skipped. It watches the
      * address and the token as [keepAlive] does, so a switch reconnects the socket also when it is
      * the only subscription left.
+     *
+     * #1387: a push is for the server the socket is connected to, which is not yet the one in use
+     * right after a switch. That server is read before [flowOn]'s buffer, so a slow collector does
+     * not change it. A message of the old server that gets here after the socket started to connect
+     * to the next one counts as the next one's (see [JellyfinApi.socketServerId]).
      */
     override fun userDataChanges(): Flow<UserDataPush> = flow {
         coroutineScope {
@@ -123,19 +130,26 @@ class JellyfinServerSession(
             emitAll(
                 api.api.webSocket
                     .subscribe<UserDataChangedMessage>()
-                    .flowOn(socketContext)
                     .mapNotNull { message ->
                         try {
-                            message.data?.toUserDataPush()
+                            toUserDataPush(message)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             Timber.w(e, "Skipping a user data message that could not be read")
                             null
                         }
-                    },
+                    }
+                    .flowOn(socketContext),
             )
         }
+    }
+
+    private fun toUserDataPush(message: UserDataChangedMessage): UserDataPush? {
+        val data = message.data ?: return null
+        val serverId = api.socketServerId()
+        if (serverId == null) Timber.d("Dropping pushed user data of an unknown server")
+        return serverId?.let(data::toUserDataPush)
     }
 
     /**
@@ -194,10 +208,10 @@ class JellyfinServerSession(
     }
 }
 
-/** CE (#660): the server's pushed user data in our types. */
-internal fun UserDataChangeInfo.toUserDataPush(): UserDataPush =
+/** CE (#660): the user data pushed by the server [serverId] in our types. */
+internal fun UserDataChangeInfo.toUserDataPush(serverId: ServerId): UserDataPush =
     UserDataPush(
-        userId = userId.toUserId(),
+        account = AccountKey(serverId, userId.toUserId()),
         items =
             userDataList.map {
                 PushedUserData(it.toServerUserData(), it.unplayedItemCount, it.playCount)

@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Δεν επιτράπηκε η πρόσβαση (%1$s). Για να τη χρησιμοποιήσετε, επιτρέψτε το δικαίωμα «%2$s» στην ενότητα Δικαιώματα των ρυθμίσεων συστήματος.</string>
     <string name="ce_quick_connect_error_expired">Ο κωδικός γρήγορης σύνδεσης έληξε. Πατήστε Γρήγορη σύνδεση για νέο κωδικό.</string>
     <string name="ce_quick_connect_error_disabled">Η γρήγορη σύνδεση είναι απενεργοποιημένη σε αυτόν τον διακομιστή. Συνδεθείτε με το όνομα χρήστη και τον κωδικό πρόσβασής σας.</string>
+    <string name="ce_login_error_other_server">Στη διεύθυνση %1$s απαντά πλέον άλλος διακομιστής. Αν επανεγκαταστήσατε τον διακομιστή σας, προσθέστε τον ξανά από τη λίστα διακομιστών.</string>
     <string name="ce_quick_connect_approve">Έγκριση κωδικού γρήγορης σύνδεσης</string>
     <string name="ce_quick_connect_approve_message">Εισαγάγετε τον κωδικό που εμφανίζεται στην άλλη συσκευή. Η συσκευή αυτή θα συνδεθεί στον λογαριασμό σας.</string>
     <string name="ce_quick_connect_approve_code">Κωδικός</string>
