@@ -38,7 +38,8 @@ interface DownloadSources {
 
     /**
      * Stores [source] of [itemId] as a local source at [path], replacing a row with its
-     * id. #1294: [like] is the earlier download of the series the version was taken to be like.
+     * id. #1294: [like] is the earlier download of the series the version was taken to be
+     * like. #1340: [picked] says that the download named this version.
      */
     suspend fun insertSource(
         itemId: ItemId,
@@ -48,7 +49,11 @@ interface DownloadSources {
         downloadMaxBitrate: Int?,
         smartQueued: Boolean,
         like: EarlierVersion? = null,
+        picked: Boolean = false,
     )
+
+    /** #1340: whether the last request for the download of source [id] named that version. */
+    suspend fun setSourcePicked(id: MediaSourceId, picked: Boolean)
 
     /** The download of source [id] finished at [path] (its final name) at [downloadedAt]. */
     suspend fun setSourceDownloaded(id: MediaSourceId, path: String, downloadedAt: Long)
