@@ -119,6 +119,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -185,10 +186,10 @@ constructor(
      */
     private var mediaSession: MediaSession? = null
 
-    /** Read once per player session. The setting is only offered on phones. */
     /** CE (#681): the segments on the seek bar. Read once per player session. */
     private val segmentsOnSeekBar: Boolean = segmentSettings.onSeekBar
 
+    /** Read once per player session. The setting is only offered on phones. */
     val isBackgroundAudioEnabled: Boolean = playerSettings.backgroundAudio
 
     private val _uiState =
@@ -237,6 +238,9 @@ constructor(
     // silently fails when nobody is collecting.
     private val eventsChannel = Channel<PlayerEvents>(Channel.BUFFERED)
     val eventsChannelFlow = eventsChannel.receiveAsFlow()
+
+    /** CE (#1437): another server or user is in use, so this player stopped: its screen closes. */
+    val accountLeft: StateFlow<Boolean> = playbackReporter.accountLeft
 
     data class UiState(
         /** The item currently loaded in the player. `null` until the first transition fires. */
@@ -714,6 +718,15 @@ constructor(
         // activity is in the background. Without background audio the player pauses when the
         // activity does, so the service is not needed.
         if (isBackgroundAudioEnabled) mediaSessions.startBackground(session)
+
+        viewModelScope.launch {
+            playbackReporter.stopWhenAccountLeft {
+                refreshPlayingSnapshot()
+                player.pause()
+            }
+            viewModelScope.cancel() // No next item, no wait for the network.
+            sessionStore.clearWithoutUi()
+        }
 
         // CE (#272): the "Up next" card, on both backends and in the background too, so its
         // countdown ends the same way whether or not a screen shows it.
@@ -1709,29 +1722,16 @@ constructor(
     }
 
     private fun extractVideoFormat(tracks: Tracks): Format? {
-        for (group in tracks.groups) {
-            if (group.type == C.TRACK_TYPE_VIDEO) {
-                for (i in 0 until group.length) {
-                    if (group.isTrackSelected(i)) {
-                        val format = group.getTrackFormat(i)
-                        if (format.frameRate > 0f && !format.frameRate.isNaN()) {
-                            return format
-                        }
+        val formats =
+            tracks.groups
+                .filter { it.type == C.TRACK_TYPE_VIDEO }
+                .flatMap { group ->
+                    (0 until group.length).map {
+                        group.isTrackSelected(it) to group.getTrackFormat(it)
                     }
                 }
-            }
-        }
-        for (group in tracks.groups) {
-            if (group.type == C.TRACK_TYPE_VIDEO) {
-                for (i in 0 until group.length) {
-                    val format = group.getTrackFormat(i)
-                    if (format.frameRate > 0f && !format.frameRate.isNaN()) {
-                        return format
-                    }
-                }
-            }
-        }
-        return null
+                .filter { (_, format) -> format.frameRate > 0f && !format.frameRate.isNaN() }
+        return (formats.firstOrNull { it.first } ?: formats.firstOrNull())?.second
     }
 
     override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {

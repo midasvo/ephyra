@@ -3,8 +3,10 @@ package dev.jdtech.jellyfin.player.cast
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,4 +22,6 @@ internal fun playbackReporterOver(reports: PlaybackReports): PlaybackReporter =
         CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
         Dispatchers.Unconfined,
         AppLog.NONE,
+        ActiveServerHolder(),
+        LastReports(),
     )

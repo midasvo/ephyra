@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.domain.server.port
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,24 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
     val value: ActiveServer
         get() = state.value
 
+    private val lastOfAccount = ConcurrentHashMap<AccountKey, ActiveServer>()
+
+    init {
+        remember(initial)
+    }
+
+    /** Before the value itself changes, so [lastOf] knows every account that [value] names. */
+    private fun remember(server: ActiveServer) {
+        server.account?.let { lastOfAccount[it] = server }
+    }
+
+    /**
+     * CE (#1437): the last value that was on for [account], with the address and token it had then;
+     * the value now when [account] is in use. Null when it was not on since the app started. For
+     * what still has to be told to an account that was left: the stop of a video.
+     */
+    fun lastOf(account: AccountKey): ActiveServer? = lastOfAccount[account]
+
     private val changes = MutableStateFlow(0L)
 
     /**
@@ -111,6 +130,7 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
     /** Puts [server] on, whatever was on before. */
     fun switchTo(server: ActiveServer) {
         synchronized(writing) {
+            remember(server)
             countChange(before = state.getAndUpdate { server }, after = server)
         }
     }
@@ -123,6 +143,7 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
      */
     fun switchTo(server: ActiveServer, expected: ActiveServer): Boolean =
         synchronized(writing) {
+            if (value == expected) remember(server)
             state.compareAndSet(expected, server).also { done ->
                 if (done) countChange(before = expected, after = server, restoring = true)
             }
@@ -137,6 +158,7 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
         synchronized(writing) {
             val before = state.value
             val after = change(before).copy(type = before.type, serverId = before.serverId)
+            remember(after)
             state.value = after
             countChange(before, after)
         }

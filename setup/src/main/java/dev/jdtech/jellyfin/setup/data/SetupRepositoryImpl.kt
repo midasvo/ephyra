@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.data
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -10,6 +11,7 @@ import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
 import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
@@ -73,6 +75,7 @@ class SetupRepositoryImpl(
     // CE (#1359): a Provider, as the download queue behind it needs `ServerAvailability`, whose
     // implementation switches addresses through this repository.
     private val serverDownloads: Provider<ServerDownloads>,
+    private val lastReports: LastReports,
 ) : SetupRepository {
     /** The login screens' server; none for a type this build has no adapter for. */
     override val capabilities: ServerCapabilities
@@ -124,6 +127,8 @@ class SetupRepositoryImpl(
                 failed = storedServers.server(serverId)
                 stopUsing(serverId)
                 serverDownloads.get().deleteAll(serverId)
+                // CE (#1437): a video of it stopped at [stopUsing]; its stop needs the token.
+                lastReports.awaitSent { it.serverId == serverId }
                 // CE (#334): the saved logins go with the server, so sign them out there too.
                 coroutineScope {
                     storedUsers
@@ -563,25 +568,27 @@ class SetupRepositoryImpl(
         return storedUsers.currentUser(currentServer.id)
     }
 
-    override suspend fun deleteUser(userId: UserId) {
-        // Let the user delete the current active user for now
-        /*val currentUser = getCurrentUser() ?: return
-        if (userId == currentUser.id) {
-            Timber.e("You cannot delete the current user")
-            return
-        }*/
-        val user = storedUsers.user(userId) ?: return
-        endSessionOnServer(user)
-        // CE (#334): its token no longer works, so it cannot stay the current user.
-        val server = storedServers.server(user.serverId)
-        if (server?.currentUserId == userId) {
-            storedUsers.clearCurrentUser(server.id)
-            active.onSameServer {
-                if (it.userId == userId) it.copy(accessToken = null, userId = null) else it
+    /**
+     * The user may be the one in use. CE (#1437): the login leaves the app first, which stops a
+     * video that still plays, and its token is ended only after that video's last report, or when
+     * that takes too long. Leaving the screen does not cut it off.
+     */
+    override suspend fun deleteUser(userId: UserId) =
+        withContext(NonCancellable) {
+            val user = storedUsers.user(userId) ?: return@withContext
+            // CE (#334): its token will not work any more, so it cannot stay the current user.
+            val server = storedServers.server(user.serverId)
+            if (server?.currentUserId == userId) {
+                storedUsers.clearCurrentUser(server.id)
+                active.onSameServer {
+                    if (it.userId == userId) it.copy(accessToken = null, userId = null) else it
+                }
             }
+            // Before the wait: a login of the same user meanwhile saves a row that stays.
+            storedUsers.deleteUser(userId)
+            lastReports.awaitSent { it == AccountKey(user.serverId, userId) }
+            endSessionOnServer(user)
         }
-        storedUsers.deleteUser(userId)
-    }
 
     override suspend fun setCurrentUser(userId: UserId) = selection.withLock {
         // CE (#1364): as a login does, so one that is still out does not replace this user.
