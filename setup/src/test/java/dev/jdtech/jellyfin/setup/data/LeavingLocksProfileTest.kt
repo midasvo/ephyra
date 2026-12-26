@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.setup.data
 import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.profiles.port.UserLocks
 import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
@@ -129,6 +130,7 @@ class LeavingLocksProfileTest {
             preferences,
             session.active,
             Provider { ServerDownloads.None },
+            LastReports(),
         )
     }
 

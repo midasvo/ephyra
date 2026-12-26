@@ -800,10 +800,10 @@ class MediaRepositoryImpl(
         playSessionId: String?,
         transcodes: Boolean,
         mediaSourceId: MediaSourceId?,
-        playedOn: ActiveServer?,
+        account: AccountKey?,
     ) {
-        val account = accountOf(playedOn)
-        playSessions.onPlaybackInfo(itemId, playSessionId, transcodes, mediaSourceId, account)
+        val playedAs = account ?: server.session.account
+        playSessions.onPlaybackInfo(itemId, playSessionId, transcodes, mediaSourceId, playedAs)
     }
 
     /** CE (#1437): the account a playback report is for: the one in use without a [playedOn]. */

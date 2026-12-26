@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import java.io.IOException
@@ -76,7 +77,7 @@ class PlaybackReporterTest {
                     playSessionId: String?,
                     transcodes: Boolean,
                     mediaSourceId: MediaSourceId?,
-                    playedOn: ActiveServer?,
+                    account: AccountKey?,
                 ) {
                     record("session $itemId $playSessionId $transcodes")
                 }
@@ -150,6 +151,7 @@ class PlaybackReporterTest {
                 dispatcher,
                 AppLog.NONE,
                 ActiveServerHolder(),
+                LastReports(),
             )
 
         /** The calls the repository got, without the play sessions. */

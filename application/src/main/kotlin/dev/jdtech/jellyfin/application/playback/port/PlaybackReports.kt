@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.application.playback.port
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 
 /**
@@ -25,14 +26,15 @@ interface PlaybackReports {
      * keeps the old stream, whose session the reports must keep naming.
      *
      * CE (#909): [mediaSourceId] is the version the stream is of; the reports name it, so the
-     * server shows the version that plays.
+     * server shows the version that plays. CE (#1437): [account] is the one the playback was
+     * started with, `null` the one in use.
      */
     fun setPlaySession(
         itemId: ItemId,
         playSessionId: String?,
         transcodes: Boolean,
         mediaSourceId: MediaSourceId? = null,
-        playedOn: ActiveServer? = null,
+        account: AccountKey? = null,
     ) {}
 
     /**

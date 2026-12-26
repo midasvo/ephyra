@@ -134,6 +134,7 @@ class ReportsAfterSwitchTest {
                 dispatcher.value,
                 AppLog.NONE,
                 active,
+                LastReports(),
             )
 
         fun stream(session: String) =

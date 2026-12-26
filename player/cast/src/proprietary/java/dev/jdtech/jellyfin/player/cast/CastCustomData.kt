@@ -1,11 +1,13 @@
 package dev.jdtech.jellyfin.player.cast
 
+import dev.jdtech.jellyfin.application.playback.service.PlaybackOrigin
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -109,6 +111,18 @@ internal data class CastCustomData(
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() }
     }
+}
+
+/**
+ * CE (#1437): whose playback the receiver plays when the app picks it up again: that of the
+ * [recorded] account, or of the one in use when none was kept. `null` when it is not picked up: it
+ * is another server's, or nobody is signed in. Another user of the same server does pick it up, as
+ * two people in one house share a receiver.
+ */
+internal fun restoredOrigin(recorded: AccountKey?, active: ActiveServerHolder): PlaybackOrigin? {
+    if (recorded == null) return PlaybackOrigin(active)
+    val inUse = active.value.account
+    return if (inUse?.serverId == recorded.serverId) PlaybackOrigin(active, recorded) else null
 }
 
 private fun Track.toData() =

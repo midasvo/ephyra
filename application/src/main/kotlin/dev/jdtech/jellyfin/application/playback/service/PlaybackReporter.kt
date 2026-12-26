@@ -69,6 +69,7 @@ class PlaybackReporter(
     private val ioDispatcher: CoroutineDispatcher,
     private val log: AppLog,
     active: ActiveServerHolder,
+    private val lastReports: LastReports,
 ) {
     /**
      * CE (#1437): the server and the user this player was opened with. Its reports go there and
@@ -86,12 +87,19 @@ class PlaybackReporter(
 
     /**
      * CE (#1437): waits until another server or user is put on, lets [stopPlayer] stop the player,
-     * and sends the stop of what played to the account it played on. Call it on the main thread.
+     * and sends the stop of what played to the account it played on. Until that stop is sent,
+     * [LastReports] holds the token it needs. Call it on the main thread.
      */
     suspend fun stopWhenAccountLeft(stopPlayer: () -> Unit) {
-        origin.awaitLeft()
-        stopPlayer()
-        takePlaying()?.let { reportStopped(it) }
+        val left = Job()
+        lastReports.expect(left, origin)
+        try {
+            origin.awaitLeft()
+            stopPlayer()
+            takePlaying()?.let { reportStopped(it) }
+        } finally {
+            left.complete()
+        }
         _accountLeft.value = true
     }
 
@@ -145,7 +153,7 @@ class PlaybackReporter(
             item.playSessionId,
             item.transcoded,
             item.mediaSourceId,
-            origin.server(),
+            origin.server().account,
         )
     }
 
@@ -423,7 +431,10 @@ class PlaybackReporter(
                     playbackEvents.onStopped(itemId)
                 }
             }
-            .also { stopsInFlight += it }
+            .also {
+                stopsInFlight += it
+                lastReports.expect(it, origin)
+            }
     }
 
     /** CE (#674): one progress report at a time; see [newProgressReport]. */

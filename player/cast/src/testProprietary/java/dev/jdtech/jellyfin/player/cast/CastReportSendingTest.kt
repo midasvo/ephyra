@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.player.cast.models.CastAvailability
@@ -70,7 +71,7 @@ class CastReportSendingTest {
                 playSessionId: String?,
                 transcodes: Boolean,
                 mediaSourceId: MediaSourceId?,
-                playedOn: ActiveServer?,
+                account: AccountKey?,
             ) {
                 calls += "session $itemId"
             }

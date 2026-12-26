@@ -142,6 +142,7 @@ constructor(
 
     /**
      * CE (#1437): the server and user of what plays here, which goes on after a switch in the app.
+     * Another user of that server has the controls, but the reports stay this account's.
      */
     private var origin = PlaybackOrigin(activeServer)
 
@@ -312,6 +313,8 @@ constructor(
         }
 
     init {
+        // CE (#1437): what was left alone on another server is picked up when its own is back.
+        scope.launch { activeServer.flow.collect { restoreSession() } }
         scope.launch {
             sessionManager.connectionState.collect { state ->
                 when (state) {
@@ -546,7 +549,7 @@ constructor(
     private fun sendReport(report: CastReport) {
         val itemId = report.itemId
         val transcoded = isTranscoded(itemId)
-        val playedOn = origin.server()
+        val playedOn = origin.serverOrNull() ?: return // Not its account here since the start.
         scope.launch {
             try {
                 when (report) {
@@ -610,9 +613,9 @@ constructor(
                     customData?.optString(LEGACY_PLAYBACK_INFO_KEY),
                     mediaServer.session.baseUrl,
                 )
-        val restored = PlaybackOrigin(activeServer)
-        // CE (#1437): it is another server's or user's: not looked up here, nor reported.
-        if (playback?.account?.let { it != restored.server().account } == true) return
+        val restored = restoredOrigin(playback?.account, activeServer)
+        isSessionRestored = restored != null
+        restored ?: return
         // The audio track is part of the stream the server was asked for; the subtitle is
         // whichever text track the receiver shows.
         val audioIndex = media.contentId?.let { audioStreamIndexOf(it) }
@@ -641,7 +644,7 @@ constructor(
                     playback?.playSessionId,
                     transcodes = playback?.transcoded == true,
                     mediaSourceId = playback?.mediaSourceId,
-                    playedOn = restored.server(),
+                    account = restored.account,
                 )
                 origin = restored
                 val tracks = playback?.tracks(audioIndex, subtitleTrackId)
@@ -706,8 +709,8 @@ constructor(
         defaultSubtitle: Boolean = true,
         playedOn: PlaybackOrigin = origin,
     ): BuiltMedia? {
-        val server = playedOn.server()
-        if (server.baseUrl.isNullOrEmpty()) return null
+        val server = playedOn.streamServer()
+        if (server?.baseUrl.isNullOrEmpty()) return null
 
         val (source, audioIndex) = receiverSource(item, audioStreamIndex, server) ?: return null
         val isTranscoded = source.transcoded
@@ -716,7 +719,7 @@ constructor(
             source.playSessionId,
             isTranscoded,
             source.id,
-            server,
+            playedOn.account,
         )
 
         val isEpisode = item.seriesName != null
@@ -753,7 +756,10 @@ constructor(
             JSONObject().apply {
                 put("itemId", item.itemId.asString())
                 stampCastMediaToken()
-                put(CastCustomData.KEY, CastCustomData.of(source, tracks, server.account).encode())
+                put(
+                    CastCustomData.KEY,
+                    CastCustomData.of(source, tracks, playedOn.account).encode(),
+                )
             }
         val mediaInfo =
             MediaInfo.Builder(source.path)
