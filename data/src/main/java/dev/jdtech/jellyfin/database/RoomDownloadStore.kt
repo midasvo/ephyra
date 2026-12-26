@@ -352,7 +352,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
             itemId,
             part,
             account.serverId,
-            takeOver = false,
+            again = true,
         ) > 0
 
     override suspend fun clearToBeSynced(

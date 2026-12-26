@@ -63,7 +63,7 @@ interface DownloadUserData {
      *
      * CE (#1418): this is the mark after a request that failed or was cancelled, maybe long after
      * the change. A row that is marked for another server by then holds a later change: it is left
-     * alone.
+     * alone. Nothing is marked for a server that was removed meanwhile.
      */
     suspend fun markToBeSynced(
         account: AccountKey,

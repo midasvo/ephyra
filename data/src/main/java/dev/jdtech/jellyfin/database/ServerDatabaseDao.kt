@@ -723,7 +723,8 @@ interface ServerDatabaseDao {
      *
      * CE (#1418): the row is for [serverId] from here on. A change that waited for a copy of that
      * server is sent to [serverId] with it, and never reaches the copy: there is one row per user
-     * and item. With [takeOver] false a row marked for another server is left alone.
+     * and item. With [again], the mark after a request that failed, a row marked for another server
+     * is left alone, and nothing is marked for a server that was removed meanwhile.
      */
     @Transaction
     suspend fun markOrAddToBeSynced(
@@ -731,14 +732,15 @@ interface ServerDatabaseDao {
         itemId: ItemId,
         part: UnsentPart,
         serverId: ServerId? = null,
-        takeOver: Boolean = true,
+        again: Boolean = false,
     ): Int {
+        if (again && serverId != null && getServer(serverId) == null) return 0
         val row = getUserData(itemId, userId)
         if (row?.toBeSynced != true) {
             return markUserDataToBeSynced(userId, itemId, part, serverId)
         }
         if (row.waitsForAnotherServer(serverId)) {
-            if (!takeOver) return 0
+            if (again) return 0
             Timber.w("A change that waited for another server is replaced by one made here")
         }
         setUnsentPart(userId, itemId, row.unsentPart + part, serverId)

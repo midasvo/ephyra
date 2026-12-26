@@ -18,6 +18,7 @@ import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -66,6 +67,14 @@ class UserDataReportTest {
     @AfterEach fun close() = room.close()
 
     private suspend fun storeMovie(positionTicks: Long = 0L, toBeSynced: Boolean = false) {
+        database.insertServer(
+            ServerEntity(
+                id = account.serverId,
+                name = "Server",
+                currentServerAddressId = null,
+                currentUserId = userId,
+            ),
+        )
         database.insertMovie(
             MovieEntity(
                 id = movieId,
@@ -410,6 +419,23 @@ class UserDataReportTest {
                 assertTrue(row().favorite)
             }
         }
+
+    @Test
+    fun `a late failure marks nothing for a server that was removed, 1418`() = runBlocking {
+        storeMovie()
+
+        progressHere {
+            // The item is a download of a copy, so its row stays when this server goes.
+            val movie = database.getMovie(movieId)
+            database.deleteMovie(movieId)
+            database.insertMovie(movie.copy(serverId = COPY.toServerId()))
+            database.deleteServerWithUserData(account.serverId)
+            throw IOException("no server")
+        }
+
+        assertFalse(row().toBeSynced)
+        assertEquals(null, row().markedOn)
+    }
 
     @Test
     fun `reports that overlap ask for one sync for each mark, 1355`() = runBlocking {

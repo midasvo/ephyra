@@ -23,6 +23,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -358,6 +359,9 @@ class RoomStoredReadsTest {
     @Test
     fun `a user data write is marked, and the mark comes off only while the row holds it`() =
         runBlocking {
+            room
+                .getServerDatabaseDao()
+                .insertServer(ServerEntity(serverId, "Server", null, userId))
             storeMovie(movie)
 
             val marked =
