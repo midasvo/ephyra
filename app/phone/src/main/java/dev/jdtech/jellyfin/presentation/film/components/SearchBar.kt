@@ -61,6 +61,7 @@ import dev.jdtech.jellyfin.presentation.utils.GridCellsAdaptiveWithMinColumns
 import dev.jdtech.jellyfin.presentation.utils.Layout
 import dev.jdtech.jellyfin.presentation.utils.currentWidthClass
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.settings.R as SettingsR
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -227,7 +228,8 @@ fun FilmSearchBar(
                         IconButton(onClick = { onQueryChange("") }) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_x),
-                                contentDescription = null,
+                                contentDescription =
+                                    stringResource(SettingsR.string.ce_tv_button_clear),
                             )
                         }
                     } else if (serverIndicator && !expanded) {

@@ -80,4 +80,6 @@
     <string name="ce_remove_server_failed">Strežnika %1$s ni bilo mogoče odstraniti. Želite poskusiti znova?</string>
     <string name="ce_address_move_up">Premakni gor</string>
     <string name="ce_address_move_down">Premakni dol</string>
+    <string name="ce_password_show">Pokaži geslo</string>
+    <string name="ce_password_hide">Skrij geslo</string>
 </resources>

@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">Ne eblis forigi %1$s. Ĉu reprovi?</string>
     <string name="ce_address_move_up">Movi supren</string>
     <string name="ce_address_move_down">Movi malsupren</string>
+    <string name="ce_password_show">Montri pasvorton</string>
+    <string name="ce_password_hide">Kaŝi pasvorton</string>
 </resources>

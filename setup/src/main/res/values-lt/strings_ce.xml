@@ -80,4 +80,6 @@
     <string name="ce_remove_server_failed">Nepavyko pašalinti %1$s. Bandyti dar kartą?</string>
     <string name="ce_address_move_up">Perkelti aukštyn</string>
     <string name="ce_address_move_down">Perkelti žemyn</string>
+    <string name="ce_password_show">Rodyti slaptažodį</string>
+    <string name="ce_password_hide">Slėpti slaptažodį</string>
 </resources>

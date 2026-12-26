@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,9 @@ import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinGateViewModel
 @Composable
 fun TvProfilePinGateScreen(viewModel: ProfilePinGateViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // CE (#1384): the view model outlives the gate, and the next one can be another profile's.
+    LaunchedEffect(Unit) { viewModel.load() }
 
     BackHandler { viewModel.onAction(ProfilePinGateAction.OnCancel) }
 

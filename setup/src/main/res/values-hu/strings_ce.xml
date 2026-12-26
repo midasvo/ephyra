@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">A(z) %1$s törlése nem sikerült. Megpróbálja újra?</string>
     <string name="ce_address_move_up">Mozgatás fel</string>
     <string name="ce_address_move_down">Mozgatás le</string>
+    <string name="ce_password_show">Jelszó megjelenítése</string>
+    <string name="ce_password_hide">Jelszó elrejtése</string>
 </resources>

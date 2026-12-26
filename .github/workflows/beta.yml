@@ -35,6 +35,7 @@ on:
       - "!**.md"
       - "!images/**"
       - "!fastlane/**"
+      - "!src/libre/fastlane/**"
       - "!.claude/**"
       - "!.github/ISSUE_TEMPLATE/**"
       - "!.github/FUNDING.yml"

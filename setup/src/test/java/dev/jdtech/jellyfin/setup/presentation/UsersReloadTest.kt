@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.users.UsersViewModel
 import dev.jdtech.jellyfin.testing.FakeRoles
@@ -44,7 +45,13 @@ class UsersReloadTest {
     private val publicB = user("public-b", serverB)
 
     private val repository = TwoServers()
-    private val lock = ProfileLock(fakeStore().role(), fakeStore().role(), Dispatchers.Unconfined)
+    private val lock =
+        ProfileLock(
+            fakeStore().role(),
+            fakeStore().role(),
+            ActiveServerHolder(),
+            Dispatchers.Unconfined,
+        )
 
     @BeforeEach
     fun setUp() {

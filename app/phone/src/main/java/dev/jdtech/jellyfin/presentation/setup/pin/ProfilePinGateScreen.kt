@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,9 @@ import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinGateViewModel
 @Composable
 fun ProfilePinGateScreen(viewModel: ProfilePinGateViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // CE (#1384): the view model outlives the gate, and the next one can be another profile's.
+    LaunchedEffect(Unit) { viewModel.load() }
 
     BackHandler { viewModel.onAction(ProfilePinGateAction.OnCancel) }
 

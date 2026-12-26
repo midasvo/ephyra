@@ -77,4 +77,6 @@
     <string name="ce_remove_server_failed">%1$s tidak dapat dialih keluar. Cuba lagi?</string>
     <string name="ce_address_move_up">Alih ke atas</string>
     <string name="ce_address_move_down">Alih ke bawah</string>
+    <string name="ce_password_show">Tunjukkan kata laluan</string>
+    <string name="ce_password_hide">Sembunyikan kata laluan</string>
 </resources>

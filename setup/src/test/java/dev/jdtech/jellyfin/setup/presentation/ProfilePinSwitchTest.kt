@@ -3,14 +3,18 @@ package dev.jdtech.jellyfin.setup.presentation
 import dev.jdtech.jellyfin.application.profiles.port.UserLocks
 import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
+import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt
 import dev.jdtech.jellyfin.setup.presentation.pin.PinStep
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfileLockCheckAction
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfileLockCheckViewModel
@@ -70,7 +74,10 @@ class ProfilePinSwitchTest {
             currentServerAddressId = null,
             currentUserId = kid.id,
         )
-    private val lock = ProfileLock(fakeStore().role(), fakeStore().role(), Dispatchers.Unconfined)
+
+    /** The client: it follows [server], as the real repository makes it do. */
+    private val active = ActiveServerHolder(ActiveServer(serverId = server.id, userId = kid.id))
+    private val lock = newLock()
     private val repository = fakeRepository()
 
     @BeforeEach
@@ -153,7 +160,7 @@ class ProfilePinSwitchTest {
         assertEquals(UsersEvent.NavigateToHome, viewModel.events.first())
         assertNull(viewModel.state.value.pinPrompt)
         assertEquals(adult.id, server.currentUserId)
-        assertFalse(ProfileLock.isLockedOnStart(users[adult.id], lock.unlockedUserIds.value))
+        assertFalse(lock.isLocked(users[adult.id]))
     }
 
     @Test
@@ -171,8 +178,8 @@ class ProfilePinSwitchTest {
     @Test
     fun `a profile without a PIN switches straight away, and switching back asks again`() =
         runTest {
+            putOn(adult.id)
             lock.unlock(adult.id)
-            server = server.copy(currentUserId = adult.id)
             val viewModel = UsersViewModel(repository, lock)
             viewModel.loadUsers()
 
@@ -187,21 +194,22 @@ class ProfilePinSwitchTest {
 
     @Test
     fun `the start lock opens with the right PIN and cancelling leaves the profile`() = runTest {
-        server = server.copy(currentUserId = adult.id)
-        val restarted = ProfileLock(fakeStore().role(), fakeStore().role(), Dispatchers.Unconfined)
-        assertTrue(ProfileLock.isLockedOnStart(users[adult.id], restarted.unlockedUserIds.value))
+        putOn(adult.id)
+        val restarted = newLock()
+        assertTrue(restarted.isLocked(users[adult.id]))
 
         val gate = ProfilePinGateViewModel(repository, restarted)
+        gate.load()
         gate.onAction(ProfilePinGateAction.OnPinSubmit("0000"))
         assertEquals(PinError.WRONG, gate.state.value.prompt?.error)
-        assertTrue(ProfileLock.isLockedOnStart(users[adult.id], restarted.unlockedUserIds.value))
+        assertTrue(restarted.isLocked(users[adult.id]))
 
         gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
-        assertFalse(ProfileLock.isLockedOnStart(users[adult.id], restarted.unlockedUserIds.value))
+        assertFalse(restarted.isLocked(users[adult.id]))
 
         ProfilePinGateViewModel(
                 repository,
-                ProfileLock(fakeStore().role(), fakeStore().role(), Dispatchers.Unconfined),
+                newLock(),
             )
             .onAction(ProfilePinGateAction.OnCancel)
         assertNull(server.currentUserId)
@@ -228,12 +236,12 @@ class ProfilePinSwitchTest {
         assertTrue(viewModel.state.value.hasPin)
         assertTrue(lock.verifyPin(kid.id, "1357"))
         // Setting it from inside the profile does not lock the profile in use.
-        assertFalse(ProfileLock.isLockedOnStart(users[kid.id], lock.unlockedUserIds.value))
+        assertFalse(lock.isLocked(users[kid.id]))
     }
 
     @Test
     fun `changing and removing a PIN ask for the current one`() = runTest {
-        server = server.copy(currentUserId = adult.id)
+        putOn(adult.id)
         lock.unlock(adult.id)
         val viewModel = ProfilePinSettingsViewModel(repository, lock)
 
@@ -284,12 +292,12 @@ class ProfilePinSwitchTest {
         assertEquals(ProfileLockType.PATTERN, viewModel.state.value.lockType)
         assertEquals(ProfileLockType.PATTERN, viewModel.state.value.changedLockType)
         assertTrue(lock.verifyPattern(kid.id, zed))
-        assertFalse(ProfileLock.isLockedOnStart(users[kid.id], lock.unlockedUserIds.value))
+        assertFalse(lock.isLocked(users[kid.id]))
     }
 
     @Test
     fun `switching between PIN and pattern asks for the current lock`() = runTest {
-        server = server.copy(currentUserId = adult.id)
+        putOn(adult.id)
         lock.unlock(adult.id)
         val viewModel = ProfilePinSettingsViewModel(repository, lock)
 
@@ -323,7 +331,7 @@ class ProfilePinSwitchTest {
 
     @Test
     fun `removing a pattern asks for it`() = runTest {
-        server = server.copy(currentUserId = adult.id)
+        putOn(adult.id)
         lock.setPattern(adult.id, square)
         val viewModel = ProfilePinSettingsViewModel(repository, lock)
 
@@ -357,17 +365,86 @@ class ProfilePinSwitchTest {
     @Test
     fun `the start lock of a pattern profile shows the grid`() = runTest {
         lock.setPattern(adult.id, square)
-        server = server.copy(currentUserId = adult.id)
-        val restarted = ProfileLock(fakeStore().role(), fakeStore().role(), Dispatchers.Unconfined)
+        putOn(adult.id)
+        val restarted = newLock()
 
         val gate = ProfilePinGateViewModel(repository, restarted)
+        gate.load()
         assertEquals(ProfileLockType.PATTERN, gate.state.value.prompt?.lockType)
         gate.onAction(ProfilePinGateAction.OnPatternSubmit(zed))
         assertEquals(PinError.WRONG, gate.state.value.prompt?.error)
-        assertTrue(ProfileLock.isLockedOnStart(users[adult.id], restarted.unlockedUserIds.value))
+        assertTrue(restarted.isLocked(users[adult.id]))
 
         gate.onAction(ProfilePinGateAction.OnPatternSubmit(square))
-        assertFalse(ProfileLock.isLockedOnStart(users[adult.id], restarted.unlockedUserIds.value))
+        assertFalse(restarted.isLocked(users[adult.id]))
+    }
+
+    @Test
+    fun `#1384 one gate asks for the lock of each profile it is shown for`() = runTest {
+        lock.setPin(kid.id, "1357")
+        val gate = ProfilePinGateViewModel(repository, lock)
+
+        // A profile that is reached without its PIN, as by picking its server.
+        putOn(adult.id)
+        gate.load()
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("0000"))
+        assertEquals(PinError.WRONG, gate.state.value.prompt?.error)
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
+        assertFalse(lock.isLocked(users[adult.id]))
+
+        putOn(kid.id)
+        gate.load()
+        assertEquals("Kid", gate.state.value.user?.name)
+        assertEquals(PinPrompt(kid.id, "Kid"), gate.state.value.prompt)
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("1357"))
+        assertFalse(lock.isLocked(users[kid.id]))
+
+        putOn(adult.id)
+        assertTrue(lock.isLocked(users[adult.id]))
+        gate.load()
+        assertEquals(PinPrompt(adult.id, "Adult"), gate.state.value.prompt)
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
+        assertFalse(lock.isLocked(users[adult.id]))
+    }
+
+    @Test
+    fun `#1384 one gate follows a change from a PIN to a pattern`() = runTest {
+        putOn(adult.id)
+        val gate = ProfilePinGateViewModel(repository, lock)
+        gate.load()
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
+
+        lock.setPattern(adult.id, square)
+        putOn(kid.id)
+        putOn(adult.id)
+        gate.load()
+
+        assertEquals(ProfileLockType.PATTERN, gate.state.value.prompt?.lockType)
+        gate.onAction(ProfilePinGateAction.OnPatternSubmit(square))
+        assertFalse(lock.isLocked(users[adult.id]))
+    }
+
+    @Test
+    fun `#1384 the gate keeps its error when the same one is shown again`() = runTest {
+        putOn(adult.id)
+        val gate = ProfilePinGateViewModel(repository, lock)
+        gate.load()
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("0000"))
+
+        gate.load() // a rotation
+
+        assertEquals(1, gate.state.value.prompt?.errorCount)
+        gate.onAction(ProfilePinGateAction.OnCancel)
+        assertNull(gate.state.value.prompt)
+    }
+
+    /** The lock of a process that starts now. */
+    private fun newLock() =
+        ProfileLock(fakeStore().role(), fakeStore().role(), active, Dispatchers.Unconfined)
+
+    private fun putOn(userId: UserId?) {
+        server = server.copy(currentUserId = userId)
+        active.onSameServer { it.copy(userId = userId) }
     }
 
     private fun fakeStore(): FakeRoles =
@@ -420,11 +497,11 @@ class ProfilePinSwitchTest {
                 "getPublicUsers" -> emptyList<User>()
                 "getCurrentUser" -> server.currentUserId?.let { users[it] }
                 "setCurrentUser" -> {
-                    server = server.copy(currentUserId = args[0].asUserId())
+                    putOn(args[0].asUserId())
                     Unit
                 }
                 "clearCurrentUser" -> {
-                    server = server.copy(currentUserId = null)
+                    putOn(null)
                     Unit
                 }
                 "toString" -> "FakeSetupRepository"

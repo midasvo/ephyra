@@ -169,18 +169,14 @@ constructor(
                     enabled && usersCount > 1
                 }
 
-            // CE (#299): the current profile has a PIN that this process has not been given yet.
+            // CE (#299, #1384): the current profile has a PIN that was not given since the app got
+            // there.
             val profileLocked =
                 currentServer.observe().flatMapLatest { serverId ->
                     if (serverId == null) {
                         flowOf(false)
                     } else {
-                        combine(
-                            storedUsers.observeCurrentUser(serverId),
-                            profileLock.unlockedUserIds,
-                        ) { user, unlockedUserIds ->
-                            ProfileLock.isLockedOnStart(user, unlockedUserIds)
-                        }
+                        profileLock.observeLocked(storedUsers.observeCurrentUser(serverId))
                     }
                 }
 
