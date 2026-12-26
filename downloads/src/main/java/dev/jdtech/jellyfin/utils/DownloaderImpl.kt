@@ -171,7 +171,7 @@ class DownloaderImpl(
         val serverId =
             currentServerId.get()
                 ?: return@coroutineScope DownloadStart.Failed(DownloadFailure.NoSources)
-        // CE (#1418): the user too. Without one only a new download fails, not a resume.
+        // CE (#1418): the user too. A resume does not need one.
         val startedBy = runCatching { account.getUserId() }
 
         // ---- RESUME BRANCH -------------------------------------------------------
@@ -190,14 +190,21 @@ class DownloaderImpl(
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
             }
+        val existingSource = partial?.resume
+        val existingDownloadId = existingSource?.downloadId
+        // CE (#1418): a download that starts afresh stores the user's data. Without a user it fails
+        // here, before anything gives way to it.
+        if (existingDownloadId == null) {
+            startedBy.onFailure {
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.StartError(it))
+            }
+        }
         // CE (#1412): a new request is a choice for something else, so what it replaces goes now:
         // it would come back in its place at the next start. A recovery waits until it can go on.
         if (partial != null && partial.restart == null) {
             remove(item, downloadSources.rowsAtStart(item.id, serverId, partial.replace))
         }
 
-        val existingSource = partial?.resume
-        val existingDownloadId = existingSource?.downloadId
         if (existingSource != null && existingDownloadId != null) {
             return@coroutineScope try {
                 // CE (#1340): asked for again, the last request says whether the version is picked.
@@ -1429,27 +1436,6 @@ class DownloaderImpl(
     private fun isDownloadSuccessful(downloadId: Long?): Boolean {
         if (downloadId == null) return false
         return engine.snapshot(downloadId)?.status == EngineStatus.SUCCEEDED
-    }
-
-    /**
-     * Renames `<fromPath>` to `<toPath>`. Falls back to copy+delete because renameTo can fail
-     * across some external storage filesystems (FAT32/exFAT).
-     */
-    private fun renameDownloadFile(fromPath: String, toPath: String): Boolean {
-        val src = File(fromPath)
-        val dst = File(toPath)
-        if (src.renameTo(dst)) return true
-        return try {
-            src.copyTo(dst, overwrite = true)
-            src.delete()
-            true
-        } catch (e: Exception) {
-            Timber.e(e, "copyTo fallback also failed: $fromPath -> $toPath")
-            // CE (#848): a copy that ran out of space leaves part of the file: only the source
-            // is complete.
-            if (src.exists() && dst.isFile) dst.delete()
-            false
-        }
     }
 
     /**
