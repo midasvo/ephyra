@@ -48,4 +48,5 @@
     <string name="ce_subtitle_load_from_device">Cihazdan yüklə</string>
     <string name="ce_subtitle_file_unreadable">Bu fayl oxuna bilmədi</string>
     <string name="ce_subtitle_file_not_subtitle">Bu, altyazı faylı deyil (SRT, ASS, SSA və ya VTT)</string>
+    <string name="ce_player_controls_unlock">Pleyerin kilidini aç</string>
 </resources>

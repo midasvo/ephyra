@@ -54,4 +54,5 @@
     <string name="ce_subtitle_load_from_device">Завантажити з пристрою</string>
     <string name="ce_subtitle_file_unreadable">Не вдалося прочитати цей файл</string>
     <string name="ce_subtitle_file_not_subtitle">Це не файл субтитрів (SRT, ASS, SSA або VTT)</string>
+    <string name="ce_player_controls_unlock">Розблоковує програвач</string>
 </resources>

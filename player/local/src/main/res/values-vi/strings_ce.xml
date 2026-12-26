@@ -48,4 +48,5 @@
     <string name="ce_subtitle_load_from_device">Tải từ thiết bị</string>
     <string name="ce_subtitle_file_unreadable">Không thể đọc tệp này</string>
     <string name="ce_subtitle_file_not_subtitle">Đây không phải tệp phụ đề (SRT, ASS, SSA hoặc VTT)</string>
+    <string name="ce_player_controls_unlock">Mở khoá trình phát</string>
 </resources>

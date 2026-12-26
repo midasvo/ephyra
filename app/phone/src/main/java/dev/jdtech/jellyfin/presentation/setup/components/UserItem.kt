@@ -76,7 +76,9 @@ fun UserItem(
                     ) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_trash),
-                            contentDescription = stringResource(SetupR.string.remove_user_dialog),
+                            // Which user: the name under the avatar is another stop.
+                            contentDescription =
+                                "${stringResource(SetupR.string.remove_user_dialog)}, ${user.name}",
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

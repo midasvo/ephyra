@@ -133,7 +133,7 @@ class DownloadQueueFinalizeTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = unusedSources(),
+            downloadSources = queueSources(),
         )
 
     private fun episode() =
