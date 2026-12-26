@@ -236,6 +236,23 @@ class ServerPageViewModelTest {
     }
 
     @Test
+    fun `a message to a stream without a user goes out until someone signs in there`() =
+        runViewModelTest {
+            val nobodys = stream.copy(userId = null, userName = null)
+            admin.playing = listOf(nobodys)
+            val (viewModel) = openPage()
+            viewModel.message(stream.id, "Hello")
+            runCurrent()
+            assertEquals(1, admin.messages.size)
+
+            viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
+            admin.playing = listOf(someoneElse)
+            viewModel.onAction(ServerPageAction.OnSendMessage("Hello"))
+            runCurrent()
+            assertEquals(1, admin.messages.size)
+        }
+
+    @Test
     fun `a message still goes out after the next episode`() = runViewModelTest {
         val (viewModel) = openPage()
         viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
