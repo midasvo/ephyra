@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Odmówiono uprawnienia %1$s. Aby z niego korzystać, zezwól na „%2$s” w sekcji Uprawnienia w ustawieniach systemu.</string>
     <string name="ce_quick_connect_error_expired">Kod Szybkiego połączenia wygasł. Naciśnij „Szybkie połączenie”, aby otrzymać nowy kod.</string>
     <string name="ce_quick_connect_error_disabled">Szybkie połączenie jest wyłączone na tym serwerze. Zaloguj się, podając nazwę użytkownika i hasło.</string>
+    <string name="ce_login_error_other_server">Pod adresem %1$s odpowiada teraz inny serwer. Jeśli serwer został zainstalowany ponownie, dodaj go jeszcze raz z listy serwerów.</string>
     <string name="ce_quick_connect_approve">Zatwierdź kod szybkiego połączenia</string>
     <string name="ce_quick_connect_approve_message">Wpisz kod wyświetlany na drugim urządzeniu. To urządzenie zostanie wtedy zalogowane jako Ty.</string>
     <string name="ce_quick_connect_approve_code">Kod</string>

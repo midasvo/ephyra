@@ -36,6 +36,8 @@ class FakeServerConnector(
 
     override var capabilities: ServerCapabilities = ServerCapabilities.ALL
 
+    /** #1360: asked before each login; not in [calls]. */
+    var onAnswersAt: suspend (String, ServerId) -> Boolean = { _, _ -> true }
     var onLogin: suspend (String, String) -> AuthenticatedUser = { _, _ -> unexpected() }
     var onLoginWithQuickConnect: suspend (String) -> AuthenticatedUser = { unexpected() }
     var onStartQuickConnect: suspend () -> QuickConnectState = { unexpected() }
@@ -52,7 +54,8 @@ class FakeServerConnector(
         return onFindAddress(address, serverId)
     }
 
-    override suspend fun answersAt(address: String, serverId: ServerId): Boolean = unexpected()
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean =
+        onAnswersAt(address, serverId)
 
     override suspend fun loginDisclaimer(address: String): String? = unexpected()
 
@@ -72,8 +75,10 @@ class FakeServerConnector(
 
     override suspend fun quickConnectEnabled(address: String): Boolean = unexpected()
 
-    override suspend fun startQuickConnect(address: String): QuickConnectState =
-        onStartQuickConnect()
+    override suspend fun startQuickConnect(address: String): QuickConnectState {
+        calls += "startQuickConnect" to address
+        return onStartQuickConnect()
+    }
 
     override suspend fun quickConnectState(address: String, secret: String): QuickConnectState =
         unexpected()

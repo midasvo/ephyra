@@ -106,7 +106,7 @@ constructor(
                     ) {
                         UiText.StringResource(SetupR.string.login_error_wrong_username_password)
                     } else {
-                        connectionErrorText(e) ?: UiText.StringResource(CoreR.string.unknown_error)
+                        serverErrorText(e) ?: UiText.StringResource(CoreR.string.unknown_error)
                     }
                 _state.emit(_state.value.copy(isLoading = false, error = message))
             }
@@ -165,7 +165,7 @@ constructor(
                 ensureActive()
                 Timber.e(e, "Quick connect failed")
                 // CE (#606): plain words, never the exception's own text.
-                val message = connectionErrorText(e) ?: quickConnectErrorText(e, step)
+                val message = serverErrorText(e) ?: quickConnectErrorText(e, step)
                 _state.update {
                     it.copy(
                         quickConnectCode = null,
@@ -180,15 +180,20 @@ constructor(
 
     /**
      * CE (#571): a server that could not be reached says so instead of "Unknown error", and names
-     * the local network permission when that is what blocks it. Null for any other failure.
+     * the local network permission when that is what blocks it. CE (#1360): another server at the
+     * saved address is named too, with the way to add it. Null for any other failure.
      */
-    private suspend fun connectionErrorText(e: Throwable): UiText? =
-        when {
+    private suspend fun serverErrorText(e: Throwable): UiText? {
+        val failure = e.serverExceptionOrNull()
+        return when {
+            failure is ServerException.OtherServer ->
+                UiText.StringResource(SetupR.string.ce_login_error_other_server, failure.address)
             !LoadErrorText.isConnectionError(e) -> null
             localNetworkBlock.refresh() ->
                 UiText.StringResource(SetupR.string.ce_add_server_error_local_network)
             else -> UiText.StringResource(CoreR.string.download_error_server_unreachable)
         }
+    }
 
     fun onAction(action: LoginAction) {
         when (action) {

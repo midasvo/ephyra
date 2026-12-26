@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
@@ -41,7 +42,18 @@ abstract class ServerConnectorContract {
 
         assertEquals(library.server.id, resolved.info.id)
         assertEquals(library.server.name, resolved.info.name)
-        assertTrue(resolved.address.isNotBlank())
+        // #1360: a login compares it with the saved address.
+        assertEquals(address.trimEnd('/'), resolved.address.trimEnd('/'))
+    }
+
+    @Test
+    fun `an address answers as its own server only`() = runTest {
+        val connector = connector()
+
+        assertTrue(connector.answersAt(address, library.server.id))
+        assertFalse(connector.answersAt(address, "another server".toServerId()))
+        assertFalse(connector.answersAt(unreachableAddress, library.server.id))
+        assertFalse(connector.answersAt(failingAddress, library.server.id))
     }
 
     @Test

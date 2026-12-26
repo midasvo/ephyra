@@ -13,6 +13,7 @@ import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerAddress
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.domain.server.model.User
@@ -121,7 +122,14 @@ class SetupRepositoryImpl(
         withContext(Dispatchers.IO) { clientConnector().quickConnectEnabled(clientAddress()) }
 
     override suspend fun initiateQuickConnect(): QuickConnectState =
-        withContext(Dispatchers.IO) { clientConnector().startQuickConnect(clientAddress()) }
+        withContext(Dispatchers.IO) {
+            val server = active.value
+            val connector = connectors.ofStoredType(server.type)
+            val address = checkNotNull(server.baseUrl) { "No server is set" }
+            // CE (#1360): no code from another server, which the user would approve for nothing.
+            requireSavedServer(connector, address, server.serverId)
+            connector.startQuickConnect(address)
+        }
 
     override suspend fun getQuickConnectState(secret: String): QuickConnectState =
         withContext(Dispatchers.IO) { clientConnector().quickConnectState(clientAddress(), secret) }
@@ -337,8 +345,16 @@ class SetupRepositoryImpl(
             val connector = connectors.ofStoredType(server.type)
             val address = checkNotNull(server.baseUrl) { "No server is set" }
 
+            requireSavedServer(connector, address, server.serverId)
+
             withContext(NonCancellable) {
                 val authenticated = authenticate(connector, address)
+                // CE (#1360): the server changed between the check and the login. A user of a
+                // server that is not saved cannot be stored.
+                if (server.serverId != null && authenticated.serverId != server.serverId) {
+                    endUnusedSession(connector, address, authenticated.accessToken)
+                    throw ServerException.OtherServer(address)
+                }
                 val first = selection.withLock {
                     val first =
                         caller.isActive &&
@@ -352,6 +368,31 @@ class SetupRepositoryImpl(
                 first
             }
         }
+
+    /**
+     * CE (#1360): throws unless the saved server [serverId] answers at [address], so that no
+     * password or Quick Connect secret goes to another one. Neither question carries a token.
+     *
+     * [ServerConnector.answersAt] is also false when nothing answers in time.
+     * [ServerConnector.resolve] gives the id that does answer, and only that is reported as
+     * [ServerException.OtherServer]. It can have found the server on another port, which says
+     * nothing about [address].
+     */
+    private suspend fun requireSavedServer(
+        connector: ServerConnector,
+        address: String,
+        serverId: ServerId?,
+    ) {
+        if (serverId == null || connector.answersAt(address, serverId)) return
+        val found =
+            try {
+                connector.resolve(address)
+            } catch (e: ServerConnectException) {
+                throw ServerException.Unreachable(e)
+            }
+        if (found.address.trimEnd('/') != address.trimEnd('/')) throw ServerException.Unreachable()
+        if (found.info.id != serverId) throw ServerException.OtherServer(address)
+    }
 
     /**
      * CE (#1364): what happens to the token of a login that is not used. When the user is not saved

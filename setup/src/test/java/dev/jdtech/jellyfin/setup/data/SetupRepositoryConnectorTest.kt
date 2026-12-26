@@ -14,12 +14,15 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerAddress
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
+import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.server.port.PublicUser
+import dev.jdtech.jellyfin.domain.server.port.ResolvedServer
 import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
 import dev.jdtech.jellyfin.domain.server.port.ServerIssue
 import dev.jdtech.jellyfin.domain.server.port.UnsupportedServerTypeException
@@ -248,6 +251,88 @@ class SetupRepositoryConnectorTest {
                 session.uses.toList(),
             )
         }
+
+    /** #1360: [id] answers at the client's address, which is saved as server a's. */
+    private fun answersNow(id: String, at: String = other.address) {
+        connector.onAnswersAt = { _, serverId -> serverId.asString() == id }
+        connector.onResolve = {
+            ResolvedServer(ServerInfo(id.toServerId(), "Server a", null, null), at)
+        }
+    }
+
+    /** [login] ends in [T], with nothing sent to the server and nothing changed in the app. */
+    private inline fun <reified T : ServerException> assertRefused(
+        noinline login: suspend () -> Unit,
+    ): T {
+        val error = assertFailsWith<T> { runBlocking { login() } }
+        assertEquals(emptyList(), connector.calls.toList())
+        assertEquals(emptyList(), writes.toList())
+        assertTrue(session.uses.isEmpty())
+        return error
+    }
+
+    @Test
+    fun `no login goes to another server at the saved address`() {
+        answersNow("reinstalled")
+
+        for (login in
+            listOf<suspend () -> Unit>(
+                { repository.login("bob", "secret") },
+                { repository.loginWithSecret("secret") },
+                { repository.initiateQuickConnect() },
+            )) {
+            assertEquals(
+                other.address,
+                assertRefused<ServerException.OtherServer>(login).address,
+            )
+        }
+    }
+
+    @Test
+    fun `no login goes to an address where no server says who it is`() {
+        connector.onAnswersAt = { _, _ -> false }
+        connector.onResolve = { throw ServerConnectException(emptyList()) }
+
+        assertRefused<ServerException.Unreachable> { repository.login("bob", "secret") }
+    }
+
+    @Test
+    fun `another server on another port says nothing about the saved address`() {
+        answersNow("reinstalled", at = "http://a.local:8920")
+
+        assertRefused<ServerException.Unreachable> { repository.login("bob", "secret") }
+    }
+
+    @Test
+    fun `a saved server that misses the first check still signs in`() = runBlocking {
+        answersNow("a")
+        connector.onAnswersAt = { _, _ -> false }
+        val bob = UUID.randomUUID().toString().toUserId()
+        connector.onLogin = { _, _ ->
+            AuthenticatedUser(bob, "bob", "a".toServerId(), "token-b", null)
+        }
+
+        assertTrue(repository.login("bob", "secret"))
+        assertEquals(bob, server.currentUserId)
+    }
+
+    @Test
+    fun `a login that another server answered after the check is signed out there`() {
+        val bob = UUID.randomUUID().toString().toUserId()
+        val ended = mutableListOf<String>()
+        connector.onEndSession = { ended.add(it) }
+        connector.onLogin = { _, _ ->
+            AuthenticatedUser(bob, "bob", "reinstalled".toServerId(), "token-b", null)
+        }
+
+        assertFailsWith<ServerException.OtherServer> {
+            runBlocking { repository.login("bob", "secret") }
+        }
+
+        assertEquals(listOf("token-b"), ended)
+        assertEquals(emptyList(), writes.toList())
+        assertTrue(session.uses.isEmpty())
+    }
 
     @Test
     fun `the public users come from the client's address and belong to the server asked about`() =
