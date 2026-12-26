@@ -51,6 +51,7 @@ import dev.jdtech.jellyfin.presentation.setup.users.UsersScreen
 import dev.jdtech.jellyfin.presentation.setup.welcome.WelcomeScreen
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionViewModel
+import dev.jdtech.jellyfin.viewmodels.AppliedSetupMode
 
 @Composable
 fun NavigationRoot(
@@ -86,11 +87,10 @@ fun NavigationRoot(
     // reset happens during composition (rather than in a LaunchedEffect, which only runs after
     // the first frame has been composed) so the first frame of the new mode already shows the
     // right screen.
-    val appliedSetupMode = remember { AppliedSetupMode(setupComplete) }
-    if (appliedSetupMode.setupComplete != setupComplete) {
+    val appliedSetupMode = remember { AppliedSetupMode(setupComplete, hasServers) }
+    if (appliedSetupMode.apply(setupComplete, hasServers) != AppliedSetupMode.Change.NONE) {
         backStack.clear()
         backStack.add(if (setupComplete) MainRoute else setupStartRoute)
-        appliedSetupMode.setupComplete = setupComplete
     }
 
     // CE (#138): a Watch Next program resumes its item. Back from the player goes to the item's
@@ -200,12 +200,6 @@ private fun watchNextRoutes(link: WatchNextLink): List<NavKey> =
                 ),
             )
     }
-
-/**
- * Remembers the setup mode that the back stack was last reconciled for. Deliberately not observable
- * state: it is written during composition, which must not schedule recompositions.
- */
-private class AppliedSetupMode(var setupComplete: Boolean)
 
 private fun EntryProviderScope<NavKey>.tvEntries(
     inMainMode: Boolean,

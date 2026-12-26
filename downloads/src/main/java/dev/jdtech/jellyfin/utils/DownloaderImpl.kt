@@ -20,6 +20,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadedItemRows
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.application.downloads.port.QueuedDownloads
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.application.downloads.port.StoredMediaStream
 import dev.jdtech.jellyfin.application.downloads.port.StoredPendingDownload
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
@@ -163,7 +164,9 @@ class DownloaderImpl(
         val allowRoaming = settings.downloadWhenRoaming
         // CE (#718): read once, so a server switch while this runs cannot store the download, or
         // decide which copy gives way, under another server than the one it started for.
-        val serverId = currentServerId.get()
+        val serverId =
+            currentServerId.get()
+                ?: return@coroutineScope DownloadStart.Failed(DownloadFailure.NoSources)
 
         // ---- RESUME BRANCH -------------------------------------------------------
         // Match the first in-progress .download source row for this item, regardless of
@@ -377,7 +380,7 @@ class DownloaderImpl(
             startImagesDownloader(item)
             return@coroutineScope DownloadStart.Started(downloadId, source.transcoded)
         } catch (e: Exception) {
-            // Cancel the engine task first — deleteItem() only removes rows/files via the
+            // Cancel the engine task first — deleteVersion() only removes rows/files via the
             // source DB row, which may not have been inserted yet.
             mintedDownloadId?.let {
                 try {
@@ -390,7 +393,7 @@ class DownloaderImpl(
                 // CE (#718): a download that failed before another server's copy gave way has
                 // nothing of its own in Room; deleting by the item's id would take that copy.
                 if (!isStoredForAnotherServer(item, serverId)) {
-                    deleteItem(item, media.getMediaSources(item.id).first { it.id == source.id })
+                    deleteVersion(item, media.getMediaSources(item.id).first { it.id == source.id })
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to clean up failed download")
@@ -404,10 +407,8 @@ class DownloaderImpl(
         // First, and even when the row is already gone: a resume started while the queue entry
         // was being removed (#426) must not keep writing.
         engine.cancel(downloadId)
-        val source =
-            downloadSources.sourceByDownloadId(downloadId)?.let { downloadSources.itemSource(it) }
-                ?: return
-        deleteItem(item, source)
+        val source = downloadSources.sourceByDownloadId(downloadId) ?: return
+        deleteVersion(item, downloadSources.itemSource(source))
     }
 
     /**
@@ -427,9 +428,32 @@ class DownloaderImpl(
                 } ?: all.firstOrNull()
             }
 
-    override suspend fun deleteItem(item: Item, source: ItemSource) {
-        deleteItemRows(item, source)
+    /** CE (#1359): one version; the item's rows go with the last, as they lead to the others. */
+    private suspend fun deleteVersion(item: Item, source: ItemSource) {
+        deleteSource(source)
+        if (downloadSources.sources(item.id).isEmpty()) deleteItemRows(StoredItemRow(item))
         dataChanges.onChanged()
+    }
+
+    override suspend fun deleteItem(item: Item) {
+        deleteCopy(StoredItemRow(item))
+        dataChanges.onChanged()
+    }
+
+    // Not locked against [releaseOtherServersCopy]: a copy replaced right after a check goes too.
+    override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) =
+        deleteCopy(item, owner = serverId)
+
+    // Every source before the item, so what a cut-off deletion leaves is found by its server. Read
+    // again after each: the queue can store another version, or one of another server than [owner].
+    private suspend fun deleteCopy(item: StoredItemRow, owner: ServerId? = null) {
+        while (true) {
+            if (owner != null && storedServerOf(item)?.serverId != owner) return
+            val source = downloadSources.sources(item.id).firstOrNull() ?: break
+            source.downloadId?.let { engine.cancel(it) }
+            deleteSource(downloadSources.itemSource(source))
+        }
+        deleteItemRows(item)
     }
 
     /**
@@ -440,76 +464,50 @@ class DownloaderImpl(
      * downloaded it last, and the other server shows it as not downloaded. Its progress still to be
      * sent stays, and the sync sends it to that server.
      */
-    internal suspend fun releaseOtherServersCopy(item: Item, serverId: ServerId?) {
+    internal suspend fun releaseOtherServersCopy(item: Item, serverId: ServerId) {
         if (!isStoredForAnotherServer(item, serverId)) return
         Timber.i("Replacing the copy of ${item.id.asString()} stored for another server")
-        val sources = downloadSources.sources(item.id)
-        for (source in sources) {
-            source.downloadId?.let { engine.cancel(it) }
-            deleteItemRows(item, downloadSources.itemSource(source))
+        deleteItem(item)
+    }
+
+    /** CE (#718): whether another server than [serverId] stored [item], or no known one (""). */
+    private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId) =
+        storedServerOf(StoredItemRow(item))?.let { it.serverId != serverId } == true
+
+    private suspend fun storedServerOf(item: StoredItemRow) =
+        if (item.seasonId == null) downloadList.storedServerOfMovie(item.id)
+        else downloadList.storedServerOfEpisode(item.id)
+
+    private suspend fun deleteSource(source: ItemSource) {
+        downloadSources.deleteSource(source.id)
+        val sourceFile = File(source.path)
+        sourceFile.delete()
+        pruneEmptyParents(sourceFile)
+
+        for (mediaStream in downloadStreams.mediaStreamsOfSource(source.id)) {
+            // Cancel any still-running engine task for this external stream before
+            // removing the DB row, otherwise we leak in-flight downloads.
+            mediaStream.downloadId?.let { engine.cancel(it) }
+            File(mediaStream.path).delete()
         }
-        if (sources.isEmpty()) deleteItemRows(item, source = null)
-        dataChanges.onChanged()
+        downloadStreams.deleteMediaStreamsOfSource(source.id)
     }
 
-    /** CE (#718): whether Room holds [item] for a server other than [serverId]. */
-    private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId?): Boolean {
-        if (serverId == null) return false
-        // A row from before rows carried a server ("") belongs to no server: another one.
-        val storedFor =
-            when (item) {
-                is Movie ->
-                    downloadList.storedServerOfMovie(item.id)?.let {
-                        it.serverId?.asString().orEmpty()
-                    }
-                is Episode ->
-                    downloadList.storedServerOfEpisode(item.id)?.let {
-                        it.serverId?.asString().orEmpty()
-                    }
-                else -> null
-            }
-        return storedFor != null && storedFor != serverId.asString()
-    }
-
-    private suspend fun deleteItemRows(item: Item, source: ItemSource?) {
-        when (item) {
-            is Movie -> {
-                itemRows.deleteMovie(item.id)
-            }
-            is Episode -> {
-                itemRows.deleteEpisode(item.id)
-                val remainingEpisodes = itemRows.episodeIdsOfSeason(item.seasonId)
-                if (remainingEpisodes.isEmpty()) {
-                    itemRows.deleteSeasonAndUserData(item.seasonId)
-                    File(context.filesDir, "trickplay/${item.seasonId.asString()}")
-                        .deleteRecursively()
-                    File(context.filesDir, "images/${item.seasonId.asString()}").deleteRecursively()
-                    val remainingSeasons = itemRows.seasonIdsOfShow(item.seriesId)
-                    if (remainingSeasons.isEmpty()) {
-                        itemRows.deleteShowAndUserData(item.seriesId)
-                        File(context.filesDir, "trickplay/${item.seriesId.asString()}")
-                            .deleteRecursively()
-                        File(context.filesDir, "images/${item.seriesId.asString()}")
-                            .deleteRecursively()
-                    }
+    private suspend fun deleteItemRows(item: StoredItemRow) {
+        val seasonId = item.seasonId
+        val seriesId = item.seriesId
+        if (seasonId == null || seriesId == null) {
+            itemRows.deleteMovie(item.id)
+        } else {
+            itemRows.deleteEpisode(item.id)
+            if (itemRows.episodeIdsOfSeason(seasonId).isEmpty()) {
+                itemRows.deleteSeasonAndUserData(seasonId)
+                deleteArtwork(seasonId)
+                if (itemRows.seasonIdsOfShow(seriesId).isEmpty()) {
+                    itemRows.deleteShowAndUserData(seriesId)
+                    deleteArtwork(seriesId)
                 }
             }
-        }
-
-        if (source != null) {
-            downloadSources.deleteSource(source.id)
-            val sourceFile = File(source.path)
-            sourceFile.delete()
-            pruneEmptyParents(sourceFile)
-
-            val mediaStreams = downloadStreams.mediaStreamsOfSource(source.id)
-            for (mediaStream in mediaStreams) {
-                // Cancel any still-running engine task for this external stream before
-                // removing the DB row, otherwise we leak in-flight downloads.
-                mediaStream.downloadId?.let { engine.cancel(it) }
-                File(mediaStream.path).delete()
-            }
-            downloadStreams.deleteMediaStreamsOfSource(source.id)
         }
 
         // Progress watched offline that has not reached the server yet outlives the download:
@@ -517,8 +515,12 @@ class DownloaderImpl(
         downloadUserData.deleteSyncedUserData(item.id)
         segmentsAndTrickplay.deleteSegments(item.id)
 
-        File(context.filesDir, "trickplay/${item.id.asString()}").deleteRecursively()
-        File(context.filesDir, "images/${item.id.asString()}").deleteRecursively()
+        deleteArtwork(item.id)
+    }
+
+    private fun deleteArtwork(id: ItemId) {
+        File(context.filesDir, "trickplay/${id.asString()}").deleteRecursively()
+        File(context.filesDir, "images/${id.asString()}").deleteRecursively()
     }
 
     /**
@@ -1464,12 +1466,10 @@ class DownloaderImpl(
             }
             return
         }
-        for (source in downloadSources.sources(itemId).map { downloadSources.itemSource(it) }) {
-            try {
-                deleteItem(item, source)
-            } catch (e: Exception) {
-                Timber.w(e, "Failed to delete orphan item ${item.name}")
-            }
+        try {
+            deleteItem(item)
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to delete orphan item ${item.name}")
         }
     }
 

@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.data
 
 import android.app.Application
 import android.content.Context
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -26,6 +27,7 @@ import dev.jdtech.jellyfin.testing.asServerId
 import dev.jdtech.jellyfin.testing.asUserId
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
+import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
@@ -121,6 +123,7 @@ class AddSavedServerSessionTest {
             database.role(),
             AppPreferences(context.getSharedPreferences("test", Context.MODE_PRIVATE)),
             session.active,
+            Provider { ServerDownloads.None },
         )
     }
 

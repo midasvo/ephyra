@@ -50,7 +50,11 @@ interface StoredServers {
     /** CE (#1167): turns the automatic switch of addresses of [id] on or off. Only that column. */
     suspend fun setAutoSwitchAddress(id: ServerId, on: Boolean)
 
-    /** Deletes the server, and with it its addresses and users. */
+    /**
+     * Deletes the server, and with it its addresses, its users and (CE, #1359) their user data,
+     * also what was still to be sent: without the login it cannot be. The downloads are not deleted
+     * here; `ServerDownloads` does that first.
+     */
     suspend fun deleteServer(id: ServerId)
 
     /** Whether Room has any movie or show downloaded from [serverId]. */

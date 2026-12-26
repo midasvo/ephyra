@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.setup.data
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.viewModelScope
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -32,6 +33,7 @@ import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -155,6 +157,7 @@ class OneLoginAtATimeTest {
             storedUsers,
             preferences,
             session.active,
+            Provider { ServerDownloads.None },
         )
     }
 

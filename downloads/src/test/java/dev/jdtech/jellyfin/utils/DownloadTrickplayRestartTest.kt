@@ -153,6 +153,7 @@ class DownloadTrickplayRestartTest {
                 pump = DownloadPumpStarter(context),
                 failureNotice = DownloadFailureNotification(context, TestDownloadTexts),
                 texts = DownloadQueueTextsImpl(context, TestDownloadTexts),
+                currentServerId = TestCurrentServerId(serverId),
             )
         runBlocking { queue.restoreAll() }
 

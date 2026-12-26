@@ -71,6 +71,13 @@
     <string name="ce_quick_connect_approve_refused">Strežnik je zavrnil kodo. Hitra povezava je morda izklopljena ali pa ta uporabnik ne sme odobravati kod.</string>
     <string name="ce_address_auto_switch">Samodejno preklapljaj naslove</string>
     <string name="ce_address_auto_switch_summary">Ko naslov v uporabi preneha odgovarjati, aplikacija poskusi druge od zgoraj navzdol. Po menjavi omrežja se vrne na višji naslov, ki odgovarja.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Iz te naprave bo izbrisan tudi %1$d prenos s tega strežnika (%2$s).</item>
+        <item quantity="two">Iz te naprave bosta izbrisana tudi %1$d prenosa s tega strežnika (%2$s).</item>
+        <item quantity="few">Iz te naprave bodo izbrisani tudi %1$d prenosi s tega strežnika (%2$s).</item>
+        <item quantity="other">Iz te naprave bo izbrisanih tudi %1$d prenosov s tega strežnika (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Strežnika %1$s ni bilo mogoče odstraniti. Želite poskusiti znova?</string>
     <string name="ce_address_move_up">Premakni gor</string>
     <string name="ce_address_move_down">Premakni dol</string>
 </resources>

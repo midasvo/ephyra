@@ -169,6 +169,21 @@ interface ServerDatabaseDao {
 
     @Query("DELETE FROM servers WHERE id = :id") suspend fun deleteServer(id: ServerId)
 
+    @Query(
+        "DELETE FROM userdata WHERE userId IN (SELECT id FROM users WHERE serverId = :serverId)",
+    )
+    suspend fun deleteUserDataOfServer(serverId: ServerId)
+
+    /**
+     * CE (#1359): the server, what follows it by foreign key (addresses, users) and its users' user
+     * data, which has none.
+     */
+    @Transaction
+    suspend fun deleteServerWithUserData(id: ServerId) {
+        deleteUserDataOfServer(id)
+        deleteServer(id)
+    }
+
     @Query("DELETE FROM users WHERE id = :id") suspend fun deleteUser(id: UserId)
 
     @Query("UPDATE users SET accessToken = :token WHERE id = :id")
@@ -487,6 +502,9 @@ interface ServerDatabaseDao {
         seriesId: ItemId,
         serverId: ServerId,
     ): List<EpisodeEntity>
+
+    @Query("SELECT * FROM episodes WHERE serverId = :serverId")
+    suspend fun getEpisodesByServerId(serverId: ServerId): List<EpisodeEntity>
 
     /** Every server's: what serves the current server is [getEpisodesBySeasonIdOfServer]. */
     @Query("SELECT * FROM episodes WHERE seasonId = :seasonId ORDER BY indexNumber ASC")

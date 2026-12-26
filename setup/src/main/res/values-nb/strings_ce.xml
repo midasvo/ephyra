@@ -71,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">Serveren avviste koden. Hurtigtilkobling kan være slått av, eller denne brukeren har ikke lov til å godkjenne koder.</string>
     <string name="ce_address_auto_switch">Bytt adresse automatisk</string>
     <string name="ce_address_auto_switch_summary">Når adressen som er i bruk slutter å svare, prøver appen de andre fra toppen. Etter et nettverksbytte går den tilbake til en adresse høyere opp som svarer.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d nedlasting fra denne serveren (%2$s) blir også slettet fra denne enheten.</item>
+        <item quantity="other">%1$d nedlastinger fra denne serveren (%2$s) blir også slettet fra denne enheten.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Kunne ikke fjerne %1$s. Vil du prøve igjen?</string>
     <string name="ce_address_move_up">Flytt opp</string>
     <string name="ce_address_move_down">Flytt ned</string>
 </resources>

@@ -71,6 +71,12 @@
     <string name="ce_quick_connect_approve_refused">Server kód odmítl. Rychlé připojení může být vypnuté, nebo tento uživatel nesmí schvalovat kódy.</string>
     <string name="ce_address_auto_switch">Přepínat adresy automaticky</string>
     <string name="ce_address_auto_switch_summary">Když používaná adresa přestane odpovídat, aplikace zkusí ostatní odshora. Po změně sítě se vrátí k výše uvedené adrese, která odpovídá.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Z tohoto zařízení bude odstraněna také %1$d stažená položka z tohoto serveru (%2$s).</item>
+        <item quantity="few">Z tohoto zařízení budou odstraněny také %1$d stažené položky z tohoto serveru (%2$s).</item>
+        <item quantity="other">Z tohoto zařízení bude odstraněno také %1$d stažených položek z tohoto serveru (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Server %1$s se nepodařilo odstranit. Zkusit to znovu?</string>
     <string name="ce_address_move_up">Posunout nahoru</string>
     <string name="ce_address_move_down">Posunout dolů</string>
 </resources>

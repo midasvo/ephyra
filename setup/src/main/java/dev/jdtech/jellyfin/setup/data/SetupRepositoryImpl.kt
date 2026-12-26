@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.setup.data
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -31,7 +33,9 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.AddressRejected
+import dev.jdtech.jellyfin.setup.domain.ServerRemovals
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
+import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -39,6 +43,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,6 +70,9 @@ class SetupRepositoryImpl(
     private val storedUsers: StoredUsers,
     private val appPreferences: AppPreferences,
     private val active: ActiveServerHolder,
+    // CE (#1359): a Provider, as the download queue behind it needs `ServerAvailability`, whose
+    // implementation switches addresses through this repository.
+    private val serverDownloads: Provider<ServerDownloads>,
 ) : SetupRepository {
     /** The login screens' server; none for a type this build has no adapter for. */
     override val capabilities: ServerCapabilities
@@ -80,22 +92,57 @@ class SetupRepositoryImpl(
     private fun clientConnector(): ServerConnector = connectors.ofStoredType(active.value.type)
 
     override suspend fun getServers(): List<ServerWithAddresses> {
-        return storedServers.serversWithAddresses()
+        return storedServers.serversWithAddresses().filter {
+            it.server.id !in _removals.value.running
+        }
     }
 
     override suspend fun getCurrentServer(): Server? {
         return appPreferences.currentServerId()?.let { id -> storedServers.server(id) }
     }
 
-    override suspend fun deleteServer(serverId: ServerId) {
-        // CE (#334): the saved logins go with the server, so sign them out there too.
-        coroutineScope {
-            storedUsers
-                .users(serverId)
-                .map { user -> async { endSessionOnServer(user) } }
-                .awaitAll()
+    override suspend fun downloadsOfServer(serverId: ServerId): DownloadsOfServer =
+        serverDownloads.get().of(serverId)
+
+    private val _removals = MutableStateFlow(ServerRemovals())
+    override val removals: StateFlow<ServerRemovals> = _removals.asStateFlow()
+
+    override fun dismissFailedRemoval() = _removals.update { it.copy(failed = null) }
+
+    /**
+     * CE (#1359): the server is no longer the one in use first, so nothing is queued or stored for
+     * it any more. Then its downloads go, and its row last. Only that row leads a user to the
+     * downloads, so when the app is killed in between, the server is still listed and removing it
+     * again deletes the rest. Leaving the screen does not cut it off.
+     */
+    override suspend fun deleteServer(serverId: ServerId) =
+        withContext(NonCancellable) {
+            if (serverId in _removals.value.running) return@withContext
+            _removals.update { ServerRemovals(it.running + serverId) }
+            var failed: Server? = null
+            try {
+                failed = storedServers.server(serverId)
+                stopUsing(serverId)
+                serverDownloads.get().deleteAll(serverId)
+                // CE (#334): the saved logins go with the server, so sign them out there too.
+                coroutineScope {
+                    storedUsers
+                        .users(serverId)
+                        .map { user -> async { endSessionOnServer(user) } }
+                        .awaitAll()
+                }
+                storedServers.deleteServer(serverId)
+                failed = null
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to remove a server")
+            }
+            _removals.update { ServerRemovals(it.running - serverId, failed ?: it.failed) }
         }
-        storedServers.deleteServer(serverId)
+
+    /** The app is on no server after this, as before the first one, and shows the server list. */
+    private suspend fun stopUsing(serverId: ServerId) = selection.withLock {
+        if (appPreferences.currentServerId() == serverId) appPreferences.setCurrentServerId(null)
+        if (active.value.serverId == serverId) active.switchTo(ActiveServer.NONE)
     }
 
     /**
@@ -146,10 +193,11 @@ class SetupRepositoryImpl(
 
     // CE (#984): under the address lock, so a selection on this server cannot land between the
     // read of its address and the switch, and leave the switch on the address it replaced.
-    override suspend fun setCurrentServer(serverId: ServerId) = selection.withLock {
+    override suspend fun setCurrentServer(serverId: ServerId): Boolean = selection.withLock {
+        if (serverId in _removals.value.running) return@withLock false
         val serverWithAddressAndUser =
-            storedServers.serverWithAddressAndUser(serverId) ?: return@withLock
-        val serverAddress = serverWithAddressAndUser.address ?: return@withLock
+            storedServers.serverWithAddressAndUser(serverId) ?: return@withLock true
+        val serverAddress = serverWithAddressAndUser.address ?: return@withLock true
         val user = serverWithAddressAndUser.user
 
         active.switchTo(
@@ -161,6 +209,7 @@ class SetupRepositoryImpl(
                 userId = user?.id,
             ),
         )
+        true
     }
 
     override suspend fun addServer(address: String): Server {
@@ -195,10 +244,11 @@ class SetupRepositoryImpl(
      */
     private val selection = Mutex()
 
-    private suspend fun saveServerInDatabase(type: ServerType, resolved: ResolvedServer): Server =
-        selection.withLock {
-            saveServerInDatabaseLocked(type, resolved)
-        }
+    private suspend fun saveServerInDatabase(type: ServerType, resolved: ResolvedServer): Server {
+        // CE (#1359): added again while it is being removed, the server is added after that.
+        _removals.first { resolved.info.id !in it.running }
+        return selection.withLock { saveServerInDatabaseLocked(type, resolved) }
+    }
 
     private suspend fun saveServerInDatabaseLocked(
         type: ServerType,

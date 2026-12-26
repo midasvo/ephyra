@@ -7,7 +7,18 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadFailureNotice
+import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueTexts
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.application.downloads.port.DownloadedItemRows
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
+import dev.jdtech.jellyfin.application.downloads.port.StoredSource
+import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.application.downloads.service.ServerDownloadsService
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.database.RoomDownloadStore
@@ -16,6 +27,8 @@ import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
@@ -36,14 +49,20 @@ import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -81,7 +100,21 @@ class OtherServersCopyTest {
     /** What the server answers; anything else fails, as with the server gone. */
     private var server: (String) -> Any? = { name -> throw IllegalStateException(name) }
 
-    private val downloader: DownloaderImpl by lazy {
+    /** A transfer answers nothing and runs until it is cancelled. */
+    private val engine =
+        MediaDownloadEngine(
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    while (!chain.call().isCanceled()) Thread.sleep(5)
+                    throw IOException("cancelled")
+                }
+                .build(),
+            Online,
+        )
+
+    private val downloader by lazy { newDownloader() }
+
+    private fun newDownloader(sources: DownloadSources? = null): DownloaderImpl {
         val repository =
             FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
                 _,
@@ -90,11 +123,11 @@ class OtherServersCopyTest {
                 server("${method.declaringClass.simpleName}.${method.kotlinName}")
             }
         val store = RoomDownloadStore(database)
-        DownloaderImpl(
+        return DownloaderImpl(
             context,
             store,
             store,
-            store,
+            sources ?: store,
             store,
             store,
             store,
@@ -105,12 +138,13 @@ class OtherServersCopyTest {
             TestDownloadSettings(),
             currentServer,
             Provider { error("No WorkManager in this test") },
-            MediaDownloadEngine(OkHttpClient(), Online),
+            engine,
         )
     }
 
     @AfterEach
     fun close() {
+        engine.liveTaskIds().forEach { engine.cancel(it) }
         room.close()
         dir.deleteRecursively()
     }
@@ -137,6 +171,11 @@ class OtherServersCopyTest {
     }
 
     private suspend fun storeMovie(serverId: String): File {
+        storeMovieRow(serverId)
+        return storeSource(movieId)
+    }
+
+    private suspend fun storeMovieRow(serverId: String) =
         database.insertMovie(
             MovieEntity(
                 id = movieId,
@@ -154,8 +193,6 @@ class OtherServersCopyTest {
                 chapters = null,
             ),
         )
-        return storeSource(movieId)
-    }
 
     private suspend fun storeEpisode(serverId: String, id: ItemId, index: Int): File {
         database.insertShow(
@@ -333,6 +370,317 @@ class OtherServersCopyTest {
             )
 
         assertIs<DownloadStart.Failed>(start)
+        assertMovieKept(file)
+    }
+
+    /** CE (#1359): what removing a server deletes, over the real store and files. */
+    private fun serverDownloads(rows: DownloadedItemRows? = null): ServerDownloadsService {
+        val store = RoomDownloadStore(database)
+        return ServerDownloadsService(newQueue(), downloader, rows ?: store, store)
+    }
+
+    private fun newQueue() =
+        DownloadQueue(
+            downloader = downloader,
+            settings = TestDownloadSettings(),
+            downloadSources = RoomDownloadStore(database),
+            pump = DownloadPump {},
+            failureNotice = DownloadFailureNotice {},
+            texts = DownloadQueueTexts { DownloadText.Dynamic("") },
+            currentServerId = currentServer,
+        )
+
+    @Test
+    fun `the downloads of a removed server go, another server's stay`(): Unit = runBlocking {
+        val movie = storeMovie(SERVER_A)
+        val episode = storeEpisode(SERVER_A, episodeId, index = 1)
+        // The same show and season, downloaded from the other server.
+        val kept = storeEpisode(SERVER_B, otherEpisodeId, index = 2)
+        userData(userA, movieId, toBeSynced = false)
+        userData(userB, otherEpisodeId, toBeSynced = false)
+        val downloads = serverDownloads()
+
+        assertEquals(DownloadsOfServer(2, 10L), downloads.of(SERVER_A.toServerId()))
+        downloads.deleteAll(SERVER_A.toServerId())
+
+        assertFalse(movie.exists(), "A's movie file")
+        assertFalse(episode.exists(), "A's episode file")
+        assertNull(database.getMovieOrNull(movieId))
+        assertNull(database.getEpisodeOrNull(episodeId))
+        assertEquals(emptyList(), database.getSources(movieId))
+        assertEquals(emptyList(), database.getSources(episodeId))
+        assertNull(database.getUserData(movieId, userA))
+        assertEquals(DownloadsOfServer(), downloads.of(SERVER_A.toServerId()))
+
+        assertTrue(kept.exists(), "B's episode file")
+        assertEquals(SERVER_B, database.getEpisodeOrNull(otherEpisodeId)?.serverId?.asString())
+        assertEquals(1, database.getSources(otherEpisodeId).size)
+        assertEquals(listOf(seasonId), database.getSeasonsByShowId(showId).map { it.id })
+        assertNotNull(database.getUserData(otherEpisodeId, userB))
+        assertEquals(DownloadsOfServer(1, 5L), downloads.of(SERVER_B.toServerId()))
+    }
+
+    @Test
+    fun `removing a server leaves an item with an id of its own that another server stored`():
+        Unit = runBlocking {
+        val file = storeMovie(SERVER_B)
+        userData(userA, movieId, toBeSynced = true)
+
+        serverDownloads().deleteAll(SERVER_A.toServerId())
+
+        assertEquals(SERVER_B, database.getMovieOrNull(movieId)?.serverId?.asString())
+        assertEquals(1, database.getSources(movieId).size)
+        assertTrue(file.exists(), "B's file")
+    }
+
+    @Test
+    fun `an item left without its source by a cut-off removal goes with the next one`(): Unit =
+        runBlocking {
+            storeEpisode(SERVER_A, episodeId, index = 1)
+            database.deleteSource("source-${episodeId.asString()}".toMediaSourceId())
+
+            serverDownloads().deleteAll(SERVER_A.toServerId())
+
+            assertEquals(emptyList(), database.getAllItemIds())
+        }
+
+    /** A second version of the item, next to the one stored with it. */
+    private suspend fun storeSecondSource(
+        itemId: ItemId = movieId,
+        downloadId: Long? = null,
+        fileName: String = "second.mkv",
+    ): File {
+        val file = File(dir, fileName).apply { writeText("video") }
+        database.insertSource(
+            ItemSourceEntity(
+                id = "second".toMediaSourceId(),
+                itemId = itemId,
+                name = "Second",
+                type = ItemSourceType.LOCAL,
+                path = file.absolutePath,
+                downloadId = downloadId,
+            ),
+        )
+        return file
+    }
+
+    @Test
+    fun `an item with two sources is found again after a removal cut off between them`(): Unit =
+        runBlocking {
+            val files = listOf(storeMovie(SERVER_A), storeSecondSource())
+            val store = RoomDownloadStore(database)
+            // The app is killed after the first source: the next one is never read.
+            val killed =
+                object : DownloadSources by store {
+                    var read = 0
+
+                    override suspend fun itemSource(source: StoredSource) =
+                        if (read++ == 0) store.itemSource(source) else error("killed")
+                }
+
+            assertFailsWith<IllegalStateException> {
+                newDownloader(sources = killed)
+                    .deleteStoredItem(StoredItemRow(movieId), SERVER_A.toServerId())
+            }
+            assertEquals(1, files.count { it.exists() }, "the file left")
+            assertEquals(1, serverDownloads().of(SERVER_A.toServerId()).count, "still found")
+
+            serverDownloads().deleteAll(SERVER_A.toServerId())
+            assertTrue(files.none { it.exists() }, "both files")
+            assertEquals(emptyList(), database.getSources(movieId))
+            assertNull(database.getMovieOrNull(movieId))
+        }
+
+    @Test
+    fun `cancelling a second version keeps the movie with the first`(): Unit = runBlocking {
+        val first = storeMovie(SERVER_A)
+        val second = storeSecondSource(movieId, downloadId = 7L)
+        val movie = database.getMovie(movieId).toMovie(database, userA)
+
+        downloader.cancelDownload(movie, 7L)
+
+        assertMovieKept(first)
+        assertFalse(second.exists(), "the cancelled version")
+    }
+
+    @Test
+    fun `deleting a movie with two versions deletes both`(): Unit = runBlocking {
+        val files = listOf(storeMovie(SERVER_A), storeSecondSource())
+
+        downloader.deleteItem(database.getMovie(movieId).toMovie(database, userA))
+
+        assertNull(database.getMovieOrNull(movieId))
+        assertEquals(emptyList(), database.getSources(movieId))
+        assertTrue(files.none { it.exists() }, "both files")
+    }
+
+    @Test
+    fun `a version stored while the movie is deleted goes too`(): Unit = runBlocking {
+        val first = storeMovie(SERVER_A)
+        var second: File? = null
+        val store = RoomDownloadStore(database)
+        val racing =
+            object : DownloadSources by store {
+                // The queue starts another version right after the sources were read.
+                override suspend fun sources(itemId: ItemId) =
+                    store.sources(itemId).also {
+                        if (second == null) second = storeSecondSource(downloadId = 7L)
+                    }
+            }
+
+        newDownloader(sources = racing)
+            .deleteItem(database.getMovie(movieId).toMovie(database, userA))
+
+        assertNull(database.getMovieOrNull(movieId))
+        assertEquals(emptyList(), database.getSources(movieId))
+        assertTrue(listOfNotNull(first, second).none { it.exists() }, "both files")
+    }
+
+    @Test
+    fun `a removal leaves the download another server starts of the same id meanwhile`(): Unit =
+        runBlocking {
+            val ofA = storeMovie(SERVER_A)
+            var ofB: File? = null
+            val store = RoomDownloadStore(database)
+            val racing =
+                object : DownloadSources by store {
+                    // B takes the item over right after A's source is gone.
+                    override suspend fun deleteSource(id: MediaSourceId) {
+                        store.deleteSource(id)
+                        if (ofB != null) return
+                        store.deleteMovie(movieId)
+                        storeMovieRow(SERVER_B)
+                        val partial =
+                            storeSecondSource(downloadId = 7L, fileName = "second.mkv.download")
+                        engine.start(
+                            MediaDownloadEngine.Request(
+                                7L,
+                                "http://localhost/",
+                                partial,
+                                true,
+                                true,
+                            ),
+                        )
+                        ofB = partial
+                    }
+                }
+
+            newDownloader(sources = racing)
+                .deleteStoredItem(StoredItemRow(movieId), SERVER_A.toServerId())
+
+            assertFalse(ofA.exists(), "A's file")
+            assertEquals(SERVER_B.toServerId(), database.getMovie(movieId).serverId)
+            assertEquals(listOf(7L), database.getSources(movieId).map { it.downloadId })
+            assertTrue(assertNotNull(ofB).exists(), "B's partial file")
+            assertEquals(setOf(7L), engine.liveTaskIds())
+        }
+
+    @Test
+    fun `deleting a movie stops the version that is still downloading`(): Unit = runBlocking {
+        current(SERVER_A)
+        val first = storeMovie(SERVER_A)
+        val partial = storeSecondSource(downloadId = 7L, fileName = "second.mkv.download")
+        val movie = database.getMovie(movieId).toMovie(database, userA)
+        engine.start(MediaDownloadEngine.Request(7L, "http://localhost/", partial, true, true))
+        // The start the queue makes does not get past the server.
+        val release = CountDownLatch(1)
+        server = { name ->
+            release.await(20, TimeUnit.SECONDS)
+            throw IllegalStateException(name)
+        }
+        try {
+            val store = RoomDownloadStore(database)
+            val queue = newQueue()
+            queue.enqueue(movie)
+            assertEquals(listOf(movieId), store.pendingDownloads().map { it.itemId })
+            assertEquals(setOf(7L), engine.liveTaskIds())
+
+            // As the screens do it: the removal from the queue is not waited for.
+            queue.remove(movieId)
+            downloader.deleteItem(movie)
+
+            withTimeout(10_000) {
+                while (queue.entries.value.isNotEmpty() || store.pendingDownloads().isNotEmpty()) {
+                    delay(5)
+                }
+            }
+            assertEquals(emptySet(), engine.liveTaskIds())
+            assertTrue(listOf(first, partial).none { it.exists() }, "the file and the partial")
+            assertEquals(emptyList(), database.getSources(movieId))
+            assertNull(database.getMovieOrNull(movieId))
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `a file that cannot be deleted does not keep the movie or its other version`(): Unit =
+        runBlocking {
+            val first = storeMovie(SERVER_A)
+            val second = storeSecondSource()
+            // A folder that is not empty: File.delete() refuses it, as it does a file on a card
+            // that went read-only.
+            first.delete()
+            File(first, "held").apply { parentFile!!.mkdirs() }.writeText("x")
+
+            downloader.deleteItem(database.getMovie(movieId).toMovie(database, userA))
+
+            assertTrue(first.exists(), "the one that cannot be deleted")
+            assertFalse(second.exists())
+            assertEquals(emptyList(), database.getSources(movieId))
+            assertNull(database.getMovieOrNull(movieId))
+        }
+
+    @Test
+    fun `deleting an episode with two versions deletes both, the season keeps the others`(): Unit =
+        runBlocking {
+            val files =
+                listOf(storeEpisode(SERVER_A, episodeId, index = 1), storeSecondSource(episodeId))
+            val kept = storeEpisode(SERVER_A, otherEpisodeId, index = 2)
+
+            downloader.deleteItem(database.getEpisode(episodeId).toEpisode(database, userA))
+
+            assertNull(database.getEpisodeOrNull(episodeId))
+            assertEquals(emptyList(), database.getSources(episodeId))
+            assertTrue(files.none { it.exists() }, "both files")
+            assertTrue(kept.exists(), "the other episode's file")
+            assertNotNull(database.getEpisodeOrNull(otherEpisodeId))
+        }
+
+    @Test
+    fun `a copy another server replaced while the removal ran stays`(): Unit = runBlocking {
+        val file = storeMovie(SERVER_A)
+        val store = RoomDownloadStore(database)
+        val rows =
+            object : DownloadedItemRows by store {
+                private var reads = 0
+
+                // B's download takes the item over right after A's removal listed it to delete it:
+                // the second read, the first one is for the queue.
+                override suspend fun itemsOfServer(serverId: ServerId) =
+                    store.itemsOfServer(serverId).also {
+                        if (++reads != 2) return@also
+                        val movie = database.getMovie(movieId).toMovie(database, userB)
+                        downloader.releaseOtherServersCopy(movie, SERVER_B.toServerId())
+                        dir.mkdirs() // Deleted with its last file.
+                        storeMovie(SERVER_B)
+                    }
+            }
+
+        serverDownloads(rows).deleteAll(SERVER_A.toServerId())
+
+        assertEquals(SERVER_B, database.getMovieOrNull(movieId)?.serverId?.asString())
+        assertEquals(1, database.getSources(movieId).size)
+        assertTrue(file.exists(), "B's file")
+    }
+
+    @Test
+    fun `without a server in use no download starts`(): Unit = runBlocking {
+        val file = storeMovie(SERVER_A)
+        val movie = database.getMovie(movieId).toMovie(database, userA)
+        currentServer.id = null
+
+        assertIs<DownloadStart.Failed>(downloader.downloadItem(movie))
         assertMovieKept(file)
     }
 

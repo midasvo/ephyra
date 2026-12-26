@@ -71,6 +71,12 @@
     <string name="ce_quick_connect_approve_refused">Poslužitelj je odbio kôd. Quick Connect je možda isključen ili ovaj korisnik nema dopuštenje za odobravanje kodova.</string>
     <string name="ce_address_auto_switch">Automatski prebacuj adrese</string>
     <string name="ce_address_auto_switch_summary">Kada adresa u uporabi prestane odgovarati, aplikacija isprobava ostale od vrha popisa. Nakon promjene mreže vraća se na višu adresu koja odgovara.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">S ovog će se uređaja izbrisati i %1$d preuzimanje s ovog poslužitelja (%2$s).</item>
+        <item quantity="few">S ovog će se uređaja izbrisati i %1$d preuzimanja s ovog poslužitelja (%2$s).</item>
+        <item quantity="other">S ovog će se uređaja izbrisati i %1$d preuzimanja s ovog poslužitelja (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">%1$s nije moguće ukloniti. Pokušati ponovno?</string>
     <string name="ce_address_move_up">Pomakni gore</string>
     <string name="ce_address_move_down">Pomakni dolje</string>
 </resources>

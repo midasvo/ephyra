@@ -26,6 +26,9 @@ interface DownloadedItemRows {
      */
     suspend fun insertEpisode(episode: Episode, show: Show, season: Season, serverId: ServerId?)
 
+    /** CE (#1359): the movies and episodes stored for [serverId], with a download or without. */
+    suspend fun itemsOfServer(serverId: ServerId): List<StoredItemRow>
+
     suspend fun deleteMovie(id: ItemId)
 
     suspend fun deleteEpisode(id: ItemId)

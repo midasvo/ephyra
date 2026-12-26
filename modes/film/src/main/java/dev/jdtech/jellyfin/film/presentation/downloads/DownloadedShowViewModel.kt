@@ -10,7 +10,6 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import java.io.File
@@ -90,12 +89,7 @@ constructor(
 
     fun deleteEpisodes(showId: ItemId, episodes: List<Episode>) {
         downloadDeletionScope.launch {
-            for (episode in episodes) {
-                downloadQueue.remove(episode.id)
-                val source =
-                    episode.sources.firstOrNull { it.type == ItemSourceType.LOCAL } ?: continue
-                downloadDeleter.deleteItem(episode, source)
-            }
+            downloadDeleter.deleteDownloads(episodes, downloadQueue)
             loadEpisodes(showId)
         }
     }

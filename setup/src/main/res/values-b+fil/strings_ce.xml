@@ -71,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">Tinanggihan ng server ang code. Maaaring naka-off ang Quick Connect o walang pahintulot ang user na ito na mag-apruba ng mga code.</string>
     <string name="ce_address_auto_switch">Awtomatikong magpalit ng address</string>
     <string name="ce_address_auto_switch_summary">Kapag hindi na tumutugon ang ginagamit na address, susubukan ng app ang iba pang address mula sa itaas ng listahan. Kapag nagbago ang network, babalik ito sa mas mataas na address sa listahan na tumutugon.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Ide-delete din sa device na ito ang %1$d download mula sa server na ito (%2$s).</item>
+        <item quantity="other">Ide-delete din sa device na ito ang %1$d download mula sa server na ito (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Hindi naalis ang %1$s. Subukan ulit?</string>
     <string name="ce_address_move_up">Ilipat pataas</string>
     <string name="ce_address_move_down">Ilipat pababa</string>
 </resources>

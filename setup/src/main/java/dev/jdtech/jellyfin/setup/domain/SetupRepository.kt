@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.setup.domain
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
@@ -13,6 +14,10 @@ import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** CE (#1359): the servers being removed, and the one whose removal failed last. */
+data class ServerRemovals(val running: Set<ServerId> = emptySet(), val failed: Server? = null)
 
 interface SetupRepository {
     /** #769: what servers of the type being logged in to can do. Read when a screen loads. */
@@ -24,7 +29,23 @@ interface SetupRepository {
 
     suspend fun getCurrentServer(): Server?
 
+    /** CE (#1359): the downloads [deleteServer] deletes with the server. */
+    suspend fun downloadsOfServer(serverId: ServerId): DownloadsOfServer
+
+    /**
+     * Removes the server with its downloads, addresses and users. From the start it is no longer
+     * the one in use, nor in [getServers]. A failure is in [removals], and the server stays.
+     */
     suspend fun deleteServer(serverId: ServerId)
+
+    /**
+     * CE (#1359): kept here, as removing the server in use closes the screen it was asked on: the
+     * app goes to the setup flow, whose list of servers shows how it ended.
+     */
+    val removals: StateFlow<ServerRemovals>
+
+    /** The user has seen that a removal failed. */
+    fun dismissFailedRemoval()
 
     suspend fun getIsQuickConnectEnabled(): Boolean
 
@@ -38,7 +59,8 @@ interface SetupRepository {
      */
     suspend fun authorizeQuickConnect(code: String): QuickConnectApproval
 
-    suspend fun setCurrentServer(serverId: ServerId)
+    /** False when the server is being removed: it cannot be used any more. */
+    suspend fun setCurrentServer(serverId: ServerId): Boolean
 
     suspend fun addServer(address: String): Server
 
