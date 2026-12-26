@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
@@ -40,6 +41,7 @@ abstract class AdministrationContract : MediaServerContract() {
             "storage" to { admin.status.storage() },
             "mediaCounts" to { admin.status.mediaCounts() },
             "streams" to { admin.streams.streams() },
+            "userOf" to { admin.streams.userOf(library.stream.id) },
             "stop" to { admin.streams.stop(library.stream.id) },
             "sendMessage" to { admin.streams.sendMessage(library.stream.id, "Title", "Text") },
             "startScan" to { admin.libraryScan.start() },
@@ -125,6 +127,15 @@ abstract class AdministrationContract : MediaServerContract() {
         val streams = administered(Part.STREAM).administration.streams.streams()
 
         assertEquals(listOf(library.stream), streams.map { it.copy(posterUrl = null) })
+    }
+
+    @Test
+    fun `the user of a device is known, also when it plays nothing`() = runTest {
+        val streams = administered(Part.STREAM).administration.streams
+
+        assertEquals(library.userId, streams.userOf(library.stream.id))
+        assertEquals(library.userId, streams.userOf(library.idleDevice))
+        assertNull(streams.userOf(ServerStreamId("unknown")))
     }
 
     @Test

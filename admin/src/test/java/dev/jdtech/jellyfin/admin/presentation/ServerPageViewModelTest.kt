@@ -201,7 +201,59 @@ class ServerPageViewModelTest {
     }
 
     @Test
-    fun `a message still goes out after the next episode or the end`() = runViewModelTest {
+    fun `a message is not sent to another user on a device that plays nothing any more`() =
+        runViewModelTest {
+            // Nobody at all is not the user either.
+            for (now in listOf(someoneElse.userId, null)) {
+                admin.playing = listOf(stream)
+                val (viewModel, polling) = openPage()
+                viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
+                admin.playing = emptyList()
+                admin.idle = mapOf(stream.id to now)
+
+                viewModel.onAction(ServerPageAction.OnSendMessage("Hello"))
+                runCurrent()
+
+                assertEquals(emptyList(), admin.messages.toList())
+                polling.cancel()
+            }
+            assertEquals(List(2) { CoreR.string.unknown_error }, messages)
+        }
+
+    @Test
+    fun `a message still goes out when the same user stopped playing`() = runViewModelTest {
+        val (viewModel) = openPage()
+        viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
+        admin.playing = emptyList()
+        admin.idle = mapOf(stream.id to stream.userId)
+        advanceTimeBy(5_001)
+
+        viewModel.onAction(ServerPageAction.OnSendMessage("Hello"))
+        runCurrent()
+
+        assertEquals(1, admin.messages.size)
+        assertEquals(listOf(R.string.ce_admin_message_sent), messages)
+    }
+
+    @Test
+    fun `a message to a stream without a user goes out until someone signs in there`() =
+        runViewModelTest {
+            val nobodys = stream.copy(userId = null, userName = null)
+            admin.playing = listOf(nobodys)
+            val (viewModel) = openPage()
+            viewModel.message(stream.id, "Hello")
+            runCurrent()
+            assertEquals(1, admin.messages.size)
+
+            viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
+            admin.playing = listOf(someoneElse)
+            viewModel.onAction(ServerPageAction.OnSendMessage("Hello"))
+            runCurrent()
+            assertEquals(1, admin.messages.size)
+        }
+
+    @Test
+    fun `a message still goes out after the next episode`() = runViewModelTest {
         val (viewModel) = openPage()
         viewModel.onAction(ServerPageAction.OnMessageClick(stream.id))
         admin.playing = listOf(nextEpisode)

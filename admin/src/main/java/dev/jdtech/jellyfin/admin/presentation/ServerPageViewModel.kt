@@ -298,9 +298,9 @@ internal constructor(
         _state.update { it.copy(messageStream = null) }
         request(refusal = ::controlRefusal) {
             val streams = server.administration.streams
-            // Another user on the device now: the message is not for them. When nothing plays there
-            // any more the server does not say who it is, and the message goes out.
-            if (streams.streams().any { it.id == to.id && it.userId != to.userId }) {
+            // Another user on the device now, or nobody: the message is not for them. Asked of the
+            // device and not of its stream, which may have ended (#1413).
+            if (streams.userOf(to.id) != to.userId) {
                 show(CoreR.string.unknown_error)
                 return@request
             }

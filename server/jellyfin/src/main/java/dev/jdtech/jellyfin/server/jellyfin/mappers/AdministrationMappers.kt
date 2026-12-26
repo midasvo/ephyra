@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.server.jellyfin.mappers
 
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.MediaCounts
 import dev.jdtech.jellyfin.domain.server.model.ServerStorage
@@ -102,6 +103,10 @@ internal fun List<TaskInfo>.toLibraryScan(): LibraryScan {
 
 private const val LIBRARY_SCAN_TASK = "RefreshLibrary"
 
+/** Who is signed in on the device, also when it plays nothing. Without a name there is nobody. */
+internal fun SessionInfoDto.user(): UserId? =
+    userName?.takeIf { it.isNotBlank() }?.let { userId.toUserId() }
+
 /** Null for a device that plays nothing, and for one without an id to address it by. */
 internal fun SessionInfoDto.toServerStream(baseUrl: String): ServerStream? {
     val item = nowPlayingItem ?: return null
@@ -115,7 +120,7 @@ internal fun SessionInfoDto.toServerStream(baseUrl: String): ServerStream? {
         seasonNumber = item.parentIndexNumber.takeIf { item.seriesName != null },
         episodeNumber = item.indexNumber.takeIf { item.seriesName != null },
         posterUrl = images.showPrimary ?: images.primary,
-        userId = userName?.takeIf { it.isNotBlank() }?.let { userId.toUserId() },
+        userId = user(),
         userName = userName?.takeIf { it.isNotBlank() },
         deviceName = deviceName.orEmpty(),
         clientName = client.orEmpty(),
