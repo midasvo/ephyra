@@ -230,8 +230,9 @@ through `tools/test-server/caddy-tls.sh`'s `verify_if_given` site (#960). Close 
 between them every second. Put it back with `speed full` and `delay none`.
 
 **13. Switch server and user (#1437).** The app has two users on the test server, A and B, neither
-with a resume position on the item (`user.py add` makes new ones), and one more server, for example
-the https address of 11 added as a server of another Jellyfin, or the public demo server. Turn on
+with a resume position on the item (`user.py add` makes new ones). For b it also needs a server
+with another id: the public demo server, or a copy of the test server that has its own id. The https
+address of 11 does not do: it leads to the same server, so the app only adds an address. Turn on
 "Picture-in-picture home gesture" in the settings. As A, `PV play $S <Resume Show S01E02> Episode
 start`, let it play past 10 % of the runtime (over 72 s), and read `PV pos $S`. Then:
 
