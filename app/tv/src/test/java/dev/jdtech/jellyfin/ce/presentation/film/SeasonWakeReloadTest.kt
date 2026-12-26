@@ -106,6 +106,8 @@ class SeasonWakeReloadTest {
                 capabilities = { ServerCapabilities.ALL },
                 downloadDeleter = DownloadDeleter.None,
                 downloadQueue = DownloadQueuePort.None,
+                downloadSources = unused(),
+                currentServer = { null },
                 dataChanges = dataChanges,
             )
         val episodeViewModel =

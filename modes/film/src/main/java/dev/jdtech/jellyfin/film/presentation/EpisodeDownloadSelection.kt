@@ -2,10 +2,12 @@ package dev.jdtech.jellyfin.film.presentation
 
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
-import dev.jdtech.jellyfin.domain.catalog.model.isDownloaded
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
 import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.downloads.rule.videoHeight
@@ -32,8 +34,8 @@ data class EpisodeDownloadChoice(val allCount: Int, val unwatchedCount: Int)
 
 /**
  * The episodes a season or show download queues: those the server allows to be downloaded (#373)
- * that are neither downloaded nor in flight already. The downloaded and in-flight ones count as
- * skipped; the ones the server does not allow are left out.
+ * that are neither downloaded nor in flight already. Those two, [presentIds], count as skipped; the
+ * ones the server does not allow are left out.
  *
  * CE (#636): with [unwatchedOnly], watched episodes are left out too. They do not count as skipped,
  * because the user chose to leave them out. An episode watched halfway is not `played`, so it is
@@ -42,7 +44,7 @@ data class EpisodeDownloadChoice(val allCount: Int, val unwatchedCount: Int)
  */
 internal fun selectEpisodesToDownload(
     episodes: List<Episode>,
-    inFlightIds: Set<ItemId>,
+    presentIds: Set<ItemId>,
     unwatchedOnly: Boolean = false,
 ): EpisodeDownloadSelection {
     val toQueue = mutableListOf<Episode>()
@@ -51,7 +53,7 @@ internal fun selectEpisodesToDownload(
     for (episode in episodes) {
         val leftOut = unwatchedOnly && episode.played
         when {
-            episode.isDownloaded() || episode.id in inFlightIds -> {
+            episode.id in presentIds -> {
                 skipped++
                 if (!leftOut) toClaim.add(episode.id)
             }
@@ -68,22 +70,55 @@ internal fun selectEpisodesToDownload(
  */
 internal fun downloadChoiceFor(
     episodes: List<Episode>,
-    inFlightIds: Set<ItemId>,
+    presentIds: Set<ItemId>,
 ): EpisodeDownloadChoice? {
-    val all = selectEpisodesToDownload(episodes, inFlightIds).toQueue.size
+    val all = selectEpisodesToDownload(episodes, presentIds).toQueue.size
     val unwatched =
-        selectEpisodesToDownload(episodes, inFlightIds, unwatchedOnly = true).toQueue.size
+        selectEpisodesToDownload(episodes, presentIds, unwatchedOnly = true).toQueue.size
     return if (unwatched < all) EpisodeDownloadChoice(allCount = all, unwatchedCount = unwatched)
     else null
 }
 
 /**
- * The episodes already in the queue (pending, downloading or paused). A download counts them as
- * skipped rather than queuing them again: enqueueAll dedupes too, but without this the "Started N
- * downloads" toast would overstate the count.
+ * The downloads of a season or a show, for the view models of both pages (#1436): what is there is
+ * read when the user asks, as the list a page shows can be older. An episode finishes or is removed
+ * while the page or a question is open.
  */
-internal fun DownloadQueuePort.inFlightIds(): Set<ItemId> =
-    queueEntries.value.filter { it.stage.isWork }.map { it.id }.toSet()
+internal class EpisodeDownloads(
+    private val queue: DownloadQueuePort,
+    private val sources: DownloadSources,
+    private val currentServer: CurrentServerId,
+) {
+    /**
+     * Which of [episodes] a download skips: those in the queue (waiting, downloading or paused) and
+     * those with a finished download of the server in use. One query per series.
+     */
+    suspend fun presentIds(episodes: List<Episode>): Set<ItemId> {
+        // The queue first: a download has its finished row before it leaves the queue's work, so
+        // one that finishes in between is in one of the two.
+        val inFlight = queue.queueEntries.value.filter { it.stage.isWork }.map { it.id }.toSet()
+        val serverId = currentServer.get() ?: return inFlight
+        val stored =
+            episodes
+                .map { it.seriesId }
+                .distinct()
+                .flatMap { sources.sourcesOfSeries(it, serverId) }
+        return inFlight + stored.filter { !DownloadFiles.isPartial(it.path) }.map { it.itemId }
+    }
+
+    /** Queues what [answer] asks for and is not there yet, and claims the rest (#1432). */
+    suspend fun enqueue(answer: EpisodeDownloadPrompts.Answer): EpisodeDownloadSelection {
+        val selection =
+            selectEpisodesToDownload(
+                answer.episodes,
+                presentIds(answer.episodes),
+                answer.unwatchedOnly,
+            )
+        queue.claim(selection.toClaim)
+        queue.enqueueAnswer(selection.toQueue, answer)
+        return selection
+    }
+}
 
 /** CE (#636): the question a season or show download is asking, before it queues anything. */
 sealed interface DownloadPrompt {
@@ -125,7 +160,7 @@ internal class EpisodeDownloadPrompts {
     )
 
     private var episodes: List<Episode> = emptyList()
-    private var inFlightIds: Set<ItemId> = emptySet()
+    private var presentIds: Set<ItemId> = emptySet()
     private var unwatchedOnly = false
     private var request = 0
     private val _prompt = MutableStateFlow<DownloadPrompt?>(null)
@@ -138,13 +173,13 @@ internal class EpisodeDownloadPrompts {
      * (one whose episodes were still loading) is ignored, so the question on screen never changes
      * under the user's answer. True when the questions were started.
      */
-    fun start(episodes: List<Episode>, inFlightIds: Set<ItemId>): Boolean {
+    fun start(episodes: List<Episode>, presentIds: Set<ItemId>): Boolean {
         if (_prompt.value != null) return false
         request++
         this.episodes = episodes
-        this.inFlightIds = inFlightIds
+        this.presentIds = presentIds
         unwatchedOnly = false
-        val choice = downloadChoiceFor(episodes, inFlightIds)
+        val choice = downloadChoiceFor(episodes, presentIds)
         _prompt.value =
             if (choice != null) DownloadPrompt.Episodes(choice) else DownloadPrompt.Loading
         return true
@@ -164,8 +199,7 @@ internal class EpisodeDownloadPrompts {
     val firstToQueue: Episode?
         get() =
             if (_prompt.value != DownloadPrompt.Loading) null
-            else
-                selectEpisodesToDownload(episodes, inFlightIds, unwatchedOnly).toQueue.firstOrNull()
+            else selectEpisodesToDownload(episodes, presentIds, unwatchedOnly).toQueue.firstOrNull()
 
     /** #1294: the read of [first] that a question, the one numbered [request], waits for. */
     data class PendingRead(val request: Int, val first: Episode?)
@@ -204,7 +238,7 @@ internal class EpisodeDownloadPrompts {
         request++
         _prompt.value = null
         episodes = emptyList()
-        inFlightIds = emptySet()
+        presentIds = emptySet()
         unwatchedOnly = false
     }
 }

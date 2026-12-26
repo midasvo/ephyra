@@ -377,6 +377,7 @@ class RelatedItemsLoadingTest {
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = noDownloads(),
+            downloadSources = StoredEpisodeSources().port,
             defaultDispatcher = dispatcher,
             ioDispatcher = dispatcher,
         )

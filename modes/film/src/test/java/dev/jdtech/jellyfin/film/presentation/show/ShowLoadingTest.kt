@@ -25,6 +25,7 @@ import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.film.presentation.StoredEpisodeSources
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
@@ -73,6 +74,7 @@ class ShowLoadingTest {
     /** What Room has of season 1. */
     private var storedEpisodes = emptyList<Episode>()
     private val deleted = mutableListOf<ItemId>()
+    private val stored = StoredEpisodeSources()
     private val claimed = mutableListOf<ItemId>()
     private val enqueued = mutableListOf<ItemId>()
 
@@ -248,21 +250,13 @@ class ShowLoadingTest {
     @Test
     fun `a season download claims the episodes it skips, but not the watched ones left out`() =
         runTest(dispatcher) {
-            val local =
-                ItemSource(
-                    id = "a".toMediaSourceId(),
-                    name = "a",
-                    type = ItemSourceType.LOCAL,
-                    path = "/downloads/a.mkv",
-                    size = 1L,
-                    mediaStreams = emptyList(),
-                )
             val new = episode(season1)
-            val downloaded = episode(season1).copy(sources = listOf(local))
+            val downloaded = episode(season1)
             val inFlight = episode(season1)
             val watched = episode(season1).copy(played = true)
             val downloadedWatched = downloaded.copy(id = "w".toItemId(), played = true)
             served = listOf(new, downloaded, inFlight, watched, downloadedWatched)
+            listOf(downloaded, downloadedWatched).forEach { stored.add(it.id) }
             queued.value = listOf(DownloadEntry(inFlight, DownloadStageView.RUNNING))
             val viewModel = viewModel()
             loaded(viewModel)
@@ -279,6 +273,36 @@ class ShowLoadingTest {
             assertEquals(ShowEvent.DownloadResult(1, 3, 0), viewModel.events.first())
         }
 
+    // #1436: the page reads its episodes on the tap, and a question can stay open for long.
+    @Test
+    fun `an episode that finishes or is removed while a question is open counts as it is then`() =
+        runTest(dispatcher) {
+            val (finishing, running, removed, new) = List(4) { episode(season1) }
+            served = listOf(finishing, running, removed, new)
+            stored.add(finishing.id, partial = true)
+            stored.add(removed.id)
+            queued.value =
+                listOf(finishing, running).map { DownloadEntry(it, DownloadStageView.RUNNING) }
+            val viewModel = viewModel()
+            loaded(viewModel)
+            viewModel.downloadSeasons(setOf(season1))
+            advanceUntilIdle()
+
+            stored.rows.clear()
+            stored.add(finishing.id)
+            queued.value =
+                listOf(
+                    DownloadEntry(finishing, DownloadStageView.FINISHED),
+                    DownloadEntry(running, DownloadStageView.RUNNING),
+                )
+            viewModel.chooseQuality(maxBitrate = null)
+            advanceUntilIdle()
+
+            assertEquals(listOf(removed.id, new.id), enqueued)
+            assertEquals(listOf(finishing.id, running.id), claimed)
+            assertEquals(ShowEvent.DownloadResult(2, 2, 0), viewModel.events.first())
+        }
+
     @Test
     fun `deleting the show's downloads deletes each stored episode once, whatever its versions`() =
         runTest(dispatcher) {
@@ -293,15 +317,15 @@ class ShowLoadingTest {
                         mediaStreams = emptyList(),
                     )
                 }
-            val stored = episode(season1, canDownload = true).copy(sources = versions)
-            storedEpisodes = listOf(stored, episode(season1, canDownload = true))
+            val episode = episode(season1, canDownload = true).copy(sources = versions)
+            storedEpisodes = listOf(episode, episode(season1, canDownload = true))
             val viewModel = viewModel()
             loaded(viewModel)
 
             viewModel.deleteShowDownloads()
             advanceUntilIdle()
 
-            assertEquals(listOf(stored.id), deleted)
+            assertEquals(listOf(episode.id), deleted)
         }
 
     @Test
@@ -346,6 +370,7 @@ class ShowLoadingTest {
             downloadDeleter = deleter,
             downloadQueue = queue,
             downloadList = downloadStore(counts.toList()),
+            downloadSources = stored.port,
             defaultDispatcher = dispatcher,
             ioDispatcher = dispatcher,
         )

@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemExtras
 import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
+import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
@@ -16,11 +18,20 @@ import dev.jdtech.jellyfin.domain.catalog.model.Season
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
+import dev.jdtech.jellyfin.film.presentation.EpisodeDownloadChoice
+import dev.jdtech.jellyfin.film.presentation.StoredEpisodeSources
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
+import dev.jdtech.jellyfin.testing.TestCurrentServerId
+import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +39,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -58,9 +70,25 @@ class SeasonLoadingTest {
             }
         }
 
+    private val stored = StoredEpisodeSources()
+
+    /** What the server answers with; with its download when that is stored, as the catalog does. */
+    private var served = emptyList<Episode>()
     private val claimed = CopyOnWriteArrayList<ItemId>()
+    private val enqueued = CopyOnWriteArrayList<ItemId>()
+    private val queued = MutableStateFlow(emptyList<DownloadEntry>())
     private val queue =
         object : DownloadQueuePort by DownloadQueuePort.None {
+            override val queueEntries = queued
+
+            override suspend fun enqueueAll(
+                items: List<Item>,
+                maxBitrate: Int?,
+                like: EarlierVersion?,
+            ) {
+                enqueued += items.map { it.id }
+            }
+
             override suspend fun claim(ids: Collection<ItemId>) {
                 claimed += ids
             }
@@ -192,16 +220,8 @@ class SeasonLoadingTest {
     @Test
     fun `a download of a season that is all there claims its episodes`() =
         runTest(dispatcher) {
-            val local =
-                ItemSource(
-                    id = "a".toMediaSourceId(),
-                    name = "a",
-                    type = ItemSourceType.LOCAL,
-                    path = "/downloads/a.mkv",
-                    size = 1L,
-                    mediaStreams = emptyList(),
-                )
-            storedEpisodes = listOf(dummyEpisode.copy(sources = listOf(local)))
+            storedEpisodes = listOf(dummyEpisode)
+            stored.add(dummyEpisode.id)
             val viewModel = viewModel()
             viewModel.loadSeason(seasonId, downloadsOnly = true, seriesId = seriesId)
             advanceUntilIdle()
@@ -211,6 +231,79 @@ class SeasonLoadingTest {
             assertEquals(SeasonEvent.DownloadResult(0, 1, 0), viewModel.events.first())
             assertEquals(listOf(dummyEpisode.id), claimed.toList())
         }
+
+    // #1436: the page reads its list again only once every download of the season has ended.
+    @Test
+    fun `an episode that finished or was removed after the page loaded counts as it is now`() =
+        runTest(dispatcher) {
+            val (finishing, running, removed, new) = List(4) { newEpisode() }
+            served = listOf(finishing, running, removed, new)
+            stored.add(finishing.id, partial = true)
+            stored.add(removed.id)
+            queued.value =
+                listOf(finishing, running).map { DownloadEntry(it, DownloadStageView.RUNNING) }
+            val viewModel = viewModel()
+            viewModel.loadSeason(seasonId, seriesId = seriesId)
+            advanceUntilIdle()
+
+            stored.rows.clear()
+            stored.add(finishing.id)
+            queued.value =
+                listOf(
+                    DownloadEntry(finishing, DownloadStageView.FINISHED),
+                    DownloadEntry(running, DownloadStageView.RUNNING),
+                )
+            advanceUntilIdle()
+            viewModel.downloadSeason()
+            viewModel.downloadPrompt.first { it is DownloadPrompt.Quality }
+            viewModel.chooseQuality(maxBitrate = null)
+
+            assertEquals(SeasonEvent.DownloadResult(2, 2, 0), viewModel.events.first())
+            assertEquals(listOf(removed.id, new.id), enqueued.toList())
+            assertEquals(listOf(finishing.id, running.id), claimed.toList())
+        }
+
+    @Test
+    fun `the question about watched episodes counts what is queued after it`() =
+        runTest(dispatcher) {
+            // The page still shows the watched one that finished as not downloaded.
+            val finished = newEpisode().copy(played = true)
+            val watched = newEpisode().copy(played = true)
+            val (running, new) = List(2) { newEpisode() }
+            served = listOf(finished, watched, running, new)
+            queued.value =
+                listOf(finished, running).map { DownloadEntry(it, DownloadStageView.RUNNING) }
+            val viewModel = viewModel()
+            viewModel.loadSeason(seasonId, seriesId = seriesId)
+            advanceUntilIdle()
+            stored.add(finished.id)
+            queued.value = listOf(DownloadEntry(running, DownloadStageView.RUNNING))
+            advanceUntilIdle()
+
+            viewModel.downloadSeason()
+            val asked = viewModel.downloadPrompt.first { it != null }
+            viewModel.chooseEpisodes(unwatchedOnly = false)
+            viewModel.downloadPrompt.first { it is DownloadPrompt.Quality }
+            viewModel.chooseQuality(maxBitrate = null)
+
+            assertEquals(DownloadPrompt.Episodes(EpisodeDownloadChoice(2, 1)), asked)
+            assertEquals(SeasonEvent.DownloadResult(2, 2, 0), viewModel.events.first())
+            assertEquals(listOf(watched.id, new.id), enqueued.toList())
+        }
+
+    private fun newEpisode() =
+        dummyEpisode.copy(
+            id = UUID.randomUUID().toString().toItemId(),
+            sources = emptyList(),
+            played = false,
+            canDownload = true,
+        )
+
+    private fun withDownload(episode: Episode): Episode {
+        val row = stored.rows.firstOrNull { it.itemId == episode.id } ?: return episode
+        val source = ItemSource(row.id, row.name, row.type, row.path, 1L, emptyList())
+        return episode.copy(sources = listOf(source))
+    }
 
     /** Runs [load] on a new view model and waits until it has ended. */
     private fun TestScope.loaded(load: (SeasonViewModel) -> Unit): SeasonState {
@@ -228,6 +321,8 @@ class SeasonLoadingTest {
             capabilities = { ServerCapabilities.ALL },
             downloadDeleter = deleter,
             downloadQueue = queue,
+            downloadSources = stored.port,
+            currentServer = TestCurrentServerId("server".toServerId()),
         )
     }
 
@@ -237,10 +332,11 @@ class SeasonLoadingTest {
             // #769: Jellyfin can do everything.
             when (method.kotlinName) {
                 "getSeason" -> season()
+                "getEpisode" -> served.first { it.id == args!![0].asItemIdOrNull() }
                 "getEpisodes" -> {
                     val offline = args!![args.size - 2] as Boolean
                     if (!offline && episodesFail) throw IllegalStateException("No connection")
-                    if (offline) storedEpisodes else emptyList<Any>()
+                    if (offline) storedEpisodes else served.map(::withDownload)
                 }
                 else ->
                     throw NotImplementedError(

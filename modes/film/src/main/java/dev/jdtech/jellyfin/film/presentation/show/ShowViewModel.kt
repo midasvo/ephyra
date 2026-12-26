@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.application.catalog.service.serverOrStoredList
 import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadList
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.ratings.port.ExternalRatings
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.application.settings.port.DetailPageSettings
@@ -29,14 +30,13 @@ import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
 import dev.jdtech.jellyfin.domain.userdata.port.PushedUserData
 import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
 import dev.jdtech.jellyfin.film.presentation.EpisodeDownloadPrompts
+import dev.jdtech.jellyfin.film.presentation.EpisodeDownloads
 import dev.jdtech.jellyfin.film.presentation.ExternalRatingsLoader
 import dev.jdtech.jellyfin.film.presentation.PushesDuringLoad
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
 import dev.jdtech.jellyfin.film.presentation.RelatedItemsRequest
 import dev.jdtech.jellyfin.film.presentation.askQualityWith
 import dev.jdtech.jellyfin.film.presentation.downloads.deleteDownloads
-import dev.jdtech.jellyfin.film.presentation.enqueueAnswer
-import dev.jdtech.jellyfin.film.presentation.inFlightIds
 import dev.jdtech.jellyfin.film.presentation.keeping
 import dev.jdtech.jellyfin.film.presentation.launchRelatedItems
 import dev.jdtech.jellyfin.film.presentation.ratingsLookup
@@ -80,6 +80,7 @@ internal constructor(
     private val downloadDeleter: DownloadDeleter,
     private val downloadQueue: DownloadQueuePort,
     private val downloadList: DownloadList,
+    downloadSources: DownloadSources,
     dataChanges: DataChangeEvents = DataChangeEvents(),
     externalRatings: ExternalRatings = ExternalRatings.None,
     /**
@@ -101,6 +102,7 @@ internal constructor(
         downloadDeleter: DownloadDeleter,
         downloadQueue: DownloadQueuePort,
         downloadList: DownloadList,
+        downloadSources: DownloadSources,
         dataChanges: DataChangeEvents = DataChangeEvents(),
         externalRatings: ExternalRatings = ExternalRatings.None,
     ) : this(
@@ -113,6 +115,7 @@ internal constructor(
         downloadDeleter,
         downloadQueue,
         downloadList,
+        downloadSources,
         dataChanges,
         externalRatings,
         Dispatchers.Default,
@@ -420,6 +423,8 @@ internal constructor(
         }
     }
 
+    private val episodeDownloads = EpisodeDownloads(downloadQueue, downloadSources, currentServer)
+
     /** CE (#636): the questions of a download, see [EpisodeDownloadPrompts]. */
     private val downloadPrompts = EpisodeDownloadPrompts()
 
@@ -446,12 +451,12 @@ internal constructor(
      * downloaded or in flight already, says so at once without asking anything.
      */
     private suspend fun startDownload(episodes: List<Episode>) {
-        val inFlightIds = downloadQueue.inFlightIds()
-        if (selectEpisodesToDownload(episodes, inFlightIds).toQueue.isEmpty()) {
+        val presentIds = episodeDownloads.presentIds(episodes)
+        if (selectEpisodesToDownload(episodes, presentIds).toQueue.isEmpty()) {
             enqueue(EpisodeDownloadPrompts.Answer(episodes, null, unwatchedOnly = false))
         } else {
             // A tap while a question is open starts nothing, also no second read.
-            if (downloadPrompts.start(episodes, inFlightIds)) {
+            if (downloadPrompts.start(episodes, presentIds)) {
                 downloadPrompts.askQualityWith(catalog)
             }
         }
@@ -471,18 +476,10 @@ internal constructor(
     }
 
     private suspend fun enqueue(answer: EpisodeDownloadPrompts.Answer) {
-        // Episodes already in flight count as skipped so the toast count
-        // matches what actually got added to the queue.
-        val (toQueue, skipped, toClaim) =
-            selectEpisodesToDownload(
-                answer.episodes,
-                downloadQueue.inFlightIds(),
-                answer.unwatchedOnly,
-            )
-        // CE (#1432): asked for too, so Smart Downloads must not remove them.
-        downloadQueue.claim(toClaim)
-        downloadQueue.enqueueAnswer(toQueue, answer)
-        eventsChannel.send(ShowEvent.DownloadResult(toQueue.size, skipped, 0))
+        val selection = episodeDownloads.enqueue(answer)
+        eventsChannel.send(
+            ShowEvent.DownloadResult(selection.toQueue.size, selection.skipped, failed = 0),
+        )
         loadShow(showId)
     }
 

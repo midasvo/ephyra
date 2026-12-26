@@ -401,6 +401,7 @@ class ExternalRatingsLoadingTest {
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = noDownloads(),
+            downloadSources = StoredEpisodeSources().port,
             externalRatings = ratings,
             defaultDispatcher = dispatcher,
             ioDispatcher = dispatcher,
