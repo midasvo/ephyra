@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.domain.server.model.TranscodeReason
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
 import dev.jdtech.jellyfin.server.jellyfin.toUserId
 import kotlin.math.abs
+import org.jellyfin.sdk.model.api.FolderStorageDto
 import org.jellyfin.sdk.model.api.GeneralCommandType
 import org.jellyfin.sdk.model.api.ItemCounts
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -55,21 +56,35 @@ internal fun SystemStorageDto.toServerStorage(): ServerStorage? =
         .flatMap { it.folders }
         .filter { it.freeSpace >= 0 && it.usedSpace >= 0 }
         .distinctBy { it.deviceId ?: it.path }
-        .map { ServerStorage(freeBytes = it.freeSpace, totalBytes = it.freeSpace + it.usedSpace) }
-        .fold(emptyList<ServerStorage>()) { disks, disk ->
+        .fold(emptyList<FolderStorageDto>()) { disks, disk ->
             if (disks.any { it.isSameDiskAs(disk) }) disks else disks + disk
         }
         .takeIf { it.isNotEmpty() }
         ?.let { disks ->
-            ServerStorage(disks.sumOf { it.freeBytes }, disks.sumOf { it.totalBytes })
+            ServerStorage(disks.sumOf { it.freeSpace }, disks.sumOf { it.totalSpace })
         }
 
+private val FolderStorageDto.totalSpace: Long
+    get() = freeSpace + usedSpace
+
 /**
- * In a container every mount is a device of its own, also when they are folders of one disk: then
- * they are equally large and, but for what is written between two reads, equally full.
+ * The server's device id is where the disk is mounted ("/media"), or its drive letter on Windows
+ * ("D:\"). In a container every mount is a device of its own, also when they are folders of one
+ * disk: then they are equally large and, but for what is written between two reads, equally full.
+ *
+ * Two real disks with the same size and nearly the same free space look just like that, and count
+ * as one: nothing in the answer tells them apart. Drive letters do: there are no such mounts on
+ * Windows.
  */
-private fun ServerStorage.isSameDiskAs(other: ServerStorage): Boolean =
-    totalBytes == other.totalBytes && abs(freeBytes - other.freeBytes) <= totalBytes / 1_000
+private fun FolderStorageDto.isSameDiskAs(other: FolderStorageDto): Boolean =
+    !(isDrive && other.isDrive) &&
+        totalSpace == other.totalSpace &&
+        abs(freeSpace - other.freeSpace) <= totalSpace / 1_000
+
+private val FolderStorageDto.isDrive: Boolean
+    get() = deviceId?.matches(DRIVE_LETTER) == true
+
+private val DRIVE_LETTER = Regex("""[A-Za-z]:\\?""")
 
 internal fun ItemCounts.toMediaCounts(): MediaCounts =
     MediaCounts(movies = movieCount, shows = seriesCount, episodes = episodeCount)

@@ -166,6 +166,29 @@ class AdministrationMappersTest {
     }
 
     @Test
+    fun `two drives of one size on Windows count each`() {
+        assertEquals(
+            ServerStorage(freeBytes = 800_000, totalBytes = 2_000_000),
+            storage(
+                folder("D:\\", free = 400_000, used = 600_000),
+                folder("E:\\", free = 400_000, used = 600_000),
+            ),
+        )
+    }
+
+    @Test
+    fun `two mounted disks of one size and fill count once, a known limit`() {
+        // The answer is the same as for two mounts of one disk.
+        assertEquals(
+            ServerStorage(freeBytes = 400_000, totalBytes = 1_000_000),
+            storage(
+                folder("/mnt/disk1", free = 400_000, used = 600_000),
+                folder("/mnt/disk2", free = 400_000, used = 600_000),
+            ),
+        )
+    }
+
+    @Test
     fun `a folder the server cannot read is left out`() {
         assertEquals(
             ServerStorage(freeBytes = 300, totalBytes = 1_000),
