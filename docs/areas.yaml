@@ -76,7 +76,7 @@ areas:
     docs: [docs/mpv-checklist.md]
     rules: [R14, R12, R1, R2, R6, R10, R19, R25, R26]
     tests:
-      - ./gradlew :application:test --tests '*PlaybackReporter*'
+      - ./gradlew :application:test --tests '*PlaybackReporter*' --tests '*ReportsAfterSwitch*'
       - ./gradlew :domain:test --tests '*PlaybackStartGate*' --tests '*PlaybackStopReport*'
       - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*PlaybackReportRequestTest'
 

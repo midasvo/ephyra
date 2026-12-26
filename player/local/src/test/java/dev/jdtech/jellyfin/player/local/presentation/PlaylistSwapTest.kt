@@ -15,6 +15,8 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,12 +61,14 @@ class PlaylistSwapTest {
             playSessionId: String?,
             transcodes: Boolean,
             mediaSourceId: MediaSourceId?,
+            playedOn: ActiveServer?,
         ) = Unit
 
         override suspend fun postPlaybackStart(
             itemId: ItemId,
             positionTicks: Long?,
             transcoded: Boolean,
+            playedOn: ActiveServer?,
         ) {
             calls += "start ${itemId.asString()} $transcoded"
         }
@@ -74,6 +78,7 @@ class PlaylistSwapTest {
             positionTicks: Long,
             isPaused: Boolean,
             transcoded: Boolean,
+            playedOn: ActiveServer?,
         ) {
             calls += "progress ${itemId.asString()}"
         }
@@ -82,6 +87,7 @@ class PlaylistSwapTest {
             itemId: ItemId,
             positionTicks: Long,
             playedPercentage: Int?,
+            playedOn: ActiveServer?,
         ) {
             calls += "stop ${itemId.asString()}"
         }
@@ -98,6 +104,7 @@ class PlaylistSwapTest {
                 CoroutineScope(SupervisorJob() + dispatcher),
                 dispatcher,
                 AppLog.NONE,
+                ActiveServerHolder(),
             )
         val swap = PlaylistSwap()
         var transitions = 0

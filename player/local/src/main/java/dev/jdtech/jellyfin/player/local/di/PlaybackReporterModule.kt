@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -40,6 +41,7 @@ object PlaybackReporterModule {
         reports: PlaybackReports,
         playbackEvents: PlaybackEvents,
         @ApplicationScope reportScope: CoroutineScope,
+        active: ActiveServerHolder,
     ): PlaybackReporter =
         PlaybackReporter(
             reports,
@@ -47,5 +49,6 @@ object PlaybackReporterModule {
             reportScope,
             Dispatchers.IO,
             TimberAppLog("PlaybackReporter"),
+            active,
         )
 }

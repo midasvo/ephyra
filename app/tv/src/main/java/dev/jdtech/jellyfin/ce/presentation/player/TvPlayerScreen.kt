@@ -195,6 +195,10 @@ fun TvPlayerScreen(
         }
     }
 
+    // CE (#1437): the player stopped, as another server or user is in use.
+    val accountLeft by viewModel.accountLeft.collectAsStateWithLifecycle()
+    LaunchedEffect(accountLeft) { if (accountLeft) navigateBack() }
+
     val context = LocalContext.current
     val appPreferences = remember {
         EntryPointAccessors.fromApplication(

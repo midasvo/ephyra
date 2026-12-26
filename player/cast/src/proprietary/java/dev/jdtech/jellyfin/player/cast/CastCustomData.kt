@@ -3,6 +3,9 @@ package dev.jdtech.jellyfin.player.cast
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -38,7 +41,13 @@ internal data class CastCustomData(
     val defaultAudioStreamIndex: Int? = null,
     val subtitles: List<CastTrackData> = emptyList(),
     val audio: List<CastTrackData> = emptyList(),
+    val serverId: ServerId? = null,
+    val userId: UserId? = null,
 ) {
+    /** CE (#1437): whose playback it is, `null` when a version before #1437 loaded it. */
+    val account: AccountKey?
+        get() = if (serverId != null && userId != null) AccountKey(serverId, userId) else null
+
     /** The source the item plays, as far as the reports and [CastMediaItem] need it. */
     fun source(): ItemSource =
         ItemSource(
@@ -78,7 +87,7 @@ internal data class CastCustomData(
          * default track, which the server's default index need not name (#1225): for one, the track
          * that plays is kept as the default.
          */
-        fun of(source: ItemSource, tracks: CastTracks) =
+        fun of(source: ItemSource, tracks: CastTracks, account: AccountKey? = null) =
             CastCustomData(
                 mediaSourceId = source.id,
                 playSessionId = source.playSessionId,
@@ -90,6 +99,8 @@ internal data class CastCustomData(
                             ?: source.defaultAudioStreamIndex,
                 subtitles = tracks.subtitles.map { it.toData() },
                 audio = tracks.audio.map { it.toData() },
+                serverId = account?.serverId,
+                userId = account?.userId,
             )
 
         /** [value] read back, `null` when there is none or it cannot be read. */

@@ -97,6 +97,7 @@ import dev.jdtech.jellyfin.utils.SegmentTimeBar
 import dev.jdtech.jellyfin.utils.applySubtitleStyle
 import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -930,6 +931,13 @@ class PlayerActivity : BasePlayerActivity() {
                     )
                 }
             }
+        }
+
+        // CE (#1437): another server or user is in use. This closes a stopped screen too: a video
+        // started in the app would come to this player.
+        lifecycleScope.launch {
+            viewModel.accountLeft.first { it }
+            finishPlayback()
         }
 
         lifecycleScope.launch {

@@ -19,6 +19,7 @@ import com.google.android.gms.common.images.WebImage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.application.playback.service.PlaybackOrigin
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
@@ -29,6 +30,8 @@ import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.playback.port.capMbpsToBitsPerSecond
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.cast.models.CastError
@@ -88,6 +91,7 @@ constructor(
     private val playlistManagers: Provider<PlaylistManager>,
     private val appPreferences: AppPreferences,
     private val castAudio: CastAudioChoice,
+    private val activeServer: ActiveServerHolder,
 ) : CastPlayerController {
 
     internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate
@@ -135,6 +139,11 @@ constructor(
     private var restoreJob: Job? = null
 
     private var isSessionRestored = false
+
+    /**
+     * CE (#1437): the server and user of what plays here, which goes on after a switch in the app.
+     */
+    private var origin = PlaybackOrigin(activeServer)
 
     /**
      * A load of ours is on its way to the receiver. Until the receiver answers, it still shows what
@@ -504,13 +513,7 @@ constructor(
      * `CastReportSendingTest`.
      */
     internal fun send(reports: List<CastReport>) {
-        reports.forEach { report ->
-            when (report) {
-                is CastReport.Start -> sendStart(report)
-                is CastReport.Progress -> sendProgress(report)
-                is CastReport.Stop -> sendStop(report)
-            }
-        }
+        reports.forEach(::sendReport)
 
         val client = remoteMediaClient
         if (!reporter.isReporting || client == null) {
@@ -540,45 +543,34 @@ constructor(
         (_currentItem.value?.takeIf { it.item.itemId == itemId } ?: itemCache[itemId])
             ?.isTranscoded() == true
 
-    private fun sendStart(report: CastReport.Start) {
+    private fun sendReport(report: CastReport) {
         val itemId = report.itemId
         val transcoded = isTranscoded(itemId)
+        val playedOn = origin.server()
         scope.launch {
             try {
-                // The receiver's position is not read here, so the start sends none, as before.
-                playbackReporter.sendDecidedStart(itemId = itemId, transcoded = transcoded)
+                when (report) {
+                    // The receiver's position is not read here, so the start sends none, as before.
+                    is CastReport.Start ->
+                        playbackReporter.sendDecidedStart(itemId, transcoded, playedOn)
+                    is CastReport.Progress ->
+                        playbackReporter.sendDecidedProgress(
+                            itemId = itemId,
+                            positionMs = report.positionMs,
+                            isPaused = report.isPaused,
+                            transcoded = transcoded,
+                            playedOn = playedOn,
+                        )
+                    is CastReport.Stop ->
+                        playbackReporter.sendDecidedStop(
+                            itemId = itemId,
+                            positionMs = report.positionMs,
+                            playedPercentage = report.playedPercentage,
+                            playedOn = playedOn,
+                        )
+                }
             } catch (e: Exception) {
-                Timber.e(e, "Failed to report start for ${itemId.asString()}")
-            }
-        }
-    }
-
-    private fun sendProgress(report: CastReport.Progress) {
-        val transcoded = isTranscoded(report.itemId)
-        scope.launch {
-            try {
-                playbackReporter.sendDecidedProgress(
-                    itemId = report.itemId,
-                    positionMs = report.positionMs,
-                    isPaused = report.isPaused,
-                    transcoded = transcoded,
-                )
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to report playback progress for ${report.itemId}")
-            }
-        }
-    }
-
-    private fun sendStop(report: CastReport.Stop) {
-        scope.launch {
-            try {
-                playbackReporter.sendDecidedStop(
-                    itemId = report.itemId,
-                    positionMs = report.positionMs,
-                    playedPercentage = report.playedPercentage,
-                )
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to report playback stop for ${report.itemId}")
+                Timber.e(e, "Failed to send $report")
             }
         }
     }
@@ -618,6 +610,9 @@ constructor(
                     customData?.optString(LEGACY_PLAYBACK_INFO_KEY),
                     mediaServer.session.baseUrl,
                 )
+        val restored = PlaybackOrigin(activeServer)
+        // CE (#1437): it is another server's or user's: not looked up here, nor reported.
+        if (playback?.account?.let { it != restored.server().account } == true) return
         // The audio track is part of the stream the server was asked for; the subtitle is
         // whichever text track the receiver shows.
         val audioIndex = media.contentId?.let { audioStreamIndexOf(it) }
@@ -646,7 +641,9 @@ constructor(
                     playback?.playSessionId,
                     transcodes = playback?.transcoded == true,
                     mediaSourceId = playback?.mediaSourceId,
+                    playedOn = restored.server(),
                 )
+                origin = restored
                 val tracks = playback?.tracks(audioIndex, subtitleTrackId)
                 val castItem =
                     CastMediaItem(
@@ -675,7 +672,11 @@ constructor(
      * receiver cannot read. Its URLs are ready for the receiver (see `toReceiverSource` in the
      * Jellyfin adapter). The audio track it is asked for is [CastAudioChoice]'s (#1225).
      */
-    private suspend fun receiverSource(item: PlayerItem, audioIndex: Int?): CastReceiverSource? =
+    private suspend fun receiverSource(
+        item: PlayerItem,
+        audioIndex: Int?,
+        server: ActiveServer,
+    ): CastReceiverSource? =
         withContext(ioDispatcher) {
             // A model known to play HEVC, or the user saying theirs does: the receiver itself
             // tells a sender nothing about its codecs.
@@ -687,7 +688,7 @@ constructor(
                 capMbpsToBitsPerSecond(appPreferences.getValue(appPreferences.castMaxBitrateMbps))
             castAudio.source(item, audioIndex) { index ->
                 val request = PlaybackRequest(item.itemId, target, item.mediaSourceId, index, cap)
-                mediaServer.playback.sources(request).firstOrNull()
+                mediaServer.at(server).playback.sources(request).firstOrNull()
             }
         }
 
@@ -695,19 +696,28 @@ constructor(
      * Asks the server how the receiver can play [item] and builds what the receiver loads.
      * [audioStreamIndex] is the audio track the user chose, `null` for the item's default.
      * [subtitleTrackId] is the subtitle track to show; with [defaultSubtitle] it is the one the
-     * server picks for this user instead. Throws when the server cannot be asked.
+     * server picks for this user instead. The server asked is the one of [playedOn], also after a
+     * switch in the app (#1437). Throws when it cannot be asked.
      */
     private suspend fun buildMedia(
         item: PlayerItem,
         audioStreamIndex: Int? = null,
         subtitleTrackId: Int? = null,
         defaultSubtitle: Boolean = true,
+        playedOn: PlaybackOrigin = origin,
     ): BuiltMedia? {
-        if (mediaServer.session.baseUrl.isNullOrEmpty()) return null
+        val server = playedOn.server()
+        if (server.baseUrl.isNullOrEmpty()) return null
 
-        val (source, audioIndex) = receiverSource(item, audioStreamIndex) ?: return null
+        val (source, audioIndex) = receiverSource(item, audioStreamIndex, server) ?: return null
         val isTranscoded = source.transcoded
-        playbackReports.setPlaySession(item.itemId, source.playSessionId, isTranscoded, source.id)
+        playbackReports.setPlaySession(
+            item.itemId,
+            source.playSessionId,
+            isTranscoded,
+            source.id,
+            server,
+        )
 
         val isEpisode = item.seriesName != null
         val mediaMetadata =
@@ -743,7 +753,7 @@ constructor(
             JSONObject().apply {
                 put("itemId", item.itemId.asString())
                 stampCastMediaToken()
-                put(CastCustomData.KEY, CastCustomData.of(source, tracks).encode())
+                put(CastCustomData.KEY, CastCustomData.of(source, tracks, server.account).encode())
             }
         val mediaInfo =
             MediaInfo.Builder(source.path)
@@ -787,6 +797,7 @@ constructor(
         val manager = playlistManagers.get()
         playlistManager = manager
         val load = beginLoad()
+        val started = PlaybackOrigin(activeServer)
 
         playJob = scope.launch {
             val client = remoteMediaClient
@@ -806,7 +817,7 @@ constructor(
                         startFromBeginning = startFromBeginning,
                         shuffle = shuffle,
                     )
-                built = item?.let { buildMedia(it) }
+                built = item?.let { buildMedia(it, playedOn = started) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -818,6 +829,7 @@ constructor(
                 return@launch
             }
 
+            origin = started
             playlist.add(item)
             itemCache[item.itemId] = built.castItem
             _currentItem.value = built.castItem

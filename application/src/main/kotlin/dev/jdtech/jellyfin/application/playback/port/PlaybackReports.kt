@@ -2,11 +2,16 @@ package dev.jdtech.jellyfin.application.playback.port
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 
 /**
  * #967: what is reported to the server while an item plays: its play session, the start, the
  * position and the stop. One of the roles the repository was split into; the local player's
  * reporter and Cast use it. A stop also writes the resume position to Room.
+ *
+ * CE (#1437): `playedOn` is the server and the user the playback was started with. The report and
+ * what it writes to Room are for that account, whichever is in use when it is sent. `null` is the
+ * account in use; `PlaybackReporter`, which sends every report, never leaves it out.
  */
 interface PlaybackReports {
     /**
@@ -27,6 +32,7 @@ interface PlaybackReports {
         playSessionId: String?,
         transcodes: Boolean,
         mediaSourceId: MediaSourceId? = null,
+        playedOn: ActiveServer? = null,
     ) {}
 
     /**
@@ -35,7 +41,12 @@ interface PlaybackReports {
      * server's transcode of it (`PlayerItem.isTranscoded`), which the server shows as the play
      * method.
      */
-    suspend fun postPlaybackStart(itemId: ItemId, positionTicks: Long?, transcoded: Boolean)
+    suspend fun postPlaybackStart(
+        itemId: ItemId,
+        positionTicks: Long?,
+        transcoded: Boolean,
+        playedOn: ActiveServer? = null,
+    )
 
     /**
      * Report that [itemId] stopped playing at [positionTicks]. What the local database stores
@@ -44,7 +55,12 @@ interface PlaybackReports {
      * is stored. `null`, for an item left before its duration was known, leaves the local database
      * as it is and only tells the server.
      */
-    suspend fun postPlaybackStop(itemId: ItemId, positionTicks: Long, playedPercentage: Int?)
+    suspend fun postPlaybackStop(
+        itemId: ItemId,
+        positionTicks: Long,
+        playedPercentage: Int?,
+        playedOn: ActiveServer? = null,
+    )
 
     /** Report the position of [itemId]; [transcoded] as for [postPlaybackStart]. */
     suspend fun postPlaybackProgress(
@@ -52,5 +68,6 @@ interface PlaybackReports {
         positionTicks: Long,
         isPaused: Boolean,
         transcoded: Boolean,
+        playedOn: ActiveServer? = null,
     )
 }

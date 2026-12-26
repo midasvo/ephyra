@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.domain.playback.rule
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -10,11 +11,17 @@ import java.util.concurrent.ConcurrentHashMap
  * timer ends it, a minute after the last segment was fetched.
  */
 class PlaySessions {
+    /** An item on the account that plays it, `null` when nobody is signed in. */
+    private data class Played(val itemId: ItemId, val account: AccountKey?)
+
     /**
      * CE (#909): the session and the version of each item as one value, written in one go, so a
      * report never takes the session of one stream and the version of another.
+     *
+     * CE (#1437): per account. A copy of a server has the same item ids, and a stop that is sent
+     * after a switch to it must still name the session of its own server.
      */
-    private val streams = ConcurrentHashMap<ItemId, PlayingStream>()
+    private val streams = ConcurrentHashMap<Played, PlayingStream>()
 
     /**
      * Records the session of the stream that plays [itemId] now (see the repository's
@@ -30,10 +37,12 @@ class PlaySessions {
         playSessionId: String?,
         transcodes: Boolean,
         mediaSourceId: MediaSourceId? = null,
+        account: AccountKey? = null,
     ) {
         val session = playSessionId?.takeIf { transcodes && it.isNotBlank() }
-        if (session == null && mediaSourceId == null) streams.remove(itemId)
-        else streams[itemId] = PlayingStream(session, mediaSourceId)
+        val played = Played(itemId, account)
+        if (session == null && mediaSourceId == null) streams.remove(played)
+        else streams[played] = PlayingStream(session, mediaSourceId)
     }
 
     /**
@@ -41,7 +50,8 @@ class PlaySessions {
      * recorded. Kept after a stop: the player can go back to an item it left, on the stream it
      * already has. A stop report reads it once and names both.
      */
-    fun streamOf(itemId: ItemId): PlayingStream? = streams[itemId]
+    fun streamOf(itemId: ItemId, account: AccountKey? = null): PlayingStream? =
+        streams[Played(itemId, account)]
 
     /** The transcode session of [itemId], or `null` when it plays directly. */
     fun sessionOf(itemId: ItemId): String? = streamOf(itemId)?.playSessionId
@@ -60,8 +70,12 @@ class PlaySessions {
      * of a running transcode job, and takes it for DirectPlay otherwise; a start sent before the
      * player fetched the stream is therefore DirectPlay until the first progress report.
      */
-    fun playReport(itemId: ItemId, transcoded: Boolean): PlayReport {
-        val stream = streamOf(itemId)
+    fun playReport(
+        itemId: ItemId,
+        transcoded: Boolean,
+        account: AccountKey? = null,
+    ): PlayReport {
+        val stream = streamOf(itemId, account)
         val session = stream?.playSessionId
         return if (transcoded && session != null) {
             PlayReport(transcoded = true, session, stream.mediaSourceId)
