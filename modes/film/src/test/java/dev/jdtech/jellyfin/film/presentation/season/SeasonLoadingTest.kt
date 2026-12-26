@@ -300,8 +300,7 @@ class SeasonLoadingTest {
         )
 
     private fun withDownload(episode: Episode): Episode {
-        val row = stored.rows.firstOrNull { it.itemId == episode.id } ?: return episode
-        val source = ItemSource(row.id, row.name, row.type, row.path, 1L, emptyList())
+        val source = stored.rows[episode.id] ?: return episode
         return episode.copy(sources = listOf(source))
     }
 
@@ -321,7 +320,7 @@ class SeasonLoadingTest {
             capabilities = { ServerCapabilities.ALL },
             downloadDeleter = deleter,
             downloadQueue = queue,
-            downloadSources = stored.port,
+            storedSources = stored.port,
             currentServer = TestCurrentServerId("server".toServerId()),
         )
     }

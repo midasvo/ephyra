@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemExtras
+import dev.jdtech.jellyfin.application.catalog.port.StoredItemSources
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.catalog.service.ReloadPolicy
 import dev.jdtech.jellyfin.application.catalog.service.serverOrStored
@@ -12,7 +13,6 @@ import dev.jdtech.jellyfin.application.catalog.service.serverOrStoredList
 import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadList
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
-import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.ratings.port.ExternalRatings
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.application.settings.port.DetailPageSettings
@@ -80,7 +80,7 @@ internal constructor(
     private val downloadDeleter: DownloadDeleter,
     private val downloadQueue: DownloadQueuePort,
     private val downloadList: DownloadList,
-    downloadSources: DownloadSources,
+    storedSources: StoredItemSources,
     dataChanges: DataChangeEvents = DataChangeEvents(),
     externalRatings: ExternalRatings = ExternalRatings.None,
     /**
@@ -102,7 +102,7 @@ internal constructor(
         downloadDeleter: DownloadDeleter,
         downloadQueue: DownloadQueuePort,
         downloadList: DownloadList,
-        downloadSources: DownloadSources,
+        storedSources: StoredItemSources,
         dataChanges: DataChangeEvents = DataChangeEvents(),
         externalRatings: ExternalRatings = ExternalRatings.None,
     ) : this(
@@ -115,7 +115,7 @@ internal constructor(
         downloadDeleter,
         downloadQueue,
         downloadList,
-        downloadSources,
+        storedSources,
         dataChanges,
         externalRatings,
         Dispatchers.Default,
@@ -423,7 +423,7 @@ internal constructor(
         }
     }
 
-    private val episodeDownloads = EpisodeDownloads(downloadQueue, downloadSources, currentServer)
+    private val episodeDownloads = EpisodeDownloads(downloadQueue, storedSources, currentServer)
 
     /** CE (#636): the questions of a download, see [EpisodeDownloadPrompts]. */
     private val downloadPrompts = EpisodeDownloadPrompts()

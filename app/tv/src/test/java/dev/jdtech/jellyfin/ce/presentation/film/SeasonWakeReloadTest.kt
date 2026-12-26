@@ -106,7 +106,7 @@ class SeasonWakeReloadTest {
                 capabilities = { ServerCapabilities.ALL },
                 downloadDeleter = DownloadDeleter.None,
                 downloadQueue = DownloadQueuePort.None,
-                downloadSources = unused(),
+                storedSources = unused(),
                 currentServer = { null },
                 dataChanges = dataChanges,
             )

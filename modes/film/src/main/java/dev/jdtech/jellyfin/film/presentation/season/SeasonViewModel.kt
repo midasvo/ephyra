@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.catalog.port.StoredItemSources
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.catalog.service.ReloadPolicy
 import dev.jdtech.jellyfin.application.catalog.service.serverOrStoredList
@@ -11,7 +12,6 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
 import dev.jdtech.jellyfin.application.downloads.port.DownloadProgress
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
-import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
@@ -61,7 +61,7 @@ constructor(
     private val capabilities: CurrentServerCapabilities,
     private val downloadDeleter: DownloadDeleter,
     private val downloadQueue: DownloadQueuePort,
-    downloadSources: DownloadSources,
+    storedSources: StoredItemSources,
     currentServer: CurrentServerId,
     dataChanges: DataChangeEvents = DataChangeEvents(),
 ) : ViewModel() {
@@ -367,7 +367,7 @@ constructor(
         }
     }
 
-    private val episodeDownloads = EpisodeDownloads(downloadQueue, downloadSources, currentServer)
+    private val episodeDownloads = EpisodeDownloads(downloadQueue, storedSources, currentServer)
 
     /** CE (#636): the questions of a download, see [EpisodeDownloadPrompts]. */
     private val downloadPrompts = EpisodeDownloadPrompts()

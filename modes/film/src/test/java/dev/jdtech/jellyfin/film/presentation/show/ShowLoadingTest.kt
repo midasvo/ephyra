@@ -370,7 +370,7 @@ class ShowLoadingTest {
             downloadDeleter = deleter,
             downloadQueue = queue,
             downloadList = downloadStore(counts.toList()),
-            downloadSources = stored.port,
+            storedSources = stored.port,
             defaultDispatcher = dispatcher,
             ioDispatcher = dispatcher,
         )

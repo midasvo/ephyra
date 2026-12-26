@@ -121,7 +121,7 @@ class ThemeSongPreferenceTest {
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
             downloadList = unused(),
-            downloadSources = StoredEpisodeSources().port,
+            storedSources = StoredEpisodeSources().port,
         )
     }
 

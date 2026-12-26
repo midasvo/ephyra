@@ -1,13 +1,14 @@
 package dev.jdtech.jellyfin.film.presentation
 
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.catalog.port.StoredItemSources
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
-import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
-import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadState
+import dev.jdtech.jellyfin.domain.downloads.model.downloadState
 import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.downloads.rule.videoHeight
@@ -86,24 +87,24 @@ internal fun downloadChoiceFor(
  */
 internal class EpisodeDownloads(
     private val queue: DownloadQueuePort,
-    private val sources: DownloadSources,
+    private val sources: StoredItemSources,
     private val currentServer: CurrentServerId,
 ) {
     /**
      * Which of [episodes] a download skips: those in the queue (waiting, downloading or paused) and
-     * those with a finished download of the server in use. One query per series.
+     * those with a finished download of the server in use. The store reads them in batches, by
+     * item: the series id stored with a download can be one the server has changed since.
      */
     suspend fun presentIds(episodes: List<Episode>): Set<ItemId> {
         // The queue first: a download has its finished row before it leaves the queue's work, so
         // one that finishes in between is in one of the two.
         val inFlight = queue.queueEntries.value.filter { it.stage.isWork }.map { it.id }.toSet()
         val serverId = currentServer.get() ?: return inFlight
-        val stored =
-            episodes
-                .map { it.seriesId }
-                .distinct()
-                .flatMap { sources.sourcesOfSeries(it, serverId) }
-        return inFlight + stored.filter { !DownloadFiles.isPartial(it.path) }.map { it.itemId }
+        val stored = sources.localSourcesOfServer(episodes.map { it.id }, serverId)
+        return inFlight +
+            stored
+                .filterValues { local -> local.any { it.downloadState == DownloadState.FINISHED } }
+                .keys
     }
 
     /** Queues what [answer] asks for and is not there yet, and claims the rest (#1432). */
