@@ -114,6 +114,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         downloadMaxBitrate: Int?,
         smartQueued: Boolean,
         like: EarlierVersion?,
+        picked: Boolean,
     ) {
         database.insertSource(
             source
@@ -125,8 +126,13 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
                     likeName = like?.name,
                     likeHeight = like?.height,
                     likeBitrate = like?.bitrate,
+                    picked = picked,
                 ),
         )
+    }
+
+    override suspend fun setSourcePicked(id: MediaSourceId, picked: Boolean) {
+        database.setSourcePicked(id, picked)
     }
 
     override suspend fun setSourceDownloaded(id: MediaSourceId, path: String, downloadedAt: Long) {
@@ -500,6 +506,7 @@ private fun ItemSourceEntity.toStoredSource() =
         bitrate = bitrate,
         transcoded = transcoded,
         like = likeName?.let { EarlierVersion(it, likeHeight, likeBitrate) },
+        picked = picked,
     )
 
 private fun StoredSource.toEntity() =
@@ -519,6 +526,7 @@ private fun StoredSource.toEntity() =
         likeName = like?.name,
         likeHeight = like?.height,
         likeBitrate = like?.bitrate,
+        picked = picked,
     )
 
 private fun MediaStreamEntity.toStoredMediaStream() =

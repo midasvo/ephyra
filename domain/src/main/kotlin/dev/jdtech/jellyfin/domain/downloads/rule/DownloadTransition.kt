@@ -91,6 +91,7 @@ fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
                     event.maxBitrate,
                     event.smartQueued,
                     event.addedAt,
+                    sourceId = event.sourceId,
                     like = event.like,
                 ),
             )
@@ -184,9 +185,12 @@ private fun DownloadStage?.startFailed(event: DownloadEvent.StartFailed): Transi
                 listOf(SavePendingRow),
             )
         // Row 10a (#1294, #1304): the server answered, and no longer has the version that was
-        // named, or has no version of the item at all. Its return cures neither, so the download
-        // waits for the user, and no pending row brings it back.
-        event.reason == DownloadFailure.VersionGone || event.reason == DownloadFailure.NoSources ->
+        // named, or has no version of the item at all; or (#1340) another download has the file.
+        // Its return cures none of them, so the download waits for the user, and no pending row
+        // brings it back.
+        event.reason == DownloadFailure.VersionGone ||
+            event.reason == DownloadFailure.NoSources ||
+            event.reason == DownloadFailure.FileInUse ->
             Transition(
                 Failed(facts, event.reason, resumesWhenServerReturns = false),
                 listOf(DeletePendingRow),
@@ -370,7 +374,14 @@ private fun DownloadStage?.reattached(event: DownloadEvent.Reattached, now: Long
     } else {
         Transition(
             Running(
-                DownloadFacts(event.itemId, maxBitrate = null, smartQueued = false, addedAt = now),
+                DownloadFacts(
+                    event.itemId,
+                    event.maxBitrate,
+                    smartQueued = false,
+                    addedAt = now,
+                    sourceId = event.sourceId,
+                    like = event.like,
+                ),
                 Transfer(event.downloadId, startedAt = now, isTranscode = false),
             ),
         )

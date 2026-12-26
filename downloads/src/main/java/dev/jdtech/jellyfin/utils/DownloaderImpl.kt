@@ -24,7 +24,8 @@ import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.application.downloads.port.StoredMediaStream
 import dev.jdtech.jellyfin.application.downloads.port.StoredPendingDownload
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
-import dev.jdtech.jellyfin.application.downloads.service.isAskedAgain
+import dev.jdtech.jellyfin.application.downloads.service.partialFor
+import dev.jdtech.jellyfin.application.downloads.service.partialOf
 import dev.jdtech.jellyfin.application.downloads.service.versionToCompare
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
@@ -169,30 +170,26 @@ class DownloaderImpl(
                 ?: return@coroutineScope DownloadStart.Failed(DownloadFailure.NoSources)
 
         // ---- RESUME BRANCH -------------------------------------------------------
-        // Match the first in-progress .download source row for this item, regardless of
-        // the requested sourceId. The queue dedups by item.id so there is at most one
-        // active source per item; constraining on sourceId here would miss the resume for
-        // multi-source items (a caller that names none gets the rule's pick, which may
-        // differ from the one originally downloaded) and would start a duplicate fresh
-        // download. CE (#718): only this server's partial file; another server's copy of the item
-        // gives way in the fresh branch. #1304, #1309: a request for another version, cap or
-        // comparison (`isAskedAgain`) is another download: the partial goes and it starts fresh.
+        // CE (#718): only this server's partial files; another server's copy of the item gives way
+        // in the fresh branch. Which partial goes on, and which gives way, is `partialFor`.
         val partial =
             try {
-                partialSourceOfServer(item, serverId, resumeDownloadId)
+                partialsOfServer(item, serverId)
+                    .partialFor(resumeDownloadId, sourceId, maxBitrate, like)
             } catch (e: Exception) {
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
             }
-        // A start that names the partial's own id is a recovery, whatever cap it carries.
-        val existingSource = partial?.takeIf {
-            it.downloadId == resumeDownloadId || it.isAskedAgain(sourceId, maxBitrate, like)
-        }
-        if (existingSource == null) partial?.downloadId?.let { cancelDownload(item, it) }
+        partial?.replace?.downloadId?.let { cancelDownload(item, it) }
 
+        val existingSource = partial?.resume
         val existingDownloadId = existingSource?.downloadId
         if (existingSource != null && existingDownloadId != null) {
             return@coroutineScope try {
+                // CE (#1340): asked for again, the last request says whether the version is picked.
+                if (resumeDownloadId == null) {
+                    downloadSources.setSourcePicked(existingSource.id, sourceId != null)
+                }
                 // Re-resolve the URL from the server (not persisted). Prefer the existing
                 // row's own source id so we resume the same source that was started. #1304:
                 // when the server no longer has it, the partial can never be finished: it goes.
@@ -292,6 +289,10 @@ class DownloaderImpl(
             val relativePath = buildDownloadPath(item, source.id, extension)
             val destFile =
                 File(storageLocation, DownloadFiles.partialPath("downloads/$relativePath"))
+            // CE (#1340): not into the file of a partial that this start leaves alone.
+            if (partialsOfServer(item, serverId).any { it.path == destFile.absolutePath }) {
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.FileInUse)
+            }
             // source.size is always the original file size, even when a quality cap
             // makes the server transcode to a smaller file — estimate the capped
             // download's size from the bitrate cap instead of flagging false positives.
@@ -360,6 +361,7 @@ class DownloaderImpl(
                 // Only a comparison that found this version is handed down: one that matched
                 // nothing would be handed down for ever, and the series would never settle.
                 like = compared?.takeIf { versionLike(sources, it)?.id == source.id },
+                picked = sourceId != null,
             )
             // Progress from an earlier download of this item that has not reached the server yet
             // is newer than what the server sent with the item: keep it.
@@ -412,21 +414,14 @@ class DownloaderImpl(
     }
 
     /**
-     * The item's download in progress, when it is [serverId]'s (#718): another server's partial
-     * file is not resumed or completed with this server's URLs. The one of download [id] if any, as
-     * a restore can bring back two partials of one item (#1109), else the first. Two rows that
-     * share one file (the path has no source id) are one download: both resume the first.
+     * The item's downloads in progress that are [serverId]'s (#718): another server's partial file
+     * is not resumed or completed with this server's URLs.
      */
-    private suspend fun partialSourceOfServer(item: Item, serverId: ServerId?, id: Long? = null) =
+    private suspend fun partialsOfServer(item: Item, serverId: ServerId?): List<StoredSource> =
         serverId
             ?.let { downloadSources.sourcesOfServer(item.id, it) }
             .orEmpty()
             .filter { source -> DownloadFiles.isPartial(source.path) && source.downloadId != null }
-            .let { all ->
-                all.firstOrNull { own ->
-                    own.downloadId == id && all.none { it.path == own.path && it !== own }
-                } ?: all.firstOrNull()
-            }
 
     /** CE (#1359): one version; the item's rows go with the last, as they lead to the others. */
     private suspend fun deleteVersion(item: Item, source: ItemSource) {
@@ -662,7 +657,7 @@ class DownloaderImpl(
     override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) {
         val dbSourceDto =
             try {
-                partialSourceOfServer(item, currentServerId.get(), downloadId)
+                partialsOfServer(item, currentServerId.get()).partialOf(downloadId)
             } catch (e: Exception) {
                 Timber.w(e, "Failed to load source for media-stream retry check on ${item.name}")
                 return
@@ -962,6 +957,7 @@ class DownloaderImpl(
                             source.downloadMaxBitrate,
                             source.smartQueued,
                             source.like,
+                            source.pickedId,
                         ),
                     )
                 }

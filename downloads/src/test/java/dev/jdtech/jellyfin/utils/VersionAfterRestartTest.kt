@@ -1,0 +1,301 @@
+package dev.jdtech.jellyfin.utils
+
+import android.app.Application
+import android.content.Context
+import android.os.Environment
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadFailureNotice
+import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueTexts
+import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.database.RoomDownloadStore
+import dev.jdtech.jellyfin.database.ServerDatabase
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.common.rule.Ticks
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
+import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.toMovie
+import dev.jdtech.jellyfin.testing.FakeRoles
+import dev.jdtech.jellyfin.testing.TestCurrentServerId
+import dev.jdtech.jellyfin.testing.TestDownloadSettings
+import dev.jdtech.jellyfin.testing.kotlinName
+import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
+import java.io.File
+import java.io.IOException
+import javax.inject.Provider
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.junit.jupiter.RobolectricExtension
+import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowStatFs
+
+/**
+ * CE (#1340): Retry after a restart, with the real queue, downloader and rows. A version somebody
+ * picked stays the one that is asked for (ADR 0004, decision 6); one the downloader took by itself
+ * is chosen again.
+ */
+@ExtendWith(RobolectricExtension::class)
+@Config(sdk = [34], application = Application::class)
+class VersionAfterRestartTest {
+    private val movieId = "00000000-0000-0000-0000-000000000040".toItemId()
+    private val userId = "00000000-0000-0000-0000-0000000000a1".toUserId()
+    private val serverId = "server-a".toServerId()
+    private val large = "720p".toMediaSourceId()
+    private val small = "360p".toMediaSourceId()
+
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val room =
+        Room.inMemoryDatabaseBuilder(context, ServerDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
+            .build()
+    private val store = RoomDownloadStore(room.getServerDatabaseDao())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val engines = mutableListOf<MediaDownloadEngine>()
+
+    /** The versions the server has of the movie, the default one first. */
+    @Volatile private var offered = listOf(large, small)
+
+    @BeforeEach
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
+        for (external in context.getExternalFilesDirs(null)) {
+            ShadowEnvironment.setExternalStorageState(external, Environment.MEDIA_MOUNTED)
+            ShadowStatFs.registerStats(external.path, 1024, 1024, 1024)
+        }
+    }
+
+    @AfterEach
+    fun close() {
+        scope.cancel()
+        stopApp()
+        room.close()
+    }
+
+    private fun stopApp() {
+        for (engine in engines) engine.liveTaskIds().forEach { engine.cancel(it) }
+    }
+
+    /** A downloader of a new process: its engine knows no transfer yet. */
+    private fun newDownloader(): DownloaderImpl {
+        // A transfer that answers nothing and runs until it is cancelled.
+        val engine =
+            MediaDownloadEngine(
+                OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                        while (!chain.call().isCanceled()) Thread.sleep(5)
+                        throw IOException("cancelled")
+                    }
+                    .build(),
+                Online,
+            )
+        engines.add(engine)
+        val repository =
+            FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
+                _,
+                method,
+                _ ->
+                when (method.kotlinName) {
+                    "getMediaSources" -> offered.map(::version)
+                    "getServerSegments" -> emptyList<Any>()
+                    "getUserId" -> userId
+                    else -> throw IllegalStateException(method.kotlinName)
+                }
+            }
+        return DownloaderImpl(
+            context,
+            store,
+            store,
+            store,
+            store,
+            store,
+            store,
+            store,
+            Provider { repository.role() },
+            Provider { repository.role() },
+            Provider { repository.role() },
+            TestDownloadSettings(),
+            TestCurrentServerId(serverId),
+            Provider { WorkManager.getInstance(context) },
+            engine,
+        )
+    }
+
+    private fun version(id: MediaSourceId) =
+        ItemSource(
+            id = id,
+            name = id.value,
+            type = ItemSourceType.REMOTE,
+            path = "http://server.invalid/Videos/${id.value}/stream",
+            size = 1_000L,
+            mediaStreams = emptyList(),
+            // Under a cap between the two versions only the small one fits.
+            transcoded = false,
+            bitrate = if (id == small) 1_900_000 else 3_900_000,
+            runtimeTicks = 10 * Ticks.PER_MINUTE,
+        )
+
+    private suspend fun movie(): Movie {
+        val dao = room.getServerDatabaseDao()
+        dao.insertMovie(
+            MovieEntity(
+                id = movieId,
+                serverId = serverId,
+                name = "Movie",
+                originalTitle = null,
+                overview = "",
+                runtimeTicks = 0L,
+                premiereDate = null,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                chapters = null,
+            ),
+        )
+        return dao.getMovie(movieId).toMovie(dao, userId)
+    }
+
+    /**
+     * Starts a download of the movie that names [picked], or no version, and stops the app while it
+     * runs. The version it took then leaves the server; the queue of the next start finds that out
+     * and fails. Returns that queue.
+     */
+    private suspend fun failedAfterRestart(picked: MediaSourceId?): DownloadQueue {
+        assertIs<DownloadStart.Started>(newDownloader().downloadItem(movie(), sourceId = picked))
+        stopApp()
+        offered = offered - store.sources(movieId).single().id
+
+        val queue =
+            DownloadQueue(
+                downloader = newDownloader(),
+                settings = TestDownloadSettings(),
+                downloadSources = store,
+                pump = DownloadPump {},
+                failureNotice = DownloadFailureNotice {},
+                texts = DownloadQueueTexts { DownloadText.Dynamic("") },
+                currentServerId = TestCurrentServerId(serverId),
+                scope = scope,
+            )
+        queue.restoreAll()
+        assertEquals(DownloadFailure.VersionGone, queue.awaitFailure().reason)
+        return queue
+    }
+
+    private suspend fun DownloadQueue.awaitFailure() =
+        withTimeout(TIMEOUT_MS) { entries.first { it.single().stage is DownloadStage.Failed } }
+            .single()
+            .stage as DownloadStage.Failed
+
+    /** Taps Retry and waits until it failed again or runs. */
+    private suspend fun DownloadQueue.retryAndWait(): DownloadStage {
+        val failed = entries.value.single().stage
+        retry(movieId)
+        return withTimeout(TIMEOUT_MS) {
+                entries.first {
+                    val stage = it.single().stage
+                    stage != failed && stage !is DownloadStage.Queued
+                }
+            }
+            .single()
+            .stage
+    }
+
+    @Test
+    fun `a picked version that is gone fails again on Retry, and no other is taken`(): Unit =
+        runBlocking {
+            val queue = failedAfterRestart(picked = small)
+
+            val stage = queue.retryAndWait()
+
+            assertEquals(DownloadFailure.VersionGone, assertIs<DownloadStage.Failed>(stage).reason)
+            assertEquals(emptyList(), store.sources(movieId))
+        }
+
+    @Test
+    fun `a version nobody picked is chosen again on Retry`(): Unit = runBlocking {
+        val queue = failedAfterRestart(picked = null)
+
+        assertIs<DownloadStage.Running>(queue.retryAndWait())
+
+        assertEquals(small, store.sources(movieId).single().id)
+    }
+
+    @Test
+    fun `a start does not write to the file of a partial it leaves alone`(): Unit = runBlocking {
+        // A restore brought back two partials on one path. The first one's row went with its
+        // version; its entry starts again, by its own id, while the other's transfer runs.
+        val downloader = newDownloader()
+        val movie = movie()
+        val other =
+            assertIs<DownloadStart.Started>(downloader.downloadItem(movie, sourceId = large))
+        val row = store.sources(movieId).single()
+        File(row.path).writeText("part")
+
+        for (request in
+            listOf<suspend () -> DownloadStart>(
+                { downloader.downloadItem(movie, sourceId = small, resumeDownloadId = GONE_ID) },
+                // The same version under a cap has that file too.
+                {
+                    downloader.downloadItem(
+                        movie,
+                        maxBitrate = 2_000_000,
+                        resumeDownloadId = GONE_ID,
+                        sourceId = large,
+                    )
+                },
+            )) {
+            val start = request()
+
+            assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(start).reason)
+            assertEquals(row, store.sources(movieId).single())
+            assertEquals("part", File(row.path).readText())
+            assertEquals(setOf(other.downloadId), engines.single().liveTaskIds().toSet())
+        }
+    }
+
+    private object Online : NetworkConnectivity {
+        override fun isOnline() = true
+
+        override fun isMetered() = false
+
+        override fun isRoaming() = false
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 20_000L
+        const val GONE_ID = 999L
+    }
+}

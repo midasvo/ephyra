@@ -326,6 +326,10 @@ interface ServerDatabaseDao {
     @Query("UPDATE sources SET path = :path, downloadedAt = :downloadedAt WHERE id = :id")
     suspend fun setSourceDownloaded(id: MediaSourceId, path: String, downloadedAt: Long)
 
+    /** CE (#1340): whether the last request for this download named its version. */
+    @Query("UPDATE sources SET picked = :picked WHERE id = :id")
+    suspend fun setSourcePicked(id: MediaSourceId, picked: Boolean)
+
     @Query("UPDATE sources SET smartQueued = 0 WHERE itemId = :itemId")
     suspend fun clearSourceSmartQueued(itemId: ItemId)
 

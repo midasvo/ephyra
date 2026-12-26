@@ -158,6 +158,7 @@ internal object TestQueueTexts : DownloadQueueTexts {
             is DownloadFailure.StartError -> DownloadText.Resource(START_ERROR)
             is DownloadFailure.ServerRefused ->
                 DownloadText.Resource(SERVER_REFUSED, reason.httpStatus)
+            DownloadFailure.FileInUse,
             DownloadFailure.DownloadingError -> DownloadText.Resource(DOWNLOADING_ERROR)
         }
 }
@@ -177,13 +178,15 @@ internal class RecordedNotices : DownloadFailureNotice {
 /**
  * The source rows the queue reads ([DownloadSources.sources], for a remove: none unless given) and
  * the Smart Downloads claim it makes ([DownloadSources.clearSmartQueued]: fails the test unless
- * given). The queue calls nothing else of the store; a call to anything else fails the test.
+ * given), and the row of a download a screen hands it ([DownloadSources.sourceByDownloadId]). The
+ * queue calls nothing else of the store; a call to anything else fails the test.
  */
 internal fun queueSources(
     sources: (ItemId) -> List<StoredSource> = { emptyList() },
     onClearSmartQueued: (ItemId) -> Unit = {
         throw NotImplementedError("DownloadSources.clearSmartQueued")
     },
+    sourceByDownloadId: (Long) -> StoredSource? = { null },
 ): DownloadSources =
     fakeProxy(DownloadSources::class.java.classLoader, arrayOf(DownloadSources::class.java)) {
         _,
@@ -191,6 +194,7 @@ internal fun queueSources(
         args ->
         when (method.kotlinName) {
             "sources" -> sources(args!![0].asItemId())
+            "sourceByDownloadId" -> sourceByDownloadId(args!![0] as Long)
             "clearSmartQueued" -> onClearSmartQueued(args!![0].asItemId())
             else -> throw NotImplementedError("DownloadSources.${method.kotlinName}")
         }
