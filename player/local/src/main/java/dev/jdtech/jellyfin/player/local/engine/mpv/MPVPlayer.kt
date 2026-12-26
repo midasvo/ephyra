@@ -144,6 +144,13 @@ class MPVPlayer(
     private val audioManager: AudioManager by lazy { context.getSystemService()!! }
     private var audioFocusCallback: () -> Unit = {}
     private lateinit var audioFocusRequest: AudioFocusRequestCompat
+
+    /** CE (#1400): whether mpv may play over what other apps play, see [MpvAudioFocus]. */
+    private val audioFocus = MpvAudioFocus {
+        !handleAudioFocus ||
+            AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest) ==
+                AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
     private val handler: Handler = Handler(context.mainLooper)
     private val appContext: Context = context.applicationContext
     private var becomingNoisyRegistered = false
@@ -432,10 +439,7 @@ class MPVPlayer(
                     .setAudioAttributes(audioAttributes)
                     .setOnAudioFocusChangeListener(this)
                     .build()
-            val res = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
-            if (res != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                mpvLib.setPropertyBoolean("pause", true)
-            }
+            if (!audioFocus.request()) mpvLib.setPropertyBoolean("pause", true)
         }
 
         // CE (#707): last, so a player whose construction failed is never kept in the list.
@@ -980,9 +984,11 @@ class MPVPlayer(
                             }
                         // Until now setPlayWhenReady only recorded the flag, and mpv kept the pause
                         // state of the previous file (or none), so apply it both ways.
+                        // #1400: not without the audio focus. The play may have been refused it.
                         val play =
                             playWhenReady &&
-                                playbackSuppressionReason == PLAYBACK_SUPPRESSION_REASON_NONE
+                                playbackSuppressionReason == PLAYBACK_SUPPRESSION_REASON_NONE &&
+                                audioFocus.heldOrRequested()
                         if (play) Timber.d("Starting playback...")
                         mpv.setPropertyBoolean("pause", !play)
                         for (videoListener in videoListeners) {
@@ -1445,6 +1451,7 @@ class MPVPlayer(
             // and suppresses playback until the focus comes back. Gain used to unpause mpv while
             // playWhenReady stayed false, so the player said paused while audio played (#305).
             AudioManager.AUDIOFOCUS_LOSS -> {
+                audioFocus.onLost()
                 mpv.setPropertyBoolean("pause", true)
                 setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
                 setPlayerStateAndNotifyIfChanged(
@@ -1883,19 +1890,13 @@ class MPVPlayer(
             // #474: in the error state mpv holds the broken file paused; playing it would run
             // what is left in the cache while the player reports the error. prepare() applies
             // playWhenReady when the item is loaded again.
-            if (isPlayerReady && playerError == null) {
-                // Request audio focus when starting playback
-                if (handleAudioFocus && playWhenReady) {
-                    val res = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
-                    if (res != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                        mpv.setPropertyBoolean("pause", true)
-                    } else {
-                        setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
-                        mpv.setPropertyBoolean("pause", false)
-                    }
-                } else {
-                    mpv.setPropertyBoolean("pause", !playWhenReady)
-                }
+            if (playerError == null) {
+                // Request audio focus when starting playback, also while a file loads: a listener
+                // may have moved to another item in the call above (#1400). That file starts when
+                // it is ready, if the focus was given.
+                val play = playWhenReady && audioFocus.request()
+                if (play) setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
+                if (isPlayerReady) mpv.setPropertyBoolean("pause", !play)
             }
         }
     }

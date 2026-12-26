@@ -606,6 +606,32 @@ class PlayerInvariantsTest {
     }
 
     @Test
+    fun `mpv asks for the audio focus for every play, and a ready file needs it (#1400)`() {
+        val mpvPlayer = source("engine/mpv/MPVPlayer.kt")
+        // The listener called first may move to another item, whose file is not ready yet: the
+        // request must not depend on isPlayerReady.
+        val setPlay =
+            Regex("""override fun setPlayWhenReady\([\s\S]*?\n    }""").find(mpvPlayer)?.value
+                ?: error("MPVPlayer.setPlayWhenReady not found")
+        assertTrue(
+            setPlay.contains(
+                "\n                val play = playWhenReady && audioFocus.request()\n",
+            ),
+        )
+        assertTrue(
+            setPlay.indexOf("audioFocus.request()") in 0 until setPlay.indexOf("(isPlayerReady)"),
+        )
+        val ready =
+            mpvPlayer
+                .substringAfter("MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {")
+                .substringBefore("onRenderedFirstFrame()")
+        assertTrue(
+            ready.contains("audioFocus.heldOrRequested()"),
+            message = "a file that becomes ready must not play without the audio focus",
+        )
+    }
+
+    @Test
     fun `a play under the still-watching prompt answers it, and an item change closes it (#1400)`() {
         val viewModel = source("presentation/PlayerViewModel.kt")
         fun body(function: String) =
