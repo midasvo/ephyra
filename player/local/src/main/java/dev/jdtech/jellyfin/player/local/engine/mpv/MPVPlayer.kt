@@ -985,12 +985,13 @@ class MPVPlayer(
                         // Until now setPlayWhenReady only recorded the flag, and mpv kept the pause
                         // state of the previous file (or none), so apply it both ways.
                         // #1400: not without the audio focus. The play may have been refused it.
-                        val play =
+                        val wanted =
                             playWhenReady &&
-                                playbackSuppressionReason == PLAYBACK_SUPPRESSION_REASON_NONE &&
-                                audioFocus.heldOrRequested()
+                                playbackSuppressionReason == PLAYBACK_SUPPRESSION_REASON_NONE
+                        val play = wanted && audioFocus.heldOrRequested()
                         if (play) Timber.d("Starting playback...")
                         mpv.setPropertyBoolean("pause", !play)
+                        if (wanted && !play) reportFocusRefused()
                         for (videoListener in videoListeners) {
                             videoListener.onRenderedFirstFrame()
                         }
@@ -1478,6 +1479,7 @@ class MPVPlayer(
                 }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
+                audioFocus.onGained()
                 audioFocusCallback()
                 audioFocusCallback = {}
             }
@@ -1894,11 +1896,29 @@ class MPVPlayer(
                 // Request audio focus when starting playback, also while a file loads: a listener
                 // may have moved to another item in the call above (#1400). That file starts when
                 // it is ready, if the focus was given.
-                val play = playWhenReady && audioFocus.request()
+                // The current value: that listener may also have paused.
+                val wanted = currentPlayWhenReady
+                val play = wanted && audioFocus.request()
                 if (play) setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
                 if (isPlayerReady) mpv.setPropertyBoolean("pause", !play)
+                if (wanted && !play) reportFocusRefused()
             }
         }
+    }
+
+    /**
+     * CE (#1400): Android refused the audio focus for a play. As ExoPlayer, the player is paused
+     * then: still set to play, it would count as stalled ([checkForStall]) and the next play would
+     * change nothing. During a short loss (a call that rings) the play waits instead: playback is
+     * suppressed, and starts when the focus comes back ([onAudioFocusChange]).
+     */
+    private fun reportFocusRefused() {
+        if (suppressionReason != PLAYBACK_SUPPRESSION_REASON_NONE) return
+        Timber.i("mpv: the audio focus was refused, staying paused")
+        setPlayerStateAndNotifyIfChanged(
+            playWhenReady = false,
+            playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
+        )
     }
 
     /**

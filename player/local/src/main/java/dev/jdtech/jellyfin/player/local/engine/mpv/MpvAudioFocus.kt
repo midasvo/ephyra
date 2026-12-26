@@ -17,6 +17,11 @@ internal class MpvAudioFocus(private val ask: () -> Boolean) {
     /** Whether playback may start now: asks only when the focus was refused or lost for good. */
     fun heldOrRequested(): Boolean = held || request()
 
+    /** The focus came back after a short loss, also when a play was refused it meanwhile. */
+    fun onGained() {
+        held = true
+    }
+
     /** Another app took the focus and keeps it. A short loss suppresses playback instead. */
     fun onLost() {
         held = false
