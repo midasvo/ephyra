@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.setup.domain.FakeLocalNetworkAccess
 import dev.jdtech.jellyfin.setup.domain.ServerLocalNetworkBlock
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
@@ -122,7 +123,12 @@ class LoginCapabilitiesTest {
     private fun usersViewModel(capabilities: ServerCapabilities) =
         UsersViewModel(
             fakeRepository(capabilities),
-            ProfileLock(unusedStore().role(), unusedStore().role(), Dispatchers.Unconfined),
+            ProfileLock(
+                unusedStore().role(),
+                unusedStore().role(),
+                ActiveServerHolder(),
+                Dispatchers.Unconfined,
+            ),
         )
 
     private fun fakeRepository(capabilities: ServerCapabilities): SetupRepository =

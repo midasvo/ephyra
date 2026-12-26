@@ -127,6 +127,18 @@ class SavedSessionRestorerTest {
     }
 
     @Test
+    fun `#1384 a copy with another user is corrected as part of the start`() {
+        storeServer()
+        val other = "00000000-0000-0000-0000-000000000002".toUserId()
+        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, "old", other))
+
+        restorer.restore(session.active)
+
+        eventually { session.active.accountTurn.value.userId == USER_ID }
+        assertTrue(session.active.accountTurn.value.atStart)
+    }
+
+    @Test
     fun `no correction when the session changed after the copy was applied`() {
         storeServer(token = "new-token")
         preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))

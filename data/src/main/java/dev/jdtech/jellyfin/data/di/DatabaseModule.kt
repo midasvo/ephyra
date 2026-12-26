@@ -33,6 +33,7 @@ import dev.jdtech.jellyfin.database.RoomPendingUserDataStore
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import javax.inject.Singleton
 
 /**
@@ -85,8 +86,11 @@ object DatabaseModule {
     // CE (#299): one per process, so an unlocked profile stays unlocked across screens.
     @Singleton
     @Provides
-    fun provideProfileLock(storedUsers: StoredUsers, userLocks: UserLocks): ProfileLock =
-        ProfileLock(storedUsers, userLocks)
+    fun provideProfileLock(
+        storedUsers: StoredUsers,
+        userLocks: UserLocks,
+        active: ActiveServerHolder,
+    ): ProfileLock = ProfileLock(storedUsers, userLocks, active)
 
     // #899: the download rows, for the downloader, the queue, Smart Downloads and the screens.
     // #967:
