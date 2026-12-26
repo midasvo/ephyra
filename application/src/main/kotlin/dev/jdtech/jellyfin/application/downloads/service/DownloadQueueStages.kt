@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
 import dev.jdtech.jellyfin.domain.downloads.model.view
 import dev.jdtech.jellyfin.domain.downloads.rule.on
+import dev.jdtech.jellyfin.domain.downloads.rule.withFacts
 
 /*
  * #970, ADR 0003: the queue decides through the download state machine of `domain` (step 3), and
@@ -112,3 +113,15 @@ internal fun DownloadQueue.Entry.needsPendingRow(): Boolean =
 /** Row 3a: the user asked for this download. Of the entry only the Smart Downloads mark changes. */
 internal fun DownloadQueue.Entry.claimed(): DownloadQueue.Entry =
     copy(stage = checkNotNull(stage.on(DownloadEvent.Claim, now = 0L).stage))
+
+/**
+ * This entry, made by a poll, with the Smart Downloads mark [current] has: the user can have
+ * claimed the download since the poll read it (#1432).
+ */
+internal fun DownloadQueue.Entry.markedAs(current: DownloadQueue.Entry): DownloadQueue.Entry =
+    copy(
+        stage =
+            stage.withFacts(
+                stage.facts.copy(smartQueued = current.stage.facts.smartQueued),
+            ),
+    )

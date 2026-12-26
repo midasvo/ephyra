@@ -249,13 +249,15 @@ class DownloadQueue(
 
     /**
      * Writes the rows of a request the queue has taken, also when the screen that made it is gone.
-     * The claims go first: after a restart a partial row counts before the pending one (#1429).
+     * The claims go first: after a restart a partial row counts before the pending one (#1429). They
+     * wait for a pending row being saved: it can still have the mark (#1432).
      */
     private suspend fun storeRequest(claimed: Collection<ItemId>, pending: List<ItemId>) =
         withContext(NonCancellable) {
-            claimed.forEach { downloadSources.claimForUser(it, log) }
+            pendingRowMutex.withLock { claimed.forEach { downloadSources.claimForUser(it, log) } }
             pending.forEach { syncPendingRow(it) }
-            ensurePump()
+            // A claim alone queues nothing.
+            if (hasDownloadWork(_entries.value)) ensurePump()
         }
 
     /**
@@ -757,7 +759,7 @@ class DownloadQueue(
                             )
                     }
                     val updated = { e: Entry ->
-                        updates[e.downloadId]?.takeIf { it.id == e.id } ?: e
+                        updates[e.downloadId]?.takeIf { it.id == e.id }?.markedAs(e) ?: e
                     }
                     mutex.withLock { setEntries(sort(_entries.value.map(updated))) }
                     autoRetried.forEach { syncPendingRow(it) }
