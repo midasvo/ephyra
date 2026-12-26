@@ -647,8 +647,8 @@ class PlayerInvariantsTest {
 
     @Test
     fun `the phone player shows Pause while a call has the audio (#1409)`() {
-        // media3's default shows Play there, and a press does nothing. PlayerPlayPauseTest has the
-        // button itself; this checks that the player screen asks for it.
+        // media3's default shows Play there, and a press does not pause. PlayerPlayPauseTest has
+        // the button itself; this checks that the player screen asks for it.
         val activity =
             moduleSource("app/phone", "src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt")
         assertTrue(activity.contains("\n        binding.playerView.showPauseWhileWaiting()\n"))

@@ -66,7 +66,7 @@ class PlayerPlayPauseTest {
 
     /** The control: what media3 does without the setting. */
     @Test
-    fun `media3 by itself shows Play, and a press changes nothing`() {
+    fun `media3 by itself shows Play, and a press does not pause`() {
         val button = showPlayer {}
         assertEquals(text(Media3R.string.exo_controls_play_description), button.contentDescription)
 
