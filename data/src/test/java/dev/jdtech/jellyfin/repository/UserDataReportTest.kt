@@ -11,13 +11,14 @@ import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -49,6 +50,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 @Config(sdk = [34], application = Application::class)
 class UserDataReportTest {
     private val userId = "00000000-0000-0000-0000-000000000001".toUserId()
+    private val account = AccountKey(SERVER.toServerId(), userId)
     private val movieId = "00000000-0000-0000-0000-000000000040".toItemId()
     private val notStoredId = "00000000-0000-0000-0000-000000000099".toItemId()
 
@@ -65,6 +67,14 @@ class UserDataReportTest {
     @AfterEach fun close() = room.close()
 
     private suspend fun storeMovie(positionTicks: Long = 0L, toBeSynced: Boolean = false) {
+        database.insertServer(
+            ServerEntity(
+                id = account.serverId,
+                name = "Server",
+                currentServerAddressId = null,
+                currentUserId = userId,
+            ),
+        )
         database.insertMovie(
             MovieEntity(
                 id = movieId,
@@ -104,7 +114,7 @@ class UserDataReportTest {
         writeAndReport(
             RoomDownloadStore(database),
             syncRequester,
-            userId,
+            account,
             itemId,
             change = { it.copy(positionTicks = positionTicks) },
             report = request,
@@ -176,7 +186,7 @@ class UserDataReportTest {
         writeAndReport(
             RoomDownloadStore(database),
             syncRequester,
-            userId,
+            account,
             movieId,
             change = { it.withFavorite(true) },
             part = UnsentPart.FAVORITE,
@@ -185,7 +195,7 @@ class UserDataReportTest {
             writeAndReport(
                 RoomDownloadStore(database),
                 syncRequester,
-                userId,
+                account,
                 movieId,
                 change = { it.markedPlayed(at = 1_000L) },
                 part = UnsentPart.PROGRESS,
@@ -240,7 +250,7 @@ class UserDataReportTest {
                 writeAndReport(
                     userData,
                     syncRequester,
-                    userId,
+                    account,
                     movieId,
                     change = { it.copy(positionTicks = 600_000_000L) },
                     report = request,
@@ -269,12 +279,12 @@ class UserDataReportTest {
             val userData =
                 object : DownloadUserData by store {
                     override suspend fun markToBeSynced(
-                        userId: UserId,
+                        account: AccountKey,
                         itemId: ItemId,
                         part: UnsentPart,
                     ): Boolean {
                         leavePage(page)
-                        return store.markToBeSynced(userId, itemId, part)
+                        return store.markToBeSynced(account, itemId, part)
                     }
                 }
 
@@ -297,13 +307,13 @@ class UserDataReportTest {
         val userData =
             object : DownloadUserData by store {
                 override suspend fun clearToBeSynced(
-                    userId: UserId,
+                    account: AccountKey,
                     itemId: ItemId,
                     written: PlayState,
                     part: UnsentPart,
                 ): Boolean {
                     leavePage(page)
-                    return store.clearToBeSynced(userId, itemId, written, part)
+                    return store.clearToBeSynced(account, itemId, written, part)
                 }
             }
 
@@ -321,13 +331,13 @@ class UserDataReportTest {
         writeAndReport(
             RoomDownloadStore(database),
             syncRequester,
-            userId,
+            account,
             movieId,
             change = { it.withFavorite(true) },
             part = UnsentPart.FAVORITE,
         ) {
             // A sync takes the mark off, and a progress report puts one on for its own part.
-            database.setUserDataToBeSynced(userId, movieId, false)
+            database.setUserDataToBeSynced(userId, movieId, false, account.serverId)
             database.writeAndMarkToBeSynced(userId, movieId, UnsentPart.PROGRESS) {}
             throw IOException("no server")
         }
@@ -335,6 +345,96 @@ class UserDataReportTest {
         assertTrue(row().toBeSynced)
         assertEquals(UnsentPart.EVERYTHING, row().unsentPart, message = "both changes are sent")
         assertEquals(1, syncRequests)
+    }
+
+    /** A change made on a copy of the server, which has the same user and item ids (#1418). */
+    private suspend fun changeOnCopy(part: UnsentPart, change: (PlayState) -> PlayState) =
+        RoomDownloadStore(database)
+            .writeAndMarkToBeSynced(AccountKey(COPY.toServerId(), userId), movieId, part, change)
+
+    private suspend fun progressHere(request: suspend () -> Unit) =
+        writeAndReport(
+            RoomDownloadStore(database),
+            syncRequester,
+            account,
+            movieId,
+            change = { it.copy(positionTicks = 600_000_000L) },
+            part = UnsentPart.PROGRESS,
+            report = request,
+        )
+
+    @Test
+    fun `what a change took over from a copy is still sent when its report succeeds, 1418`() =
+        runBlocking {
+            storeMovie()
+            changeOnCopy(UnsentPart.FAVORITE) { it.withFavorite(true) }
+
+            assertTrue(progressHere {})
+
+            assertTrue(row().toBeSynced, message = "the server did not get the favourite")
+            assertTrue(row().favorite)
+            assertEquals(account.serverId, row().markedOn)
+            assertEquals(UnsentPart.EVERYTHING, row().unsentPart)
+            assertEquals(1, syncRequests)
+        }
+
+    @Test
+    fun `a played mark taken over with progress is still sent, 1418`() = runBlocking {
+        storeMovie()
+        changeOnCopy(UnsentPart.PROGRESS) { it.copy(played = true) }
+
+        assertTrue(progressHere {})
+
+        assertTrue(row().toBeSynced, message = "the report held the position alone")
+        assertEquals(account.serverId, row().markedOn)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `a change that took over a row and fails asks for a sync, 1418`() = runBlocking {
+        storeMovie()
+        changeOnCopy(UnsentPart.FAVORITE) { it.withFavorite(true) }
+
+        assertFalse(progressHere { throw IOException("no server") })
+
+        assertEquals(account.serverId, row().markedOn)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `a late failure or cancellation leaves a row that a copy took over alone, 1418`() =
+        runBlocking {
+            for (end in listOf(IOException("no server"), CancellationException("page left"))) {
+                storeMovie()
+
+                runCatching {
+                    progressHere {
+                        changeOnCopy(UnsentPart.FAVORITE) { it.withFavorite(true) }
+                        throw end
+                    }
+                }
+
+                assertTrue(row().toBeSynced)
+                assertEquals(COPY.toServerId(), row().markedOn, message = "$end")
+                assertTrue(row().favorite)
+            }
+        }
+
+    @Test
+    fun `a late failure marks nothing for a server that was removed, 1418`() = runBlocking {
+        storeMovie()
+
+        progressHere {
+            // The item is a download of a copy, so its row stays when this server goes.
+            val movie = database.getMovie(movieId)
+            database.deleteMovie(movieId)
+            database.insertMovie(movie.copy(serverId = COPY.toServerId()))
+            database.deleteServerWithUserData(account.serverId)
+            throw IOException("no server")
+        }
+
+        assertFalse(row().toBeSynced)
+        assertEquals(null, row().markedOn)
     }
 
     @Test
@@ -397,5 +497,6 @@ class UserDataReportTest {
 
     private companion object {
         const val SERVER = "server"
+        const val COPY = "server-b"
     }
 }

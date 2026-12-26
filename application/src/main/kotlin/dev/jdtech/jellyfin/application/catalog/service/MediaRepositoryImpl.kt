@@ -57,6 +57,7 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.playback.port.snapshot
 import dev.jdtech.jellyfin.domain.playback.rule.PlaySessions
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
@@ -221,6 +222,14 @@ class MediaRepositoryImpl(
             server.session.userId
                 ?: throw IllegalStateException(
                     "No authenticated user. userId is null — session may have expired.",
+                )
+
+    /** CE (#1418): the server and the user in one read, for a change that may be sent later. */
+    private val currentAccount: AccountKey
+        get() =
+            server.session.account
+                ?: throw IllegalStateException(
+                    "No authenticated user. account is null: session may have expired.",
                 )
 
     override suspend fun getServerInfo(): ServerInfo = server.info.serverInfo()
@@ -928,21 +937,21 @@ class MediaRepositoryImpl(
         withContext(io) {
             // CE (#1358): the mark has its own time for the sync; once the server has the mark,
             // the row gets the date back that the server kept (afterPlayedReport).
-            val userId = currentUserId
+            val account = currentAccount
             var before: PlayState? = null
             var marked: PlayState? = null
             val reached =
                 reportUserData(
                     itemId,
                     report = { server.userData.setPlayed(itemId, true) },
-                    userId = userId,
+                    account = account,
                     throwWithoutRow = true,
                     part = UnsentPart.PROGRESS,
                 ) { state ->
                     before = state
                     state.markedPlayed(at = clock()).also { marked = it }
                 }
-            storedUserData.updatePlayState(userId, itemId) {
+            storedUserData.updatePlayState(account.userId, itemId) {
                 it.afterPlayedReport(reached, before, marked)
             }
         }
@@ -954,33 +963,39 @@ class MediaRepositoryImpl(
             val markedAt = clock()
             // CE (#907): the user who marked it, read once: a profile switch while the request
             // waits must not clear the other user's date.
-            val userId = currentUserId
+            val account = currentAccount
             val reached =
                 reportUserData(
                     itemId,
                     report = { server.userData.setPlayed(itemId, false) },
-                    userId = userId,
+                    account = account,
                     throwWithoutRow = true,
                     part = UnsentPart.PROGRESS,
                 ) {
                     it.markedUnplayed(markedAt)
                 }
-            storedUserData.updatePlayState(userId, itemId) { it.afterUnplayedReport(reached) }
+            storedUserData.updatePlayState(account.userId, itemId) {
+                it.afterUnplayedReport(reached)
+            }
         }
     }
 
     /**
      * See the top-level [writeAndReport]: the play state [change] computes is written and marked
      * before [report] (for a show or season: written once [report] got through, #1356). #898: the
-     * rules are in [PlayState]; this reads the row and writes the result. [userId] is the user the
-     * change is for, the current one unless the caller read it. The marks pass [throwWithoutRow],
-     * the playback reports do not (#1390). Each passes the [part] of the user data it changes
-     * (#1355).
+     * rules are in [PlayState]; this reads the row and writes the result. [account] is the user the
+     * change is for and the server that is asked (#1418), the current one unless the caller read
+     * it. The marks pass [throwWithoutRow], the playback reports do not (#1390). Each passes the
+     * [part] of the user data it changes (#1355).
+     *
+     * CE (#1418): [report] asks the server in use at that moment. After a switch since [account]
+     * was read nothing is sent: that counts as a failure, so a row waits for its own server. A
+     * switch between this check and the request itself is not seen.
      */
     private suspend fun reportUserData(
         itemId: ItemId,
         report: suspend () -> Unit,
-        userId: UserId = currentUserId,
+        account: AccountKey = currentAccount,
         throwWithoutRow: Boolean = false,
         part: UnsentPart,
         change: (PlayState) -> PlayState,
@@ -988,13 +1003,15 @@ class MediaRepositoryImpl(
         return writeAndReport(
             storedUserData,
             syncRequester,
-            userId,
+            account,
             itemId,
             change,
             throwWithoutRow,
             part,
-            report,
-        )
+        ) {
+            check(server.session.account == account) { "Another account is in use, not sent" }
+            report()
+        }
     }
 
     override fun chapterImageUrl(itemId: ItemId, chapterIndex: Int, tag: String) =
