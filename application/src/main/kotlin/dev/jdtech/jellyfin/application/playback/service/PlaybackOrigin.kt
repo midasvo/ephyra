@@ -15,13 +15,25 @@ import kotlinx.coroutines.flow.first
  * A playback that something else started (Cast: another device, or the app before a restart) gives
  * its [account].
  */
-class PlaybackOrigin(
-    private val active: ActiveServerHolder,
-    account: AccountKey? = active.value.account,
-) {
+class PlaybackOrigin(private val active: ActiveServerHolder, account: AccountKey? = null) {
     @Volatile
     var account: AccountKey? = account
         private set
+
+    /** The number of the turn [account] was in use in; `null` when it was given. */
+    @Volatile private var turn: Long? = null
+
+    init {
+        if (account == null) takeInUse()
+    }
+
+    private fun takeInUse(): AccountKey? {
+        val (now, turn) = active.valueAndTurn()
+        return now.account?.also {
+            this.turn = turn.number
+            account = it
+        }
+    }
 
     /** Where a report goes now: the account of this playback, at the address it had last. */
     fun server(): ActiveServer =
@@ -29,23 +41,32 @@ class PlaybackOrigin(
 
     /** [server], or `null` while the [account] has not been in use since the app started. */
     fun serverOrNull(): ActiveServer? {
-        val now = active.value
-        val origin = account ?: now.account?.also { account = it } ?: return now
+        val origin = account ?: takeInUse() ?: return active.value
         return active.lastOf(origin)
     }
 
     /**
-     * Where a new stream for this playback is asked: [serverOrNull], else as the user in use when
-     * that is one of the same server. `null` when neither can be asked.
+     * Whose a new stream for this playback is: this account's, else that of the user in use when
+     * they are on the same server. `null` when neither can be asked. The stream is reported for the
+     * account it was asked for as.
      */
-    fun streamServer(): ActiveServer? =
-        serverOrNull() ?: active.value.takeIf { it.serverId == account?.serverId }
+    fun ofNewStream(): PlaybackOrigin? =
+        if (serverOrNull() != null) this
+        else PlaybackOrigin(active).takeIf { it.account?.serverId == account?.serverId }
 
-    /** Returns once another server or user is in use, or nobody is signed in any more. */
-    suspend fun awaitLeft() {
-        active.flow.first {
-            serverOrNull()
-            account != null && it.account != account
+    /**
+     * Whether another server or user has been on since, or nobody was signed in: also when this
+     * account is back already.
+     */
+    val isLeft: Boolean
+        get() {
+            val origin = account ?: takeInUse() ?: return false
+            val began = turn ?: return active.value.account != origin
+            return active.accountTurn.value.number > began
         }
+
+    /** Returns once the account [isLeft]. A new address or token starts no new turn. */
+    suspend fun awaitLeft() {
+        active.accountTurn.first { isLeft }
     }
 }

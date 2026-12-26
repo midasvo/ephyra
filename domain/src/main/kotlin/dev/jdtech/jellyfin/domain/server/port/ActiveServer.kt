@@ -127,6 +127,10 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
     /** Held by each write, so the turns follow the order of the values. */
     private val writing = Any()
 
+    /** CE (#1437): [value] and its turn. Read one by one, a switch could come in between. */
+    fun valueAndTurn(): Pair<ActiveServer, AccountTurn> =
+        synchronized(writing) { state.value to turns.value }
+
     /** Puts [server] on, whatever was on before. */
     fun switchTo(server: ActiveServer) {
         synchronized(writing) {

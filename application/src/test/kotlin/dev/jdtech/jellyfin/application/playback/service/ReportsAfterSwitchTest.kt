@@ -308,6 +308,39 @@ class ReportsAfterSwitchTest {
         }
     }
 
+    /**
+     * The flow of the server in use shows only the last value, which is the first account again.
+     */
+    @Test
+    fun `an account that is left and back before anyone looked was left`() {
+        val awayAndBack =
+            listOf<() -> Unit>(
+                {
+                    active.switchTo(onB)
+                    active.switchTo(onA)
+                },
+                {
+                    active.onSameServer { it.copy(accessToken = "token-2", userId = otherUser) }
+                    active.onSameServer { it.copy(accessToken = "token-a", userId = user) }
+                },
+            )
+        for (change in awayAndBack) {
+            sent.clear()
+            test { p ->
+                p.start()
+                assertTrue(isLeftAfter(p, change))
+                advanceUntilIdle()
+                assertEquals(listOf(fromA("stop 60000")), sent)
+            }
+        }
+    }
+
+    @Test
+    fun `the first sign-in after the start leaves nothing`() {
+        active.switchTo(ActiveServer.NONE)
+        test { p -> assertFalse(isLeftAfter(p) { active.switchTo(onA) }) }
+    }
+
     @Test
     fun `leaving the account stops the player and sends one stop to it`() = test { p ->
         p.start()

@@ -138,13 +138,10 @@ constructor(
     private val receiverQueueChanges = MutableStateFlow(0)
     private var restoreJob: Job? = null
 
-    private var isSessionRestored = false
+    private val restoration = CastRestoration { SystemClock.elapsedRealtime() }
 
-    /**
-     * CE (#1437): the server and user of what plays here, which goes on after a switch in the app.
-     * Another user of that server has the controls, but the reports stay this account's.
-     */
-    private var origin = PlaybackOrigin(activeServer)
+    /** CE (#1437): whose streams play here, which go on after a switch in the app. */
+    private val owners = CastOwners(activeServer)
 
     /**
      * A load of ours is on its way to the receiver. Until the receiver answers, it still shows what
@@ -225,9 +222,7 @@ constructor(
         object : RemoteMediaClient.Callback() {
             override fun onStatusUpdated() {
                 receiverQueueChanges.update { it + 1 }
-                if (!isSessionRestored && remoteMediaClient?.mediaStatus != null) {
-                    restoreSession()
-                }
+                restoreSession()
                 updatePlaybackStatus()
             }
 
@@ -314,7 +309,7 @@ constructor(
 
     init {
         // CE (#1437): what was left alone on another server is picked up when its own is back.
-        scope.launch { activeServer.flow.collect { restoreSession() } }
+        scope.launch { activeServer.flow.collect { restoreSession(atOnce = true) } }
         scope.launch {
             sessionManager.connectionState.collect { state ->
                 when (state) {
@@ -348,7 +343,7 @@ constructor(
             } catch (e: Exception) {
                 Timber.e(e, "Failed to register callback on RemoteMediaClient")
             }
-            isSessionRestored = false
+            restoration.reset()
             restoreSession()
             updatePlaybackStatus()
         }
@@ -381,7 +376,7 @@ constructor(
 
         _currentItem.value = null
         _playerState.update { CastPlayerState() }
-        isSessionRestored = false
+        restoration.reset()
         forgetPlaylist()
     }
 
@@ -397,6 +392,7 @@ constructor(
         queueVisit = null
         audioPreparation.clear()
         itemCache.clear()
+        owners.clear()
         reporter.forget()
         playlist.clear()
         castAudio.forget()
@@ -424,30 +420,13 @@ constructor(
 
     private fun CastMediaItem.isTranscoded(): Boolean = source?.transcoded == true
 
-    private fun mapPlaybackStatus(client: RemoteMediaClient): CastPlaybackStatus {
-        return when (client.playerState) {
-            MediaStatus.PLAYER_STATE_BUFFERING,
-            MediaStatus.PLAYER_STATE_LOADING -> CastPlaybackStatus.BUFFERING
-            MediaStatus.PLAYER_STATE_PLAYING -> CastPlaybackStatus.PLAYING
-            MediaStatus.PLAYER_STATE_PAUSED -> CastPlaybackStatus.PAUSED
-            MediaStatus.PLAYER_STATE_IDLE -> {
-                when (client.idleReason) {
-                    MediaStatus.IDLE_REASON_FINISHED -> CastPlaybackStatus.ENDED
-                    MediaStatus.IDLE_REASON_ERROR -> CastPlaybackStatus.ERROR
-                    else -> CastPlaybackStatus.IDLE
-                }
-            }
-            else -> CastPlaybackStatus.IDLE
-        }
-    }
-
     /** What [reporter] is told: the receiver's state next to [currentItem]. */
     private fun receiverState(
         client: RemoteMediaClient,
         positionMs: Long = client.approximateStreamPosition,
     ) =
         CastReceiverState(
-            status = mapPlaybackStatus(client),
+            status = client.playbackStatus(),
             receiverItemId = receiverItems().receiverItemId,
             currentItemId = _currentItem.value?.item?.itemId,
             positionMs = positionMs,
@@ -456,7 +435,7 @@ constructor(
 
     private fun updatePlaybackStatus() {
         val client = remoteMediaClient ?: return
-        val playbackStatus = mapPlaybackStatus(client)
+        val playbackStatus = client.playbackStatus()
         val activePositionItemId = receiverItems().positionItemId.takeIf { !loadPending }
 
         _playerState.update {
@@ -549,7 +528,7 @@ constructor(
     private fun sendReport(report: CastReport) {
         val itemId = report.itemId
         val transcoded = isTranscoded(itemId)
-        val playedOn = origin.serverOrNull() ?: return // Not its account here since the start.
+        val playedOn = owners.of(itemId).serverOrNull() ?: return // Not on here since the start.
         scope.launch {
             try {
                 when (report) {
@@ -582,17 +561,19 @@ constructor(
     private fun stopReporting() = send(reporter.stop())
 
     private fun onCurrentItemSet(itemId: ItemId, mediaToken: String? = null) {
+        owners.playing(itemId)
         manageQueue(itemId, mediaToken)
         remoteMediaClient?.let { send(reporter.currentItemChanged(receiverState(it))) }
     }
 
-    private fun restoreSession() {
+    private fun restoreSession(atOnce: Boolean = false) {
         val client = remoteMediaClient ?: return
         val status = client.mediaStatus ?: return
-        if (status.playerState == MediaStatus.PLAYER_STATE_IDLE || isSessionRestored) return
+        if (status.playerState == MediaStatus.PLAYER_STATE_IDLE) return
+        if (!restoration.isDue(atOnce)) return
 
         Timber.d("Restoring session")
-        isSessionRestored = true
+        restoration.done = true
         restoreRemoteItem()
     }
 
@@ -614,7 +595,7 @@ constructor(
                     mediaServer.session.baseUrl,
                 )
         val restored = restoredOrigin(playback?.account, activeServer)
-        isSessionRestored = restored != null
+        restoration.done = restored != null
         restored ?: return
         // The audio track is part of the stream the server was asked for; the subtitle is
         // whichever text track the receiver shows.
@@ -628,13 +609,14 @@ constructor(
                     when (catalog.getItem(itemId)) {
                         is Movie -> ItemKind.MOVIE
                         is Episode -> ItemKind.EPISODE
+                        null -> error("No such item")
                         else -> return@launch
                     }
                 val manager = playlistManagers.get()
-                val item = manager.getInitialItem(itemId = itemId, itemKind = kind)
+                val item = checkNotNull(manager.getInitialItem(itemId = itemId, itemKind = kind))
                 // The receiver moved on, the session ended, or the user started something
                 // else, while this was loading.
-                if (item == null || loadPending || remoteItemId() != itemId) return@launch
+                if (loadPending || remoteItemId() != itemId) return@launch
 
                 // The receiver's stream plays, so its play session and version are the ones the
                 // reports name, whatever the phone's own player recorded for this item before.
@@ -646,7 +628,7 @@ constructor(
                     mediaSourceId = playback?.mediaSourceId,
                     account = restored.account,
                 )
-                origin = restored
+                owners.put(itemId, restored)
                 val tracks = playback?.tracks(audioIndex, subtitleTrackId)
                 val castItem =
                     CastMediaItem(
@@ -666,6 +648,7 @@ constructor(
                 throw e
             } catch (e: Exception) {
                 Timber.e(e, "Failed to restore item ${itemId.asString()}")
+                restoration.failed()
             }
         }
     }
@@ -699,18 +682,20 @@ constructor(
      * Asks the server how the receiver can play [item] and builds what the receiver loads.
      * [audioStreamIndex] is the audio track the user chose, `null` for the item's default.
      * [subtitleTrackId] is the subtitle track to show; with [defaultSubtitle] it is the one the
-     * server picks for this user instead. The server asked is the one of [playedOn], also after a
-     * switch in the app (#1437). Throws when it cannot be asked.
+     * server picks for this user instead. The stream is asked for as [playedOn], also after a
+     * switch in the app, or else as the user in use on its server: the [BuiltMedia.owner] (#1437).
+     * Throws when it cannot be asked.
      */
     private suspend fun buildMedia(
         item: PlayerItem,
         audioStreamIndex: Int? = null,
         subtitleTrackId: Int? = null,
         defaultSubtitle: Boolean = true,
-        playedOn: PlaybackOrigin = origin,
+        playedOn: PlaybackOrigin = owners.current,
     ): BuiltMedia? {
-        val server = playedOn.streamServer()
-        if (server?.baseUrl.isNullOrEmpty()) return null
+        val owner = playedOn.ofNewStream() ?: return null
+        val server = owner.server()
+        if (server.baseUrl.isNullOrEmpty()) return null
 
         val (source, audioIndex) = receiverSource(item, audioStreamIndex, server) ?: return null
         val isTranscoded = source.transcoded
@@ -719,7 +704,7 @@ constructor(
             source.playSessionId,
             isTranscoded,
             source.id,
-            playedOn.account,
+            owner.account,
         )
 
         val isEpisode = item.seriesName != null
@@ -758,7 +743,7 @@ constructor(
                 stampCastMediaToken()
                 put(
                     CastCustomData.KEY,
-                    CastCustomData.of(source, tracks, playedOn.account).encode(),
+                    CastCustomData.of(source, tracks, owner.account).encode(),
                 )
             }
         val mediaInfo =
@@ -780,6 +765,7 @@ constructor(
                     audioTracks = tracks.audio,
                 ),
             activeTrackIds = tracks.activeTrackIds.toLongArray(),
+            owner = owner,
         )
     }
 
@@ -798,7 +784,7 @@ constructor(
     ) {
         cancelJobs()
         stopReporting()
-        isSessionRestored = true
+        restoration.done = true
         forgetPlaylist()
         val manager = playlistManagers.get()
         playlistManager = manager
@@ -835,7 +821,10 @@ constructor(
                 return@launch
             }
 
-            origin = started
+            // The resume position can be the other user's by now.
+            if (started.isLeft) return@launch fail(message = "Another account came on: not cast")
+
+            owners.put(item.itemId, built.owner)
             playlist.add(item)
             itemCache[item.itemId] = built.castItem
             _currentItem.value = built.castItem
@@ -955,6 +944,7 @@ constructor(
                     QueueInsert.AtEnd -> MediaQueueItem.INVALID_ITEM_ID
                 }
             itemCache[item.itemId] = built.castItem
+            owners.put(item.itemId, built.owner)
 
             val queueItem =
                 MediaQueueItem.Builder(built.mediaInfo)
@@ -1165,6 +1155,7 @@ constructor(
                     pendingLoad = null
                     if (result.status.isSuccess) {
                         castAudio.picked(currentItemId, track.id)
+                        owners.put(currentItemId, built.owner)
                         takePosition(client)
                         onCurrentItemSet(currentItemId, built.mediaInfo.castMediaToken())
                     } else {

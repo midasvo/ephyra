@@ -133,7 +133,7 @@ class SetupRepositoryImpl(
                 coroutineScope {
                     storedUsers
                         .users(serverId)
-                        .map { user -> async { endSessionOnServer(user) } }
+                        .map { user -> async { sessionOnServer(user)?.end() } }
                         .awaitAll()
                 }
                 storedServers.deleteServer(serverId)
@@ -151,16 +151,27 @@ class SetupRepositoryImpl(
     }
 
     /**
-     * CE (#334): ends [user]'s session on their server and revokes the token. Removing a login used
+     * CE (#334): a user's session on their server: [end] revokes the token. Removing a login used
      * to leave both behind: the token stayed valid and the server kept listing the session.
      */
-    private suspend fun endSessionOnServer(user: User) {
-        val token = user.accessToken ?: return
-        val saved = storedServers.serverWithAddressAndUser(user.serverId) ?: return
-        val address = saved.address ?: return
+    private class SessionOnServer(
+        private val connector: ServerConnector,
+        private val address: String,
+        private val token: String,
+    ) {
+        suspend fun end() {
+            connector.endSession(baseUrl = address, accessToken = token)
+        }
+    }
+
+    /** What ending [user]'s session takes; `null` when there is nothing to end or ask. */
+    private suspend fun sessionOnServer(user: User): SessionOnServer? {
+        val token = user.accessToken ?: return null
+        val saved = storedServers.serverWithAddressAndUser(user.serverId) ?: return null
+        val address = saved.address ?: return null
         // CE (#770): a server of a type this build cannot talk to is still removed, without this.
-        val connector = connectors.ofStoredTypeOrNull(saved.server.type) ?: return
-        connector.endSession(baseUrl = address.address, accessToken = token)
+        val connector = connectors.ofStoredTypeOrNull(saved.server.type) ?: return null
+        return SessionOnServer(connector, address.address, token)
     }
 
     /**
@@ -576,22 +587,27 @@ class SetupRepositoryImpl(
     override suspend fun deleteUser(userId: UserId) =
         withContext(NonCancellable) {
             // Under the lock, so [setCurrentUser] does not put on a user who is half removed.
-            val user = selection.withLock {
-                val user = storedUsers.user(userId) ?: return@withContext
-                // CE (#334): its token will not work any more, so it cannot stay the current user.
-                val server = storedServers.server(user.serverId)
-                if (server?.currentUserId == userId) {
-                    storedUsers.clearCurrentUser(server.id)
-                    active.onSameServer {
-                        if (it.userId == userId) it.copy(accessToken = null, userId = null) else it
+            val (user, session) =
+                selection.withLock {
+                    val user = storedUsers.user(userId) ?: return@withContext
+                    // CE (#334): its token will not work any more, so it cannot stay the current
+                    // user.
+                    val server = storedServers.server(user.serverId)
+                    if (server?.currentUserId == userId) {
+                        storedUsers.clearCurrentUser(server.id)
+                        active.onSameServer {
+                            if (it.userId == userId) it.copy(accessToken = null, userId = null)
+                            else it
+                        }
                     }
+                    // Read before the wait too: the server itself can be removed meanwhile.
+                    val session = sessionOnServer(user)
+                    // Before the wait: a login of the same user meanwhile saves a row that stays.
+                    storedUsers.deleteUser(userId)
+                    user to session
                 }
-                // Before the wait: a login of the same user meanwhile saves a row that stays.
-                storedUsers.deleteUser(userId)
-                user
-            }
             lastReports.awaitSent { it == AccountKey(user.serverId, userId) }
-            endSessionOnServer(user)
+            session?.end()
         }
 
     override suspend fun setCurrentUser(userId: UserId): Boolean = selection.withLock {

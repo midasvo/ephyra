@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.player.cast
 
 import com.google.android.gms.cast.MediaInfo
+import dev.jdtech.jellyfin.application.playback.service.PlaybackOrigin
 import dev.jdtech.jellyfin.player.cast.models.CastMediaItem
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
@@ -21,8 +22,10 @@ internal fun JSONObject.hasCastMediaToken(): Boolean = optString(MEDIA_TOKEN).is
 internal fun MediaInfo.castMediaToken(): String? =
     customData?.optString(MEDIA_TOKEN)?.takeIf { it.isNotBlank() }
 
+/** What the receiver loads. [owner] is the account its stream was asked for as (#1437). */
 internal class BuiltMedia(
     val mediaInfo: MediaInfo,
     val castItem: CastMediaItem,
     val activeTrackIds: LongArray,
+    val owner: PlaybackOrigin,
 )

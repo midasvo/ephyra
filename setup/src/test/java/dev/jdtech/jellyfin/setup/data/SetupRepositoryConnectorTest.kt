@@ -107,6 +107,9 @@ class SetupRepositoryConnectorTest {
      */
     private var afterServerRead: (() -> Unit)? = null
 
+    /** #1437: another removal deleted the server's row. */
+    private var serverRowGone = false
+
     private val database =
         FakeRoles(StoredServers::class, ServerAddresses::class, StoredUsers::class) {
             _,
@@ -126,11 +129,13 @@ class SetupRepositoryConnectorTest {
                 "address" -> addresses.single { it.id == args[0].asServerAddressId() }
                 "serverWithAddresses" -> ServerWithAddresses(server, addresses.toList(), null)
                 "serverWithAddressAndUser" ->
-                    ServerWithAddressAndUser(
-                        server,
-                        addresses.single { it.id == server.currentServerAddressId },
-                        server.currentUserId?.let { users[it] },
-                    )
+                    if (serverRowGone) null
+                    else
+                        ServerWithAddressAndUser(
+                            server,
+                            addresses.single { it.id == server.currentServerAddressId },
+                            server.currentUserId?.let { users[it] },
+                        )
                 "insertUser" -> {
                     val user = args[0] as User
                     users[user.id] = user
@@ -540,6 +545,19 @@ class SetupRepositoryConnectorTest {
 
             assertEquals("endSession token-a", writes.last())
             assertEquals(2_000L, testScheduler.currentTime)
+        }
+
+    @Test
+    fun `the token is ended also when the server is removed while the last stop goes out`() =
+        runTest {
+            play(onStop = { delay(500) })
+            val removal = launch { repository.deleteUser(alice.id) }
+            advanceTimeBy(100)
+            serverRowGone = true
+            removal.join()
+
+            assertEquals("endSession token-a", writes.last())
+            assertEquals(listOf("endSession" to inRoom.address), connector.calls.toList())
         }
 
     @Test

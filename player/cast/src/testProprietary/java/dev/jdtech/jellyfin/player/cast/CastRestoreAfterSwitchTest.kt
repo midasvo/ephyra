@@ -1,9 +1,13 @@
 package dev.jdtech.jellyfin.player.cast
 
 import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaQueueItem
 import com.google.android.gms.cast.MediaStatus
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
+import com.google.android.gms.common.api.PendingResult
+import com.google.android.gms.common.api.ResultCallback
+import com.google.android.gms.common.api.Status
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
@@ -20,6 +24,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
@@ -35,6 +40,8 @@ import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
 import dev.jdtech.jellyfin.testing.FakePlayerSettings
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -55,6 +62,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowSystemClock
 
 /**
  * #1437: a running cast that the app picks up again (after a restart, or on another phone in the
@@ -79,6 +87,8 @@ class CastRestoreAfterSwitchTest {
     private val otherServer =
         ActiveServer("jellyfin", "b".toServerId(), "http://b", "token-c", "carol".toUserId())
 
+    private val episodes = FakeContractLibrary.season1Episodes.take(2)
+
     private val source =
         ItemSource(
             id = "source".toMediaSourceId(),
@@ -97,6 +107,14 @@ class CastRestoreAfterSwitchTest {
 
     /** The accounts a play session was recorded for. */
     private val sessions = mutableListOf<AccountKey?>()
+
+    /** What the server answers a request for a stream with. */
+    private var answer = emptyList<ItemSource>()
+
+    /** Runs when the app reads the item, before it has it. */
+    private var onRead: () -> Unit = {}
+
+    private lateinit var receiver: ShadowReceiverClient
 
     /** The tokens a stream was asked for with. */
     private val streams = mutableListOf<String?>()
@@ -151,7 +169,7 @@ class CastRestoreAfterSwitchTest {
             object : PlaybackPort by FakeMediaServer().playback {
                 override suspend fun sources(request: PlaybackRequest): List<ItemSource> {
                     streams += (pin ?: active.value).accessToken
-                    return emptyList()
+                    return answer
                 }
             }
     }
@@ -166,14 +184,23 @@ class CastRestoreAfterSwitchTest {
         Dispatchers.resetMain()
     }
 
-    /** The app starts on [server] with the receiver playing the movie of [onA]. */
-    private fun restoreOn(server: ActiveServer) {
+    /** The app starts on [server] with the receiver playing [playing], started by [onA]. */
+    private fun restoreOn(server: ActiveServer, playing: ItemId = movie.id) {
         active = ActiveServerHolder(server)
         val application = RuntimeEnvironment.getApplication()
         val catalog =
             fakeRole<ItemCatalog> { _, method, _ ->
-                if (method.kotlinName == "getItem" || method.kotlinName == "getMovie") movie
-                else null
+                when (method.kotlinName) {
+                    "getItem",
+                    "getMovie" -> {
+                        onRead()
+                        if (playing == movie.id) movie else episodes.first()
+                    }
+                    "getEpisode" -> episodes.first()
+                    "getEpisodes" -> episodes
+                    "getSeasons" -> emptyList<Any>()
+                    else -> null
+                }
             }
         controller =
             CastPlayerControllerImpl(
@@ -191,7 +218,8 @@ class CastRestoreAfterSwitchTest {
             )
         controller.ioDispatcher = UnconfinedTestDispatcher()
         val client = Shadow.newInstanceOf(RemoteMediaClient::class.java)
-        Shadow.extract<ShadowReceiverClient>(client).item = castOfA()
+        receiver = Shadow.extract(client)
+        receiver.item = castOfA(playing)
         controller.javaClass.getDeclaredField("remoteMediaClient").apply {
             isAccessible = true
             set(controller, client)
@@ -199,16 +227,20 @@ class CastRestoreAfterSwitchTest {
         statusUpdated()
     }
 
-    private fun statusUpdated() {
-        val callback =
+    private val callback
+        get() =
             controller.javaClass.getDeclaredField("remoteMediaClientCallback").let {
                 it.isAccessible = true
                 it.get(controller) as RemoteMediaClient.Callback
             }
-        callback.onStatusUpdated()
-    }
 
-    private fun castOfA(): MediaQueueItem {
+    private fun statusUpdated() = callback.onStatusUpdated()
+
+    /** The account the receiver is told [media] plays for. */
+    private fun accountOn(media: MediaInfo?): AccountKey? =
+        CastCustomData.decode(media?.customData?.optString(CastCustomData.KEY))?.account
+
+    private fun castOfA(itemId: ItemId): MediaQueueItem {
         val data =
             CastCustomData.of(
                 source,
@@ -219,11 +251,13 @@ class CastRestoreAfterSwitchTest {
             MediaInfo.Builder("http://a/movie.mkv")
                 .setCustomData(
                     JSONObject()
-                        .put("itemId", movie.id.asString())
+                        .put("itemId", itemId.asString())
                         .put(CastCustomData.KEY, data.encode()),
                 )
                 .build()
-        return MediaQueueItem.Builder(media).build()
+        // The receiver numbers its queue items, and only JSON takes that number.
+        val item = MediaQueueItem.Builder(media).build().toJson().put("itemId", 1)
+        return MediaQueueItem.Builder(item).build()
     }
 
     /** `PlaylistManager`'s constructor is for its own module and Hilt. */
@@ -245,8 +279,8 @@ class CastRestoreAfterSwitchTest {
                 ),
             ) as PlaylistManager
 
-    private fun report() {
-        controller.send(listOf(CastReport.Progress(movie.id, 4_000L, isPaused = false)))
+    private fun report(itemId: ItemId = movie.id) {
+        controller.send(listOf(CastReport.Progress(itemId, 4_000L, isPaused = false)))
     }
 
     @Test
@@ -276,6 +310,111 @@ class CastRestoreAfterSwitchTest {
         controller.setAudioTrack(Track(1, null, null, null, false, true), movie.id)
 
         assertEquals(listOf<String?>("token-b"), streams)
+    }
+
+    /**
+     * The receiver then plays a stream of the other user, which cannot be reported as the first.
+     */
+    @Test
+    fun `a stream asked for as another user is reported as them, also when the first is back`() {
+        restoreOn(otherUser)
+        answer = listOf(source)
+
+        controller.setAudioTrack(Track(1, null, null, null, false, true), movie.id)
+        report()
+
+        assertEquals(listOf("start token-b", "progress token-b"), sent)
+        assertEquals(otherUser.account, sessions.last())
+        assertEquals(otherUser.account, accountOn(receiver.loads.single().mediaInfo))
+
+        active.onSameServer { it.copy(accessToken = onA.accessToken, userId = onA.userId) }
+        sent.clear()
+        report()
+        assertEquals(listOf("progress token-b"), sent)
+    }
+
+    @Test
+    fun `a new audio stream the receiver refuses leaves the reports with the first user`() {
+        restoreOn(otherUser)
+        answer = listOf(source)
+        receiver.accepts = false
+
+        controller.setAudioTrack(Track(1, null, null, null, false, true), movie.id)
+        report()
+
+        assertEquals(1, receiver.loads.size)
+        assertEquals(emptyList(), sent)
+    }
+
+    @Test
+    fun `an episode queued as another user is reported as them, and the one before is not`() {
+        answer = listOf(source)
+        restoreOn(otherUser, playing = episodes.first().id)
+
+        val queued = receiver.inserted.single()
+        assertEquals(otherUser.account, accountOn(queued.media))
+        report(episodes.first().id)
+        assertEquals(emptyList(), sent)
+
+        receiver.item = queued
+        callback.onMetadataUpdated()
+        report(episodes.last().id)
+
+        assertEquals(listOf("start token-b", "progress token-b"), sent)
+    }
+
+    @Test
+    fun `a cast that could not be read is tried again, but not at every status`() {
+        var reads = 0
+        onRead = {
+            reads++
+            if (reads == 1) throw ServerException.Unreachable()
+        }
+        restoreOn(onA)
+        assertNull(controller.currentItem.value)
+
+        repeat(3) { statusUpdated() }
+        assertEquals(1, reads)
+
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
+        statusUpdated()
+        assertEquals(movie.id, controller.currentItem.value?.item?.itemId)
+    }
+
+    @Test
+    fun `a cast that could not be read is tried again at once on another account`() {
+        onRead = { throw ServerException.Unreachable() }
+        restoreOn(otherUser)
+        onRead = {}
+
+        active.onSameServer { it.copy(accessToken = onA.accessToken, userId = onA.userId) }
+
+        assertEquals(movie.id, controller.currentItem.value?.item?.itemId)
+    }
+
+    @Test
+    fun `a start is dropped when the account changed while it was prepared`() {
+        fun loadsAfter(change: () -> Unit): Int {
+            restoreOn(onA)
+            answer = listOf(source)
+            onRead = change
+            controller.playItem(movie.id, "Movie", startFromBeginning = false)
+            onRead = {}
+            return receiver.loads.size
+        }
+        val toOther = { active.switchTo(otherUser) }
+
+        assertEquals(1, loadsAfter {})
+        assertEquals(1, loadsAfter { active.onSameServer { it.copy(baseUrl = "http://a-lan") } })
+        assertEquals(0, loadsAfter(toOther))
+        // The item can have been read as the other user, though the first one is back.
+        assertEquals(
+            0,
+            loadsAfter {
+                toOther()
+                active.switchTo(onA)
+            },
+        )
     }
 
     @Test
@@ -321,6 +460,57 @@ class ShadowReceiverClient {
 
     private var status: MediaStatus? = null
 
+    /** What was sent to the receiver, which answers at once: yes, or no without [accepts]. */
+    val loads = mutableListOf<MediaLoadRequestData>()
+    val inserted = mutableListOf<MediaQueueItem>()
+    var accepts = true
+
+    @Implementation
+    fun load(request: MediaLoadRequestData): PendingResult<RemoteMediaClient.MediaChannelResult> {
+        loads += request
+        return Answered(accepts)
+    }
+
+    @Implementation
+    fun queueInsertItems(
+        items: Array<MediaQueueItem>,
+        before: Int,
+        customData: JSONObject?,
+    ): PendingResult<RemoteMediaClient.MediaChannelResult> {
+        inserted += items
+        return Answered(true)
+    }
+
+    private class Answered(private val accepts: Boolean) :
+        PendingResult<RemoteMediaClient.MediaChannelResult>() {
+        private val result =
+            object : RemoteMediaClient.MediaChannelResult {
+                override fun getStatus() = if (accepts) Status(0) else Status(13)
+
+                override fun getCustomData(): JSONObject? = null
+
+                override fun getMediaError() = null
+            }
+
+        override fun await() = result
+
+        override fun await(time: Long, units: TimeUnit) = result
+
+        override fun cancel() = Unit
+
+        override fun isCanceled() = false
+
+        override fun setResultCallback(
+            callback: ResultCallback<in RemoteMediaClient.MediaChannelResult>,
+        ) = callback.onResult(result)
+
+        override fun setResultCallback(
+            callback: ResultCallback<in RemoteMediaClient.MediaChannelResult>,
+            time: Long,
+            units: TimeUnit,
+        ) = callback.onResult(result)
+    }
+
     @Implementation fun getCurrentItem() = item
 
     @Implementation fun getMediaStatus() = status
@@ -348,6 +538,8 @@ class ShadowReceiverStatus {
     @Implementation fun getCurrentItemId() = 1
 
     @Implementation fun getQueueItemById(id: Int) = item
+
+    @Implementation fun getQueueItems() = listOfNotNull(item)
 
     @Implementation fun getMediaInfo() = item?.media
 

@@ -74,7 +74,7 @@ For a `scrub` screenshot, give Windows Python a Windows path such as `C:/Temp/tr
 - `PV status $S`: the player states (`Changed player state to ExoPlayer.STATE_…`, the same names on
   mpv), the start and stop reports with their positions (`Sending start <id> at <ticks>`,
   `Sending playback stop for <id> at <ms> / <ms>`), errors of the player classes, `mpv END_FILE`,
-  the media session, the refresh rate vote, and how often `PlayerActivity` finished, all since the
+  how many progress reports came after the last stop, the media session, the refresh rate vote, and how often `PlayerActivity` finished, all since the
   last `PV play`.
 - `UI $S <filter>…`: the controls whose id, description or text contains a filter, with `on` or
   `OFF` and their centre. `UI $S tap <filter>` taps one; both tap the video once first when the
@@ -88,7 +88,8 @@ For a `scrub` screenshot, give Windows Python a Windows path such as `C:/Temp/tr
 
 Run them in this order on one backend, `PV backend $S mpv` (it stops the app), and again on the
 other. Every PR runs 1 to 6; 7 to 9 when the PR touches the playlist, segments or the end of an
-item; 10 to 12 when it touches loading, the profile or the quality switch. Ids come from
+item; 10 to 12 when it touches loading, the profile or the quality switch; 13 when it touches the
+reports, picture-in-picture or background audio. Ids come from
 `item-ids.sh`; the items are in the media table of `docs/dev-environment.md`, except the three
 q837 clips: `tools/test-server/setup.sh` does not generate them yet, so a server set up from
 scratch has none. There, run 10 and 11 on an item the table gives a bitrate for (Tracks Show and
@@ -108,6 +109,7 @@ Image Subs Movie are about 2 Mbps, so a cap of 1.5 Mbps transcodes them).
 | 10 | Quality switch | q837 Mid Movie (1 minute, about 5 Mbps) |
 | 11 | Over https | Plain Movie and q837 Mid Movie |
 | 12 | Slow link | Plain Movie |
+| 13 | Switch server and user | Resume Show S01E02 (12 min), with two test users |
 
 **1. From 0.** `PV play $S <Resume Show S01E01> Episode start`, wait 8 s, `PV status $S`.
 Pass: `STATE_BUFFERING`, then `STATE_READY` within a few seconds, and `Sending start <id> at 0`.
@@ -227,6 +229,24 @@ through `tools/test-server/caddy-tls.sh`'s `verify_if_given` site (#960). Close 
 (`READY` and staying there, or a few `BUFFERING`/`READY` pairs that stop); mpv must not flap
 between them every second. Put it back with `speed full` and `delay none`.
 
+**13. Switch server and user (#1437).** The app has two users on the test server, A and B, neither
+with a resume position on the item (`user.py add` makes new ones), and one more server, for example
+the https address of 11 added as a server of another Jellyfin, or the public demo server. Turn on
+"Picture-in-picture home gesture" in the settings. As A, `PV play $S <Resume Show S01E02> Episode
+start`, let it play past 10 % of the runtime (over 72 s), and read `PV pos $S`. Then:
+
+- a. Home (`adb -s $S shell input keyevent 3`) puts the video in picture-in-picture. Open the app
+  from the launcher and switch to user B.
+- b. The same again, but switch to the other server.
+- c. Turn the gesture off and "Play in the background" on, press Home while it plays, open the app
+  and switch to user B.
+
+Pass, each time: the window (a, b) or the notification (c) goes away and `PV pos $S` finds no media
+session. `PV status $S` has one `Sending playback stop for <id> at <position>`, at the position
+where it was, and `progress reports after the last stop: 0`. After a and c, `PV play $S <the item>
+Episode resume` as B starts `at 0`, and as A at the stop's position. On an image without root, open
+the item in the app instead. Put both settings back (`PV restore $S`).
+
 ## The TV app
 
 The TV player is a Compose screen in `MainActivity`, not `PlayerActivity`, and the TV image has no
@@ -246,7 +266,7 @@ last `PV play` or `PV mark`: on TV, run `PV mark $S` before you open each item. 
 
 | Check | Emulator (`ce_phone`, software rendering) | Real device |
 |---|---|---|
-| Items 1 to 3, 5 to 10, 12 | Yes, on both backends | Also |
+| Items 1 to 3, 5 to 10, 12, 13 | Yes, on both backends | Also |
 | 4, the vote itself | Yes | Also |
 | 4, the display following the vote | No (one 60 Hz mode) | Needs 90 or 120 Hz |
 | 11, https | Yes | Also |
@@ -306,6 +326,9 @@ Build: `<commit>` · Device: <AVD or model>, API <n>, <GPU line from preflight> 
 | 10 | Quality switch | | | |
 | 11 | Over https | | | |
 | 12 | Slow link | | | |
+| 13a | Switch user in picture-in-picture | | | |
+| 13b | Switch server in picture-in-picture | | | |
+| 13c | Switch user with background audio | | | |
 | | TV app | | | |
 
 Differences between the backends: <none, or each one with its log lines>
