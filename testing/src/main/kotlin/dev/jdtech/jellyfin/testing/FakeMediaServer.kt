@@ -834,7 +834,7 @@ class FakeMediaServer(
         override suspend fun stop(id: ServerStreamId) =
             control("stop", id) {
                 if (devicesListen) {
-                    idle = devices
+                    idle = idle + (id to devices[id])
                     playing = playing.filterNot { it.id == id }
                 }
             }
