@@ -2391,12 +2391,12 @@ constructor(
         reason: Int,
     ) {
         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-        // Player.DISCONTINUITY_REASON_SEEK fires for user-driven seeks (controls + gestures both
-        // end up here). It also fires for our own auto-advance, which seeks to the next item
-        // (pauseAtEndOfMediaItems). autoAdvanceToNextItem() arms pendingAutoAdvanceSeek before that
-        // seek to tell the two apart: an advance by the app is no user interaction, or the
-        // still-watching counter would reset and the prompt could never show.
+        // Player.DISCONTINUITY_REASON_SEEK fires for the user's seeks (controls and gestures) and
+        // for our own auto-advance, which seeks to the next item (pauseAtEndOfMediaItems).
+        // autoAdvanceToNextItem() arms pendingAutoAdvanceSeek first to tell them apart: an advance
+        // is no user interaction, or the counter would reset and the prompt could never show.
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            endOfItem.onSeek(newPosition.mediaItem?.mediaId, newPosition.positionMs)
             if (pendingAutoAdvanceSeek) {
                 pendingAutoAdvanceSeek = false
             } else {

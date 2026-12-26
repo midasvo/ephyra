@@ -103,13 +103,20 @@ class EndOfItemSteps(
         hasNextItem: Boolean,
         wallNowMs: Long,
     ): Boolean {
-        // The ticks come twice a second, so a seek just before the answer is not seen yet.
+        // The item and position of this moment: the last tick may be half a second old.
         stillWatching.onPosition(itemId, positionMs)
         val atPrompt = stillWatching.alreadyAsked(itemId)
         stillWatching.forgetAsked()
         stillWatching.onUserInteraction(nowMs = wallNowMs)
         return atPrompt && hasNextItem
     }
+
+    /**
+     * CE (#1400): a seek to [positionMs] of [itemId], told at once. mpv's position still reads the
+     * old place until it reports the seek, so a play right after it would look like one at the
+     * prompt.
+     */
+    fun onSeek(itemId: String?, positionMs: Long) = stillWatching.onPosition(itemId, positionMs)
 
     /**
      * CE (#1400): the player moved to item [itemId], or loaded it again. The tracker forgets the

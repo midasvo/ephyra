@@ -492,6 +492,15 @@ class EndOfItemStepsTest {
         assertFalse(steps.confirmFrom("a", positionMs = 40_000L))
     }
 
+    @Test
+    fun `A18 a seek back counts at once, while the position still reads the old place`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        steps.onSeek("a", 90_000L)
+
+        assertFalse(steps.confirmFrom("a", positionMs = 100_000L))
+    }
+
     // The "Up next" card: updateUpNext.
 
     @Test

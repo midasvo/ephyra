@@ -627,6 +627,14 @@ class PlayerInvariantsTest {
         val confirm = acknowledge.indexOf("endOfItem.confirmStillWatching(id, at,")
         assertTrue(acknowledge.indexOf("dismissStillWatching()") in 0 until confirm)
         assertTrue(acknowledge.indexOf("autoAdvanceToNextItem()") > confirm)
+        // mpv's position lags behind a seek, so the tracker hears of the seek itself.
+        assertTrue(
+            body("onPositionDiscontinuity")
+                .contains(
+                    "endOfItem.onSeek(newPosition.mediaItem?.mediaId, newPosition.positionMs)",
+                ),
+            message = "a seek must reach the still-watching tracker at once",
+        )
         // Next on a remote, or any other way to another item, leaves no prompt on top of it.
         assertTrue(
             body("onMediaItemTransition")
