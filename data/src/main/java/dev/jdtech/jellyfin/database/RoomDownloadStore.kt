@@ -62,6 +62,7 @@ import dev.jdtech.jellyfin.models.toSegmentEntity
 import dev.jdtech.jellyfin.models.toShow
 import dev.jdtech.jellyfin.models.toShowEntity
 import dev.jdtech.jellyfin.models.toUserDataEntity
+import dev.jdtech.jellyfin.models.waitsForAnotherServer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -322,6 +323,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
+        var takenOver = false
         if (database.isShowOrSeason(itemId)) {
             // CE (#1356): no sync sends this row: it is written once the server has the change.
             return MarkedUserData(marked = false, written = null, notSynced = true)
@@ -330,17 +332,28 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
             database.writeAndMarkToBeSynced(account.userId, itemId, part, account.serverId) {
+                takenOver =
+                    database
+                        .getUserData(itemId, account.userId)
+                        ?.waitsForAnotherServer(account.serverId) == true
                 database.updatePlayState(account.userId, itemId, change)
                 written = database.getUserData(itemId, account.userId)?.toPlayState()
             }
-        return MarkedUserData(marked = marked > 0, written = written)
+        return MarkedUserData(marked = marked > 0, written = written, takenOver = takenOver)
     }
 
     override suspend fun markToBeSynced(
         account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
-    ): Boolean = database.markOrAddToBeSynced(account.userId, itemId, part, account.serverId) > 0
+    ): Boolean =
+        database.markOrAddToBeSynced(
+            account.userId,
+            itemId,
+            part,
+            account.serverId,
+            takeOver = false,
+        ) > 0
 
     override suspend fun clearToBeSynced(
         account: AccountKey,

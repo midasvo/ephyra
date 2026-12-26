@@ -34,6 +34,7 @@ import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import dev.jdtech.jellyfin.models.toPlayState
+import dev.jdtech.jellyfin.models.waitsForAnotherServer
 import kotlinx.coroutines.flow.Flow
 import timber.log.Timber
 
@@ -55,6 +56,16 @@ private const val SEASON_OF_SERVER =
         "AND episodes.serverId = :serverId) OR (NOT EXISTS (SELECT 1 FROM episodes " +
         "WHERE episodes.seasonId = seasons.id) AND EXISTS (SELECT 1 FROM shows " +
         "WHERE shows.id = seasons.seriesId AND shows.serverId = :serverId)))"
+
+/** CE (#1418): the user data that goes with a server: see `deleteUserDataOfServer`. */
+private const val USER_DATA_OF_SERVER =
+    "(markedOn = :serverId OR (userId IN (SELECT id FROM users WHERE serverId = :serverId) " +
+        "AND (markedOn IS NULL OR markedOn NOT IN (SELECT id FROM servers))))"
+
+/** CE (#1418): the item is a download of another server than the given one. */
+private const val DOWNLOAD_OF_ANOTHER_SERVER =
+    "(itemId IN (SELECT id FROM movies WHERE serverId != :serverId) " +
+        "OR itemId IN (SELECT id FROM episodes WHERE serverId != :serverId))"
 
 /** A source belongs to the server of its movie or episode. */
 private const val SOURCE_OF_SERVER =
@@ -172,13 +183,23 @@ interface ServerDatabaseDao {
     @Query("DELETE FROM servers WHERE id = :id") suspend fun deleteServer(id: ServerId)
 
     /**
-     * CE (#1418): also what waits for [serverId] from a user who is saved on a copy of it now, and
-     * not what waits for a copy that stays saved.
+     * CE (#1418): takes the mark off what [deleteUserDataOfServer] keeps: the row of an item that
+     * is a download of another server. Without its row that download would read as unplayed, and
+     * watching it offline could send that to the other server. A refresh puts the values right.
      */
     @Query(
-        "DELETE FROM userdata WHERE markedOn = :serverId " +
-            "OR (userId IN (SELECT id FROM users WHERE serverId = :serverId) " +
-            "AND (markedOn IS NULL OR markedOn NOT IN (SELECT id FROM servers)))",
+        "UPDATE userdata SET toBeSynced = 0, unsentPart = 0, markedOn = NULL " +
+            "WHERE $USER_DATA_OF_SERVER AND $DOWNLOAD_OF_ANOTHER_SERVER",
+    )
+    suspend fun unmarkUserDataOfServer(serverId: ServerId)
+
+    /**
+     * CE (#1418): also what waits for [serverId] from a user who is saved on a copy of it now, and
+     * not what waits for a copy that stays saved. The row of another server's download stays, see
+     * [unmarkUserDataOfServer].
+     */
+    @Query(
+        "DELETE FROM userdata WHERE $USER_DATA_OF_SERVER AND NOT $DOWNLOAD_OF_ANOTHER_SERVER",
     )
     suspend fun deleteUserDataOfServer(serverId: ServerId)
 
@@ -188,6 +209,7 @@ interface ServerDatabaseDao {
      */
     @Transaction
     suspend fun deleteServerWithUserData(id: ServerId) {
+        unmarkUserDataOfServer(id)
         deleteUserDataOfServer(id)
         deleteServer(id)
     }
@@ -701,7 +723,7 @@ interface ServerDatabaseDao {
      *
      * CE (#1418): the row is for [serverId] from here on. A change that waited for a copy of that
      * server is sent to [serverId] with it, and never reaches the copy: there is one row per user
-     * and item.
+     * and item. With [takeOver] false a row marked for another server is left alone.
      */
     @Transaction
     suspend fun markOrAddToBeSynced(
@@ -709,15 +731,18 @@ interface ServerDatabaseDao {
         itemId: ItemId,
         part: UnsentPart,
         serverId: ServerId? = null,
+        takeOver: Boolean = true,
     ): Int {
         val row = getUserData(itemId, userId)
-        if (row?.toBeSynced == true) {
-            if (row.markedOn != null && row.markedOn != serverId) {
-                Timber.w("A change that waited for another server is replaced by one made here")
-            }
-            setUnsentPart(userId, itemId, row.unsentPart + part, serverId)
+        if (row?.toBeSynced != true) {
+            return markUserDataToBeSynced(userId, itemId, part, serverId)
         }
-        return markUserDataToBeSynced(userId, itemId, part, serverId)
+        if (row.waitsForAnotherServer(serverId)) {
+            if (!takeOver) return 0
+            Timber.w("A change that waited for another server is replaced by one made here")
+        }
+        setUnsentPart(userId, itemId, row.unsentPart + part, serverId)
+        return 0
     }
 
     /**

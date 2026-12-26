@@ -46,7 +46,8 @@ interface DownloadUserData {
      * the row is still to be sent.
      *
      * CE (#1418): the mark is for the server of [account] only. A change that waited for another
-     * server, a copy with the same user and item ids, goes to this one with it.
+     * server, a copy with the same user and item ids, goes to this one with it
+     * ([MarkedUserData.takenOver]).
      */
     suspend fun writeAndMarkToBeSynced(
         account: AccountKey,
@@ -59,6 +60,10 @@ interface DownloadUserData {
      * #966: marks the user data of [itemId] for [account] to be sent; false without a row, or when
      * it was marked already. [part] as in [writeAndMarkToBeSynced]; CE (#1355): on a row that was
      * marked already it is added to what the row has to send, in one transaction.
+     *
+     * CE (#1418): this is the mark after a request that failed or was cancelled, maybe long after
+     * the change. A row that is marked for another server by then holds a later change: it is left
+     * alone.
      */
     suspend fun markToBeSynced(
         account: AccountKey,
@@ -92,9 +97,13 @@ interface DownloadUserData {
  *
  * CE (#1356): [notSynced] says nothing was written because no sync will ever send the row (a show's
  * or a season's).
+ *
+ * CE (#1418): [takenOver] says the row waited for another server until this write. It has more to
+ * send than this change, and no sync was asked for on this server yet.
  */
 data class MarkedUserData(
     val marked: Boolean,
     val written: PlayState?,
     val notSynced: Boolean = false,
+    val takenOver: Boolean = false,
 )

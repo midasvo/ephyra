@@ -43,7 +43,8 @@ import kotlinx.coroutines.withContext
  * unsure. A sync sends that part alone and leaves the rest as another device may have set it.
  *
  * CE (#1418): the row is marked for the server of [account], the one [report] asks, and no sync
- * offers it to another one.
+ * offers it to another one. A row that waited for another server until now keeps its mark also when
+ * [report] succeeds, and a sync is asked for: [report] did not send what waited.
  *
  * Returns whether [report] reached the server. #966: over [DownloadUserData], moved from `data`.
  */
@@ -73,7 +74,9 @@ suspend fun writeAndReport(
             // taken it off, and another change may have marked the row since for its own part
             // (#1355).
             val markedAgain = userData.markToBeSynced(account, itemId, part)
-            if (marked.marked || markedAgain) syncRequester.request()
+            if (marked.marked || marked.takenOver || markedAgain) {
+                syncRequester.request()
+            }
         }
     try {
         report()
@@ -87,6 +90,8 @@ suspend fun writeAndReport(
         currentCoroutineContext().ensureActive()
         return false
     }
+    // CE (#1418): what waited for another server was not in the report, and goes here too.
+    if (marked.takenOver) syncRequester.request()
     val row = marked.written
     if (marked.marked && row != null) {
         // CE (#1355): another change was made meanwhile. Its own call asks for no sync, as the row

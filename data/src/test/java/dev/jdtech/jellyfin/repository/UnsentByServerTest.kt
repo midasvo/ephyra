@@ -272,6 +272,28 @@ class UnsentByServerTest {
         assertNull(row())
     }
 
+    @Test
+    fun `removing a server keeps the row of the download of a copy, without the mark`() =
+        runBlocking {
+            saveServer(onA)
+            saveServer(onB)
+            signIn(onB)
+            changeOnA()
+            database.deleteMovie(movieId)
+            storeMovie(onB)
+
+            database.deleteServerWithUserData(onA.serverId)
+
+            val kept = row()!!
+            assertFalse(kept.toBeSynced)
+            assertNull(kept.markedOn)
+            assertEquals(UnsentPart.EVERYTHING, kept.unsentPart)
+            assertEquals(POSITION, kept.playbackPositionTicks)
+            assertEquals(emptyList(), pendingItems(onB))
+            assertEquals(1, store.refreshFromServer(onB, movieId, STATE_ON_B))
+            assertEquals(FROM_B_POSITION, row()?.playbackPositionTicks)
+        }
+
     private companion object {
         const val POSITION = 600_000_000L
         const val FROM_B_POSITION = 42L

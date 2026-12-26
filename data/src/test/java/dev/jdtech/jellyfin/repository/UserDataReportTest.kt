@@ -338,6 +338,79 @@ class UserDataReportTest {
         assertEquals(1, syncRequests)
     }
 
+    /** A change made on a copy of the server, which has the same user and item ids (#1418). */
+    private suspend fun changeOnCopy(part: UnsentPart, change: (PlayState) -> PlayState) =
+        RoomDownloadStore(database)
+            .writeAndMarkToBeSynced(AccountKey(COPY.toServerId(), userId), movieId, part, change)
+
+    private suspend fun progressHere(request: suspend () -> Unit) =
+        writeAndReport(
+            RoomDownloadStore(database),
+            syncRequester,
+            account,
+            movieId,
+            change = { it.copy(positionTicks = 600_000_000L) },
+            part = UnsentPart.PROGRESS,
+            report = request,
+        )
+
+    @Test
+    fun `what a change took over from a copy is still sent when its report succeeds, 1418`() =
+        runBlocking {
+            storeMovie()
+            changeOnCopy(UnsentPart.FAVORITE) { it.withFavorite(true) }
+
+            assertTrue(progressHere {})
+
+            assertTrue(row().toBeSynced, message = "the server did not get the favourite")
+            assertTrue(row().favorite)
+            assertEquals(account.serverId, row().markedOn)
+            assertEquals(UnsentPart.EVERYTHING, row().unsentPart)
+            assertEquals(1, syncRequests)
+        }
+
+    @Test
+    fun `a played mark taken over with progress is still sent, 1418`() = runBlocking {
+        storeMovie()
+        changeOnCopy(UnsentPart.PROGRESS) { it.copy(played = true) }
+
+        assertTrue(progressHere {})
+
+        assertTrue(row().toBeSynced, message = "the report held the position alone")
+        assertEquals(account.serverId, row().markedOn)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `a change that took over a row and fails asks for a sync, 1418`() = runBlocking {
+        storeMovie()
+        changeOnCopy(UnsentPart.FAVORITE) { it.withFavorite(true) }
+
+        assertFalse(progressHere { throw IOException("no server") })
+
+        assertEquals(account.serverId, row().markedOn)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `a late failure or cancellation leaves a row that a copy took over alone, 1418`() =
+        runBlocking {
+            for (end in listOf(IOException("no server"), CancellationException("page left"))) {
+                storeMovie()
+
+                runCatching {
+                    progressHere {
+                        changeOnCopy(UnsentPart.FAVORITE) { it.withFavorite(true) }
+                        throw end
+                    }
+                }
+
+                assertTrue(row().toBeSynced)
+                assertEquals(COPY.toServerId(), row().markedOn, message = "$end")
+                assertTrue(row().favorite)
+            }
+        }
+
     @Test
     fun `reports that overlap ask for one sync for each mark, 1355`() = runBlocking {
         storeMovie()
@@ -398,5 +471,6 @@ class UserDataReportTest {
 
     private companion object {
         const val SERVER = "server"
+        const val COPY = "server-b"
     }
 }

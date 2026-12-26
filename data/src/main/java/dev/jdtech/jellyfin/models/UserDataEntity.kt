@@ -62,6 +62,10 @@ private fun lastPlayedDateOf(item: Item): LocalDateTime? =
         else -> null
     }
 
+/** CE (#1418): whether this row is still to be sent to another server than [serverId]. */
+fun UserDataEntity.waitsForAnotherServer(serverId: ServerId?): Boolean =
+    toBeSynced && markedOn != null && markedOn != serverId
+
 /** #898: the play state this row holds, for the rules in [PlayState]. */
 fun UserDataEntity.toPlayState(): PlayState =
     PlayState(
