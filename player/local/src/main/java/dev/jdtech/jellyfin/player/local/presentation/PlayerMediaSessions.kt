@@ -39,7 +39,12 @@ interface PlayerMediaSessions {
 class AndroidPlayerMediaSessions @Inject constructor(private val application: Application) :
     PlayerMediaSessions {
     override fun create(player: Player): MediaSession =
-        MediaSession.Builder(application, player).setId(Uuid.random().toString()).build()
+        MediaSession.Builder(application, player)
+            .setId(Uuid.random().toString())
+            // #1409: while a call has the audio the player waits, set to play. The notification
+            // then shows Pause, which cancels the wait, as the player's own button does.
+            .setShowPlayButtonIfPlaybackIsSuppressed(false)
+            .build()
 
     override fun startBackground(session: MediaSession) {
         session.setSessionActivity(
