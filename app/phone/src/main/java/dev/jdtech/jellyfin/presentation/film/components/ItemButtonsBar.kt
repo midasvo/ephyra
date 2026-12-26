@@ -29,6 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -246,7 +251,16 @@ fun ItemButtonsBar(
                         contentDescription = stringResource(CoreR.string.check_button_description),
                     )
                 }
-                FilledTonalIconButton(onClick = onMarkAsFavoriteClick) {
+                // The name is the same on and off, so the state says which it is, as on the
+                // watched button.
+                FilledTonalIconButton(
+                    onClick = onMarkAsFavoriteClick,
+                    modifier =
+                        Modifier.semantics {
+                            role = Role.Checkbox
+                            toggleableState = ToggleableState(item.favorite)
+                        },
+                ) {
                     when (item.favorite) {
                         true -> {
                             Icon(

@@ -79,6 +79,13 @@ interface DownloadQueuePort {
         like: EarlierVersion? = null,
     )
 
+    /**
+     * The user asked for the downloads of [ids] as part of a season or a show, and they are on the
+     * device or on their way already (#1432): they are the user's own from now on, so Smart
+     * Downloads does not remove them. Queues nothing.
+     */
+    suspend fun claim(ids: Collection<ItemId>)
+
     fun remove(id: ItemId)
 
     fun retry(id: ItemId)
@@ -101,6 +108,8 @@ interface DownloadQueuePort {
             maxBitrate: Int?,
             like: EarlierVersion?,
         ) = Unit
+
+        override suspend fun claim(ids: Collection<ItemId>) = Unit
 
         override fun remove(id: ItemId) = Unit
 

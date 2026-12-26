@@ -140,7 +140,7 @@ private fun SortOrderButton(
             } else {
                 ButtonDefaults.colors()
             },
-        modifier = modifier,
+        modifier = modifier.radioState(isSelected),
     ) {
         if (isSelected) {
             Icon(
@@ -176,7 +176,7 @@ private fun SortOptionItem(
             ),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().radioState(isSelected),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

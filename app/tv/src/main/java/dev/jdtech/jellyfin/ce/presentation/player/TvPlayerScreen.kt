@@ -873,7 +873,8 @@ fun TvPlayerScreen(
                 TvSelectionDialog(
                     title = stringResource(PlayerR.string.select_audio_track),
                     options = choices.names,
-                    selectedIndex = choices.selected.coerceAtLeast(0),
+                    // -1 when no track is on: then none is marked.
+                    selectedIndex = choices.selected,
                     onSelect = { index -> viewModel.switchToTrack(C.TRACK_TYPE_AUDIO, index) },
                     onDismiss = close,
                 )

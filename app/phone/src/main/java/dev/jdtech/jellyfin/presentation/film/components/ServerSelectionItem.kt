@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,7 +49,8 @@ fun ServerSelectionItem(
 ) {
     OutlinedCard(
         onClick = onClick,
-        modifier = modifier,
+        // The server in use is marked by colour only.
+        modifier = modifier.semantics { this.selected = selected },
         enabled = server.server.currentUserId != null,
     ) {
         Column(modifier = Modifier.padding(MaterialTheme.spacings.medium)) {
@@ -95,11 +98,13 @@ fun ServerSelectionItem(
             if (selected && server.addresses.count() > 1) {
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
                 server.addresses.forEach { address ->
+                    val current = address.id == server.server.currentServerAddressId
                     Box(
                         modifier =
                             Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(MaterialTheme.spacings.medium))
-                                .clickable(onClick = { onClickAddress(address.id) }),
+                                .clickable(onClick = { onClickAddress(address.id) })
+                                .semantics { this.selected = current },
                     ) {
                         Row(
                             modifier = Modifier.padding(all = MaterialTheme.spacings.medium),
@@ -110,8 +115,7 @@ fun ServerSelectionItem(
                                     Modifier.size(8.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (address.id == server.server.currentServerAddressId)
-                                                MaterialTheme.colorScheme.primaryContainer
+                                            if (current) MaterialTheme.colorScheme.primaryContainer
                                             else Color.Transparent,
                                         ),
                             )

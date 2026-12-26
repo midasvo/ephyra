@@ -31,6 +31,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.player.TvSelectionDialog
+import dev.jdtech.jellyfin.ce.ui.components.switchState
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.ce.ui.tvSafeAreaPadding
@@ -246,7 +247,7 @@ private fun ScreensaverSwitchCard(
         border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().switchState(checked),
     ) {
         Row(
             modifier = Modifier.padding(MaterialTheme.spacings.default),
