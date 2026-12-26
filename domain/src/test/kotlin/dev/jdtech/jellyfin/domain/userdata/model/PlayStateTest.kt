@@ -23,15 +23,58 @@ class PlayStateTest {
     }
 
     @Test
-    fun `a played mark keeps a known date and clears the position`() {
-        val state = unplayed.copy(lastPlayedMillis = 1_000L)
-        assertEquals(state.copy(played = true, positionTicks = 0L), state.markedPlayed(at = 5_000L))
+    fun `a played mark takes the time of the mark and clears the position (#1358)`() {
+        val state = unplayed.copy(positionTicks = 400L, lastPlayedMillis = 1_000L)
+        assertEquals(
+            state.copy(played = true, positionTicks = 0L, lastPlayedMillis = 5_000L),
+            state.markedPlayed(at = 5_000L),
+        )
     }
 
     @Test
-    fun `an unplayed mark keeps a known date for the sync`() {
-        // CE (#635): the sync sees the mark is not older than the play it undoes.
-        assertEquals(playedBefore.copy(played = false), playedBefore.markedUnplayed(5_000L))
+    fun `an unplayed mark takes the time of the mark for the sync (#1358)`() {
+        // CE (#635): the sync sees the mark is later than the play it undoes, here or elsewhere.
+        val state = playedBefore.copy(positionTicks = 400L, lastPlayedMillis = 1_000L)
+        assertEquals(
+            // The position goes, as it does on the server for an unplayed mark.
+            state.copy(played = false, positionTicks = 0L, lastPlayedMillis = 5_000L),
+            state.markedUnplayed(5_000L),
+        )
+    }
+
+    @Test
+    fun `a mark is never dated before the state it is made over (#1358)`() {
+        // A phone whose clock is behind the server's: the row has the server's later date.
+        val state = playedBefore.copy(lastPlayedMillis = 9_000L)
+        assertEquals(9_000L, state.markedUnplayed(5_000L).lastPlayedMillis)
+        assertEquals(9_000L, state.markedPlayed(at = 5_000L).lastPlayedMillis)
+    }
+
+    @Test
+    fun `after a played mark that reached the server the date is the one it had (#1358)`() {
+        // The server keeps its own date for a played mark; the row says the same.
+        val before = unplayed.copy(positionTicks = 400L, lastPlayedMillis = 1_000L)
+        val marked = before.markedPlayed(at = 5_000L)
+        assertEquals(
+            marked.copy(lastPlayedMillis = 1_000L),
+            marked.afterPlayedReport(reached = true, before = before, marked = marked),
+        )
+    }
+
+    @Test
+    fun `after a played mark nothing is written when it stays for the sync or has no old date`() {
+        val before = unplayed.copy(lastPlayedMillis = 1_000L)
+        val marked = before.markedPlayed(at = 5_000L)
+        // Not sent: the mark's time is what the sync compares.
+        assertNull(marked.afterPlayedReport(reached = false, before = before, marked = marked))
+        // No date before the mark: the server set its own, about now.
+        val dateless = unplayed.markedPlayed(at = 5_000L)
+        assertNull(dateless.afterPlayedReport(reached = true, before = unplayed, marked = dateless))
+        // The row changed since the mark (a play started): its date is that change's.
+        val playing = marked.progressed(positionTicks = 9L, at = 6_000L)
+        assertNull(playing.afterPlayedReport(reached = true, before = before, marked = marked))
+        // Nothing was written for an item without a row.
+        assertNull(marked.afterPlayedReport(reached = true, before = null, marked = null))
     }
 
     @Test
@@ -39,7 +82,7 @@ class PlayStateTest {
         // Or it would always count as older than the server's play.
         val state = unplayed.copy(played = true)
         assertEquals(
-            state.copy(played = false, lastPlayedMillis = 5_000L),
+            state.copy(played = false, positionTicks = 0L, lastPlayedMillis = 5_000L),
             state.markedUnplayed(markedAt = 5_000L),
         )
     }

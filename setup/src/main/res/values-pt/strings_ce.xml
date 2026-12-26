@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s foi recusado. Para o utilizar, permita \"%2$s\" em Autorizações nas definições do sistema.</string>
     <string name="ce_quick_connect_error_expired">O código de Conexão rápida expirou. Prima \"Conexão rápida\" para obter um novo código.</string>
     <string name="ce_quick_connect_error_disabled">A Conexão rápida está desativada neste servidor. Inicie sessão com o seu nome de utilizador e palavra-passe.</string>
+    <string name="ce_login_error_other_server">Outro servidor responde agora em %1$s. Se reinstalou o seu servidor, adicione-o novamente a partir da lista de servidores.</string>
     <string name="ce_quick_connect_approve">Aprovar um código de Conexão rápida</string>
     <string name="ce_quick_connect_approve_message">Introduza o código que o outro dispositivo mostra. Esse dispositivo inicia então sessão com a sua conta.</string>
     <string name="ce_quick_connect_approve_code">Código</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">O servidor recusou o código. A Conexão rápida pode estar desativada, ou este utilizador não pode aprovar códigos.</string>
     <string name="ce_address_auto_switch">Mudar de endereço automaticamente</string>
     <string name="ce_address_auto_switch_summary">Quando o endereço em uso deixa de responder, a app tenta os outros a partir do topo. Depois de uma mudança de rede, volta a um endereço mais acima que responda.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d transferência deste servidor (%2$s) também será apagada deste dispositivo.</item>
+        <item quantity="other">%1$d transferências deste servidor (%2$s) também serão apagadas deste dispositivo.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Não foi possível remover %1$s. Tentar novamente?</string>
     <string name="ce_address_move_up">Mover para cima</string>
     <string name="ce_address_move_down">Mover para baixo</string>
 </resources>

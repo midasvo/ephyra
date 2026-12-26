@@ -35,9 +35,10 @@ import timber.log.Timber
  *
  * While the app is in the foreground it collects [ServerSession.userDataChanges], a subscription of
  * its own next to the one [ServerSessionKeeper] keeps: nothing that goes wrong here closes the
- * socket that keeps the session. A push for another user (the one before a switch) is dropped. The
- * rest goes to the pages through [DataChangeEvents.onUserDataPushed], which never waits, and to the
- * rows of downloads, written in a coroutine of their own so the socket is never held up by Room.
+ * socket that keeps the session. A push for another account (the one before a switch of user or
+ * server, #1387) is dropped. The rest goes to the pages through
+ * [DataChangeEvents.onUserDataPushed], which never waits, and to the rows of downloads, written in
+ * a coroutine of their own so the socket is never held up by Room.
  */
 @Singleton
 class UserDataPushListener
@@ -115,16 +116,15 @@ constructor(
     /** Handles one push without waiting on anything. Never throws. */
     internal fun onPush(push: UserDataPush) {
         try {
-            val current = active.value
-            if (current.userId == null || push.userId != current.userId) {
-                Timber.d("Dropping pushed user data of another user")
+            if (push.account != active.value.account) {
+                Timber.d("Dropping pushed user data of another account")
                 return
             }
             val items = push.items.associateBy { it.itemId }
             if (items.isEmpty()) return
             dataChanges.onUserDataPushed(items)
-            // The account of the push, taken now: the user may switch before the write.
-            current.account?.let { downloadRefreshes.trySend(DownloadRefresh(it, items)) }
+            // The account of the push: the user may switch before the write.
+            downloadRefreshes.trySend(DownloadRefresh(push.account, items))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -140,9 +140,10 @@ constructor(
     }
 
     /**
-     * The sync's own refresh (#635) for the pushed items that are downloaded: rows marked to be
-     * sent are left as they are, and so is the item open in the player. Returns how many rows
-     * changed. Pages are not told: the push already reached them.
+     * The sync's own refresh (#635) for the pushed items that are downloaded: the rows of movies
+     * and episodes marked to be sent are left as they are, and so is the item open in the player.
+     * The row of a stored show or season is written whatever its mark, and unmarked (#1389).
+     * Returns how many rows changed. Pages are not told: the push already reached them.
      */
     internal suspend fun refreshDownloads(refresh: DownloadRefresh): Int =
         try {

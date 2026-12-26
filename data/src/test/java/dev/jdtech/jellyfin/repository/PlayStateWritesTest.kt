@@ -17,9 +17,11 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.testing.FakeResumeThresholdsStore
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -126,13 +128,56 @@ class PlayStateWritesTest {
     private suspend fun row() = assertNotNull(database.getUserData(movieId, userId))
 
     @Test
+    fun `a mark on a downloaded show the server got is written and not marked, 1356`() =
+        runBlocking {
+            val showId = "00000000-0000-0000-0000-000000000020".toItemId()
+            database.insertShow(
+                ShowEntity(
+                    id = showId,
+                    serverId = "server".toServerId(),
+                    name = "Show",
+                    originalTitle = null,
+                    overview = "",
+                    runtimeTicks = 0L,
+                    communityRating = null,
+                    officialRating = null,
+                    status = "",
+                    productionYear = null,
+                    endDate = null,
+                ),
+            )
+            database.insertUserData(played.copy(itemId = showId, played = false))
+
+            // Nothing is written while the request is out: a request that fails leaves nothing
+            // to put back.
+            var whileOut: UserDataEntity? = null
+            whileMarking = { whileOut = runBlocking { database.getUserData(showId, userId) } }
+
+            repository.markAsFavorite(showId)
+            repository.markAsPlayed(showId)
+
+            assertEquals(false, whileOut?.played)
+
+            assertEquals(listOf("favorite true", "played true"), sent)
+            val row = assertNotNull(database.getUserData(showId, userId))
+            assertTrue(row.favorite)
+            assertTrue(row.played)
+            // No sync sends a show's row, so nothing is left marked.
+            assertFalse(row.toBeSynced)
+        }
+
+    @Test
     fun `an unplayed mark the server got clears the last played time`() = runBlocking {
         storeMovie(played)
 
         repository.markAsUnplayed(movieId)
 
         assertEquals(listOf("played false"), sent)
-        assertEquals(played.copy(played = false, lastPlayedDate = null), row())
+        // #1358: the position goes with the mark, as it does on the server.
+        assertEquals(
+            played.copy(played = false, playbackPositionTicks = 0L, lastPlayedDate = null),
+            row(),
+        )
     }
 
     @Test
@@ -147,7 +192,10 @@ class PlayStateWritesTest {
 
             repository.markAsUnplayed(movieId)
 
-            assertEquals(played.copy(played = false, lastPlayedDate = null), row())
+            assertEquals(
+                played.copy(played = false, playbackPositionTicks = 0L, lastPlayedDate = null),
+                row(),
+            )
             assertEquals(other, database.getUserData(movieId, otherUserId))
         }
 

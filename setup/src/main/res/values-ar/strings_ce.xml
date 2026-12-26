@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">تم رفض %1$s. لاستخدامه، اسمح بـ «%2$s» ضمن الأذونات في إعدادات النظام.</string>
     <string name="ce_quick_connect_error_expired">انتهت صلاحية رمز الاتصال السريع. اضغط على «إتصال سريع» للحصول على رمز جديد.</string>
     <string name="ce_quick_connect_error_disabled">الاتصال السريع متوقف على هذا الخادم. سجّل الدخول باسم المستخدم وكلمة المرور.</string>
+    <string name="ce_login_error_other_server">يستجيب الآن خادم آخر على العنوان %1$s. إذا أعدت تثبيت خادمك، فأضفه مجددًا من قائمة الخوادم.</string>
     <string name="ce_quick_connect_approve">الموافقة على رمز الاتصال السريع</string>
     <string name="ce_quick_connect_approve_message">أدخل الرمز الذي يعرضه الجهاز الآخر. سيُسجَّل دخول ذلك الجهاز باسمك.</string>
     <string name="ce_quick_connect_approve_code">الرمز</string>
@@ -70,6 +71,15 @@
     <string name="ce_quick_connect_approve_refused">رفض الخادم الرمز. قد يكون الاتصال السريع متوقفًا، أو قد لا يُسمح لهذا المستخدم بالموافقة على الرموز.</string>
     <string name="ce_address_auto_switch">التبديل بين العناوين تلقائيًا</string>
     <string name="ce_address_auto_switch_summary">عندما يتوقف العنوان المستخدم عن الاستجابة، يجرّب التطبيق العناوين الأخرى من الأعلى. وبعد تغيّر الشبكة يعود إلى عنوان أعلى يستجيب.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="zero">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="one">سيتم أيضًا حذف تنزيل %1$d من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="two">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="few">سيتم أيضًا حذف %1$d تنزيلات من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="many">سيتم أيضًا حذف %1$d تنزيلاً من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="other">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">تعذّر حذف %1$s. هل تريد المحاولة مرة أخرى؟</string>
     <string name="ce_address_move_up">نقل لأعلى</string>
     <string name="ce_address_move_down">نقل لأسفل</string>
 </resources>

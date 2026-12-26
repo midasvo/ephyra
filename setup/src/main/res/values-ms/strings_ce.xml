@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s ditolak. Untuk menggunakannya, benarkan \"%2$s\" di bawah Kebenaran dalam tetapan sistem.</string>
     <string name="ce_quick_connect_error_expired">Kod Quick Connect telah tamat tempoh. Tekan Quick Connect untuk mendapatkan kod baharu.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect dimatikan pada pelayan ini. Log masuk dengan nama pengguna dan kata laluan anda.</string>
+    <string name="ce_login_error_other_server">Pelayan lain kini menjawab di %1$s. Jika anda memasang semula pelayan anda, tambahkannya sekali lagi daripada senarai pelayan.</string>
     <string name="ce_quick_connect_approve">Luluskan kod Quick Connect</string>
     <string name="ce_quick_connect_approve_message">Masukkan kod yang dipaparkan pada peranti lain. Peranti itu akan log masuk dengan akaun anda.</string>
     <string name="ce_quick_connect_approve_code">Kod</string>
@@ -70,6 +71,10 @@
     <string name="ce_quick_connect_approve_refused">Pelayan menolak kod itu. Quick Connect mungkin dimatikan atau pengguna ini tidak dibenarkan meluluskan kod.</string>
     <string name="ce_address_auto_switch">Tukar alamat secara automatik</string>
     <string name="ce_address_auto_switch_summary">Apabila alamat semasa tidak lagi memberi respons, apl mencuba alamat lain bermula dari atas senarai. Selepas pertukaran rangkaian, apl kembali ke alamat yang lebih tinggi jika alamat itu memberi respons.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">%1$d muat turun daripada pelayan ini (%2$s) juga akan dipadamkan daripada peranti ini.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">%1$s tidak dapat dialih keluar. Cuba lagi?</string>
     <string name="ce_address_move_up">Alih ke atas</string>
     <string name="ce_address_move_down">Alih ke bawah</string>
 </resources>

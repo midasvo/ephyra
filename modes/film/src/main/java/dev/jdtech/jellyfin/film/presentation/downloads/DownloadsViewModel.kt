@@ -19,7 +19,6 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -333,11 +332,8 @@ internal constructor(
         return downloadList.episodeIdsOfShow(showId, serverId)
     }
 
-    private suspend fun deleteLocalCopy(item: Item) {
-        downloadQueue.remove(item.id)
-        val source = item.sources.firstOrNull { it.type == ItemSourceType.LOCAL } ?: return
-        downloadDeleter.deleteItem(item, source)
-    }
+    private suspend fun deleteLocalCopy(item: Item) =
+        downloadDeleter.deleteDownloads(listOf(item), downloadQueue)
 
     private fun DownloadEntry.toActiveDownload(): ActiveDownload {
         // Smooth the measured rate so the time-left estimate settles instead of jumping

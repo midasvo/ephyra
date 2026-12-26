@@ -94,9 +94,13 @@ interface ServerConnector {
      * without a token (#1338). No candidates are made from the address, so an address whose other
      * ports do not answer is not held up by them: the check of a saved address, which was a
      * candidate that answered when it was added. Like [findAddress] the [RequestWatcher] does not
-     * see it. False when nothing answers there or another server does.
+     * see it.
+     *
+     * #1360: false only when the answer has the id of another server. Null when that cannot be
+     * told: no answer within a few seconds, a redirect (not followed), an error status, or an
+     * answer that cannot be read or has no id.
      */
-    suspend fun answersAt(address: String, serverId: ServerId): Boolean
+    suspend fun answersAt(address: String, serverId: ServerId): Boolean?
 
     // Every call below names the address it is for: a connector holds no "current server".
 
@@ -125,6 +129,13 @@ interface ServerConnector {
         accessToken: String,
         code: String,
     ): QuickConnectApproval
+
+    /**
+     * #1364: false when the server at [address] says [accessToken] is not valid. For any token, not
+     * only the one in use ([ServerSession.isTokenValid]). Throws a
+     * [dev.jdtech.jellyfin.domain.server.model.ServerException] when the server cannot say.
+     */
+    suspend fun isTokenValid(address: String, accessToken: String): Boolean
 
     /** Signs [accessToken] out. Best effort; false when the server could not be reached in time. */
     suspend fun endSession(baseUrl: String, accessToken: String): Boolean

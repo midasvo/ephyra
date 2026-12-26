@@ -3,10 +3,11 @@ package dev.jdtech.jellyfin.testing
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.domain.catalog.model.Item
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -62,7 +63,8 @@ open class FakeDownloader : Downloader {
     @Volatile var pending: List<Downloader.PendingDownload> = emptyList()
 
     val cancelled = CopyOnWriteArrayList<Pair<ItemId, Long>>()
-    val deleted = CopyOnWriteArrayList<Pair<ItemId, MediaSourceId>>()
+    val deleted = CopyOnWriteArrayList<ItemId>()
+    val deletedStored = CopyOnWriteArrayList<ItemId>()
     val mediaStreamRetries = CopyOnWriteArrayList<ItemId>()
 
     /** Runs before a pending row is recorded. */
@@ -117,8 +119,12 @@ open class FakeDownloader : Downloader {
         mediaStreamRetries.add(item.id)
     }
 
-    override suspend fun deleteItem(item: Item, source: ItemSource) {
-        deleted.add(item.id to source.id)
+    override suspend fun deleteItem(item: Item) {
+        deleted.add(item.id)
+    }
+
+    override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) {
+        deletedStored.add(item.id)
     }
 
     override suspend fun getProgress(downloadId: Long?): Downloader.Progress =

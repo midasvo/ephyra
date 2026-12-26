@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s已被拒绝。如需使用，请在系统设置的“权限”中允许“%2$s”。</string>
     <string name="ce_quick_connect_error_expired">快速连接代码已过期。请按“快速连接”获取新代码。</string>
     <string name="ce_quick_connect_error_disabled">此服务器已关闭快速连接。请使用用户名和密码登录。</string>
+    <string name="ce_login_error_other_server">%1$s 现在由另一台服务器响应。如果您重新安装了服务器，请从服务器列表中重新添加。</string>
     <string name="ce_quick_connect_approve">批准快速连接代码</string>
     <string name="ce_quick_connect_approve_message">输入另一台设备上显示的代码。该设备随后将以你的身份登录。</string>
     <string name="ce_quick_connect_approve_code">代码</string>
@@ -70,6 +71,10 @@
     <string name="ce_quick_connect_approve_refused">服务器拒绝了此代码。可能已关闭快速连接，或此用户无权批准代码。</string>
     <string name="ce_address_auto_switch">自动切换地址</string>
     <string name="ce_address_auto_switch_summary">当前使用的地址不再响应时，应用会从上往下尝试其他地址。网络变化后，它会回到上方一个有响应的地址。</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">此服务器的 %1$d 个下载（%2$s）也将从此设备中删除。</item>
+    </plurals>
+    <string name="ce_remove_server_failed">无法删除 %1$s。要重试吗？</string>
     <string name="ce_address_move_up">上移</string>
     <string name="ce_address_move_down">下移</string>
 </resources>

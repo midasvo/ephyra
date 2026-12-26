@@ -41,7 +41,7 @@ class ServerReachabilitySessionTest {
             serverWithAddresses = { error("not asked without a server") },
             selection = { _, _ -> false },
             answersAs = { _, _ -> false },
-            checkTimeoutMs = 60_000,
+            checkTimeoutMs = { 60_000 },
         )
 
     private fun reachability() = ServerReachability(network, session, preferences, fallback)

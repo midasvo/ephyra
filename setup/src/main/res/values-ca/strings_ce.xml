@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">S\'ha denegat %1$s. Per fer-lo servir, permet «%2$s» a Permisos, a la configuració del sistema.</string>
     <string name="ce_quick_connect_error_expired">El codi de Quick Connect ha caducat. Premeu Quick Connect per obtenir un codi nou.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect està desactivat en aquest servidor. Inicieu la sessió amb el vostre nom d\'usuari i contrasenya.</string>
+    <string name="ce_login_error_other_server">Ara respon un altre servidor a %1$s. Si heu reinstal·lat el servidor, torneu-lo a afegir des de la llista de servidors.</string>
     <string name="ce_quick_connect_approve">Aprova un codi de Quick Connect</string>
     <string name="ce_quick_connect_approve_message">Introduïu el codi que mostra l\'altre dispositiu. Aquest dispositiu iniciarà la sessió amb el vostre compte.</string>
     <string name="ce_quick_connect_approve_code">Codi</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">El servidor ha rebutjat el codi. Pot ser que Quick Connect estigui desactivat o que aquest usuari no pugui aprovar codis.</string>
     <string name="ce_address_auto_switch">Canvia d\'adreça automàticament</string>
     <string name="ce_address_auto_switch_summary">Quan l\'adreça en ús deixa de respondre, l\'app prova les altres des de dalt. Després d\'un canvi de xarxa torna a una de més amunt que respongui.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">També se suprimirà d\'aquest dispositiu %1$d baixada d\'aquest servidor (%2$s).</item>
+        <item quantity="other">També se suprimiran d\'aquest dispositiu %1$d baixades d\'aquest servidor (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">No s\'ha pogut eliminar %1$s. Voleu tornar-ho a provar?</string>
     <string name="ce_address_move_up">Mou amunt</string>
     <string name="ce_address_move_down">Mou avall</string>
 </resources>

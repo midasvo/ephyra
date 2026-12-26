@@ -24,24 +24,53 @@ data class PlayState(
         get() = positionTicks > 0
 
     /**
-     * A played mark clears the resume position (#1169) and sets the last-played date to [at] if it
-     * was unknown (#633), as Jellyfin does.
+     * A played mark made at [at] clears the resume position (#1169) and takes [at] as its date.
+     *
+     * CE (#1358): the date is what the sync compares (`mergeWithServer`), so it has to say when the
+     * mark was made. Until #1358 a mark kept the date the row had, as Jellyfin does for a mark it
+     * gets itself, and a mark that could not be sent lost to any play elsewhere since that old
+     * date, also one from before the mark. See [markedAt] for a date later than [at], and
+     * [afterPlayedReport] for what follows the request.
      */
     fun markedPlayed(at: Long): PlayState =
-        copy(played = true, positionTicks = 0L, lastPlayedMillis = lastPlayedMillis ?: at)
+        copy(played = true, positionTicks = 0L, lastPlayedMillis = markedAt(at))
+
+    /**
+     * After the request of a played mark that wrote [marked] over [before]: when it [reached] the
+     * server and [before] had a date, that date is back, as the server keeps its own date for a
+     * played mark (CE #633), so the row says what the server says. Nothing is written (null) when
+     * the mark did not get there (its time stays for the sync), when there was no date, or when the
+     * row changed since the mark.
+     */
+    fun afterPlayedReport(reached: Boolean, before: PlayState?, marked: PlayState?): PlayState? {
+        val date = before?.lastPlayedMillis
+        return if (reached && this == marked && date != null) copy(lastPlayedMillis = date)
+        else null
+    }
 
     /**
      * An unplayed mark taken at [markedAt], the time before the request is sent (CE #635): a
      * request that fails only after a timeout must not make the mark look later than a play
      * elsewhere meanwhile.
      *
-     * The last-played date is kept until the server has the mark: the sync sends the mark, which
-     * cannot clear the server's date, and with it the sync sees the mark is not older than the play
-     * it undoes. A state without one gets [markedAt], or it would always count as older. See
-     * [afterUnplayedReport] for what follows the request.
+     * The date is the mark's own time (#1358) until the server has the mark: the sync sends the
+     * mark, which cannot clear the server's date, and with its date the sync sees the mark is later
+     * than the play it undoes, here or elsewhere. See [afterUnplayedReport] for what follows the
+     * request.
+     *
+     * The resume position is cleared, as the server clears its own for an unplayed mark (#1358):
+     * kept, a mark sent by the sync put this device's old position over a later one from another
+     * device.
      */
     fun markedUnplayed(markedAt: Long): PlayState =
-        copy(played = false, lastPlayedMillis = lastPlayedMillis ?: markedAt)
+        copy(played = false, positionTicks = 0L, lastPlayedMillis = markedAt(markedAt))
+
+    /**
+     * CE (#1358): the date of a mark made at [at]. Never earlier than the date the row has: a mark
+     * is made over the state it changes, and a phone whose clock is behind the server's must not
+     * lose its mark to that very state.
+     */
+    private fun markedAt(at: Long): Long = maxOf(at, lastPlayedMillis ?: at)
 
     /**
      * After the request of an unplayed mark: when it [reached] the server, the last-played date is

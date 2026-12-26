@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 
 /**
@@ -62,9 +63,25 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
     val value: ActiveServer
         get() = state.value
 
+    private val changes = MutableStateFlow(0L)
+
+    /**
+     * #1366: goes up each time another server is put on, one with another type or id. A new
+     * address, token or user of the same server does not count. A collector of [flow] can miss a
+     * server that was on for a moment only; a count read before and compared later cannot. It goes
+     * up right after [value] changes.
+     */
+    val serverChanges: StateFlow<Long> = changes.asStateFlow()
+
+    private fun countChange(before: ActiveServer, after: ActiveServer) {
+        if (before.type != after.type || before.serverId != after.serverId) {
+            changes.update { it + 1 }
+        }
+    }
+
     /** Puts [server] on, whatever was on before. */
     fun switchTo(server: ActiveServer) {
-        state.value = server
+        countChange(before = state.getAndUpdate { server }, after = server)
     }
 
     /**
@@ -72,7 +89,9 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
      * something else was put on meanwhile.
      */
     fun switchTo(server: ActiveServer, expected: ActiveServer): Boolean =
-        state.compareAndSet(expected, server)
+        state.compareAndSet(expected, server).also { done ->
+            if (done) countChange(before = expected, after = server)
+        }
 
     /**
      * Changes the address, the token or the user of the server in use, from the value that is on

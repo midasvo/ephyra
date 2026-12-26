@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">ההרשאה %1$s נדחתה. כדי להשתמש בה, יש לאשר את \"%2$s\" תחת הרשאות בהגדרות המערכת.</string>
     <string name="ce_quick_connect_error_expired">תוקף הקוד של החיבור המהיר פג. לחצו על \"חיבור מהיר\" כדי לקבל קוד חדש.</string>
     <string name="ce_quick_connect_error_disabled">החיבור המהיר כבוי בשרת הזה. התחברו עם שם המשתמש והסיסמה.</string>
+    <string name="ce_login_error_other_server">שרת אחר עונה כעת בכתובת %1$s. אם התקנתם מחדש את השרת, הוסיפו אותו שוב מרשימת השרתים.</string>
     <string name="ce_quick_connect_approve">אישור קוד חיבור מהיר</string>
     <string name="ce_quick_connect_approve_message">הזינו את הקוד שמוצג במכשיר השני. המכשיר הזה יתחבר אז בתור המשתמש שלכם.</string>
     <string name="ce_quick_connect_approve_code">קוד</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">השרת דחה את הקוד. ייתכן שהחיבור המהיר כבוי, או שהמשתמש הזה לא רשאי לאשר קודים.</string>
     <string name="ce_address_auto_switch">החלפת כתובות אוטומטית</string>
     <string name="ce_address_auto_switch_summary">כשהכתובת שבשימוש מפסיקה לענות, האפליקציה מנסה את האחרות מלמעלה. אחרי החלפת רשת היא חוזרת לכתובת גבוהה יותר שעונה.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">גם הורדה %1$d מהשרת הזה (%2$s) תימחק מהמכשיר הזה.</item>
+        <item quantity="other">גם %1$d הורדות מהשרת הזה (%2$s) יימחקו מהמכשיר הזה.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">לא ניתן היה להסיר את %1$s. לנסות שוב?</string>
     <string name="ce_address_move_up">הזזה למעלה</string>
     <string name="ce_address_move_down">הזזה למטה</string>
 </resources>

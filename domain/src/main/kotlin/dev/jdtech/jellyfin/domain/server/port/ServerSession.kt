@@ -50,8 +50,9 @@ interface ServerSession {
     suspend fun isTokenValid(): Boolean
 
     /**
-     * #763: keeps the server's session socket open while collected. Completes at once when the
-     * server has none.
+     * #763: keeps the server's session socket open while collected. An adapter's completes at once
+     * when the server has none. #1366: the injected session, of the server in use, waits for a
+     * switch to another server type then, so do not collect it to wait for its end.
      */
     fun keepAlive(): Flow<Nothing>
 
@@ -60,6 +61,9 @@ interface ServerSession {
      * A subscription of its own on the same socket as [keepAlive], so a failure here cannot close
      * the socket that keeps the session. A message that cannot be read is skipped. Completes at
      * once when the server has no session socket.
+     *
+     * #1387: each push names the account it was received for. Right after a switch that can still
+     * be the account before it.
      */
     fun userDataChanges(): Flow<UserDataPush>
 

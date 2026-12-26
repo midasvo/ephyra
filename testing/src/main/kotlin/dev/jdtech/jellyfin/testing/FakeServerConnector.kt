@@ -62,8 +62,8 @@ class FakeServerConnector(
     override suspend fun findAddress(address: String, serverId: ServerId): String? =
         library.address.takeIf { at(address) && serverId == library.server.id }
 
-    override suspend fun answersAt(address: String, serverId: ServerId): Boolean =
-        address !in failingAddresses && at(address) && serverId == library.server.id
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean? =
+        if (address in failingAddresses || !at(address)) null else serverId == library.server.id
 
     override suspend fun loginDisclaimer(address: String): String? {
         requireServer(address)
@@ -151,6 +151,11 @@ class FakeServerConnector(
         val state = quickConnects[secret] ?: throw ServerException.HttpStatus(404)
         if (!state.authenticated) throw ServerException.HttpStatus(401)
         return user(approvers[secret] ?: library.users.keys.first())
+    }
+
+    override suspend fun isTokenValid(address: String, accessToken: String): Boolean {
+        requireServer(address)
+        return accessToken in tokens
     }
 
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean =

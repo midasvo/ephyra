@@ -379,9 +379,8 @@ constructor(
 
     var isInPictureInPictureMode: Boolean = false
 
-    // "Are you still watching?" — prompt fires after N consecutive auto-advanced episodes
-    // OR M minutes without a user touch. Either threshold can be disabled by setting it
-    // to 0 in settings.
+    // "Are you still watching?": asked after N auto-advanced episodes in a row or M minutes
+    // without a user touch. Setting either threshold to 0 in settings turns that one off.
     private val stillWatchingTracker: StillWatchingTracker
     private var stillWatchingTimeoutJob: Job? = null
 
@@ -1290,13 +1289,16 @@ constructor(
      * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
      */
     private fun advanceOrAskStillWatching() {
-        val wallNow = System.currentTimeMillis()
+        val wall = System.currentTimeMillis()
         val now = SystemClock.elapsedRealtime()
-        when (val step = endOfItem.advance(player.hasNextMediaItem(), wallNow, now)) {
-            // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
-            // transition happens yet. Report the stop now so the server knows the item finished,
-            // and clear the snapshot so the transition after the prompt does not report it again.
-            // Playing on in the same item reports it anew (#1357, reportPlayingIfToldPaused).
+        val id = player.currentMediaItem?.mediaId
+        val at = player.currentPosition
+        val asking = _uiState.value.showStillWatching
+        when (val step = endOfItem.advance(id, at, player.hasNextMediaItem(), asking, wall, now)) {
+            // Paused on the finished item (or in its outro, after the countdown): no transition
+            // yet. Report the stop now, so the server knows the item finished, and clear the
+            // snapshot, so the transition after the prompt does not report it again. Playing on in
+            // the same item reports it anew (#1357, reportPlayingIfToldPaused).
             is Advance.AskStillWatching -> {
                 player.pause()
                 refreshPlayingSnapshotMovingOn(leaving = false)
@@ -1526,10 +1528,7 @@ constructor(
         }
     }
 
-    /**
-     * Reset the still-watching counters. Call from every user-driven action — touches, gestures,
-     * button presses, dialog choices.
-     */
+    /** Reset the still-watching counters, on every user action: touch, gesture, button, dialog. */
     fun markUserInteraction() {
         stillWatchingTracker.onUserInteraction(nowMs = System.currentTimeMillis())
     }

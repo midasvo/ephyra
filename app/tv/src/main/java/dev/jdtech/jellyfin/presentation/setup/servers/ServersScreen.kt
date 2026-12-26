@@ -29,6 +29,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyDiscoveredServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
@@ -119,6 +120,27 @@ private fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -
                 Text(text = stringResource(id = SetupR.string.add_server))
             }
         }
+    }
+
+    // The app is on no server then: the user tries again, or closes this and picks a server.
+    state.failedRemoval?.let { server ->
+        AlertDialog(
+            title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
+            text = {
+                Text(text = stringResource(SetupR.string.ce_remove_server_failed, server.name))
+            },
+            onDismissRequest = { onAction(ServersAction.DismissFailedRemoval) },
+            confirmButton = {
+                TextButton(onClick = { onAction(ServersAction.DeleteServer(server.id)) }) {
+                    Text(text = stringResource(CoreR.string.retry))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onAction(ServersAction.DismissFailedRemoval) }) {
+                    Text(text = stringResource(SetupR.string.cancel))
+                }
+            },
+        )
     }
 
     if (openDeleteDialog && selectedServer != null) {

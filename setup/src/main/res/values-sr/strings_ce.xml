@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Дозвола %1$s је одбијена. У одељку Дозволе у системским подешавањима одобрите „%2$s“.</string>
     <string name="ce_quick_connect_error_expired">Код за брзо повезивање је истекао. За нови код изаберите Брзо повезивање.</string>
     <string name="ce_quick_connect_error_disabled">Брзо повезивање је искључено на овом серверу. Пријавите се корисничким именом и лозинком.</string>
+    <string name="ce_login_error_other_server">На адреси %1$s сада одговара други сервер. Ако сте поново инсталирали свој сервер, додајте га поново са листе сервера.</string>
     <string name="ce_quick_connect_approve">Одобрите код за брзо повезивање</string>
     <string name="ce_quick_connect_approve_message">Унесите код приказан на другом уређају. Тај уређај ће се пријавити на ваш налог.</string>
     <string name="ce_quick_connect_approve_code">Код</string>
@@ -70,6 +71,12 @@
     <string name="ce_quick_connect_approve_refused">Сервер је одбио код. Можда је брзо повезивање искључено или овај корисник нема дозволу да одобрава кодове.</string>
     <string name="ce_address_auto_switch">Аутоматски мењај адресе</string>
     <string name="ce_address_auto_switch_summary">Кад тренутна адреса престане да одговара, апликација испробава остале редом од врха списка. По промени мреже враћа се на адресу која је више на списку и одговара.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Са овог уређаја биће обрисана и %1$d преузета ставка са овог сервера (%2$s).</item>
+        <item quantity="few">Са овог уређаја биће обрисане и %1$d преузете ставке са овог сервера (%2$s).</item>
+        <item quantity="other">Са овог уређаја биће обрисано и %1$d преузетих ставки са овог сервера (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Није могуће уклонити %1$s. Покушати поново?</string>
     <string name="ce_address_move_up">Помери нагоре</string>
     <string name="ce_address_move_down">Помери надоле</string>
 </resources>

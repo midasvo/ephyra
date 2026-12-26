@@ -559,6 +559,32 @@ class PlayerInvariantsTest {
     }
 
     @Test
+    fun `the end of an item knows whether the still-watching prompt is up, and the position (#1381)`() {
+        val viewModel = source("presentation/PlayerViewModel.kt")
+        fun body(function: String) =
+            Regex("""private (suspend )?fun $function\([\s\S]*?\n    }""").find(viewModel)?.value
+                ?: error("PlayerViewModel.$function not found")
+        // While the prompt is on screen an item that ends again still asks; after it, it goes on.
+        val advance = body("advanceOrAskStillWatching")
+        assertTrue(advance.contains("val asking = _uiState.value.showStillWatching"))
+        assertTrue(advance.contains("val at = player.currentPosition"))
+        assertTrue(
+            Regex("""endOfItem\.advance\([^,]+, at,[^,]+, asking,""").containsMatchIn(advance),
+            message = "advance must be told the position and whether the prompt is on screen",
+        )
+        // After the prompt the tracker sees a seek back only through the position of the "Up next"
+        // ticks.
+        val upNext = body("updateUpNext")
+        assertTrue(upNext.contains("positionMs = player.currentPosition,"))
+        assertTrue(upNext.contains("endOfItem.upNext(facts,"))
+        assertTrue(
+            Regex("""while \(true\) \{\s+updateUpNext\(\)\s+delay\(UP_NEXT_TICK_MS\)""")
+                .containsMatchIn(viewModel),
+            message = "updateUpNext must run on every tick, whatever the player does",
+        )
+    }
+
+    @Test
     fun `an item the still-watching prompt took is reported again, and kept by the prompt (#1357)`() {
         val viewModel = source("presentation/PlayerViewModel.kt")
         // Playback that starts asks the reporter for the item the prompt took.

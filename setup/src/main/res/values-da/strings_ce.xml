@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s blev afvist. Hvis du vil bruge den, skal du tillade \"%2$s\" under Tilladelser i systemindstillingerne.</string>
     <string name="ce_quick_connect_error_expired">Quick Connect-koden er udløbet. Tryk på Quick Connect for at få en ny kode.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect er slået fra på denne server. Log ind med dit brugernavn og din adgangskode.</string>
+    <string name="ce_login_error_other_server">En anden server svarer nu på %1$s. Hvis du har geninstalleret din server, skal du tilføje den igen fra serverlisten.</string>
     <string name="ce_quick_connect_approve">Godkend en Quick Connect-kode</string>
     <string name="ce_quick_connect_approve_message">Indtast koden, som den anden enhed viser. Den enhed bliver så logget ind som dig.</string>
     <string name="ce_quick_connect_approve_code">Kode</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">Serveren afviste koden. Quick Connect er måske slået fra, eller denne bruger må ikke godkende koder.</string>
     <string name="ce_address_auto_switch">Skift adresse automatisk</string>
     <string name="ce_address_auto_switch_summary">Når adressen i brug holder op med at svare, prøver appen de andre fra toppen. Efter et netværksskift går den tilbage til en højere adresse, der svarer.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d download fra denne server (%2$s) slettes også fra denne enhed.</item>
+        <item quantity="other">%1$d downloads fra denne server (%2$s) slettes også fra denne enhed.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">%1$s kunne ikke fjernes. Vil du prøve igen?</string>
     <string name="ce_address_move_up">Flyt op</string>
     <string name="ce_address_move_down">Flyt ned</string>
 </resources>

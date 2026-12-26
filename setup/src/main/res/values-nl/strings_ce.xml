@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s is geweigerd. Sta \"%2$s\" toe onder Rechten in de systeeminstellingen om het te gebruiken.</string>
     <string name="ce_quick_connect_error_expired">De code voor Snel verbinden is verlopen. Druk op Snel verbinden voor een nieuwe code.</string>
     <string name="ce_quick_connect_error_disabled">Snel verbinden staat uit op deze server. Log in met je gebruikersnaam en wachtwoord.</string>
+    <string name="ce_login_error_other_server">Op %1$s antwoordt nu een andere server. Heb je je server opnieuw geïnstalleerd, voeg hem dan opnieuw toe via de lijst met servers.</string>
     <string name="ce_quick_connect_approve">Een code voor Snel verbinden goedkeuren</string>
     <string name="ce_quick_connect_approve_message">Vul de code in die het andere apparaat toont. Dat apparaat is dan als jou ingelogd.</string>
     <string name="ce_quick_connect_approve_code">Code</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">De server weigerde de code. Snel verbinden staat misschien uit, of deze gebruiker mag geen codes goedkeuren.</string>
     <string name="ce_address_auto_switch">Automatisch van adres wisselen</string>
     <string name="ce_address_auto_switch_summary">Als het adres in gebruik niet meer antwoordt, probeert de app de andere van boven af. Na een netwerkwissel gaat hij terug naar een hoger adres dat antwoordt.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d download van deze server (%2$s) wordt ook van dit apparaat verwijderd.</item>
+        <item quantity="other">%1$d downloads van deze server (%2$s) worden ook van dit apparaat verwijderd.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">%1$s kon niet worden verwijderd. Opnieuw proberen?</string>
     <string name="ce_address_move_up">Omhoog</string>
     <string name="ce_address_move_down">Omlaag</string>
 </resources>

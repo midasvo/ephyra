@@ -140,6 +140,11 @@ constructor(
      * [serverId], so a download resumes offline where it was left on any device (web, TV), not
      * where it was when it was downloaded. Uses [UserDataSyncPort.userDataOf] (#633).
      *
+     * CE (#1389): also into the rows of the shows and seasons they belong to, which the pages read
+     * while the server is away. The server derives their played flag from all their episodes, so it
+     * cannot be told from the downloads here. It keeps no position for them (0) and may give no
+     * date; both are stored as they come, as nothing reads them from these rows.
+     *
      * Rows waiting to be sent are never touched, see [PendingUserDataStore.refreshFromServer]. A
      * failure only leaves the rows as they were, so it does not make the sync retry. Returns how
      * many rows changed.
@@ -154,7 +159,7 @@ constructor(
             for ((itemId, state) in toStore) {
                 changed += store.refreshFromServer(account, itemId, state)
             }
-            Timber.d("Refreshed the user data of ${itemIds.size} downloads, $changed changed")
+            Timber.d("Refreshed the user data of ${itemIds.size} rows, $changed changed")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

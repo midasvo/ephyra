@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.testing
 
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.QuickConnectApproval
 import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
@@ -45,6 +46,17 @@ abstract class ServerConnectorContract {
     }
 
     @Test
+    fun `an address answers as its own server only`() = runTest {
+        val connector = connector()
+
+        assertEquals(true, connector.answersAt(address, library.server.id))
+        assertEquals(false, connector.answersAt(address, "another server".toServerId()))
+        // #1360: without an answer, or with an error, it is not known who is there.
+        assertNull(connector.answersAt(unreachableAddress, library.server.id))
+        assertNull(connector.answersAt(failingAddress, library.server.id))
+    }
+
+    @Test
     fun `an address where nothing answers resolves to no server, without issues`() = runTest {
         val error =
             assertFailsWith<ServerConnectException> { connector().resolve(unreachableAddress) }
@@ -61,6 +73,22 @@ abstract class ServerConnectorContract {
         assertEquals(library.server.id, user.serverId)
         assertTrue(user.accessToken.isNotBlank())
         assertTrue(connector.endSession(address, user.accessToken))
+    }
+
+    @Test
+    fun `a token is valid until its session is ended`() = runTest {
+        val connector = connector()
+        val user = connector.login(address, library.userName, library.password)
+
+        assertTrue(connector.isTokenValid(address, user.accessToken))
+        assertTrue(connector.endSession(address, user.accessToken))
+        assertFalse(connector.isTokenValid(address, user.accessToken))
+    }
+
+    @Test
+    fun `whether a token is valid cannot be told by a server that fails`() = runTest {
+        assertFailsWith<ServerException> { connector().isTokenValid(failingAddress, "a-token") }
+        assertFailsWith<ServerException> { connector().isTokenValid(unreachableAddress, "a-token") }
     }
 
     @Test

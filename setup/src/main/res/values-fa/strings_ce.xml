@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">مجوز %1$s رد شد. برای استفاده، در بخش مجوزهای تنظیمات سیستم، «%2$s» را مجاز کنید.</string>
     <string name="ce_quick_connect_error_expired">کد اتصال سریع منقضی شده است. برای دریافت کدی تازه، اتصال سریع را بزنید.</string>
     <string name="ce_quick_connect_error_disabled">اتصال سریع در این سرور خاموش است. با نام کاربری و گذرواژه وارد شوید.</string>
+    <string name="ce_login_error_other_server">اکنون سرور دیگری در %1$s پاسخ می‌دهد. اگر سرور خود را دوباره نصب کرده‌اید، آن را از فهرست سرورها دوباره اضافه کنید.</string>
     <string name="ce_quick_connect_approve">تأیید کد اتصال سریع</string>
     <string name="ce_quick_connect_approve_message">کدی را وارد کنید که دستگاه دیگر نمایش می‌دهد. آن دستگاه با حساب شما وارد می‌شود.</string>
     <string name="ce_quick_connect_approve_code">کد</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">سرور کد را نپذیرفت. شاید اتصال سریع خاموش باشد یا این کاربر مجوز تأیید کد نداشته باشد.</string>
     <string name="ce_address_auto_switch">تغییر خودکار نشانی‌ها</string>
     <string name="ce_address_auto_switch_summary">اگر نشانی فعلی پاسخ ندهد، برنامه نشانی‌های دیگر را از ابتدای فهرست امتحان می‌کند. پس از تغییر شبکه، به نخستین نشانی پاسخ‌گو در بالای فهرست برمی‌گردد.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d دانلود از این سرور (%2$s) نیز از این دستگاه حذف خواهد شد.</item>
+        <item quantity="other">%1$d دانلود از این سرور (%2$s) نیز از این دستگاه حذف خواهند شد.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">%1$s حذف نشد. دوباره امتحان می‌کنید؟</string>
     <string name="ce_address_move_up">انتقال به بالا</string>
     <string name="ce_address_move_down">انتقال به پایین</string>
 </resources>

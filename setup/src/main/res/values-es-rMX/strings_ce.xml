@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Se denegó %1$s. Para usarlo, permite \"%2$s\" en Permisos, en la configuración del sistema.</string>
     <string name="ce_quick_connect_error_expired">El código de Conexión rápida expiró. Presiona \"Conexión rápida\" para obtener un código nuevo.</string>
     <string name="ce_quick_connect_error_disabled">Conexión rápida está desactivada en este servidor. Inicia sesión con tu nombre de usuario y contraseña.</string>
+    <string name="ce_login_error_other_server">Ahora responde otro servidor en %1$s. Si reinstalaste tu servidor, vuelve a agregarlo desde la lista de servidores.</string>
     <string name="ce_quick_connect_approve">Aprobar un código de Conexión rápida</string>
     <string name="ce_quick_connect_approve_message">Ingresa el código que muestra el otro dispositivo. Ese dispositivo iniciará sesión con tu cuenta.</string>
     <string name="ce_quick_connect_approve_code">Código</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">El servidor rechazó el código. Puede que Conexión rápida esté desactivada o que este usuario no pueda aprobar códigos.</string>
     <string name="ce_address_auto_switch">Cambiar de dirección automáticamente</string>
     <string name="ce_address_auto_switch_summary">Cuando la dirección en uso deja de responder, la app prueba las demás desde arriba. Tras un cambio de red vuelve a una más arriba que responda.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">También se eliminará de este dispositivo %1$d descarga de este servidor (%2$s).</item>
+        <item quantity="other">También se eliminarán de este dispositivo %1$d descargas de este servidor (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">No se pudo quitar %1$s. ¿Quieres intentarlo de nuevo?</string>
     <string name="ce_address_move_up">Subir</string>
     <string name="ce_address_move_down">Bajar</string>
 </resources>

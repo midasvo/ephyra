@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
@@ -13,6 +14,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.models.UserDataEntity
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
@@ -116,6 +118,44 @@ class RoomServerStoreTest {
     }
 
     @Test
+    fun `a deleted server takes the user data of its users, also what was not sent`() =
+        runBlocking {
+            save()
+            val otherServer = server.copy(id = "server-2".toServerId(), currentUserId = null)
+            val carol =
+                bob.copy(
+                    id = "00000000-0000-0000-0000-00000000000c".toUserId(),
+                    serverId = otherServer.id,
+                )
+            store.insertServer(otherServer)
+            store.insertUser(carol)
+            // CE (#718): both servers can have the item.
+            val itemId = "00000000-0000-0000-0000-000000000040".toItemId()
+            val dao = room.getServerDatabaseDao()
+            for (owner in listOf(user, bob, carol)) {
+                dao.insertUserData(
+                    UserDataEntity(
+                        userId = owner.id,
+                        itemId = itemId,
+                        played = false,
+                        favorite = false,
+                        playbackPositionTicks = 1L,
+                        toBeSynced = owner != bob,
+                    ),
+                )
+            }
+
+            store.deleteServer(serverId)
+
+            assertNull(store.server(serverId))
+            assertEquals(emptyList(), store.users(serverId))
+            assertNull(dao.getUserData(itemId, user.id))
+            assertNull(dao.getUserData(itemId, bob.id))
+            assertEquals(1L, dao.getUserData(itemId, carol.id)?.playbackPositionTicks)
+            assertEquals(otherServer, store.server(otherServer.id))
+        }
+
+    @Test
     fun `each server and user write changes its own column and keeps the others`() = runBlocking {
         save()
 
@@ -149,6 +189,36 @@ class RoomServerStoreTest {
             user.copy(
                 primaryImageTag = "tag-b",
                 pinOnStart = true,
+                pinHash = "hash-pin",
+                pinSalt = "salt-pin",
+                lockType = ProfileLockType.PIN.value,
+            ),
+            store.user(user.id),
+        )
+    }
+
+    @Test
+    fun `a new token keeps the lock of a profile`() = runBlocking {
+        save()
+        store.setUserPinOnStart(user.id, false)
+
+        store.setUserPattern(user.id, "hash-pattern", "salt-pattern")
+        store.setUserToken(user.id, "token-b")
+        val pattern =
+            user.copy(
+                accessToken = "token-b",
+                pinHash = "hash-pattern",
+                pinSalt = "salt-pattern",
+                pinOnStart = false,
+                lockType = ProfileLockType.PATTERN.value,
+            )
+        assertEquals(pattern, store.user(user.id))
+
+        store.setUserPin(user.id, "hash-pin", "salt-pin")
+        store.setUserToken(user.id, "token-c")
+        assertEquals(
+            pattern.copy(
+                accessToken = "token-c",
                 pinHash = "hash-pin",
                 pinSalt = "salt-pin",
                 lockType = ProfileLockType.PIN.value,

@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Atļauja %1$s ir liegta. Lai to izmantotu, sistēmas iestatījumu sadaļā Atļaujas atļaujiet \"%2$s\".</string>
     <string name="ce_quick_connect_error_expired">Quick Connect koda derīgums ir beidzies. Nospiediet Quick Connect, lai iegūtu jaunu kodu.</string>
     <string name="ce_quick_connect_error_disabled">Šajā serverī Quick Connect ir izslēgts. Piesakieties ar lietotājvārdu un paroli.</string>
+    <string name="ce_login_error_other_server">Adresē %1$s tagad atbild cits serveris. Ja pārinstalējāt savu serveri, pievienojiet to vēlreiz serveru sarakstā.</string>
     <string name="ce_quick_connect_approve">Apstiprināt Quick Connect kodu</string>
     <string name="ce_quick_connect_approve_message">Ievadiet otrā ierīcē redzamo kodu. Otrā ierīce pieteiksies ar jūsu kontu.</string>
     <string name="ce_quick_connect_approve_code">Kods</string>
@@ -70,6 +71,12 @@
     <string name="ce_quick_connect_approve_refused">Serveris noraidīja kodu. Iespējams, Quick Connect ir izslēgts vai šim lietotājam nav atļauts apstiprināt kodus.</string>
     <string name="ce_address_auto_switch">Automātiski pārslēgt adreses</string>
     <string name="ce_address_auto_switch_summary">Ja pašreizējā adrese neatbild, lietotne mēģina pārējās adreses no saraksta sākuma. Pēc tīkla maiņas tā atgriežas pie pirmās adreses, kas atbild.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="zero">No šīs ierīces tiks dzēstas arī %1$d lejupielādes no šī servera (%2$s).</item>
+        <item quantity="one">No šīs ierīces tiks dzēsta arī %1$d lejupielāde no šī servera (%2$s).</item>
+        <item quantity="other">No šīs ierīces tiks dzēstas arī %1$d lejupielādes no šī servera (%2$s).</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Neizdevās noņemt %1$s. Vai mēģināt vēlreiz?</string>
     <string name="ce_address_move_up">Pārvietot uz augšu</string>
     <string name="ce_address_move_down">Pārvietot uz leju</string>
 </resources>

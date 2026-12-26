@@ -38,7 +38,11 @@ fun PlayState.playedAfter(server: Long?): Boolean =
  * - CE (#635): the server played it later ([server]'s date is newer than this one's; a row without
  *   a date always loses to a server with one): [SyncMerge.TakeServer].
  * - otherwise [SyncMerge.SendLocal]; CE (#633): the date only when newer, so a device that watched
- *   the item later keeps it at the top of Continue Watching.
+ *   the item later keeps it at the top of Continue Watching. CE (#1358): and not for a row that is
+ *   unplayed with no resume position. An unplayed mark is such a row: its date is the time of the
+ *   mark, there for this comparison, and on the server it would read as the day the item was last
+ *   watched and move its show up in Next Up. So is a play given up at its very start, which loses
+ *   its date with it; that moves nothing in Continue Watching, where a row needs a position.
  */
 fun PlayState.mergeWithServer(server: PlayState?): SyncMerge =
     if (server != null && server.playedAfter(lastPlayedMillis)) {
@@ -50,7 +54,9 @@ fun PlayState.mergeWithServer(server: PlayState?): SyncMerge =
         SyncMerge.SendLocal(
             state = this,
             lastPlayedMillisToSend =
-                lastPlayedMillis?.takeIf { playedAfter(server?.lastPlayedMillis) },
+                lastPlayedMillis?.takeIf {
+                    (played || hasResumePosition) && playedAfter(server?.lastPlayedMillis)
+                },
         )
     }
 

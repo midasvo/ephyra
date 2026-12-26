@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s rədd edildi. İstifadə etmək üçün sistem ayarlarında İcazələr altında \"%2$s\" icazəsini verin.</string>
     <string name="ce_quick_connect_error_expired">Quick Connect kodunun vaxtı bitib. Yeni kod üçün Quick Connect düyməsini basın.</string>
     <string name="ce_quick_connect_error_disabled">Bu serverdə Quick Connect söndürülüb. İstifadəçi adı və şifrə ilə daxil olun.</string>
+    <string name="ce_login_error_other_server">İndi %1$s ünvanında başqa server cavab verir. Serverinizi yenidən quraşdırmısınızsa, onu server siyahısından yenidən əlavə edin.</string>
     <string name="ce_quick_connect_approve">Quick Connect kodunu təsdiqlə</string>
     <string name="ce_quick_connect_approve_message">Digər cihazın göstərdiyi kodu daxil edin. Həmin cihaz sizin adınızla daxil olacaq.</string>
     <string name="ce_quick_connect_approve_code">Kod</string>
@@ -70,6 +71,10 @@
     <string name="ce_quick_connect_approve_refused">Server kodu rədd etdi. Quick Connect söndürülmüş ola bilər, ya da bu istifadəçi kodları təsdiqləyə bilməz.</string>
     <string name="ce_address_auto_switch">Ünvanları avtomatik dəyiş</string>
     <string name="ce_address_auto_switch_summary">İstifadə olunan ünvan cavab verməyəndə tətbiq digərlərini yuxarıdan başlayaraq yoxlayır. Şəbəkə dəyişəndən sonra cavab verən daha yuxarıdakı ünvana qayıdır.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">Bu serverdən %1$d endirmə (%2$s) də bu cihazdan silinəcək.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">%1$s silinə bilmədi. Yenidən cəhd edilsin?</string>
     <string name="ce_address_move_up">Yuxarı köçür</string>
     <string name="ce_address_move_down">Aşağı köçür</string>
 </resources>

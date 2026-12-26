@@ -29,6 +29,7 @@ import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
+import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -119,6 +120,36 @@ class SyncWorkerRunTest {
                 played = false,
                 favorite = false,
                 playbackPositionTicks = LOCAL_POSITION,
+                toBeSynced = true,
+                lastPlayedDate = epochMillisOf(LOCAL_PLAYED),
+            ),
+        )
+    }
+
+    /** A stored show whose row a build before #1356 left played, favourite and marked. */
+    private suspend fun storeMarkedShow() {
+        database.insertShow(
+            ShowEntity(
+                id = SHOW_ID,
+                serverId = SERVER.toServerId(),
+                name = "Show",
+                originalTitle = null,
+                overview = "",
+                runtimeTicks = 0L,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+            ),
+        )
+        database.insertUserData(
+            UserDataEntity(
+                userId = USER_ID,
+                itemId = SHOW_ID,
+                played = true,
+                favorite = true,
+                playbackPositionTicks = 0L,
                 toBeSynced = true,
                 lastPlayedDate = epochMillisOf(LOCAL_PLAYED),
             ),
@@ -218,6 +249,32 @@ class SyncWorkerRunTest {
     }
 
     @Test
+    fun `a show's row takes the server's values and is never sent, 1389`() = runBlocking {
+        storeServer()
+        storeMarkedShow()
+        port.userData =
+            mapOf(
+                SHOW_ID to
+                    ServerUserData(
+                        itemId = SHOW_ID,
+                        played = false,
+                        favorite = false,
+                        playbackPositionTicks = 0L,
+                        lastPlayedDate = null,
+                    ),
+            )
+
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(listOf("userDataOf [${SHOW_ID.asString()}]"), port.calls)
+        val row = assertNotNull(database.getUserData(SHOW_ID, USER_ID))
+        assertFalse(row.played)
+        assertFalse(row.favorite)
+        assertFalse(row.toBeSynced)
+        assertNull(row.lastPlayedDate)
+    }
+
+    @Test
     fun `an item gone from the server drops its row`() = runBlocking {
         // The download was deleted before the sync ran: the row was kept only to be sent.
         storeServer()
@@ -312,6 +369,7 @@ class SyncWorkerRunTest {
         val ADDRESS_ID = "00000000-0000-0000-0000-0000000000ad".toServerAddressId()
         val USER_ID: UserId = "00000000-0000-0000-0000-000000000001".toUserId()
         val ITEM_ID: ItemId = "00000000-0000-0000-0000-000000000040".toItemId()
+        val SHOW_ID: ItemId = "00000000-0000-0000-0000-000000000020".toItemId()
         const val LOCAL_POSITION = 1_800_000_000L
         const val SERVER_POSITION = 3_600_000_000L
         val LOCAL_PLAYED: LocalDateTime = LocalDateTime.of(2026, 11, 20, 20, 15, 0)

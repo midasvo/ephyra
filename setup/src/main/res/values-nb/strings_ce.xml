@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s ble nektet. For å bruke det må du tillate «%2$s» under Tillatelser i systeminnstillingene.</string>
     <string name="ce_quick_connect_error_expired">Hurtigtilkoblingskoden er utløpt. Trykk på Hurtigtilkobling for å få en ny kode.</string>
     <string name="ce_quick_connect_error_disabled">Hurtigtilkobling er slått av på denne serveren. Logg inn med brukernavn og passord.</string>
+    <string name="ce_login_error_other_server">En annen server svarer nå på %1$s. Hvis du har installert serveren din på nytt, legger du den til igjen fra serverlisten.</string>
     <string name="ce_quick_connect_approve">Godkjenn en hurtigtilkoblingskode</string>
     <string name="ce_quick_connect_approve_message">Skriv inn koden som den andre enheten viser. Den enheten blir da logget inn som deg.</string>
     <string name="ce_quick_connect_approve_code">Kode</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">Serveren avviste koden. Hurtigtilkobling kan være slått av, eller denne brukeren har ikke lov til å godkjenne koder.</string>
     <string name="ce_address_auto_switch">Bytt adresse automatisk</string>
     <string name="ce_address_auto_switch_summary">Når adressen som er i bruk slutter å svare, prøver appen de andre fra toppen. Etter et nettverksbytte går den tilbake til en adresse høyere opp som svarer.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d nedlasting fra denne serveren (%2$s) blir også slettet fra denne enheten.</item>
+        <item quantity="other">%1$d nedlastinger fra denne serveren (%2$s) blir også slettet fra denne enheten.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Kunne ikke fjerne %1$s. Vil du prøve igjen?</string>
     <string name="ce_address_move_up">Flytt opp</string>
     <string name="ce_address_move_down">Flytt ned</string>
 </resources>

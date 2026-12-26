@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -36,6 +37,7 @@ constructor(
     private val eventsChannel = Channel<LoginEvent>()
     val events = eventsChannel.receiveAsFlow()
 
+    private var passwordLoginJob: Job? = null
     private var quickConnectJob: Job? = null
 
     fun loadServer() {
@@ -79,16 +81,23 @@ constructor(
     }
 
     private fun login(username: String, password: String) {
-        viewModelScope.launch {
+        passwordLoginJob = viewModelScope.launch {
             try {
                 _state.emit(_state.value.copy(isLoading = true, error = null))
-                repository.login(username, password)
+                val signedIn = repository.login(username, password)
+                if (!signedIn) {
+                    // CE (#1364): another login was first, and that one finishes the setup.
+                    _state.update { it.copy(isLoading = false) }
+                    return@launch
+                }
                 // CE (#1361): the user is signed in; a code still waiting must not sign in another
                 // user later. The screen and this view model stay on the setup stack after setup.
                 stopQuickConnect()
                 _state.emit(_state.value.copy(isLoading = false))
                 eventsChannel.send(LoginEvent.Success)
             } catch (e: Exception) {
+                // CE (#1364): a login that was stopped shows no error.
+                ensureActive()
                 val message =
                     if (
                         e !is CancellationException &&
@@ -97,11 +106,21 @@ constructor(
                     ) {
                         UiText.StringResource(SetupR.string.login_error_wrong_username_password)
                     } else {
-                        connectionErrorText(e) ?: UiText.StringResource(CoreR.string.unknown_error)
+                        serverErrorText(e) ?: UiText.StringResource(CoreR.string.unknown_error)
                     }
                 _state.emit(_state.value.copy(isLoading = false, error = message))
             }
         }
+    }
+
+    /**
+     * CE (#1364): stops the password login that is waiting for the server, if there is one. This
+     * view model outlives the setup, so its answer would replace the user under Home.
+     */
+    private fun stopPasswordLogin() {
+        passwordLoginJob?.cancel()
+        passwordLoginJob = null
+        _state.update { it.copy(isLoading = false) }
     }
 
     /** Stops waiting for the Quick Connect code, if one is shown. */
@@ -133,16 +152,20 @@ constructor(
                 }
 
                 step = QuickConnectStep.LOGIN
-                repository.loginWithSecret(quickConnectState.secret)
+                val signedIn = repository.loginWithSecret(quickConnectState.secret)
 
                 _state.emit(_state.value.copy(quickConnectCode = null))
+                // CE (#1364): another login was first, and that one finishes the setup.
+                if (!signedIn) return@launch
+                stopPasswordLogin()
                 eventsChannel.send(LoginEvent.Success)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 Timber.e(e, "Quick connect failed")
                 // CE (#606): plain words, never the exception's own text.
-                val message = connectionErrorText(e) ?: quickConnectErrorText(e, step)
+                val message = serverErrorText(e) ?: quickConnectErrorText(e, step)
                 _state.update {
                     it.copy(
                         quickConnectCode = null,
@@ -157,15 +180,20 @@ constructor(
 
     /**
      * CE (#571): a server that could not be reached says so instead of "Unknown error", and names
-     * the local network permission when that is what blocks it. Null for any other failure.
+     * the local network permission when that is what blocks it. CE (#1360): another server at the
+     * saved address is named too, with the way to add it. Null for any other failure.
      */
-    private suspend fun connectionErrorText(e: Throwable): UiText? =
-        when {
+    private suspend fun serverErrorText(e: Throwable): UiText? {
+        val failure = e.serverExceptionOrNull()
+        return when {
+            failure is ServerException.OtherServer ->
+                UiText.StringResource(SetupR.string.ce_login_error_other_server, failure.address)
             !LoadErrorText.isConnectionError(e) -> null
             localNetworkBlock.refresh() ->
                 UiText.StringResource(SetupR.string.ce_add_server_error_local_network)
             else -> UiText.StringResource(CoreR.string.download_error_server_unreachable)
         }
+    }
 
     fun onAction(action: LoginAction) {
         when (action) {
@@ -177,9 +205,12 @@ constructor(
             is LoginAction.OnQuickConnectClick -> {
                 quickConnect()
             }
-            // CE (#1361): the screen stays on the stack under the server list, and its code is for
-            // the server that is being left.
-            is LoginAction.OnChangeServerClick -> stopQuickConnect()
+            // CE (#1361, #1364): the screen stays on the stack under the server list, and its code
+            // and its login are for the server that is being left.
+            is LoginAction.OnChangeServerClick -> {
+                stopQuickConnect()
+                stopPasswordLogin()
+            }
             else -> Unit
         }
     }

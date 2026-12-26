@@ -107,6 +107,8 @@
     <string name="ce_permission_permanently_denied">%1$s was denied. To use it, allow \"%2$s\" under Permissions in the system settings.</string>
     <string name="ce_quick_connect_error_expired">The Quick Connect code has expired. Press Quick Connect for a new code.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect is turned off on this server. Log in with your username and password.</string>
+    <!-- CE (#1360): a login to a saved server that has another id now. %1$s is the address -->
+    <string name="ce_login_error_other_server">Another server now answers at %1$s. If you reinstalled your server, add it again from the server list.</string>
     <!-- CE (#855): approving the Quick Connect code of another device, from the profile sheet -->
     <string name="ce_quick_connect_approve">Approve a Quick Connect code</string>
     <string name="ce_quick_connect_approve_message">Enter the code that the other device shows. That device is then signed in as you.</string>
@@ -118,6 +120,13 @@
     <string name="ce_quick_connect_approve_refused">The server refused the code. Quick Connect may be turned off, or this user may not approve codes.</string>
     <string name="ce_address_auto_switch">Switch addresses automatically</string>
     <string name="ce_address_auto_switch_summary">When the address in use stops answering, the app tries the others from the top. After a network change it goes back to a higher one that answers.</string>
+    <!-- CE (#1359): second paragraph of the "Remove server" dialog. %1$d is a number of downloads, %2$s their size, for example "1.4 GB" -->
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d download from this server (%2$s) will also be deleted from this device.</item>
+        <item quantity="other">%1$d downloads from this server (%2$s) will also be deleted from this device.</item>
+    </plurals>
+    <!-- CE (#1359): shown when removing a server failed, with the buttons "Confirm" and "Cancel". %1$s is the server's name -->
+    <string name="ce_remove_server_failed">%1$s could not be removed. Try again?</string>
     <string name="ce_address_move_up">Move up</string>
     <string name="ce_address_move_down">Move down</string>
 </resources>

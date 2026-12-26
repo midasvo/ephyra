@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.setup.data
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -13,6 +15,7 @@ import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerAddress
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
+import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.domain.server.model.User
@@ -30,13 +33,22 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.AddressRejected
+import dev.jdtech.jellyfin.setup.domain.ServerRemovals
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
+import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -58,6 +70,9 @@ class SetupRepositoryImpl(
     private val storedUsers: StoredUsers,
     private val appPreferences: AppPreferences,
     private val active: ActiveServerHolder,
+    // CE (#1359): a Provider, as the download queue behind it needs `ServerAvailability`, whose
+    // implementation switches addresses through this repository.
+    private val serverDownloads: Provider<ServerDownloads>,
 ) : SetupRepository {
     /** The login screens' server; none for a type this build has no adapter for. */
     override val capabilities: ServerCapabilities
@@ -77,22 +92,57 @@ class SetupRepositoryImpl(
     private fun clientConnector(): ServerConnector = connectors.ofStoredType(active.value.type)
 
     override suspend fun getServers(): List<ServerWithAddresses> {
-        return storedServers.serversWithAddresses()
+        return storedServers.serversWithAddresses().filter {
+            it.server.id !in _removals.value.running
+        }
     }
 
     override suspend fun getCurrentServer(): Server? {
         return appPreferences.currentServerId()?.let { id -> storedServers.server(id) }
     }
 
-    override suspend fun deleteServer(serverId: ServerId) {
-        // CE (#334): the saved logins go with the server, so sign them out there too.
-        coroutineScope {
-            storedUsers
-                .users(serverId)
-                .map { user -> async { endSessionOnServer(user) } }
-                .awaitAll()
+    override suspend fun downloadsOfServer(serverId: ServerId): DownloadsOfServer =
+        serverDownloads.get().of(serverId)
+
+    private val _removals = MutableStateFlow(ServerRemovals())
+    override val removals: StateFlow<ServerRemovals> = _removals.asStateFlow()
+
+    override fun dismissFailedRemoval() = _removals.update { it.copy(failed = null) }
+
+    /**
+     * CE (#1359): the server is no longer the one in use first, so nothing is queued or stored for
+     * it any more. Then its downloads go, and its row last. Only that row leads a user to the
+     * downloads, so when the app is killed in between, the server is still listed and removing it
+     * again deletes the rest. Leaving the screen does not cut it off.
+     */
+    override suspend fun deleteServer(serverId: ServerId) =
+        withContext(NonCancellable) {
+            if (serverId in _removals.value.running) return@withContext
+            _removals.update { ServerRemovals(it.running + serverId) }
+            var failed: Server? = null
+            try {
+                failed = storedServers.server(serverId)
+                stopUsing(serverId)
+                serverDownloads.get().deleteAll(serverId)
+                // CE (#334): the saved logins go with the server, so sign them out there too.
+                coroutineScope {
+                    storedUsers
+                        .users(serverId)
+                        .map { user -> async { endSessionOnServer(user) } }
+                        .awaitAll()
+                }
+                storedServers.deleteServer(serverId)
+                failed = null
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to remove a server")
+            }
+            _removals.update { ServerRemovals(it.running - serverId, failed ?: it.failed) }
         }
-        storedServers.deleteServer(serverId)
+
+    /** The app is on no server after this, as before the first one, and shows the server list. */
+    private suspend fun stopUsing(serverId: ServerId) = selection.withLock {
+        if (appPreferences.currentServerId() == serverId) appPreferences.setCurrentServerId(null)
+        if (active.value.serverId == serverId) active.switchTo(ActiveServer.NONE)
     }
 
     /**
@@ -119,7 +169,14 @@ class SetupRepositoryImpl(
         withContext(Dispatchers.IO) { clientConnector().quickConnectEnabled(clientAddress()) }
 
     override suspend fun initiateQuickConnect(): QuickConnectState =
-        withContext(Dispatchers.IO) { clientConnector().startQuickConnect(clientAddress()) }
+        withContext(Dispatchers.IO) {
+            val server = active.value
+            val connector = connectors.ofStoredType(server.type)
+            val address = checkNotNull(server.baseUrl) { "No server is set" }
+            // CE (#1360): no code from another server, which the user would approve for nothing.
+            refuseOtherServer(connector, address, server.serverId)
+            connector.startQuickConnect(address)
+        }
 
     override suspend fun getQuickConnectState(secret: String): QuickConnectState =
         withContext(Dispatchers.IO) { clientConnector().quickConnectState(clientAddress(), secret) }
@@ -136,10 +193,11 @@ class SetupRepositoryImpl(
 
     // CE (#984): under the address lock, so a selection on this server cannot land between the
     // read of its address and the switch, and leave the switch on the address it replaced.
-    override suspend fun setCurrentServer(serverId: ServerId) = addressSelection.withLock {
+    override suspend fun setCurrentServer(serverId: ServerId): Boolean = selection.withLock {
+        if (serverId in _removals.value.running) return@withLock false
         val serverWithAddressAndUser =
-            storedServers.serverWithAddressAndUser(serverId) ?: return@withLock
-        val serverAddress = serverWithAddressAndUser.address ?: return@withLock
+            storedServers.serverWithAddressAndUser(serverId) ?: return@withLock true
+        val serverAddress = serverWithAddressAndUser.address ?: return@withLock true
         val user = serverWithAddressAndUser.user
 
         active.switchTo(
@@ -151,6 +209,7 @@ class SetupRepositoryImpl(
                 userId = user?.id,
             ),
         )
+        true
     }
 
     override suspend fun addServer(address: String): Server {
@@ -180,15 +239,16 @@ class SetupRepositoryImpl(
         }
 
     /**
-     * CE (#984): taken by every write of a server's current address together with the client's, so
-     * that Room and the client end on the same address when two of them meet.
+     * CE (#984, #1364): taken by every write of a server's current address or current user together
+     * with the client's, so that Room and the client end on the same one when two of them meet.
      */
-    private val addressSelection = Mutex()
+    private val selection = Mutex()
 
-    private suspend fun saveServerInDatabase(type: ServerType, resolved: ResolvedServer): Server =
-        addressSelection.withLock {
-            saveServerInDatabaseLocked(type, resolved)
-        }
+    private suspend fun saveServerInDatabase(type: ServerType, resolved: ResolvedServer): Server {
+        // CE (#1359): added again while it is being removed, the server is added after that.
+        _removals.first { resolved.info.id !in it.running }
+        return selection.withLock { saveServerInDatabaseLocked(type, resolved) }
+    }
 
     private suspend fun saveServerInDatabaseLocked(
         type: ServerType,
@@ -300,22 +360,165 @@ class SetupRepositoryImpl(
     override suspend fun loadDisclaimer(): String? =
         withContext(Dispatchers.IO) { clientConnector().loginDisclaimer(clientAddress()) }
 
-    override suspend fun login(username: String, password: String) {
-        withContext(Dispatchers.IO) {
-            val user = clientConnector().login(clientAddress(), username, password)
+    override suspend fun login(username: String, password: String): Boolean =
+        signIn { connector, address ->
+            connector.login(address, username, password)
+        }
 
-            saveAuthenticationResult(user)
+    override suspend fun loginWithSecret(secret: String): Boolean = signIn { connector, address ->
+        connector.loginWithQuickConnect(address, secret)
+    }
+
+    /**
+     * CE (#1364): counts the users put on by [signIn] and [setCurrentUser], under [selection]. A
+     * login compares it with the count from before its request, so it knows that another user came
+     * first.
+     */
+    @Volatile private var signIns = 0L
+
+    /**
+     * CE (#1364): logs in with [authenticate] and makes that user the current one. The first login
+     * to be saved wins: false, and the user in use stays, when another user or server was put on
+     * while the server was still answering this login.
+     *
+     * The request goes on when the caller is cancelled. Its answer holds a token that is valid on
+     * the server, and only with that answer can the app end it.
+     */
+    private suspend fun signIn(
+        authenticate: suspend (ServerConnector, String) -> AuthenticatedUser,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val caller = currentCoroutineContext()
+            val signInsBefore = signIns
+            val serverChangesBefore = active.serverChanges.value
+            val server = active.value
+            val connector = connectors.ofStoredType(server.type)
+            val address = checkNotNull(server.baseUrl) { "No server is set" }
+
+            refuseOtherServer(connector, address, server.serverId)
+
+            withContext(NonCancellable) {
+                val authenticated = authenticate(connector, address)
+                // CE (#1360): the check could not tell, or the server changed since. A user of a
+                // server that is not saved cannot be stored.
+                if (server.serverId != null && authenticated.serverId != server.serverId) {
+                    endUnusedSession(connector, address, authenticated.accessToken)
+                    throw ServerException.OtherServer(address)
+                }
+                val first = selection.withLock {
+                    val first =
+                        caller.isActive &&
+                            signIns == signInsBefore &&
+                            active.serverChanges.value == serverChangesBefore
+                    if (first) saveAuthenticationResult(authenticated)
+                    first
+                }
+                // Not under the lock: this asks the server.
+                if (!first) settleLostLogin(connector, address, server.serverId, authenticated)
+                first
+            }
+        }
+
+    /**
+     * CE (#1360): throws when the id of another server than the saved [serverId] is read at
+     * [address]; the login then sends nothing there. The question carries no token.
+     *
+     * Only an id that was read refuses the login. When it is not known who is there (a slow server,
+     * a redirect, an error), the login goes ahead with its own timeouts and errors, so another
+     * server can still get the password or secret. [signIn] compares the id in its answer and then
+     * ends the new session, best effort.
+     */
+    private suspend fun refuseOtherServer(
+        connector: ServerConnector,
+        address: String,
+        serverId: ServerId?,
+    ) {
+        if (serverId == null) return
+        if (connector.answersAt(address, serverId) == false) {
+            throw ServerException.OtherServer(address)
         }
     }
 
-    override suspend fun loginWithSecret(secret: String) {
-        withContext(Dispatchers.IO) {
-            val user = clientConnector().loginWithQuickConnect(clientAddress(), secret)
-
-            saveAuthenticationResult(user)
+    /**
+     * CE (#1364): what happens to the token of a login that is not used. When the user is not saved
+     * on this server, it is signed out.
+     *
+     * Jellyfin keeps one token per user and device and revokes the older one at each login. For a
+     * saved user, either this token or the saved one is therefore dead, and the order of the
+     * answers does not tell which. The server is asked about this one: valid means the saved one
+     * was revoked, so this one replaces it, also on the client when that user is in use. When it is
+     * not valid, or the server cannot say, the saved one stays.
+     */
+    private suspend fun settleLostLogin(
+        connector: ServerConnector,
+        address: String,
+        serverId: ServerId?,
+        authenticated: AuthenticatedUser,
+    ) {
+        val token = authenticated.accessToken
+        while (true) {
+            val saved = savedUser(authenticated.id, serverId)
+            if (saved == null) {
+                endUnusedSession(connector, address, token)
+                return
+            }
+            if (!isKnownValid(connector, address, token)) return
+            val settled = selection.withLock {
+                // The user was removed, or got another token while the server was asked: look
+                // again.
+                val now = savedUser(authenticated.id, serverId)
+                if (now == null || now.accessToken != saved.accessToken) return@withLock false
+                storedUsers.setUserToken(now.id, token)
+                active.onSameServer {
+                    if (it.serverId == serverId && it.userId == now.id) {
+                        it.copy(accessToken = token)
+                    } else {
+                        it
+                    }
+                }
+                true
+            }
+            if (settled) return
         }
     }
 
+    /** The user [id] saved for [serverId]: copies of one server can share their user ids. */
+    private suspend fun savedUser(id: UserId, serverId: ServerId?): User? =
+        storedUsers.user(id)?.takeIf { it.serverId == serverId }
+
+    /** False also when the server cannot say. The exception's text could name the token. */
+    private suspend fun isKnownValid(
+        connector: ServerConnector,
+        address: String,
+        token: String,
+    ): Boolean =
+        try {
+            connector.isTokenValid(address, token)
+        } catch (e: Exception) {
+            Timber.w("Checking the token of an unused login failed: ${e::class.simpleName}")
+            false
+        }
+
+    /**
+     * CE (#1364): best effort, as the login it belongs to is already over: a failure here must not
+     * reach the login screen. The exception's text is not logged, as it could name the token.
+     */
+    private suspend fun endUnusedSession(
+        connector: ServerConnector,
+        address: String,
+        accessToken: String,
+    ) {
+        val ended =
+            try {
+                connector.endSession(baseUrl = address, accessToken = accessToken)
+            } catch (e: Exception) {
+                Timber.w("Signing out an unused login failed: ${e::class.simpleName}")
+                return
+            }
+        if (!ended) Timber.w("The server did not sign out an unused login")
+    }
+
+    /** Under [selection] and not cancellable, so Room and the client end on the same user. */
     private suspend fun saveAuthenticationResult(authenticated: AuthenticatedUser) {
         val user =
             User(
@@ -332,6 +535,7 @@ class SetupRepositoryImpl(
         active.onSameServer {
             it.copy(accessToken = authenticated.accessToken, userId = authenticated.id)
         }
+        signIns++
     }
 
     override suspend fun getUsers(serverId: ServerId): List<User> {
@@ -379,13 +583,17 @@ class SetupRepositoryImpl(
         storedUsers.deleteUser(userId)
     }
 
-    override suspend fun setCurrentUser(userId: UserId) {
-        val server = getCurrentServer() ?: return
-        val user = storedUsers.user(userId) ?: return
-        // #988: only the user column, not the row as read above.
-        storedUsers.setCurrentUser(server.id, user.id)
+    override suspend fun setCurrentUser(userId: UserId) = selection.withLock {
+        // CE (#1364): as a login does, so one that is still out does not replace this user.
+        withContext(NonCancellable) {
+            val server = getCurrentServer() ?: return@withContext
+            val user = storedUsers.user(userId) ?: return@withContext
+            // #988: only the user column, not the row as read above.
+            storedUsers.setCurrentUser(server.id, user.id)
 
-        active.onSameServer { it.copy(accessToken = user.accessToken, userId = user.id) }
+            active.onSameServer { it.copy(accessToken = user.accessToken, userId = user.id) }
+            signIns++
+        }
     }
 
     override suspend fun clearCurrentUser() {
@@ -414,7 +622,7 @@ class SetupRepositoryImpl(
      * probe that ran out of time). With [from], only while the server in use is still that one.
      */
     private suspend fun select(addressId: ServerAddressId, from: ActiveServer?): Boolean =
-        addressSelection.withLock {
+        selection.withLock {
             withContext(NonCancellable) {
                 if (from != null && active.value != from) return@withContext false
                 val address = serverAddresses.address(addressId)
@@ -449,7 +657,7 @@ class SetupRepositoryImpl(
 
         // CE (#1167): under the lock of the order, so a move never writes an order read before
         // this address was added.
-        return addressSelection.withLock {
+        return selection.withLock {
             val existing = storedServers.serverWithAddresses(serverId).addresses
             if (existing.any { it.address == match }) {
                 throw AddressRejected(AddressRejected.Reason.ALREADY_SAVED)
@@ -467,7 +675,7 @@ class SetupRepositoryImpl(
 
     override suspend fun moveAddress(serverId: ServerId, addressId: ServerAddressId, up: Boolean) =
         // The order is read and written whole under the lock an added address takes too.
-        addressSelection.withLock {
+        selection.withLock {
             val ids =
                 storedServers.serverWithAddresses(serverId).addresses.map { it.id }.toMutableList()
             val from = ids.indexOf(addressId)
@@ -483,7 +691,7 @@ class SetupRepositoryImpl(
 
     override suspend fun setAutoSwitchAddress(serverId: ServerId, on: Boolean) =
         // Under the selection lock: an automatic move that waits for it reads the switch after.
-        addressSelection.withLock { storedServers.setAutoSwitchAddress(serverId, on) }
+        selection.withLock { storedServers.setAutoSwitchAddress(serverId, on) }
 
     override suspend fun getCurrentAddress(serverId: ServerId): ServerAddress? {
         return serverAddresses.currentAddress(serverId)
@@ -492,7 +700,7 @@ class SetupRepositoryImpl(
     override suspend fun deleteAddress(addressId: ServerAddressId): Boolean =
         // CE (#1167): checked and removed under the selection lock, so an automatic move cannot
         // make the address current between the check and the removal.
-        addressSelection.withLock {
+        selection.withLock {
             val serverId = serverAddresses.address(addressId).serverId
             if (storedServers.server(serverId)?.currentServerAddressId == addressId) {
                 return@withLock false

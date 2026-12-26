@@ -1,26 +1,34 @@
 package dev.jdtech.jellyfin.film.presentation.season
 
 import android.content.SharedPreferences
+import androidx.lifecycle.viewModelScope
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemExtras
 import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.Season
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -41,6 +49,13 @@ class SeasonLoadingTest {
 
     private var episodesFail = false
     private var storedEpisodes = emptyList<Any>()
+    private val deleted = CopyOnWriteArrayList<ItemId>()
+    private val deleter =
+        object : DownloadDeleter {
+            override suspend fun deleteItem(item: Item) {
+                deleted += item.id
+            }
+        }
 
     /** #955: Main on a test scheduler, so the test waits for the whole load, and no real thread. */
     private val dispatcher = StandardTestDispatcher()
@@ -134,6 +149,36 @@ class SeasonLoadingTest {
             assertTrue(state.storedOnly)
         }
 
+    @Test
+    fun `deleting the season's downloads deletes an episode with two versions once`() =
+        runTest(dispatcher) {
+            val versions =
+                listOf("a", "b").map { id ->
+                    ItemSource(
+                        id = id.toMediaSourceId(),
+                        name = id,
+                        type = ItemSourceType.LOCAL,
+                        path = "/downloads/$id.mkv",
+                        size = 1L,
+                        mediaStreams = emptyList(),
+                    )
+                }
+            storedEpisodes = listOf(dummyEpisode.copy(sources = versions))
+            val viewModel = viewModel()
+            viewModel.loadSeason(seasonId, downloadsOnly = true, seriesId = seriesId)
+            advanceUntilIdle()
+
+            val work = viewModel.viewModelScope.coroutineContext.job
+            // The view model follows the queue for as long as it lives.
+            val lasting = work.children.toSet()
+
+            viewModel.deleteSeasonDownloads()
+            // On a real IO thread, and then the reload: both end before Main is reset.
+            while (true) (work.children.firstOrNull { it !in lasting } ?: break).join()
+
+            assertEquals(listOf(dummyEpisode.id), deleted.toList())
+        }
+
     /** Runs [load] on a new view model and waits until it has ended. */
     private fun TestScope.loaded(load: (SeasonViewModel) -> Unit): SeasonState {
         val viewModel = viewModel()
@@ -148,7 +193,7 @@ class SeasonLoadingTest {
             catalog = repository.role(),
             userData = repository.role(),
             capabilities = { ServerCapabilities.ALL },
-            downloadDeleter = DownloadDeleter.None,
+            downloadDeleter = deleter,
             downloadQueue = DownloadQueuePort.None,
         )
     }

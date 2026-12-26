@@ -31,7 +31,8 @@ object LoadErrorText {
     fun isConnectionError(error: Throwable): Boolean =
         when (error.serverExceptionOrNull()) {
             // The server answered.
-            is ServerException.HttpStatus -> false
+            is ServerException.HttpStatus,
+            is ServerException.OtherServer -> false
             is ServerException.Timeout,
             is ServerException.Tls,
             is ServerException.Unreachable -> true

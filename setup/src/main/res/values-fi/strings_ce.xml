@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s evättiin. Jos haluat käyttää sitä, salli ”%2$s” järjestelmän asetusten kohdassa Luvat.</string>
     <string name="ce_quick_connect_error_expired">Quick Connect -koodi on vanhentunut. Saat uuden koodin painamalla Quick Connect.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect on poistettu käytöstä tällä palvelimella. Kirjaudu sisään käyttäjänimellä ja salasanalla.</string>
+    <string name="ce_login_error_other_server">Osoitteessa %1$s vastaa nyt toinen palvelin. Jos asensit palvelimesi uudelleen, lisää se uudelleen palvelinluettelosta.</string>
     <string name="ce_quick_connect_approve">Hyväksy Quick Connect -koodi</string>
     <string name="ce_quick_connect_approve_message">Anna koodi, jonka toinen laite näyttää. Se laite kirjautuu sitten sisään sinuna.</string>
     <string name="ce_quick_connect_approve_code">Koodi</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">Palvelin hylkäsi koodin. Quick Connect voi olla poistettu käytöstä, tai tämä käyttäjä ei saa hyväksyä koodeja.</string>
     <string name="ce_address_auto_switch">Vaihda osoitetta automaattisesti</string>
     <string name="ce_address_auto_switch_summary">Kun käytössä oleva osoite lakkaa vastaamasta, sovellus kokeilee muita ylhäältä alkaen. Verkon vaihduttua se palaa ylempään osoitteeseen, joka vastaa.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Myös %1$d lataus tältä palvelimelta (%2$s) poistetaan tästä laitteesta.</item>
+        <item quantity="other">Myös %1$d latausta tältä palvelimelta (%2$s) poistetaan tästä laitteesta.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Palvelinta %1$s ei voitu poistaa. Yritetäänkö uudelleen?</string>
     <string name="ce_address_move_up">Siirrä ylös</string>
     <string name="ce_address_move_down">Siirrä alas</string>
 </resources>

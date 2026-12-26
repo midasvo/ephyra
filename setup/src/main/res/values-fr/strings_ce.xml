@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s a été refusé. Pour l\'utiliser, autorisez « %2$s » sous Autorisations dans les paramètres système.</string>
     <string name="ce_quick_connect_error_expired">Le code de Connexion rapide a expiré. Appuyez sur « Connexion rapide » pour obtenir un nouveau code.</string>
     <string name="ce_quick_connect_error_disabled">La Connexion rapide est désactivée sur ce serveur. Connectez-vous avec votre nom d\'utilisateur et votre mot de passe.</string>
+    <string name="ce_login_error_other_server">Un autre serveur répond maintenant à l\'adresse %1$s. Si vous avez réinstallé votre serveur, ajoutez-le à nouveau depuis la liste des serveurs.</string>
     <string name="ce_quick_connect_approve">Approuver un code de Connexion rapide</string>
     <string name="ce_quick_connect_approve_message">Saisissez le code affiché par l\'autre appareil. Cet appareil sera alors connecté avec votre compte.</string>
     <string name="ce_quick_connect_approve_code">Code</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">Le serveur a refusé le code. La Connexion rapide est peut-être désactivée, ou cet utilisateur ne peut pas approuver de codes.</string>
     <string name="ce_address_auto_switch">Changer d\'adresse automatiquement</string>
     <string name="ce_address_auto_switch_summary">Quand l\'adresse utilisée ne répond plus, l\'app essaie les autres en partant du haut. Après un changement de réseau, elle revient à une adresse plus haute qui répond.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d téléchargement de ce serveur (%2$s) sera également supprimé de cet appareil.</item>
+        <item quantity="other">%1$d téléchargements de ce serveur (%2$s) seront également supprimés de cet appareil.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Impossible de supprimer %1$s. Réessayer ?</string>
     <string name="ce_address_move_up">Monter</string>
     <string name="ce_address_move_down">Descendre</string>
 </resources>

@@ -23,8 +23,10 @@ import dev.jdtech.jellyfin.domain.userdata.port.PushedUserData
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPush
 import dev.jdtech.jellyfin.models.MovieEntity
+import dev.jdtech.jellyfin.models.SeasonEntity
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
+import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import java.util.Collections
@@ -33,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -54,9 +57,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
- * CE (#660): what [UserDataPushListener] does with a push: only the current user's reach the pages,
- * nothing that fails stops the next push or touches the socket that keeps the session, publishing
- * never waits, and the rows of downloads take the server's values by the sync's own rule (#635).
+ * CE (#660): what [UserDataPushListener] does with a push: only the current account's reach the
+ * pages, nothing that fails stops the next push or touches the socket that keeps the session,
+ * publishing never waits, and the rows of downloads take the server's values by the sync's own rule
+ * (#635).
  */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
@@ -128,6 +132,48 @@ class UserDataPushListenerTest {
             collector.cancel()
         }
     }
+
+    // #1387: a copy of a server has the same user ids. The push comes in on the first server, and
+    // the app is on the second, which has the item downloaded, before the listener checks it.
+    @Test
+    fun `a push of the server before a switch is dropped, also for the same user id`() =
+        runBlocking {
+            storeServer()
+            storeMovie(MOVIE_A)
+            storeMovie(MOVIE_B)
+            storeRow(MOVIE_A, toBeSynced = false)
+            storeRow(MOVIE_B, toBeSynced = false)
+            val inUse = session.active.value
+            session.active.switchTo(inUse.copy(serverId = OTHER_SERVER, baseUrl = OTHER_ADDRESS))
+            val received =
+                Collections.synchronizedList(mutableListOf<Map<ItemId, PushedUserData>>())
+            val pages =
+                launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                    dataChanges.userDataPushed.collect { received += it }
+                }
+            session.userDataFlow = {
+                flow {
+                    val early = push(USER_ID, MOVIE_A, SERVER_POSITION, OTHER_SERVER)
+                    session.active.switchTo(inUse)
+                    emit(early)
+                    emit(push(USER_ID, MOVIE_B, SERVER_POSITION))
+                    awaitCancellation()
+                }
+            }
+            listener.writeDownloads()
+            val round = launch(Dispatchers.Default) { listener.collectPushes() }
+            try {
+                // The writer takes the pushes in order: once B is written, A has had its turn.
+                withTimeout(2_000) {
+                    while (positionOf(MOVIE_B) != SERVER_POSITION || received.isEmpty()) delay(10)
+                }
+                assertEquals(LOCAL_POSITION, positionOf(MOVIE_A))
+                assertEquals(listOf(setOf(MOVIE_B)), received.map { it.keys })
+            } finally {
+                round.cancel()
+                pages.cancel()
+            }
+        }
 
     // #1306: no trip to the background between the failure and the next push.
     @Test
@@ -267,7 +313,7 @@ class UserDataPushListenerTest {
             }
         session.userDataFlow = {
             flow {
-                emit(UserDataPush(USER_ID, broken))
+                emit(UserDataPush(ACCOUNT, broken))
                 emit(push(USER_ID, MOVIE_A))
             }
         }
@@ -348,6 +394,49 @@ class UserDataPushListenerTest {
     }
 
     @Test
+    fun `a pushed show and season reach their rows and clear an old mark, 1389`() = runBlocking {
+        storeServer()
+        storeShowAndSeason()
+        storeRow(SHOW, toBeSynced = true)
+        storeRow(SEASON, toBeSynced = true)
+
+        val changed =
+            listener.refreshDownloads(
+                UserDataPushListener.DownloadRefresh(
+                    ACCOUNT,
+                    mapOf(
+                        SHOW to pushed(SHOW, position = 0L, played = true),
+                        SEASON to pushed(SEASON, position = 0L, played = true),
+                    ),
+                ),
+            )
+
+        assertEquals(2, changed)
+        for (id in listOf(SHOW, SEASON)) {
+            val row = assertNotNull(database.getUserData(id, USER_ID))
+            assertTrue(row.played)
+            assertEquals(0L, row.playbackPositionTicks)
+            assertFalse(row.toBeSynced)
+        }
+    }
+
+    @Test
+    fun `a pushed show that is not stored gets no row`() = runBlocking {
+        storeServer()
+
+        val changed =
+            listener.refreshDownloads(
+                UserDataPushListener.DownloadRefresh(
+                    ACCOUNT,
+                    mapOf(SHOW to pushed(SHOW, position = 0L, played = true)),
+                ),
+            )
+
+        assertEquals(0, changed)
+        assertNull(database.getUserData(SHOW, USER_ID))
+    }
+
+    @Test
     fun `a push reaches the row of a download through the writer`() = runBlocking {
         storeServer()
         storeMovie(MOVIE_A)
@@ -378,6 +467,9 @@ class UserDataPushListenerTest {
         assertEquals(0, session.keepAliveCalls.get())
     }
 
+    private suspend fun positionOf(id: ItemId): Long? =
+        database.getUserData(id, USER_ID)?.playbackPositionTicks
+
     /** The first map the pages get, from a collector that is listening before this returns. */
     private fun CoroutineScope.launchFirstPush() =
         CompletableDeferred<Map<ItemId, PushedUserData>>().also { result ->
@@ -386,8 +478,12 @@ class UserDataPushListenerTest {
             }
         }
 
-    private fun push(userId: UserId, itemId: ItemId, position: Long = 0L) =
-        UserDataPush(userId, listOf(pushed(itemId, position)))
+    private fun push(
+        userId: UserId,
+        itemId: ItemId,
+        position: Long = 0L,
+        serverId: ServerId = SERVER_ID,
+    ) = UserDataPush(AccountKey(serverId, userId), listOf(pushed(itemId, position)))
 
     private fun pushed(itemId: ItemId, position: Long, played: Boolean = false) =
         PushedUserData(
@@ -436,6 +532,34 @@ class UserDataPushListenerTest {
         )
     }
 
+    private suspend fun storeShowAndSeason() {
+        database.insertShow(
+            ShowEntity(
+                id = SHOW,
+                serverId = SERVER_ID,
+                name = "Show",
+                originalTitle = null,
+                overview = "",
+                runtimeTicks = 0L,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+            ),
+        )
+        database.insertSeason(
+            SeasonEntity(
+                id = SEASON,
+                seriesId = SHOW,
+                name = "Season 1",
+                seriesName = "Show",
+                overview = "",
+                indexNumber = 1,
+            ),
+        )
+    }
+
     private suspend fun storeRow(id: ItemId, toBeSynced: Boolean) {
         database.insertUserData(
             UserDataEntity(
@@ -453,12 +577,16 @@ class UserDataPushListenerTest {
         const val ADDRESS = "http://jellyfin.test:8096"
         const val TOKEN = "token"
         val SERVER_ID: ServerId = "server".toServerId()
+        const val OTHER_ADDRESS = "http://copy.test:8096"
+        val OTHER_SERVER: ServerId = "copy".toServerId()
         val ADDRESS_ID = "00000000-0000-0000-0000-0000000000ad".toServerAddressId()
         val USER_ID: UserId = "00000000-0000-0000-0000-000000000001".toUserId()
         val OTHER_USER: UserId = "00000000-0000-0000-0000-000000000002".toUserId()
         val ACCOUNT = AccountKey(SERVER_ID, USER_ID)
         val MOVIE_A: ItemId = "00000000-0000-0000-0000-000000000040".toItemId()
         val MOVIE_B: ItemId = "00000000-0000-0000-0000-000000000041".toItemId()
+        val SHOW: ItemId = "00000000-0000-0000-0000-000000000020".toItemId()
+        val SEASON: ItemId = "00000000-0000-0000-0000-000000000021".toItemId()
         const val LOCAL_POSITION = 1_800_000_000L
         const val SERVER_POSITION = 3_600_000_000L
     }

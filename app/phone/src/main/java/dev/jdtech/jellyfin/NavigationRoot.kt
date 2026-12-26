@@ -90,6 +90,7 @@ import dev.jdtech.jellyfin.presentation.utils.LocalServerStatus
 import dev.jdtech.jellyfin.presentation.utils.useDockedSearch
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionViewModel
+import dev.jdtech.jellyfin.viewmodels.AppliedSetupMode
 
 private val TOP_LEVEL_ROUTES = setOf(HomeRoute, FavoritesRoute, MediaRoute, DownloadsRoute)
 private val GLOBAL_TRANSITION_SPEC = ephyraScreenTransition()
@@ -161,16 +162,15 @@ fun NavigationRoot(
     // stacks are reconciled during composition (rather than in a LaunchedEffect, which only runs
     // after the first frame has been composed) so the first frame of the new mode already shows
     // the right screen.
-    val appliedSetupMode = remember { AppliedSetupMode(setupComplete) }
-    if (appliedSetupMode.setupComplete != setupComplete) {
-        if (setupComplete) {
-            // Setup completed: discard the setup flow and land on Home.
+    val appliedSetupMode = remember { AppliedSetupMode(setupComplete, hasServers) }
+    when (appliedSetupMode.apply(setupComplete, hasServers)) {
+        // Setup completed: discard the setup flow and land on Home.
+        AppliedSetupMode.Change.SETUP_COMPLETED ->
             resetMainToHome(navigator, navigationState, entryDecorators)
-        } else {
-            // Setup became incomplete: restart the setup flow at the appropriate screen.
+        // Setup became incomplete: restart the setup flow at the appropriate screen.
+        AppliedSetupMode.Change.RESTART_SETUP ->
             restartSetup(setupBackStack, setupStartRoute, entryDecorators)
-        }
-        appliedSetupMode.setupComplete = setupComplete
+        AppliedSetupMode.Change.NONE -> Unit
     }
 
     // "Ask who is watching" (#245): once per app start, push the Users screen on top of Home. Saved
@@ -320,12 +320,6 @@ internal fun restartSetup(
     backStack.add(startRoute)
     entryDecorators.discardSetup(before)
 }
-
-/**
- * Remembers the setup mode that the back stacks were last reconciled for. Deliberately not
- * observable state: it is written during composition, which must not schedule recompositions.
- */
-private class AppliedSetupMode(var setupComplete: Boolean)
 
 /** The entry decorators of the main and the setup [NavDisplay]. */
 internal class ModeEntryDecorators(

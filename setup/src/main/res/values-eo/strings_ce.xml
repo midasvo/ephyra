@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s estis rifuzita. Por uzi ĝin, permesu \"%2$s\" sub Permesoj en la sistemaj agordoj.</string>
     <string name="ce_quick_connect_error_expired">La Quick Connect-kodo eksvalidiĝis. Premu Quick Connect por nova kodo.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect estas malŝaltita en ĉi tiu servilo. Ensalutu per via uzantonomo kaj pasvorto.</string>
+    <string name="ce_login_error_other_server">Alia servilo nun respondas ĉe %1$s. Se vi reinstalis vian servilon, aldonu ĝin denove el la listo de serviloj.</string>
     <string name="ce_quick_connect_approve">Aprobi Quick Connect-kodon</string>
     <string name="ce_quick_connect_approve_message">Enigu la kodon, kiun la alia aparato montras. Tiu aparato tiam estos ensalutinta kiel vi.</string>
     <string name="ce_quick_connect_approve_code">Kodo</string>
@@ -70,6 +71,11 @@
     <string name="ce_quick_connect_approve_refused">La servilo rifuzis la kodon. Eble Quick Connect estas malŝaltita, aŭ ĉi tiu uzanto ne rajtas aprobi kodojn.</string>
     <string name="ce_address_auto_switch">Aŭtomate ŝanĝi la adreson</string>
     <string name="ce_address_auto_switch_summary">Kiam la uzata adreso ĉesas respondi, la aplikaĵo provas la aliajn de supre. Post ŝanĝo de reto ĝi revenas al pli supra adreso, kiu respondas.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Ankaŭ %1$d elŝuto de ĉi tiu servilo (%2$s) estos forigita de ĉi tiu aparato.</item>
+        <item quantity="other">Ankaŭ %1$d elŝutoj de ĉi tiu servilo (%2$s) estos forigitaj de ĉi tiu aparato.</item>
+    </plurals>
+    <string name="ce_remove_server_failed">Ne eblis forigi %1$s. Ĉu reprovi?</string>
     <string name="ce_address_move_up">Movi supren</string>
     <string name="ce_address_move_down">Movi malsupren</string>
 </resources>
