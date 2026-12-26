@@ -12,6 +12,10 @@ data class Server(
     val id: ServerId,
     val name: String,
     val currentServerAddressId: ServerAddressId?,
+    /**
+     * The user who was last put on here. CE (#1427): not proof of a login: the same user id can be
+     * saved for a copy of this server since. `StoredUsers.currentUser` gives the user, or nobody.
+     */
     val currentUserId: UserId?,
     /**
      * CE (#770): the kind of server, as [ServerType.value]. Every server saved before the type was

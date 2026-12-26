@@ -21,7 +21,10 @@ interface StoredUsers {
 
     fun observeUsersCount(serverId: ServerId): Flow<Int>
 
-    /** The current user of [serverId], or null when it has none. */
+    /**
+     * The current user of [serverId], or null when it has none. CE (#1427): also null when that
+     * user is saved for another server now, a copy of this one with the same user ids.
+     */
     suspend fun currentUser(serverId: ServerId): User?
 
     /** As [currentUser], again on every change of the rows. */

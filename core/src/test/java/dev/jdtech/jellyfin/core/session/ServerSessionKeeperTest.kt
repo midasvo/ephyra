@@ -175,6 +175,29 @@ class ServerSessionKeeperTest {
     }
 
     @Test
+    fun `a 401 keeps the login of the same user on a copy of the server`() = runBlocking {
+        // #1427: the user signed in on the copy, which took the one row their id has. The client
+        // still has that login, as it did when a server's user was read by the id alone.
+        val copy = "copy".toServerId()
+        database.insertServer(
+            ServerEntity(
+                id = copy,
+                name = "Copy",
+                currentServerAddressId = null,
+                currentUserId = USER_ID,
+            ),
+        )
+        val onCopy = UserEntity(id = USER_ID, name = "User", serverId = copy, accessToken = TOKEN)
+        database.insertUser(onCopy)
+        session.tokenCheck = { false }
+
+        unauthorized(TOKEN)
+
+        assertEquals(onCopy, database.getUser(USER_ID))
+        assertEquals(USER_ID, database.getServer(copy)?.currentUserId)
+    }
+
+    @Test
     fun `a 401 from another server at the address signs nobody out and sends it no token`() =
         runBlocking {
             // #1349: the same LAN address in another network, a reinstalled server, a proxy.
