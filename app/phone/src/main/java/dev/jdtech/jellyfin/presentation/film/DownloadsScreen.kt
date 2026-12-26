@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -613,9 +614,18 @@ private fun LibraryRow(
             onPlayClick = onPlayClick,
             onClick = onClick,
             onLongClick = if (selected == null) onLongClick else null,
+            checked = selected,
             trailing =
                 selected?.let { isSelected ->
-                    { Checkbox(checked = isSelected, onCheckedChange = { onClick() }) }
+                    {
+                        // The row is the control; the minimum size keeps its text as wide as
+                        // before.
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = null,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        )
+                    }
                 },
         )
     }

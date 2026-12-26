@@ -80,4 +80,6 @@
     <string name="ce_subtitle_load_from_device">Load from device</string>
     <string name="ce_subtitle_file_unreadable">Could not read this file</string>
     <string name="ce_subtitle_file_not_subtitle">This is not a subtitle file (SRT, ASS, SSA or VTT)</string>
+    <!-- CE (#1399): what a screen reader calls the button that unlocks the player, next to "Locks the player" -->
+    <string name="ce_player_controls_unlock">Unlocks the player</string>
 </resources>

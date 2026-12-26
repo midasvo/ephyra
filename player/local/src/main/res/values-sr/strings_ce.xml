@@ -51,4 +51,5 @@
     <string name="ce_subtitle_load_from_device">Учитај са уређаја</string>
     <string name="ce_subtitle_file_unreadable">Датотека није могла да се прочита</string>
     <string name="ce_subtitle_file_not_subtitle">Ово није датотека с титлом (SRT, ASS, SSA или VTT)</string>
+    <string name="ce_player_controls_unlock">Откључај плејер</string>
 </resources>
