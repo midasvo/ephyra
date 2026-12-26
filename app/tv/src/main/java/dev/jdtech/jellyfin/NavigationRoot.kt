@@ -1,12 +1,8 @@
 package dev.jdtech.jellyfin
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -17,6 +13,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.jdtech.jellyfin.ce.presentation.AskUserOnStart
 import dev.jdtech.jellyfin.ce.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.ce.presentation.film.LibraryScreen
 import dev.jdtech.jellyfin.ce.presentation.film.MovieScreen
@@ -110,17 +107,12 @@ fun NavigationRoot(
     )
 
     // "Ask who is watching" (#245): once per app start, push the Users screen on top of Main. A
-    // Watch Next link of the current user wins. Saved so a rotation does not ask again.
-    var askedUserOnStart by rememberSaveable { mutableStateOf(false) }
-    // Keyed on setupComplete only: the preference is read once the main mode is entered, so
-    // flipping the switch in Settings does not push the screen there and then.
-    LaunchedEffect(setupComplete) {
-        if (setupComplete && !askedUserOnStart) {
-            askedUserOnStart = true
-            val opensLink = watchNextLink?.isFor(currentUserId) == true
-            if (askUserOnStart && !opensLink) backStack.add(UsersRoute)
-        }
-    }
+    // Watch Next link of the current user wins.
+    AskUserOnStart(
+        setupComplete = setupComplete,
+        ask = askUserOnStart && watchNextLink?.isFor(currentUserId) != true,
+        onAsk = { backStack.add(UsersRoute) },
+    )
 
     val navigate: (NavKey) -> Unit = backStack::add
     val navigateToMain: () -> Unit = {

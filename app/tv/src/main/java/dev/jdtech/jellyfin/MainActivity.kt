@@ -158,7 +158,10 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // The launcher's row is what the user sees next: bring it up to date with this session.
-        if (databaseReady) watchNextSync.requestSync()
+        if (!databaseReady) return
+        val state = viewModel.state.value
+        if (!state.isLoading && !state.hasCurrentUser) watchNextSync.requestSyncWithoutUser()
+        else watchNextSync.requestSync()
     }
 
     private companion object {

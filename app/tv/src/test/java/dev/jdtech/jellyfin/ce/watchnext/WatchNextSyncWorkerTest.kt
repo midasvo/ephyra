@@ -20,6 +20,7 @@ import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
@@ -27,9 +28,11 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.testing.asUserId
 import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -41,7 +44,8 @@ import org.robolectric.shadows.ShadowContentResolver
 
 /**
  * #1408: after a cancelled PIN the client still has the login of that user, but the launcher must
- * not keep showing their items. The row has a visible program (12) and one the user removed (15).
+ * not keep showing their items. What they removed from the row is kept until they are removed from
+ * this device. The row has a visible program (12) and one the user removed (15).
  */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
@@ -57,6 +61,8 @@ class WatchNextSyncWorkerTest {
             .build()
     private val deleted = mutableListOf<Uri>()
     private var serverRequests = 0
+    private var deleteAnswer = 1
+    private var programsReadable = true
     private val store =
         WatchNextStore(context).apply {
             ownerUserId = alice.id.asString()
@@ -80,6 +86,42 @@ class WatchNextSyncWorkerTest {
     }
 
     @Test
+    fun `what the user removed is kept after a restart too`() {
+        assertEquals(Result.success(), sync(currentUser = null, clientUserId = null))
+
+        assertEquals(listOf(TvContractCompat.buildWatchNextProgramUri(12L)), deleted)
+        assertEquals(mapOf("removed" to 1000L), store.dismissed)
+    }
+
+    @Test
+    fun `a row that could not be cleared is tried again, a few times`() {
+        deleteAnswer = -1
+        assertEquals(Result.retry(), sync(currentUser = null))
+        assertEquals(Result.failure(), sync(currentUser = null, attempt = 3))
+
+        deleteAnswer = 1
+        programsReadable = false
+        assertEquals(Result.retry(), sync(currentUser = null))
+        assertEquals(mapOf("removed" to 1000L), store.dismissed)
+    }
+
+    @Test
+    fun `everything goes once the user is signed out or removed`() {
+        for (clientUserId in listOf(null, alice.id)) {
+            deleted.clear()
+            store.ownerUserId = alice.id.asString()
+            store.dismissed = mapOf("removed" to 1000L)
+
+            val result = sync(currentUser = null, clientUserId = clientUserId, saved = emptyList())
+
+            assertEquals(Result.success(), result)
+            assertEquals(listOf(TvContractCompat.WatchNextPrograms.CONTENT_URI), deleted)
+            assertNull(store.ownerUserId)
+            assertEquals(emptyMap(), store.dismissed)
+        }
+    }
+
+    @Test
     fun `the row of the current user stays, also when the server does not answer`() {
         assertEquals(Result.retry(), sync(currentUser = alice))
 
@@ -87,23 +129,35 @@ class WatchNextSyncWorkerTest {
         assertEquals(1, serverRequests)
     }
 
-    /** One run with Alice's login on the client and [currentUser] in the database. */
-    private fun sync(currentUser: User?): Result = runBlocking {
+    /** One run with [clientUserId] on the client, and [currentUser] and [saved] in the database. */
+    private fun sync(
+        currentUser: User?,
+        clientUserId: UserId? = alice.id,
+        saved: List<User> = listOf(alice),
+        attempt: Int = 0,
+    ): Result = runBlocking {
         TestListenableWorkerBuilder<WatchNextSyncWorker>(context)
+            .setRunAttemptCount(attempt)
             .setWorkerFactory(
                 object : WorkerFactory() {
                     override fun createWorker(
                         appContext: Context,
                         workerClassName: String,
                         workerParameters: WorkerParameters,
-                    ) = worker(appContext, workerParameters, currentUser)
+                    ) = worker(appContext, workerParameters, currentUser, clientUserId, saved)
                 },
             )
             .build()
             .doWork()
     }
 
-    private fun worker(context: Context, parameters: WorkerParameters, currentUser: User?) =
+    private fun worker(
+        context: Context,
+        parameters: WorkerParameters,
+        currentUser: User?,
+        clientUserId: UserId?,
+        saved: List<User>,
+    ) =
         WatchNextSyncWorker(
             context = context,
             workerParams = parameters,
@@ -111,15 +165,18 @@ class WatchNextSyncWorkerTest {
                 AppPreferences(context.getSharedPreferences("watch-next", Context.MODE_PRIVATE)),
             serverSession = {
                 fakeRole<ServerSession> { _, method, _ ->
-                    if (method.kotlinName == "getUserId") alice.id.asString()
+                    if (method.kotlinName == "getUserId") clientUserId
                     else throw UnsupportedOperationException(method.kotlinName)
                 }
             },
             currentServer = CurrentServerId { serverId },
             storedUsers = {
-                fakeRole<StoredUsers> { _, method, _ ->
-                    if (method.kotlinName == "currentUser") currentUser
-                    else throw UnsupportedOperationException(method.kotlinName)
+                fakeRole<StoredUsers> { _, method, args ->
+                    when (method.kotlinName) {
+                        "currentUser" -> currentUser
+                        "user" -> saved.firstOrNull { it.id == args[0].asUserId() }
+                        else -> throw UnsupportedOperationException(method.kotlinName)
+                    }
                 }
             },
             databaseStartup = ServerDatabaseStartup(room),
@@ -145,10 +202,12 @@ class WatchNextSyncWorkerTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?,
         ) =
-            MatrixCursor(arrayOf("_id", "browsable")).apply {
-                addRow(arrayOf(12L, 1))
-                addRow(arrayOf(15L, 0))
-            }
+            if (!programsReadable) null
+            else
+                MatrixCursor(arrayOf("_id", "browsable")).apply {
+                    addRow(arrayOf(12L, 1))
+                    addRow(arrayOf(15L, 0))
+                }
 
         override fun delete(
             uri: Uri,
@@ -156,7 +215,7 @@ class WatchNextSyncWorkerTest {
             selectionArgs: Array<out String>?,
         ): Int {
             deleted.add(uri)
-            return 1
+            return deleteAnswer
         }
 
         override fun getType(uri: Uri): String? = null
