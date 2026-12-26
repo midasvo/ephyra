@@ -23,6 +23,7 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
+import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
@@ -37,6 +38,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -71,10 +73,27 @@ class ShowLoadingTest {
     /** What Room has of season 1. */
     private var storedEpisodes = emptyList<Episode>()
     private val deleted = mutableListOf<ItemId>()
+    private val claimed = mutableListOf<ItemId>()
+    private val enqueued = mutableListOf<ItemId>()
+
+    /** The episodes the server answers with, in place of three and two new ones. */
+    private var served: List<Episode>? = null
     private val queued = MutableStateFlow(emptyList<DownloadEntry>())
     private val queue =
         object : DownloadQueuePort by DownloadQueuePort.None {
             override val queueEntries = queued
+
+            override suspend fun claim(ids: Collection<ItemId>) {
+                claimed += ids
+            }
+
+            override suspend fun enqueueAll(
+                items: List<Item>,
+                maxBitrate: Int?,
+                like: EarlierVersion?,
+            ) {
+                enqueued += items.map { it.id }
+            }
 
             override fun remove(id: ItemId) = queued.update { all -> all.filter { it.id != id } }
         }
@@ -225,6 +244,41 @@ class ShowLoadingTest {
             assertTrue(seen.all { it }, message = "Download vanished during a reload: $seen")
         }
 
+    // #1432: Smart Downloads may have fetched the episodes a season download skips.
+    @Test
+    fun `a season download claims the episodes it skips, but not the watched ones left out`() =
+        runTest(dispatcher) {
+            val local =
+                ItemSource(
+                    id = "a".toMediaSourceId(),
+                    name = "a",
+                    type = ItemSourceType.LOCAL,
+                    path = "/downloads/a.mkv",
+                    size = 1L,
+                    mediaStreams = emptyList(),
+                )
+            val new = episode(season1)
+            val downloaded = episode(season1).copy(sources = listOf(local))
+            val inFlight = episode(season1)
+            val watched = episode(season1).copy(played = true)
+            val downloadedWatched = downloaded.copy(id = "w".toItemId(), played = true)
+            served = listOf(new, downloaded, inFlight, watched, downloadedWatched)
+            queued.value = listOf(DownloadEntry(inFlight, DownloadStageView.RUNNING))
+            val viewModel = viewModel()
+            loaded(viewModel)
+
+            viewModel.downloadSeasons(setOf(season1))
+            advanceUntilIdle()
+            viewModel.chooseEpisodes(unwatchedOnly = true)
+            advanceUntilIdle()
+            viewModel.chooseQuality(maxBitrate = null)
+            advanceUntilIdle()
+
+            assertEquals(listOf(downloaded.id, inFlight.id), claimed)
+            assertEquals(listOf(new.id), enqueued)
+            assertEquals(ShowEvent.DownloadResult(1, 3, 0), viewModel.events.first())
+        }
+
     @Test
     fun `deleting the show's downloads deletes each stored episode once, whatever its versions`() =
         runTest(dispatcher) {
@@ -319,9 +373,11 @@ class ShowLoadingTest {
                         }
                     }
                     if (episodesFail) throw IllegalStateException("No connection")
-                    List(3) { episode(season1, season1CanDownload) } +
-                        List(2) { episode(season2, season2CanDownload) }
+                    served
+                        ?: (List(3) { episode(season1, season1CanDownload) } +
+                            List(2) { episode(season2, season2CanDownload) })
                 }
+                "getEpisode" -> served?.first { it.id == args!![0].asItemIdOrNull() }
                 "markAsFavorite" -> Unit
                 else ->
                     throw NotImplementedError(

@@ -473,12 +473,14 @@ internal constructor(
     private suspend fun enqueue(answer: EpisodeDownloadPrompts.Answer) {
         // Episodes already in flight count as skipped so the toast count
         // matches what actually got added to the queue.
-        val (toQueue, skipped) =
+        val (toQueue, skipped, toClaim) =
             selectEpisodesToDownload(
                 answer.episodes,
                 downloadQueue.inFlightIds(),
                 answer.unwatchedOnly,
             )
+        // CE (#1432): asked for too, so Smart Downloads must not remove them.
+        downloadQueue.claim(toClaim)
         downloadQueue.enqueueAnswer(toQueue, answer)
         eventsChannel.send(ShowEvent.DownloadResult(toQueue.size, skipped, 0))
         loadShow(showId)

@@ -61,13 +61,14 @@ internal fun TestScope.queueInVirtualTime(
     serverAvailability: ServerAvailability = ServerAvailability.NONE,
     failureNotice: DownloadFailureNotice = DownloadFailureNotice {},
     currentServerId: CurrentServerId = CurrentServerId { "server".toServerId() },
+    pump: DownloadPump = DownloadPump {},
 ): DownloadQueue {
     val test = this
     return DownloadQueue(
         downloader = downloader,
         settings = settings,
         downloadSources = downloadSources,
-        pump = DownloadPump {},
+        pump = pump,
         failureNotice = failureNotice,
         texts = TestQueueTexts,
         dataChanges = DataChangeEvents(),

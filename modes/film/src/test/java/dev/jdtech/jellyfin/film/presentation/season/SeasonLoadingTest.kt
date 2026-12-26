@@ -28,6 +28,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -54,6 +55,14 @@ class SeasonLoadingTest {
         object : DownloadDeleter {
             override suspend fun deleteItem(item: Item) {
                 deleted += item.id
+            }
+        }
+
+    private val claimed = CopyOnWriteArrayList<ItemId>()
+    private val queue =
+        object : DownloadQueuePort by DownloadQueuePort.None {
+            override suspend fun claim(ids: Collection<ItemId>) {
+                claimed += ids
             }
         }
 
@@ -179,6 +188,30 @@ class SeasonLoadingTest {
             assertEquals(listOf(dummyEpisode.id), deleted.toList())
         }
 
+    // #1432: every episode is downloaded, by Smart Downloads maybe, so nothing is queued or asked.
+    @Test
+    fun `a download of a season that is all there claims its episodes`() =
+        runTest(dispatcher) {
+            val local =
+                ItemSource(
+                    id = "a".toMediaSourceId(),
+                    name = "a",
+                    type = ItemSourceType.LOCAL,
+                    path = "/downloads/a.mkv",
+                    size = 1L,
+                    mediaStreams = emptyList(),
+                )
+            storedEpisodes = listOf(dummyEpisode.copy(sources = listOf(local)))
+            val viewModel = viewModel()
+            viewModel.loadSeason(seasonId, downloadsOnly = true, seriesId = seriesId)
+            advanceUntilIdle()
+
+            viewModel.downloadSeason()
+
+            assertEquals(SeasonEvent.DownloadResult(0, 1, 0), viewModel.events.first())
+            assertEquals(listOf(dummyEpisode.id), claimed.toList())
+        }
+
     /** Runs [load] on a new view model and waits until it has ended. */
     private fun TestScope.loaded(load: (SeasonViewModel) -> Unit): SeasonState {
         val viewModel = viewModel()
@@ -194,7 +227,7 @@ class SeasonLoadingTest {
             userData = repository.role(),
             capabilities = { ServerCapabilities.ALL },
             downloadDeleter = deleter,
-            downloadQueue = DownloadQueuePort.None,
+            downloadQueue = queue,
         )
     }
 
