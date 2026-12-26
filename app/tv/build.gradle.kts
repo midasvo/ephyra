@@ -236,5 +236,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.robolectric.junit.platform)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    // The Watch Next worker's test: a worker run, and Room in memory.
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.androidx.room3.runtime)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

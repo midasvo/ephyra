@@ -18,9 +18,12 @@ import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.concurrent.TimeUnit
@@ -76,6 +79,18 @@ constructor(private val workManager: WorkManager, private val playbackEvents: Pl
         )
     }
 
+    /**
+     * #1408: runs a sync while nobody is the current user. It only takes programs off the row, so
+     * it does not wait for a network.
+     */
+    fun requestSyncWithoutUser() {
+        workManager.enqueueUniqueWork(
+            WITHOUT_USER_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<WatchNextSyncWorker>().build(),
+        )
+    }
+
     /** Removes visible launcher entries while the database cannot be opened. */
     fun requestRecoveryCleanup() {
         workManager.enqueueUniqueWork(
@@ -90,6 +105,7 @@ constructor(private val workManager: WorkManager, private val playbackEvents: Pl
     private companion object {
         const val WORK_NAME = "watch_next_sync"
         const val PERIODIC_WORK_NAME = "watch_next_sync_periodic"
+        const val WITHOUT_USER_WORK_NAME = "watch_next_sync_without_user"
         const val RECOVERY_WORK_NAME = "watch_next_recovery_cleanup"
         const val PERIODIC_HOURS = 3L
         val networkConstraints =
@@ -105,6 +121,8 @@ constructor(
     @Assisted workerParams: WorkerParameters,
     private val appPreferences: AppPreferences,
     private val serverSession: Lazy<ServerSession>,
+    private val currentServer: CurrentServerId,
+    private val storedUsers: Provider<StoredUsers>,
     private val databaseStartup: ServerDatabaseStartup,
     private val lists: Provider<ItemLists>,
     private val catalog: Provider<ItemCatalog>,
@@ -117,23 +135,25 @@ constructor(
     override suspend fun doWork(): Result = syncLock.withLock {
         val ready = databaseStartup.canOpen()
         if (inputData.getBoolean(RECOVERY_CLEANUP, false)) {
-            when {
-                ready || publisher.clearVisible() -> Result.success()
-                runAttemptCount < MAX_RETRIES -> Result.retry()
-                else -> Result.failure()
-            }
+            if (ready) Result.success() else clearVisible()
         } else {
             if (ready) sync() else Result.success()
         }
     }
 
     private suspend fun sync(): Result {
-        val userId = serverSession.get().userId?.asString()
-        if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
-            publisher.clear()
-            store.clear()
-            return Result.success()
+        if (!appPreferences.getValue(appPreferences.tvWatchNext)) return forgetRow()
+        // #1408: after a cancelled PIN nobody is the current user. The client keeps the login until
+        // the app starts again. What the user removed from the row stays as long as they are saved
+        // on this device, for when they enter their PIN after all.
+        val clientUserId = serverSession.get().userId
+        val currentUserId = currentServer.get()?.let { storedUsers.get().currentUser(it)?.id }
+        if (clientUserId == null || clientUserId != currentUserId) {
+            val owner = store.ownerUserId?.let { storedUsers.get().user(it.toUserId()) }
+            if (owner == null) return forgetRow()
+            return clearVisible()
         }
+        val userId = clientUserId.asString()
         if (store.ownerUserId != userId) {
             // Another user's items must not stay on the launcher.
             publisher.clear()
@@ -168,6 +188,21 @@ constructor(
         )
         store.programs = publisher.apply(plan, published, userId)
         store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
+        return Result.success()
+    }
+
+    /** Clears the row and keeps what the user removed from it. Tried again when it fails. */
+    private fun clearVisible(): Result =
+        when {
+            publisher.clearVisible() -> Result.success()
+            runAttemptCount < MAX_RETRIES -> Result.retry()
+            else -> Result.failure()
+        }
+
+    /** Clears the row, and what the user removed from it. */
+    private fun forgetRow(): Result {
+        publisher.clear()
+        store.clear()
         return Result.success()
     }
 

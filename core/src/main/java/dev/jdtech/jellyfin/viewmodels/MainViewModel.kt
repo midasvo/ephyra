@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.application.settings.port.SignedInUser
 import dev.jdtech.jellyfin.core.presentation.spoiler.SpoilerReveals
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.User
 import javax.inject.Inject
@@ -139,7 +140,7 @@ constructor(
                             SetupFlags(
                                 hasServers = serverCount > 0,
                                 hasCurrentServer = false,
-                                hasCurrentUser = false,
+                                currentUserId = null,
                             )
                         }
                     } else {
@@ -151,7 +152,7 @@ constructor(
                             SetupFlags(
                                 hasServers = serverCount > 0,
                                 hasCurrentServer = server != null,
-                                hasCurrentUser = currentUserId != null,
+                                currentUserId = currentUserId,
                             )
                         }
                     }
@@ -203,7 +204,8 @@ constructor(
                         isDynamicColors = dynamicColors,
                         hasServers = flags.hasServers,
                         hasCurrentServer = flags.hasCurrentServer,
-                        hasCurrentUser = flags.hasCurrentUser,
+                        hasCurrentUser = flags.currentUserId != null,
+                        currentUserId = flags.currentUserId,
                         showFavoritesTab = showFavoritesTab,
                         askUserOnStart = askUserOnStart,
                         profileLocked = profileLocked,
@@ -219,7 +221,7 @@ constructor(
     private data class SetupFlags(
         val hasServers: Boolean,
         val hasCurrentServer: Boolean,
-        val hasCurrentUser: Boolean,
+        val currentUserId: UserId?,
     )
 }
 
@@ -229,6 +231,11 @@ data class MainState(
     val hasServers: Boolean = false,
     val hasCurrentServer: Boolean = false,
     val hasCurrentUser: Boolean = false,
+    /**
+     * CE (#1408): the current user in the database. The client can still have the login of a user
+     * whose PIN was cancelled.
+     */
+    val currentUserId: UserId? = null,
     val showFavoritesTab: Boolean = true,
     val askUserOnStart: Boolean = false,
     /** CE (#299): the current profile asks for its PIN before Home shows. */
