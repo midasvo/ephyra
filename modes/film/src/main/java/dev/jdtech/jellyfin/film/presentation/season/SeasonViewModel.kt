@@ -14,7 +14,6 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.isDownloaded
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
@@ -25,6 +24,7 @@ import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
 import dev.jdtech.jellyfin.film.presentation.EpisodeDownloadPrompts
 import dev.jdtech.jellyfin.film.presentation.PushesDuringLoad
 import dev.jdtech.jellyfin.film.presentation.askQualityWith
+import dev.jdtech.jellyfin.film.presentation.downloads.deleteDownloads
 import dev.jdtech.jellyfin.film.presentation.downloads.downloadDeletionScope
 import dev.jdtech.jellyfin.film.presentation.enqueueAnswer
 import dev.jdtech.jellyfin.film.presentation.inFlightIds
@@ -428,13 +428,7 @@ constructor(
 
     fun deleteSeasonDownloads() {
         viewModelScope.launch(Dispatchers.IO) {
-            for (episode in _state.value.episodes) {
-                downloadQueue.remove(episode.id)
-                val localSource = episode.sources.firstOrNull { it.type == ItemSourceType.LOCAL }
-                if (localSource != null) {
-                    downloadDeleter.deleteItem(item = episode, source = localSource)
-                }
-            }
+            downloadDeleter.deleteDownloads(_state.value.episodes, downloadQueue)
             loadSeason(seasonId)
         }
     }
@@ -456,12 +450,7 @@ constructor(
             }
             is SeasonAction.DeleteEpisodeDownload -> {
                 downloadDeletionScope.launch {
-                    val item = action.episode
-                    downloadQueue.remove(item.id)
-                    val localSource = item.sources.firstOrNull { it.type == ItemSourceType.LOCAL }
-                    if (localSource != null) {
-                        downloadDeleter.deleteItem(item = item, source = localSource)
-                    }
+                    downloadDeleter.deleteDownloads(listOf(action.episode), downloadQueue)
                     loadSeason(seasonId)
                 }
             }

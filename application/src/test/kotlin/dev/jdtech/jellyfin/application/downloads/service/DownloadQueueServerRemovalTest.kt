@@ -141,6 +141,24 @@ class DownloadQueueServerRemovalTest {
     }
 
     @Test
+    fun `a transfer that runs stays with the server it came from`() = runTest {
+        val item = episode()
+        val queue = queue()
+        queue.enqueue(item)
+        runQueueUntil({ "never ran: ${queue.entries.value}" }) {
+            queue.entries.value.single().stage is DownloadStage.Running
+        }
+
+        currentServer.id = serverB
+        queue.enqueue(item)
+        queue.enqueueAll(listOf(item))
+        serverDownloads(queue).deleteAll(serverB)
+
+        assertEquals(serverA, queue.entries.value.single().serverId)
+        assertEquals(emptyList(), downloader.cancelled.toList())
+    }
+
+    @Test
     fun `an item another server took over after it was listed stays in the queue`() = runTest {
         val item = episode()
         val queue = queue()

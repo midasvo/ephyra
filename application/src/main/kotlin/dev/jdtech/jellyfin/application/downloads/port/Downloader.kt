@@ -1,7 +1,6 @@
 package dev.jdtech.jellyfin.application.downloads.port
 
 import dev.jdtech.jellyfin.domain.catalog.model.Item
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
@@ -41,6 +40,7 @@ interface Downloader : DownloadDeleter {
         like: EarlierVersion? = null,
     ): DownloadStart
 
+    /** Cancels one download and deletes its version; the item stays while it has another one. */
     suspend fun cancelDownload(item: Item, downloadId: Long)
 
     /**
@@ -53,12 +53,9 @@ interface Downloader : DownloadDeleter {
      */
     suspend fun retryFailedMediaStreams(item: Item, downloadId: Long? = null)
 
-    override suspend fun deleteItem(item: Item, source: ItemSource)
-
     /**
-     * CE (#1359): deletes the stored copy of [item] whole, as [deleteItem] does for one source: all
-     * its sources, whose transfers are cancelled, then its rows. Nothing when the copy is no longer
-     * [serverId]'s: another server's download of the same id can replace it (#718).
+     * CE (#1359): as [deleteItem], but nothing when the copy is no longer [serverId]'s: another
+     * server's download of the same id can replace it (#718).
      */
     suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId)
 

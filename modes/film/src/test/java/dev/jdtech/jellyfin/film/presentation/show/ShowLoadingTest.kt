@@ -11,12 +11,16 @@ import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
 import dev.jdtech.jellyfin.di.AppPreferencesDetailPageSettings
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.Season
 import dev.jdtech.jellyfin.domain.catalog.model.SeasonEpisodeCounts
 import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeRoles
@@ -59,6 +63,16 @@ class ShowLoadingTest {
     private var season1CanDownload = true
     private var season2CanDownload = true
     private var episodesFail = false
+
+    /** What Room has of season 1. */
+    private var storedEpisodes = emptyList<Episode>()
+    private val deleted = mutableListOf<ItemId>()
+    private val deleter =
+        object : DownloadDeleter {
+            override suspend fun deleteItem(item: Item) {
+                deleted += item.id
+            }
+        }
 
     /**
      * #809: Main and the ViewModel's cast and crew and Room reads on one test scheduler, so no load
@@ -200,6 +214,31 @@ class ShowLoadingTest {
             assertTrue(seen.all { it }, message = "Download vanished during a reload: $seen")
         }
 
+    @Test
+    fun `deleting the show's downloads deletes each stored episode once, whatever its versions`() =
+        runTest(dispatcher) {
+            val versions =
+                listOf("a", "b").map { id ->
+                    ItemSource(
+                        id = id.toMediaSourceId(),
+                        name = id,
+                        type = ItemSourceType.LOCAL,
+                        path = "/downloads/$id.mkv",
+                        size = 1L,
+                        mediaStreams = emptyList(),
+                    )
+                }
+            val stored = episode(season1, canDownload = true).copy(sources = versions)
+            storedEpisodes = listOf(stored, episode(season1, canDownload = true))
+            val viewModel = viewModel()
+            loaded(viewModel)
+
+            viewModel.deleteShowDownloads()
+            advanceUntilIdle()
+
+            assertEquals(listOf(stored.id), deleted)
+        }
+
     /** Loads the show to its end, the download counts included. */
     private fun TestScope.loaded(viewModel: ShowViewModel): ShowState {
         viewModel.loadShow(showId)
@@ -219,7 +258,7 @@ class ShowLoadingTest {
             capabilities = { ServerCapabilities.ALL },
             detailSettings = AppPreferencesDetailPageSettings(preferences),
             currentServer = AppPreferencesCurrentServerId(preferences),
-            downloadDeleter = DownloadDeleter.None,
+            downloadDeleter = deleter,
             downloadQueue = DownloadQueuePort.None,
             downloadList = downloadStore(counts.toList()),
             defaultDispatcher = dispatcher,
@@ -241,6 +280,12 @@ class ShowLoadingTest {
                     synchronized(calls) {
                         episodeSeasonIds.add(args!![1].asItemIdOrNull())
                         episodeFields.add(args[2] as Set<EpisodeField>?)
+                    }
+                    val offline = args!![args.size - 2] as Boolean
+                    if (offline) {
+                        return@FakeRoles storedEpisodes.filter {
+                            it.seasonId == args[1].asItemIdOrNull()
+                        }
                     }
                     if (episodesFail) throw IllegalStateException("No connection")
                     List(3) { episode(season1, season1CanDownload) } +

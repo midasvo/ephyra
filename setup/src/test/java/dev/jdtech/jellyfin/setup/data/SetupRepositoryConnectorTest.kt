@@ -451,6 +451,21 @@ class SetupRepositoryConnectorTest {
         }
 
     @Test
+    fun `after a failed removal the app is on no server, and the server can be used again`() =
+        runBlocking {
+            onDeleteDownloads = { throw IllegalStateException("database") }
+            repository.deleteServer("a".toServerId())
+
+            assertEquals(ActiveServer.NONE, session.active.value)
+            assertNull(preferences.currentServerId())
+            assertEquals(listOf(server), repository.getServers().map { it.server })
+
+            assertTrue(repository.setCurrentServer("a".toServerId()))
+            assertEquals("a".toServerId(), session.active.value.serverId)
+            assertEquals("token-a", session.active.value.accessToken)
+        }
+
+    @Test
     fun `a server being removed is no longer in use and cannot be chosen`() = runBlocking {
         connector.onEndSession = { true }
         val deleting = CompletableDeferred<Unit>()

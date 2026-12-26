@@ -8,7 +8,6 @@ import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
@@ -344,7 +343,7 @@ class DownloadQueueMachineReviewTest {
 
         override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) = Unit
 
-        override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
+        override suspend fun deleteItem(item: Item) = Unit
 
         override suspend fun getProgress(downloadId: Long?) = error("Not used by the queue")
 

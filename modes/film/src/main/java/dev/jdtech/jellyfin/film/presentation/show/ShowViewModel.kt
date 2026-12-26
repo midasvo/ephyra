@@ -19,7 +19,6 @@ import dev.jdtech.jellyfin.application.userdata.port.UserDataUpdates
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.EpisodeField
 import dev.jdtech.jellyfin.domain.catalog.model.ItemPerson
-import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.PersonKind
 import dev.jdtech.jellyfin.domain.catalog.model.SeasonEpisodeCounts
 import dev.jdtech.jellyfin.domain.catalog.model.Show
@@ -35,6 +34,7 @@ import dev.jdtech.jellyfin.film.presentation.PushesDuringLoad
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
 import dev.jdtech.jellyfin.film.presentation.RelatedItemsRequest
 import dev.jdtech.jellyfin.film.presentation.askQualityWith
+import dev.jdtech.jellyfin.film.presentation.downloads.deleteDownloads
 import dev.jdtech.jellyfin.film.presentation.enqueueAnswer
 import dev.jdtech.jellyfin.film.presentation.inFlightIds
 import dev.jdtech.jellyfin.film.presentation.keeping
@@ -489,13 +489,7 @@ internal constructor(
             for (season in _state.value.seasons) {
                 val episodes =
                     catalog.getEpisodes(seriesId = showId, seasonId = season.id, offline = true)
-                for (episode in episodes) {
-                    val localSource =
-                        episode.sources.firstOrNull { it.type == ItemSourceType.LOCAL }
-                    if (localSource != null) {
-                        downloadDeleter.deleteItem(item = episode, source = localSource)
-                    }
-                }
+                downloadDeleter.deleteDownloads(episodes, downloadQueue)
             }
             loadShow(showId)
         }

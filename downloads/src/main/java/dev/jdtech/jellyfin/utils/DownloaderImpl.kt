@@ -380,7 +380,7 @@ class DownloaderImpl(
             startImagesDownloader(item)
             return@coroutineScope DownloadStart.Started(downloadId, source.transcoded)
         } catch (e: Exception) {
-            // Cancel the engine task first — deleteItem() only removes rows/files via the
+            // Cancel the engine task first — deleteVersion() only removes rows/files via the
             // source DB row, which may not have been inserted yet.
             mintedDownloadId?.let {
                 try {
@@ -393,7 +393,7 @@ class DownloaderImpl(
                 // CE (#718): a download that failed before another server's copy gave way has
                 // nothing of its own in Room; deleting by the item's id would take that copy.
                 if (!isStoredForAnotherServer(item, serverId)) {
-                    deleteItem(item, media.getMediaSources(item.id).first { it.id == source.id })
+                    deleteVersion(item, media.getMediaSources(item.id).first { it.id == source.id })
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to clean up failed download")
@@ -407,10 +407,8 @@ class DownloaderImpl(
         // First, and even when the row is already gone: a resume started while the queue entry
         // was being removed (#426) must not keep writing.
         engine.cancel(downloadId)
-        val source =
-            downloadSources.sourceByDownloadId(downloadId)?.let { downloadSources.itemSource(it) }
-                ?: return
-        deleteItem(item, source)
+        val source = downloadSources.sourceByDownloadId(downloadId) ?: return
+        deleteVersion(item, downloadSources.itemSource(source))
     }
 
     /**
@@ -430,13 +428,19 @@ class DownloaderImpl(
                 } ?: all.firstOrNull()
             }
 
-    /** CE (#1359): the item's rows go with its last source; they are what leads to the others. */
-    override suspend fun deleteItem(item: Item, source: ItemSource) {
+    /** CE (#1359): one version; the item's rows go with the last, as they lead to the others. */
+    private suspend fun deleteVersion(item: Item, source: ItemSource) {
         deleteSource(source)
         if (downloadSources.sources(item.id).isEmpty()) deleteItemRows(StoredItemRow(item))
         dataChanges.onChanged()
     }
 
+    override suspend fun deleteItem(item: Item) {
+        deleteCopy(StoredItemRow(item))
+        dataChanges.onChanged()
+    }
+
+    // Not locked against [releaseOtherServersCopy]: a copy replaced after the check goes too.
     override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) {
         if (storedServerOf(item)?.serverId == serverId) deleteCopy(item)
     }
@@ -458,16 +462,14 @@ class DownloaderImpl(
      * downloaded it last, and the other server shows it as not downloaded. Its progress still to be
      * sent stays, and the sync sends it to that server.
      */
-    internal suspend fun releaseOtherServersCopy(item: Item, serverId: ServerId?) {
+    internal suspend fun releaseOtherServersCopy(item: Item, serverId: ServerId) {
         if (!isStoredForAnotherServer(item, serverId)) return
         Timber.i("Replacing the copy of ${item.id.asString()} stored for another server")
-        deleteCopy(StoredItemRow(item))
-        dataChanges.onChanged()
+        deleteItem(item)
     }
 
     /** CE (#718): whether Room holds [item] for a server other than [serverId]. */
-    private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId?): Boolean {
-        if (serverId == null) return false
+    private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId): Boolean {
         val stored = storedServerOf(StoredItemRow(item)) ?: return false
         return stored.serverId != serverId // "" or null, from before rows had one: another server.
     }
@@ -1464,12 +1466,10 @@ class DownloaderImpl(
             }
             return
         }
-        for (source in downloadSources.sources(itemId).map { downloadSources.itemSource(it) }) {
-            try {
-                deleteItem(item, source)
-            } catch (e: Exception) {
-                Timber.w(e, "Failed to delete orphan item ${item.name}")
-            }
+        try {
+            deleteItem(item)
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to delete orphan item ${item.name}")
         }
     }
 

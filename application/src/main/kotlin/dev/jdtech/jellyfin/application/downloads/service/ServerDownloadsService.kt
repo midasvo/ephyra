@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
+import dev.jdtech.jellyfin.domain.downloads.rule.holdsSlot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,4 +58,15 @@ class ServerDownloadsService(
             if (it.serverId != null) it.serverId == serverId else it.id in ids
         }
     }
+}
+
+/**
+ * The entry after it was asked for again on [server] (#718: servers can share item ids). A download
+ * that waits is [server]'s now. One that is being started or transferred stays the server's whose
+ * bytes and rows it has.
+ */
+internal fun DownloadQueue.Entry.askedOn(server: ServerId): DownloadQueue.Entry {
+    val stage = stage
+    val started = stage.holdsSlot || (stage is DownloadStage.Queued && stage.startAttemptId != null)
+    return if (started) this else copy(serverId = server)
 }

@@ -421,16 +421,20 @@ class OtherServersCopyTest {
             assertEquals(emptyList(), database.getAllItemIds())
         }
 
-    /** A second version of the movie, next to the one [storeMovie] stored. */
-    private suspend fun storeSecondSource(): File {
+    /** A second version of the item, next to the one stored with it. */
+    private suspend fun storeSecondSource(
+        itemId: ItemId = movieId,
+        downloadId: Long? = null,
+    ): File {
         val file = File(dir, "second.mkv").apply { writeText("video") }
         database.insertSource(
             ItemSourceEntity(
                 id = "second".toMediaSourceId(),
-                itemId = movieId,
+                itemId = itemId,
                 name = "Second",
                 type = ItemSourceType.LOCAL,
                 path = file.absolutePath,
+                downloadId = downloadId,
             ),
         )
         return file
@@ -464,19 +468,43 @@ class OtherServersCopyTest {
         }
 
     @Test
-    fun `deleting one of two versions keeps the movie with the other`(): Unit = runBlocking {
+    fun `cancelling a second version keeps the movie with the first`(): Unit = runBlocking {
         val first = storeMovie(SERVER_A)
-        val second = storeSecondSource()
+        val second = storeSecondSource(movieId, downloadId = 7L)
         val movie = database.getMovie(movieId).toMovie(database, userA)
 
-        downloader.deleteItem(movie, movie.sources.single { it.path == second.absolutePath })
-        assertMovieKept(first)
-        assertFalse(second.exists(), "the deleted version")
+        downloader.cancelDownload(movie, 7L)
 
-        downloader.deleteItem(movie, movie.sources.single { it.path == first.absolutePath })
-        assertNull(database.getMovieOrNull(movieId))
-        assertFalse(first.exists(), "the last version")
+        assertMovieKept(first)
+        assertFalse(second.exists(), "the cancelled version")
     }
+
+    @Test
+    fun `deleting a movie with two versions deletes both`(): Unit = runBlocking {
+        val files = listOf(storeMovie(SERVER_A), storeSecondSource())
+
+        downloader.deleteItem(database.getMovie(movieId).toMovie(database, userA))
+
+        assertNull(database.getMovieOrNull(movieId))
+        assertEquals(emptyList(), database.getSources(movieId))
+        assertTrue(files.none { it.exists() }, "both files")
+    }
+
+    @Test
+    fun `deleting an episode with two versions deletes both, the season keeps the others`(): Unit =
+        runBlocking {
+            val files =
+                listOf(storeEpisode(SERVER_A, episodeId, index = 1), storeSecondSource(episodeId))
+            val kept = storeEpisode(SERVER_A, otherEpisodeId, index = 2)
+
+            downloader.deleteItem(database.getEpisode(episodeId).toEpisode(database, userA))
+
+            assertNull(database.getEpisodeOrNull(episodeId))
+            assertEquals(emptyList(), database.getSources(episodeId))
+            assertTrue(files.none { it.exists() }, "both files")
+            assertTrue(kept.exists(), "the other episode's file")
+            assertNotNull(database.getEpisodeOrNull(otherEpisodeId))
+        }
 
     @Test
     fun `a copy another server replaced while the removal ran stays`(): Unit = runBlocking {

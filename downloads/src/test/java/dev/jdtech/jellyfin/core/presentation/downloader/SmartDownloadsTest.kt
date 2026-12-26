@@ -128,7 +128,7 @@ class SmartDownloadsTest {
 
             smart.check(seriesId, finishedRecently = true)
 
-            assertEquals(listOf(episodes[2].id), downloader.deleted.map { it.first })
+            assertEquals(listOf(episodes[2].id), downloader.deleted.toList())
             val facts = queue.entries.value.single().stage.facts
             assertEquals(episodes[3].id, facts.itemId)
             assertEquals(true, facts.smartQueued)
@@ -149,6 +149,30 @@ class SmartDownloadsTest {
         val facts = queue.entries.value.single().stage.facts
         assertEquals(EarlierVersion("720p", 720, 4_000_000), facts.like)
         assertEquals(null, facts.maxBitrate)
+    }
+
+    @Test
+    fun `a watched episode with two versions goes in one pass`(): Unit = runBlocking {
+        val watched = watched(1)
+        episodes = listOf(watched)
+        stored = mapOf(watched.id to listOf("720p", "360p").map { download(watched, it, null) })
+
+        smart.check(seriesId, finishedRecently = true)
+
+        // One call: the downloader deletes every version of the episode.
+        assertEquals(listOf(watched.id), downloader.deleted.toList())
+    }
+
+    @Test
+    fun `a watched episode keeps the version the user asked for`(): Unit = runBlocking {
+        val watched = watched(1)
+        episodes = listOf(watched)
+        val own = download(watched, "360p", null).copy(smartQueued = false)
+        stored = mapOf(watched.id to listOf(download(watched, "720p", null), own))
+
+        smart.check(seriesId, finishedRecently = true)
+
+        assertEquals(emptyList(), downloader.deleted.toList())
     }
 
     @Test

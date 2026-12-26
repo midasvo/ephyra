@@ -188,6 +188,7 @@ private fun ServersScreenLayout(
         )
     }
 
+    // The app is on no server then: the user tries again, or closes this and picks a server.
     state.failedRemoval?.let { server ->
         AlertDialog(
             title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
@@ -197,7 +198,7 @@ private fun ServersScreenLayout(
             onDismissRequest = { onAction(ServersAction.DismissFailedRemoval) },
             confirmButton = {
                 TextButton(onClick = { onAction(ServersAction.DeleteServer(server.id)) }) {
-                    Text(text = stringResource(SetupR.string.confirm))
+                    Text(text = stringResource(CoreR.string.retry))
                 }
             },
             dismissButton = {

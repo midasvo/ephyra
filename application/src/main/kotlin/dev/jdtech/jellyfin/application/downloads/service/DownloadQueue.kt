@@ -224,7 +224,7 @@ class DownloadQueue(
             if (existing != null && (next == null || DownloadEffect.ClearSmartQueued in effects)) {
                 // Row 3: the user takes over a download Smart Downloads queued. CE (#1359): asked
                 // for again, it is for the server it is asked on now (#718).
-                val kept = (next?.toEntry(item, existing) ?: existing).copy(serverId = serverId)
+                val kept = (next?.toEntry(item, existing) ?: existing).askedOn(serverId)
                 setEntries(_entries.value.map { if (it === existing) kept else it })
             } else if (next != null) {
                 // Rows 1 and 2: a new entry, which replaces a failed or finished one.
@@ -365,7 +365,7 @@ class DownloadQueue(
                     val transition = decide(item.id, entry.stage, event, base)
                     val claims = DownloadEffect.ClearSmartQueued in transition.effects
                     val next = if (claims) transition.stage!!.toEntry(entry.item, entry) else entry
-                    claimed[entry] = next.copy(serverId = serverId)
+                    claimed[entry] = next.askedOn(serverId)
                 }
                 // The claim is the item's: its ended entries lose the mark too, as its rows do.
                 if (entries.none { it.stage.facts.smartQueued }) continue
