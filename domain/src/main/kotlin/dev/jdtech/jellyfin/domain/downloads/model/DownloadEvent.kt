@@ -24,6 +24,12 @@ sealed interface DownloadEvent {
     ) : DownloadEvent
 
     /**
+     * The user asked for it as part of a season or a show, and it is downloaded or on its way
+     * already: it is theirs, and nothing is queued again (row 3a, #1432).
+     */
+    data object Claim : DownloadEvent
+
+    /**
      * The queue picked it to start, as attempt [attemptId] (row 5). Whether the device is online
      * and a slot is free is the queue's choice, made before it sends this.
      */
