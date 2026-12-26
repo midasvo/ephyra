@@ -109,6 +109,18 @@ class CurrentMediaServerSwitchTest {
     }
 
     @Test
+    fun `a server taken with at stays that server for every request`() = runBlocking {
+        active.switchTo(JELLYFIN_A)
+        val taken = currentServer().at(active.value)
+        gate.complete(Unit)
+
+        active.switchTo(EMBY_B)
+        taken.itemLists.libraries()
+
+        assertEquals(listOf(Sent(ServerType.JELLYFIN, A, "token-a")), sent.toList())
+    }
+
+    @Test
     fun `the next request uses the new server's adapter, address and token`() = runBlocking {
         val server = currentServer()
         requestAcrossASwitch(server)

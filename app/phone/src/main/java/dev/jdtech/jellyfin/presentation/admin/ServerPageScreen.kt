@@ -36,6 +36,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +50,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -170,12 +175,31 @@ private fun ServerPage(
             }
         },
     )
+    // The id of the stream a message is written to.
+    var messageTo by rememberSaveable { mutableStateOf<String?>(null) }
     state.openStream?.let {
         StreamSheet(
             stream = it,
             stopping = it.id in state.stopping,
             mayControl = state.mayControl(it),
+            onMessageClick = { messageTo = it.id.value },
             onAction = viewModel::onAction,
+        )
+    }
+    messageTo?.let { id ->
+        MessageDialog(
+            onSend = { text ->
+                messageTo = null
+                viewModel.onAction(ServerPageAction.OnSendMessage(ServerStreamId(id), text))
+            },
+            onDismiss = { messageTo = null },
+        )
+    }
+    state.stopDialogStream?.let {
+        StopDialog(
+            stream = it,
+            onConfirm = { viewModel.onAction(ServerPageAction.OnStopConfirm) },
+            onDismiss = { viewModel.onAction(ServerPageAction.OnStopDismiss) },
         )
     }
     if (state.restartDialogOpen) {
@@ -442,11 +466,7 @@ private fun StreamCard(stream: ServerStream, onClick: () -> Unit, modifier: Modi
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                MetadataLine(
-                    listOf(stream.userText(), stream.deviceLine())
-                        .filter { it.isNotEmpty() }
-                        .joinToString(" · "),
-                )
+                MetadataLine(stream.whoAndWhere())
                 MetadataLine(
                     listOfNotNull(stream.deliveryLine(), stream.transcode?.reasonsText())
                         .joinToString(" · "),
@@ -536,6 +556,7 @@ private fun ActionRow(
 ) {
     Surface(
         onClick = onClick,
+        modifier = Modifier.semantics { role = Role.Button },
         enabled = enabled,
         color = Color.Transparent,
         contentColor = if (dimmed) color.copy(alpha = 0.38f) else color,

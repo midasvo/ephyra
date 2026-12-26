@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.StreamDelivery
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -31,15 +33,24 @@ data class ServerSummary(val streams: Int, val transcoding: Int, val restartNeed
 @HiltViewModel
 class ServerRowViewModel
 @Inject
-constructor(private val server: MediaServer, private val permissions: AccountPermissions) :
-    ViewModel() {
-    private val summary = MutableStateFlow<ServerSummary?>(null)
+constructor(
+    private val server: MediaServer,
+    private val permissions: AccountPermissions,
+    private val active: ActiveServerHolder,
+) : ViewModel() {
+    private data class Held(val account: AccountKey?, val summary: ServerSummary)
+
+    /** With the account it is for: after a switch it is not shown for the next one. */
+    private val held = MutableStateFlow<Held?>(null)
 
     val state: StateFlow<ServerRowState> =
-        combine(permissions.flow, summary) { permissions, summary ->
+        combine(permissions.flow, held, active.flow) { permissions, held, active ->
                 ServerRowState(
                     visible = permissions.administrator,
-                    summary = summary.takeIf { permissions.administrator },
+                    summary =
+                        held
+                            ?.takeIf { permissions.administrator && it.account == active.account }
+                            ?.summary,
                 )
             }
             .stateIn(
@@ -58,19 +69,21 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
 
     private suspend fun load() {
         try {
-            val administration = server.administration
+            val inUse = active.value
+            val administration = server.at(inUse).administration
             val streams = administration.streams.streams()
-            summary.value =
+            val summary =
                 ServerSummary(
                     streams = streams.size,
                     transcoding = streams.count { it.delivery == StreamDelivery.TRANSCODE },
                     restartNeeded = administration.status.status().restartNeeded,
                 )
+            held.value = Held(inUse.account, summary)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Could not ask how the server is doing")
-            summary.value = null
+            held.value = null
         }
     }
 

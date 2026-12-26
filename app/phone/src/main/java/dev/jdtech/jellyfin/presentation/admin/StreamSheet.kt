@@ -58,10 +58,9 @@ internal fun StreamSheet(
     stream: ServerStream,
     stopping: Boolean,
     mayControl: Boolean,
+    onMessageClick: () -> Unit,
     onAction: (ServerPageAction) -> Unit,
 ) {
-    var messageOpen by rememberSaveable { mutableStateOf(false) }
-
     ModalBottomSheet(
         onDismissRequest = { onAction(ServerPageAction.OnStreamDismiss) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -70,17 +69,8 @@ internal fun StreamSheet(
             stream = stream,
             stopping = stopping,
             mayControl = mayControl,
-            onMessageClick = { messageOpen = true },
-            onStopClick = { onAction(ServerPageAction.OnStopStream(stream.id)) },
-        )
-    }
-    if (messageOpen) {
-        MessageDialog(
-            onSend = { text ->
-                messageOpen = false
-                onAction(ServerPageAction.OnSendMessage(stream.id, text))
-            },
-            onDismiss = { messageOpen = false },
+            onMessageClick = onMessageClick,
+            onStopClick = { onAction(ServerPageAction.OnStopClick(stream.id)) },
         )
     }
 }
@@ -204,8 +194,36 @@ internal fun StreamProgress(stream: ServerStream) {
     )
 }
 
+/** Asks before a stream is stopped, with what plays, who plays it and where. */
 @Composable
-private fun MessageDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun StopDialog(stream: ServerStream, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(AdminR.string.ce_admin_stop)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.extraSmall)) {
+                Text(text = stream.heading(), style = MaterialTheme.typography.titleMedium)
+                stream.episodeLine()?.let { Text(it) }
+                Text(stream.whoAndWhere())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(AdminR.string.ce_admin_stop),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(CoreR.string.cancel)) }
+        },
+    )
+}
+
+/** Apart from the sheet: a stream that ends closes that, and the text would be lost with it. */
+@Composable
+internal fun MessageDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }

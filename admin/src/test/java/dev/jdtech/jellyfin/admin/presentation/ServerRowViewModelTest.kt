@@ -1,9 +1,12 @@
 package dev.jdtech.jellyfin.admin.presentation
 
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.StreamDelivery
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
@@ -30,7 +33,7 @@ class ServerRowViewModelTest {
             server.administration.playing = listOf(FakeContractLibrary.stream, direct)
             server.administration.systemStatus =
                 server.administration.systemStatus.copy(restartNeeded = true)
-            val viewModel = ServerRowViewModel(server, permissionsOf(server))
+            val viewModel = ServerRowViewModel(server, permissionsOf(server), signedIn())
 
             backgroundScope.launch { viewModel.poll() }
             runCurrent()
@@ -47,7 +50,7 @@ class ServerRowViewModelTest {
     @Test
     fun `someone else sees no row, and nothing is asked for it`() = runViewModelTest {
         server.userPermissions = UserPermissions(deleteContent = true)
-        val viewModel = ServerRowViewModel(server, permissionsOf(server))
+        val viewModel = ServerRowViewModel(server, permissionsOf(server), signedIn())
 
         backgroundScope.launch { viewModel.poll() }
         advanceTimeBy(60_000)
@@ -58,7 +61,7 @@ class ServerRowViewModelTest {
 
     @Test
     fun `a server that does not answer leaves the row without a summary`() = runViewModelTest {
-        val viewModel = ServerRowViewModel(server, permissionsOf(server))
+        val viewModel = ServerRowViewModel(server, permissionsOf(server), signedIn())
         server.failWith(ServerException.Timeout())
 
         backgroundScope.launch { viewModel.poll() }
@@ -70,7 +73,7 @@ class ServerRowViewModelTest {
 
     @Test
     fun `nothing is asked once the row is off the screen`() = runViewModelTest {
-        val viewModel = ServerRowViewModel(server, permissionsOf(server))
+        val viewModel = ServerRowViewModel(server, permissionsOf(server), signedIn())
         val polling = launch { viewModel.poll() }
         advanceTimeBy(6_000)
         assertEquals(2, server.calls.count { it == "streams" })
@@ -79,5 +82,29 @@ class ServerRowViewModelTest {
         advanceTimeBy(60_000)
 
         assertEquals(2, server.calls.count { it == "streams" })
+    }
+
+    @Test
+    fun `after a switch the summary of the server before is not shown`() = runViewModelTest {
+        val home = ActiveServer(serverId = "home".toServerId(), userId = FakeContractLibrary.userId)
+        val active = ActiveServerHolder(home)
+        val elsewhere = home.copy(serverId = "elsewhere".toServerId())
+        val next = FakeMediaServer().apply { administration.playing = emptyList() }
+        val both =
+            SwitchedServer(mapOf(home.serverId to server, elsewhere.serverId to next), active)
+        val permissions = permissionsOf(both, active)
+        val viewModel = ServerRowViewModel(both, permissions, active)
+        backgroundScope.launch { viewModel.poll() }
+        runCurrent()
+        assertEquals(1, viewModel.state.value.summary?.streams)
+
+        active.switchTo(elsewhere)
+        permissions.refresh()
+        runCurrent()
+        assertTrue(viewModel.state.value.visible)
+        assertNull(viewModel.state.value.summary)
+
+        advanceTimeBy(5_001)
+        assertEquals(0, viewModel.state.value.summary?.streams)
     }
 }

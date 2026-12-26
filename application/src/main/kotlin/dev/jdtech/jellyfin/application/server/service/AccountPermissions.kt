@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.application.server.service
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import kotlinx.coroutines.flow.Flow
@@ -39,17 +40,19 @@ class AccountPermissions(
         this?.takeIf { it.account == account }?.permissions ?: UserPermissions.NONE
 
     /**
-     * Asks the server and gives [value] after it. An answer that is for another account than the
-     * one in use, because of a switch meanwhile, is dropped.
+     * Asks the server of [on] and gives what it said. An answer that is not for the account in use
+     * by then, because of a switch meanwhile, is dropped: that gives [UserPermissions.NONE], never
+     * what was known before. To act on the answer, act on that same [on] ([MediaServer.at]).
      *
      * @throws ServerException when the server cannot say; what was known stays.
      */
-    suspend fun refresh(): UserPermissions {
-        val account = active.value.account ?: return UserPermissions.NONE
-        val granted = server.permissions.permissions()
-        if (granted.userId == account.userId && active.value.account == account) {
-            held.value = Held(account, granted.permissions)
+    suspend fun refresh(on: ActiveServer = active.value): UserPermissions {
+        val account = on.account ?: return UserPermissions.NONE
+        val granted = server.at(on).permissions.permissions()
+        if (granted.userId != account.userId || active.value.account != account) {
+            return UserPermissions.NONE
         }
-        return value
+        held.value = Held(account, granted.permissions)
+        return granted.permissions
     }
 }

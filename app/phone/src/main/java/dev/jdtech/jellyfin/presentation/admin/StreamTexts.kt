@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.presentation.admin
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.jdtech.jellyfin.admin.R as AdminR
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.server.model.ServerStream
 import dev.jdtech.jellyfin.domain.server.model.StreamDelivery
@@ -15,15 +16,15 @@ import java.util.Locale
 /** The show for an episode, else the title. */
 internal fun ServerStream.heading(): String = showName ?: title
 
-/** "S01E03 · The title" for an episode, null for anything else. */
+/** "S1 E3 · The title" for an episode, null for anything else. */
+@Composable
 internal fun ServerStream.episodeLine(): String? {
     if (showName == null) return null
+    val season = seasonNumber
+    val episode = episodeNumber
     val number =
-        listOfNotNull(
-                seasonNumber?.let { "S%02d".format(Locale.ROOT, it) },
-                episodeNumber?.let { "E%02d".format(Locale.ROOT, it) },
-            )
-            .joinToString("")
+        if (season == null || episode == null) ""
+        else stringResource(CoreR.string.season_episode_number, season, episode)
     return listOf(number, title).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -34,6 +35,11 @@ internal fun ServerStream.userText(): String =
 /** "Living room · Ephyra". */
 internal fun ServerStream.deviceLine(): String =
     listOf(deviceName, clientName).filter { it.isNotEmpty() }.distinct().joinToString(" · ")
+
+/** "Robin · Living room · Ephyra". */
+@Composable
+internal fun ServerStream.whoAndWhere(): String =
+    listOf(userText(), deviceLine()).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** "Transcoding · 4.0 Mbps", with "Paused" in front when it is. */
 @Composable

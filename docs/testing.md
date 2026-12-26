@@ -134,7 +134,7 @@ a fifth and more than 15 tests.
 | `server/jellyfin` | 290 | `testing` (mostly the suites) | 100 |
 | `modes/film` | 245 | `architecture` | 75 |
 | `settings` | 30 | `ratings/mdblist` | 20 |
-| `device` | 7 | `admin` | 35 |
+| `device` | 7 | `admin` | 39 |
 
 ## Which test for which change
 

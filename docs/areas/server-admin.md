@@ -13,18 +13,18 @@ Status: the first slice of [#1379](https://github.com/midasvo/ephyra/issues/1379
 
 ## What it does
 
-`AccountPermissionsRefresher` asks the server for the user's permissions each time the app comes to the foreground, when the account changes, and when a server that did not answer is back. `AccountPermissions` holds the answer with the account it is for, so another user or server starts without any. A failed request takes nothing away.
+`AccountPermissionsRefresher` asks the server for the user's permissions each time the app comes to the foreground, when the account changes, and when a server that did not answer is back. `AccountPermissions` holds the answer with the account it is for, so another user or server starts without any. A failed request takes nothing away. `refresh` returns what the server said, and no permission at all when a switch came in between.
 
-The Server row shows what plays and whether a restart is needed. It is hidden while the server is away.
+The Server row shows what plays and whether a restart is needed. It is hidden while the server is away, and a summary is shown only for the account it was read for. A profile's PIN does not guard the row, nor Refresh metadata.
 
 The Server page asks for the PIN or pattern of a profile that has one, on every visit, also when the profile is unlocked (`ProfileLockCheckViewModel` in `setup`). The page's own view model is created after that, so nothing is fetched before.
 
 The page looks at the server every 5 seconds, and every 2 seconds during a scan or a restart. It does so only while it is on screen (`repeatOnLifecycle` around `ServerPageViewModel.poll`). The free space and the counts are read once, and the counts again after a scan.
 
 - **Streams.** A client signed in to the server is a stream when it plays something. A stream is direct play, remuxing (another container, the same video and audio) or transcoding. The server's reasons for a transcode are codes; `StreamTexts.kt` has words for the common ones and shows the code of any other.
-- **Stop and message.** Stop works for a client that takes remote control, a message for one that says it can show it. Otherwise the button is off. For someone else's stream the user also needs the server's permission to control other users' devices, which an administrator does not have by itself; without it the sheet says so. The Ephyra app itself shows no messages yet.
+- **Stop and message.** Stop asks first, and the question names what plays, who plays it and where. It works for a client that takes remote control, a message for one that says it can show it. Otherwise the button is off. For someone else's stream the user also needs the server's permission to control other users' devices, which an administrator does not have by itself; without it the sheet says so. The Ephyra app itself shows no messages yet.
 - **Scan.** The server's `RefreshLibrary` task gives the progress. A scan that is over before the page sees it stops waiting after three looks.
-- **Restart.** The page asks again whether the user is an administrator, because the server might not. The restart is over once the server was away and answers again, or after a minute. A server that stays away for five minutes is an error.
+- **Restart.** The page asks again whether the user is an administrator, because the server might not. The question and the restart go to one server, taken once (`MediaServer.at`), so a switch in between cannot restart another. The restart is over once the server was away and answers again, or after a minute. Only a look that began after the server took the request counts as "away". After five minutes the next failed look is an error; that is measured on a clock, because with the host off each look lasts until its connection times out.
 - **Refresh metadata** has the server look for what is missing. It replaces nothing.
 
 A 403 is `ServerException.NotAllowed`. The page then reads the permissions again: it closes with a message if the user is no administrator any more, and shows an error if they still are.
@@ -47,7 +47,7 @@ A 403 is `ServerException.NotAllowed`. The page then reads the permissions again
 
 ## How to test it
 
-`AdministrationContract` runs against `FakeMediaServer` and against the Jellyfin adapter. The adapter replays recordings; those of a stream and of the restart are written by hand, because a live run skips both. Record the others twice: as the `contract` user for the refusals, and as an administrator (`EPHYRA_TEST_USER`, `EPHYRA_TEST_PASSWORD`) for the rest.
+`AdministrationContract` runs against `FakeMediaServer` and against the Jellyfin adapter. The adapter replays recordings. Those of a stop, a message and the restart are written by hand, because a live run skips the streams and the restart. The list of streams is a real answer of Jellyfin 12.4.0 to a scripted client that transcoded Long Movie, with its ids replaced. `FakeMediaServer` answers the status, the counts, a restart and a user's own streams to anyone, as Jellyfin does. Record the others twice: as the `contract` user for the refusals, and as an administrator (`EPHYRA_TEST_USER`, `EPHYRA_TEST_PASSWORD`) for the rest.
 
 On an emulator, use an administrator of your own: `python3 tools/test-server/user.py add <name> --admin`. Never sign in to the app as `admin`. Play something as another user in a browser to have a stream to look at. Look at the restart dialog and cancel it.
 
@@ -62,6 +62,6 @@ On an emulator, use an administrator of your own: `python3 tools/test-server/use
 ## Pitfalls
 
 - **Not every failure is a `ServerException`.** The adapter passes a dropped connection or an unreadable answer on as the SDK's own exception. A view model that catches only `ServerException` crashes on it.
-- **Free space in Docker.** Every mount is a device of its own there, also when they are folders of one disk. The mapper counts disks of the same size and free space once.
+- **Free space in Docker.** Every mount is a device of its own there, also when they are folders of one disk. The mapper counts disks of the same size and (within a thousandth of it) the same free space once. Two real disks that are equally large and equally full look the same in the server's answer, whose device id is only the mount point, so they also count as one. Windows drives have a letter as their id and always count apart.
 - **"Update available" may never show.** Recent Jellyfin servers always answer that there is none.
 - **A stopped stream stays for a moment.** The server passes the request on to the client, and the stream ends when that client reports it. The sheet says "Stopping…" until then, for three looks at most.

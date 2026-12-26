@@ -30,6 +30,8 @@ data class ServerPageState(
     val userId: UserId? = null,
     /** The streams asked to stop that still play. */
     val stopping: Set<ServerStreamId> = emptySet(),
+    /** The stream the user is asked about before it is stopped. */
+    val stopDialogStreamId: ServerStreamId? = null,
     val restartDialogOpen: Boolean = false,
     /** The server was told to restart and is not back yet. */
     val restarting: Boolean = false,
@@ -39,6 +41,10 @@ data class ServerPageState(
     /** Null also when it stopped while its sheet was open, which closes the sheet. */
     val openStream: ServerStream?
         get() = streams.firstOrNull { it.id == openStreamId }
+
+    /** Null also when it stopped by itself, which closes the question. */
+    val stopDialogStream: ServerStream?
+        get() = streams.firstOrNull { it.id == stopDialogStreamId }
 
     /** Whether the user may stop [stream] or send it a message; their own always. */
     fun mayControl(stream: ServerStream): Boolean =
@@ -57,7 +63,12 @@ sealed interface ServerPageAction {
 
     data object OnStreamDismiss : ServerPageAction
 
-    data class OnStopStream(val id: ServerStreamId) : ServerPageAction
+    /** Asks first: [OnStopConfirm] stops the stream. */
+    data class OnStopClick(val id: ServerStreamId) : ServerPageAction
+
+    data object OnStopDismiss : ServerPageAction
+
+    data object OnStopConfirm : ServerPageAction
 
     data class OnSendMessage(val id: ServerStreamId, val text: String) : ServerPageAction
 

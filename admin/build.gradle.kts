@@ -23,6 +23,7 @@ dependencies {
     implementation(projects.core)
     implementation(projects.application)
     implementation(projects.domain)
+    // UiText is in it.
     implementation(projects.settings)
     implementation(libs.timber)
 

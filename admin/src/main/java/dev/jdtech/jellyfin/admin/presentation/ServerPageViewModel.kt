@@ -10,13 +10,17 @@ import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerStream
 import dev.jdtech.jellyfin.domain.server.model.SystemStatus
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.utils.LoadErrorText
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -37,9 +41,19 @@ import timber.log.Timber
  */
 @HiltViewModel
 class ServerPageViewModel
-@Inject
-constructor(private val server: MediaServer, private val permissions: AccountPermissions) :
-    ViewModel() {
+internal constructor(
+    private val server: MediaServer,
+    private val permissions: AccountPermissions,
+    private val active: ActiveServerHolder,
+    private val clock: TimeSource,
+) : ViewModel() {
+    @Inject
+    constructor(
+        server: MediaServer,
+        permissions: AccountPermissions,
+        active: ActiveServerHolder,
+    ) : this(server, permissions, active, TimeSource.Monotonic)
+
     private val _state =
         MutableStateFlow(
             ServerPageState(dashboardUrl = server.administration.status.dashboardUrl()),
@@ -58,12 +72,12 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
     /** For each stream asked to stop, the looks in which it still played. */
     private val looksSinceStop = mutableMapOf<ServerStreamId, Int>()
 
-    /** The looks since the restart was asked for, and whether the server was away in one. */
-    private var looksSinceRestart = 0
+    /**
+     * When the server took the request to restart, null until it did, and whether it was away in a
+     * look that began after that.
+     */
+    private var restartTaken: TimeMark? = null
     private var wasAway = false
-
-    /** The looks since the restart was asked for that got no answer. */
-    private var looksAway = 0
 
     /** Looks at the server until it is cancelled. */
     suspend fun poll(): Unit = coroutineScope {
@@ -87,6 +101,7 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
 
     /** What changes all the time. Whether the server answered. */
     private suspend fun look(): Boolean {
+        val restartBefore = restartTaken
         try {
             val administration = server.administration
             coroutineScope {
@@ -99,7 +114,7 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            onLookFailed(e)
+            onLookFailed(e, restartBefore)
             return false
         }
     }
@@ -148,6 +163,7 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
                 userId = server.session.userId,
                 stopping = looksSinceStop.keys.toSet(),
                 openStreamId = it.openStreamId?.takeIf { id -> id in playing },
+                stopDialogStreamId = it.stopDialogStreamId?.takeIf { id -> id in playing },
                 restarting = restarting,
             )
         }
@@ -156,16 +172,30 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
 
     /**
      * Whether an answer means the restart is over: the server was away in between. One that was
-     * back before a look could miss it counts as back after a while.
+     * back before a look could miss it counts as back after a while. Never before the server took
+     * the request.
      */
-    private fun isBack(): Boolean = wasAway || ++looksSinceRestart >= MAX_LOOKS_FOR_RESTART
+    private fun isBack(): Boolean =
+        restartTaken?.let { wasAway || it.elapsedNow() >= UNSEEN_RESTART } ?: false
 
-    private suspend fun onLookFailed(error: Exception) {
+    /** [restartBefore] is [restartTaken] as it was when the look began. */
+    private suspend fun onLookFailed(error: Exception, restartBefore: TimeMark?) {
         if (isRefused(error)) return
-        if (_state.value.restarting && ++looksAway < MAX_LOOKS_AWAY) {
-            wasAway = true
-            _state.update { it.copy(streams = emptyList(), openStreamId = null, error = null) }
-            return
+        if (_state.value.restarting) {
+            // Not asked for yet, so this failure is not the restart. The request itself says more.
+            val taken = restartTaken ?: return
+            if (taken.elapsedNow() < MAX_AWAY) {
+                if (restartBefore == taken) wasAway = true
+                _state.update {
+                    it.copy(
+                        streams = emptyList(),
+                        openStreamId = null,
+                        stopDialogStreamId = null,
+                        error = null,
+                    )
+                }
+                return
+            }
         }
         Timber.w(error, "Could not ask how the server is doing")
         // Also ends the wait for a restart that takes too long.
@@ -214,7 +244,15 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
             is ServerPageAction.OnRetry -> lookNow.trySend(Unit)
             is ServerPageAction.OnStreamClick -> _state.update { it.copy(openStreamId = action.id) }
             is ServerPageAction.OnStreamDismiss -> _state.update { it.copy(openStreamId = null) }
-            is ServerPageAction.OnStopStream -> stop(action.id)
+            is ServerPageAction.OnStopClick ->
+                _state.update { it.copy(stopDialogStreamId = action.id) }
+            is ServerPageAction.OnStopDismiss ->
+                _state.update { it.copy(stopDialogStreamId = null) }
+            is ServerPageAction.OnStopConfirm -> {
+                val stream = _state.value.stopDialogStream
+                _state.update { it.copy(stopDialogStreamId = null) }
+                stream?.let { stop(it.id) }
+            }
             is ServerPageAction.OnSendMessage -> sendMessage(action.id, action.text)
             is ServerPageAction.OnScanClick -> scan()
             is ServerPageAction.OnRestartClick ->
@@ -267,16 +305,17 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
 
     private fun restart() {
         if (_state.value.restarting) return
-        looksSinceRestart = 0
+        restartTaken = null
         wasAway = false
-        looksAway = 0
         _state.update { it.copy(restartDialogOpen = false, restarting = true) }
         request(onFailure = { _state.update { it.copy(restarting = false) } }) {
             // The server may do this for anyone on its network (see SystemStatusPort.restart), so
-            // its own refusal does not guard it: the permission is asked for anew.
-            if (!permissions.refresh().administrator) throw ServerException.NotAllowed()
-            server.administration.status.restart()
-            looksSinceRestart = 0
+            // its own refusal does not guard it: the permission is asked for anew. Both go to the
+            // server taken here, so a switch in between cannot restart another one.
+            val inUse = active.value
+            if (!permissions.refresh(inUse).administrator) throw ServerException.NotAllowed()
+            server.at(inUse).administration.status.restart()
+            restartTaken = clock.markNow()
         }
     }
 
@@ -328,10 +367,13 @@ constructor(private val server: MediaServer, private val permissions: AccountPer
         /** A device that still plays after as many looks did not listen. */
         const val MAX_LOOKS_FOR_STOP = 3
 
-        /** A minute, at [BUSY_INTERVAL]. */
-        const val MAX_LOOKS_FOR_RESTART = 30
+        /** A server that answered all this time after the restart was back before a look. */
+        val UNSEEN_RESTART = 1.minutes
 
-        /** At least five minutes, at [BUSY_INTERVAL]; then the server counts as unreachable. */
-        const val MAX_LOOKS_AWAY = 150
+        /**
+         * The next failed look after this ends the wait. Time, not looks: with the host off a look
+         * lasts until its connection times out.
+         */
+        val MAX_AWAY = 5.minutes
     }
 }

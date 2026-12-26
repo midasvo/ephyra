@@ -6,6 +6,9 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
+import dev.jdtech.jellyfin.domain.server.port.GrantedPermissions
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
@@ -57,6 +60,46 @@ class AccountPermissionsTest {
 
         // The server answers for the user its token is of, not for the one switched to.
         assertEquals(UserPermissions.NONE, permissions.refresh())
+    }
+
+    @Test
+    fun `an answer that comes after a switch is not what was known of that account`() = runTest {
+        val elsewhere = home.copy(serverId = "elsewhere".toServerId())
+        var switchMeanwhile = false
+        val switching =
+            object : MediaServer by server {
+                override fun at(active: ActiveServer): MediaServer = this
+
+                override val permissions =
+                    object : UserPermissionsPort {
+                        override suspend fun permissions(): GrantedPermissions {
+                            if (switchMeanwhile) active.switchTo(home)
+                            return server.permissions.permissions()
+                        }
+                    }
+            }
+        val permissions = AccountPermissions(switching, active)
+        assertTrue(permissions.refresh().administrator)
+        active.switchTo(elsewhere)
+        switchMeanwhile = true
+
+        // Asked for the other server, and back on this one when the answer comes.
+        assertEquals(UserPermissions.NONE, permissions.refresh())
+
+        assertTrue(permissions.value.administrator)
+    }
+
+    @Test
+    fun `the question goes to the server it is asked of`() = runTest {
+        val asked = mutableListOf<ActiveServer>()
+        val pinned =
+            object : MediaServer by server {
+                override fun at(active: ActiveServer): MediaServer = server.also { asked += active }
+            }
+
+        AccountPermissions(pinned, active).refresh(home)
+
+        assertEquals(listOf(home), asked)
     }
 
     @Test

@@ -1,12 +1,17 @@
 package dev.jdtech.jellyfin.admin.presentation
 
 import dev.jdtech.jellyfin.admin.R
+import dev.jdtech.jellyfin.application.server.service.AccountPermissions
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.UserPermissions
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
+import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
 import java.io.IOException
@@ -15,7 +20,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -30,8 +39,18 @@ class ServerPageViewModelTest {
     private val events = mutableListOf<ServerPageEvent>()
 
     /** The page on screen, after its first look at the server. */
-    private suspend fun TestScope.openPage(): Pair<ServerPageViewModel, Job> {
-        val viewModel = ServerPageViewModel(server, permissionsOf(server))
+    private suspend fun TestScope.openPage(
+        server: MediaServer = this@ServerPageViewModelTest.server,
+        active: ActiveServerHolder = signedIn(),
+        permissions: AccountPermissions? = null,
+    ): Pair<ServerPageViewModel, Job> {
+        val viewModel =
+            ServerPageViewModel(
+                server,
+                permissions ?: permissionsOf(server, active),
+                active,
+                testScheduler.timeSource,
+            )
         backgroundScope.launch { viewModel.events.collect { events += it } }
         val polling = backgroundScope.launch { viewModel.poll() }
         runCurrent()
@@ -119,13 +138,72 @@ class ServerPageViewModelTest {
             assertNull(viewModel.state.value.error)
         }
 
+    private fun ServerPageViewModel.stop(id: ServerStreamId) {
+        onAction(ServerPageAction.OnStopClick(id))
+        onAction(ServerPageAction.OnStopConfirm)
+    }
+
+    @Test
+    fun `a stop asks first, about the stream`() = runViewModelTest {
+        val (viewModel) = openPage()
+
+        viewModel.onAction(ServerPageAction.OnStopClick(stream.id))
+        runCurrent()
+        assertEquals(stream, viewModel.state.value.stopDialogStream)
+        viewModel.onAction(ServerPageAction.OnStopDismiss)
+        // Nothing is asked any more, so this stops nothing.
+        viewModel.onAction(ServerPageAction.OnStopConfirm)
+        runCurrent()
+
+        assertNull(viewModel.state.value.stopDialogStream)
+        assertEquals(0, count("stop"))
+    }
+
+    @Test
+    fun `the question about a stream goes away when the stream does`() = runViewModelTest {
+        val (viewModel) = openPage()
+        viewModel.onAction(ServerPageAction.OnStopClick(stream.id))
+        admin.playing = emptyList()
+        advanceTimeBy(5_001)
+
+        // Back under the same id, with something else maybe: the question does not come back.
+        admin.playing = listOf(stream)
+        advanceTimeBy(5_001)
+
+        assertNull(viewModel.state.value.stopDialogStream)
+    }
+
+    @Test
+    fun `a stop that fails says why and can be asked again`() = runViewModelTest {
+        val (viewModel) = openPage()
+        server.failWith(ServerException.Timeout(), only = setOf("stop"))
+
+        viewModel.stop(stream.id)
+        runCurrent()
+
+        assertEquals(listOf(CoreR.string.download_error_server_unreachable), messages)
+        assertEquals(emptySet(), viewModel.state.value.stopping)
+        assertEquals(listOf(stream), viewModel.state.value.streams)
+    }
+
+    @Test
+    fun `a message that fails says why, and not that it was sent`() = runViewModelTest {
+        val (viewModel) = openPage()
+        server.failWith(ServerException.Timeout(), only = setOf("sendMessage"))
+
+        viewModel.onAction(ServerPageAction.OnSendMessage(stream.id, "Hello"))
+        runCurrent()
+
+        assertEquals(listOf(CoreR.string.download_error_server_unreachable), messages)
+    }
+
     @Test
     fun `a stopped stream goes away and its sheet with it`() = runViewModelTest {
         val (viewModel) = openPage()
         viewModel.onAction(ServerPageAction.OnStreamClick(stream.id))
         assertEquals(stream, viewModel.state.value.openStream)
 
-        viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
+        viewModel.stop(stream.id)
         assertEquals(setOf(stream.id), viewModel.state.value.stopping)
         runCurrent()
 
@@ -138,10 +216,10 @@ class ServerPageViewModelTest {
     fun `a device that does not listen can be asked again`() = runViewModelTest {
         val (viewModel) = openPage()
         admin.devicesListen = false
-        viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
+        viewModel.stop(stream.id)
         runCurrent()
         assertEquals(setOf(stream.id), viewModel.state.value.stopping)
-        viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
+        viewModel.stop(stream.id)
         runCurrent()
         assertEquals(1, count("stop"))
 
@@ -149,7 +227,7 @@ class ServerPageViewModelTest {
         assertEquals(listOf(stream), viewModel.state.value.streams)
         assertEquals(emptySet(), viewModel.state.value.stopping)
 
-        viewModel.onAction(ServerPageAction.OnStopStream(stream.id))
+        viewModel.stop(stream.id)
         runCurrent()
         assertEquals(2, count("stop"))
     }
@@ -181,7 +259,6 @@ class ServerPageViewModelTest {
             viewModel.state.value.streams.map { viewModel.state.value.mayControl(it) },
         )
 
-        server.failWith(ServerException.NotAllowed(), only = setOf("sendMessage"))
         viewModel.onAction(ServerPageAction.OnSendMessage(ServerStreamId("others"), "Hello"))
         runCurrent()
 
@@ -275,6 +352,138 @@ class ServerPageViewModelTest {
     }
 
     @Test
+    fun `a server that is off ends the wait in time, however long a look takes`() =
+        runViewModelTest {
+            val hooked = HookedServer(server)
+            val (viewModel) = openPage(hooked)
+            viewModel.onAction(ServerPageAction.OnRestartConfirm)
+            runCurrent()
+            // The host is off: each look lasts until its connection times out.
+            hooked.beforeStatus = {
+                delay(10_000)
+                throw ServerException.Timeout()
+            }
+            advanceTimeBy(290_000)
+            assertTrue(viewModel.state.value.restarting)
+
+            advanceTimeBy(30_000)
+            assertFalse(viewModel.state.value.restarting)
+            assertNotNull(viewModel.state.value.error)
+        }
+
+    @Test
+    fun `a look that fails before the restart is asked for does not count as away`() =
+        runViewModelTest {
+            val hooked = HookedServer(server)
+            val (viewModel) = openPage(hooked)
+            hooked.beforePermissions = { delay(6_000) }
+            hooked.beforeStatus = { throw ServerException.Timeout() }
+            viewModel.onAction(ServerPageAction.OnRestartConfirm)
+            advanceTimeBy(5_500)
+            assertEquals(0, admin.restarts)
+
+            // The server answers again, and only then takes the restart.
+            hooked.beforeStatus = {}
+            advanceTimeBy(5_000)
+
+            assertEquals(1, admin.restarts)
+            assertTrue(viewModel.state.value.restarting)
+            assertEquals(emptyList(), messages)
+        }
+
+    @Test
+    fun `a look that began before the restart does not count as away either`() = runViewModelTest {
+        val hooked = HookedServer(server)
+        val (viewModel) = openPage(hooked)
+        hooked.beforeStatus = {
+            delay(3_000)
+            throw ServerException.Timeout()
+        }
+        // The next look is under way when the restart is taken.
+        advanceTimeBy(5_001)
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        runCurrent()
+        assertEquals(1, admin.restarts)
+        hooked.beforeStatus = {}
+        advanceTimeBy(6_000)
+
+        assertTrue(viewModel.state.value.restarting)
+        assertEquals(emptyList(), messages)
+    }
+
+    @Test
+    fun `a second confirmation restarts nothing twice`() = runViewModelTest {
+        val (viewModel) = openPage()
+
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        runCurrent()
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        runCurrent()
+
+        assertEquals(1, admin.restarts)
+    }
+
+    @Test
+    fun `a restart request that fails says why, and nothing is restarting`() = runViewModelTest {
+        val (viewModel) = openPage()
+        server.failWith(ServerException.Timeout(), only = setOf("restart"))
+
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        runCurrent()
+
+        assertFalse(viewModel.state.value.restarting)
+        assertEquals(listOf(CoreR.string.download_error_server_unreachable), messages)
+    }
+
+    /** The page on [HOME], with [ELSEWHERE] to switch to; an administrator on both. */
+    private inner class TwoServers {
+        val elsewhere = FakeMediaServer()
+        val active = ActiveServerHolder(HOME)
+        val both =
+            SwitchedServer(
+                mapOf(HOME.serverId to server, ELSEWHERE.serverId to elsewhere),
+                active,
+            )
+    }
+
+    @Test
+    fun `a switch right after the permission check restarts the server that was checked`() =
+        runViewModelTest {
+            val servers = TwoServers()
+            val permissions = permissionsOf(servers.both, servers.active)
+            val (viewModel) = openPage(servers.both, servers.active, permissions)
+            // The answer of the check differs from what was known, which tells the collector at
+            // once: the switch comes between the check and the restart.
+            server.userPermissions = UserPermissions(administrator = true)
+            backgroundScope.launch(Dispatchers.Unconfined) {
+                permissions.flow.drop(1).first()
+                servers.active.switchTo(ELSEWHERE)
+            }
+
+            viewModel.onAction(ServerPageAction.OnRestartConfirm)
+            runCurrent()
+
+            assertEquals(ELSEWHERE, servers.active.value)
+            assertEquals(1, admin.restarts)
+            assertEquals(0, servers.elsewhere.administration.restarts)
+        }
+
+    @Test
+    fun `a switch during the permission check restarts nothing`() = runViewModelTest {
+        val servers = TwoServers()
+        val hooked = HookedServer(server)
+        val (viewModel) = openPage(hooked, servers.active)
+        hooked.beforePermissions = { servers.active.switchTo(ELSEWHERE) }
+
+        viewModel.onAction(ServerPageAction.OnRestartConfirm)
+        runCurrent()
+
+        assertEquals(0, admin.restarts)
+        assertFalse(viewModel.state.value.restarting)
+    }
+
+    @Test
     fun `a refusal and then a dropped connection is an error, and no crash`() = runViewModelTest {
         val (viewModel) = openPage()
         server.failWith(ServerException.NotAllowed(), only = setOf("startScan"))
@@ -322,5 +531,10 @@ class ServerPageViewModelTest {
         assertFalse(viewModel.state.value.scanning)
         assertEquals(listOf(CoreR.string.ce_error_server_status), messages)
         assertFalse(ServerPageEvent.Close in events)
+    }
+
+    private companion object {
+        val HOME = ActiveServer(serverId = "home".toServerId(), userId = FakeContractLibrary.userId)
+        val ELSEWHERE = HOME.copy(serverId = "elsewhere".toServerId())
     }
 }
