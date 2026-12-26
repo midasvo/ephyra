@@ -50,6 +50,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.switchState
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
@@ -264,7 +265,7 @@ private fun TvSettingsPreference(
                 preference = preference,
                 summary = description,
                 iconSlot = iconSlot,
-                modifier = modifier,
+                modifier = modifier.switchState(preference.value),
                 trailing = { Switch(checked = preference.value, onCheckedChange = null) },
             ) {
                 onAction(SettingsAction.OnUpdate(preference.copy(value = !preference.value)))
