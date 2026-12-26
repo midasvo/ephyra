@@ -38,6 +38,7 @@ import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.application.ratings.port.RatingsKeyStatus
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.switchState
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
@@ -63,7 +64,7 @@ fun TvExternalRatingsScreen(viewModel: ExternalRatingsSettingsViewModel = hiltVi
 }
 
 @Composable
-private fun TvExternalRatingsScreenLayout(
+internal fun TvExternalRatingsScreenLayout(
     state: ExternalRatingsSettingsState,
     onAction: (ExternalRatingsSettingsAction) -> Unit,
 ) {
@@ -97,7 +98,10 @@ private fun TvExternalRatingsScreenLayout(
                 border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
                 glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
                 scale = ClickableSurfaceScale.None,
-                modifier = Modifier.fillMaxWidth().focusRequester(switchRequester),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .focusRequester(switchRequester)
+                        .switchState(state.enabled),
             ) {
                 Row(
                     modifier = Modifier.padding(MaterialTheme.spacings.default),

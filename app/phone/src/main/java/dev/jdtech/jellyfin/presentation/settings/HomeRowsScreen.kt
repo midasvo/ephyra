@@ -140,7 +140,8 @@ private fun HomeRowItem(
                 ) {
                     Icon(
                         painter = painterResource(CoreR.drawable.ic_chevron_up),
-                        contentDescription = stringResource(FilmR.string.home_rows_move_up),
+                        contentDescription =
+                            "${stringResource(FilmR.string.home_rows_move_up)}, $title",
                     )
                 }
                 IconButton(
@@ -149,7 +150,8 @@ private fun HomeRowItem(
                 ) {
                     Icon(
                         painter = painterResource(CoreR.drawable.ic_chevron_down),
-                        contentDescription = stringResource(FilmR.string.home_rows_move_down),
+                        contentDescription =
+                            "${stringResource(FilmR.string.home_rows_move_down)}, $title",
                     )
                 }
                 Switch(

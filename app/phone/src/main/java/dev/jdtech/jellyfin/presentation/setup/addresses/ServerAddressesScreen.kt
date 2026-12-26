@@ -210,6 +210,7 @@ fun ServerAddressesLayout(state: ServerAddressesState, onAction: (ServerAddresse
                             if (ordered) {
                                 MoveButton(
                                     up = true,
+                                    address = address.address,
                                     enabled = index > 0,
                                     onClick = {
                                         onAction(
@@ -222,6 +223,7 @@ fun ServerAddressesLayout(state: ServerAddressesState, onAction: (ServerAddresse
                                 )
                                 MoveButton(
                                     up = false,
+                                    address = address.address,
                                     enabled = index < state.addresses.lastIndex,
                                     onClick = {
                                         onAction(
@@ -291,18 +293,19 @@ private fun AutoSwitchRow(on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** CE (#1167): one place earlier or later in the order the app tries the addresses in. */
 @Composable
-private fun MoveButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun MoveButton(up: Boolean, address: String, enabled: Boolean, onClick: () -> Unit) {
+    val move =
+        stringResource(
+            if (up) SetupR.string.ce_address_move_up else SetupR.string.ce_address_move_down,
+        )
     IconButton(onClick = onClick, enabled = enabled) {
         Icon(
             painter =
                 painterResource(
                     if (up) CoreR.drawable.ic_chevron_up else CoreR.drawable.ic_chevron_down,
                 ),
-            contentDescription =
-                stringResource(
-                    if (up) SetupR.string.ce_address_move_up
-                    else SetupR.string.ce_address_move_down,
-                ),
+            // Which address: every row has these buttons.
+            contentDescription = "$move, $address",
         )
     }
 }
