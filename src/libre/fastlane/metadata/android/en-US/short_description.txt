@@ -1,0 +1,1 @@
+Native Jellyfin client for Android phones and tablets, forked from Findroid
