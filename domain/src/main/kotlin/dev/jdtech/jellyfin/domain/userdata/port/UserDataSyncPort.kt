@@ -45,7 +45,10 @@ interface UserDataSyncPort {
     /** Writes the favourite alone; the position and the played state stay as they are. */
     suspend fun setFavorite(itemId: ItemId, favorite: Boolean)
 
-    /** Ends a play session this device left open, at [positionTicks]. */
+    /**
+     * Ends a play session this device left open, at [positionTicks]. CE (#1355): the user data on
+     * the server stays as it is; the sync writes that itself.
+     */
     suspend fun reportStopped(itemId: ItemId, positionTicks: Long)
 
     /**

@@ -171,7 +171,7 @@ class JellyfinUserDataSyncRequestTest {
     }
 
     @Test
-    fun `a session left open is stopped at the given position`() = runBlocking {
+    fun `a session left open is stopped without touching the user data, 1355`() = runBlocking {
         port.reportStopped(ITEM, positionTicks = 1_800_000_000L)
 
         val stop = server.requests.single()
@@ -179,7 +179,7 @@ class JellyfinUserDataSyncRequestTest {
         val body = stop.json()
         assertEquals(ITEM.asString(), body.value("ItemId"))
         assertEquals("1800000000", body.value("PositionTicks"))
-        assertEquals("false", body.value("Failed"))
+        assertEquals("true", body.value("Failed"))
     }
 
     @Test

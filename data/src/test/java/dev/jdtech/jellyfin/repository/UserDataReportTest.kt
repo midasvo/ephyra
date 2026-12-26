@@ -13,6 +13,7 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import java.io.IOException
@@ -153,6 +154,52 @@ class UserDataReportTest {
 
         assertEquals(700_000_000L, row().playbackPositionTicks)
         assertTrue(row().toBeSynced, message = "the newer change still has to reach the server")
+    }
+
+    @Test
+    fun `a change that fails beside one that succeeds gets a sync, 1355`() = runBlocking {
+        storeMovie()
+
+        writeAndReport(
+            RoomDownloadStore(database),
+            syncRequester,
+            userId,
+            movieId,
+            change = { it.withFavorite(true) },
+            part = UnsentPart.FAVORITE,
+        ) {
+            // The played mark finds the row marked, fails, and asks for nothing itself.
+            writeAndReport(
+                RoomDownloadStore(database),
+                syncRequester,
+                userId,
+                movieId,
+                change = { it.markedPlayed(at = 1_000L) },
+                part = UnsentPart.PROGRESS,
+            ) {
+                throw IOException("no server")
+            }
+            assertEquals(0, syncRequests)
+        }
+
+        assertTrue(row().toBeSynced)
+        assertEquals(UnsentPart.EVERYTHING, row().unsentPart)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `reports that overlap ask for one sync for each mark, 1355`() = runBlocking {
+        storeMovie()
+
+        report(100L) {
+            // Each of these is under way while the first is, and reaches the server.
+            for (position in 200L..210L) report(position)
+        }
+        // The row is still marked: later reports leave the sync that was asked for to it.
+        for (position in 300L..310L) report(position)
+
+        assertTrue(row().toBeSynced)
+        assertEquals(1, syncRequests)
     }
 
     @Test

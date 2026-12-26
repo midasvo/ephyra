@@ -65,14 +65,15 @@ interface DownloadUserData {
     /**
      * #966: takes the mark off the user data of [itemId] for [userId], only while it still holds
      * [written]: a later change keeps its mark. CE (#1355): and only while what the row has to send
-     * is still [part], as it was marked.
+     * is still [part], as it was marked. Returns whether the row is still marked, so it still has
+     * something to send.
      */
     suspend fun clearToBeSynced(
         userId: UserId,
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart = UnsentPart.EVERYTHING,
-    )
+    ): Boolean
 
     /**
      * #966: applies [change] to the user data of [itemId] for [userId], in one transaction, without

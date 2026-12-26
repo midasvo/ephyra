@@ -21,9 +21,9 @@ import kotlinx.coroutines.withContext
  *
  * When [report] reaches the server, the mark is taken off again, but only if this call set it (a
  * row marked before holds an earlier change [report] did not send) and only while the row still
- * holds what was written here (a later change keeps its mark). When [report] fails, the row stays
- * marked and a sync is asked for, once for a run of failures. A cancelled [report] leaves the mark
- * for the sync.
+ * holds what was written here (a later change keeps its mark, and a sync is asked for). When
+ * [report] fails, the row stays marked and a sync is asked for, once for a run of failures. A
+ * cancelled [report] leaves the mark for the sync.
  *
  * CE (#1356): the row of a show or a season is sent by no sync, so it never holds a change the
  * server did not get: nothing is written before [report], [change] is applied once [report] reached
@@ -74,7 +74,9 @@ suspend fun writeAndReport(
     }
     val row = marked.written
     if (marked.marked && row != null) {
-        userData.clearToBeSynced(userId, itemId, row, part)
+        // CE (#1355): another change was made meanwhile. Its own call asks for no sync, as the row
+        // was marked already, so this one does: once for each time a row is marked.
+        if (userData.clearToBeSynced(userId, itemId, row, part)) syncRequester.request()
     }
     return true
 }

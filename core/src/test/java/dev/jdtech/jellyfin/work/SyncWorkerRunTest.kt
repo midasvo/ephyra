@@ -409,6 +409,32 @@ class SyncWorkerRunTest {
             assertEquals(listOf(sent(false, true, LOCAL_POSITION, LOCAL_PLAYED)), port.writes)
         }
 
+    @Test
+    fun `a played mark that failed beside a favourite arrives with the sync, 1355`() = runBlocking {
+        val marked = LOCAL_PLAYED.plusHours(2)
+        var syncs = 0
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        onServer(lastPlayed = LOCAL_PLAYED)
+
+        writeAndReport(
+            RoomDownloadStore(database),
+            { syncs++ },
+            USER_ID,
+            ITEM_ID,
+            { it.withFavorite(true) },
+            part = UnsentPart.FAVORITE,
+        ) {
+            offline { it.markedPlayed(epochMillisOf(marked)) }
+        }
+        assertEquals(1, syncs)
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(listOf(sent(true, true, 0L, marked)), port.writes)
+        assertFalse(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+    }
+
     /** The server's row, a favourite since another device made it one; last played before here. */
     private fun favoriteElsewhere(lastPlayed: LocalDateTime = LOCAL_PLAYED) {
         onServer(lastPlayed)

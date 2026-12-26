@@ -97,10 +97,11 @@ class FakeDownloadUserData : DownloadUserData {
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart,
-    ) {
-        val row = rows[userId to itemId] ?: return
-        if (row.state == written && row.part == part)
-            rows[userId to itemId] = row.copy(toBeSynced = false, part = UnsentPart.EVERYTHING)
+    ): Boolean {
+        val row = rows[userId to itemId] ?: return false
+        if (row.state != written || row.part != part) return row.toBeSynced
+        rows[userId to itemId] = row.copy(toBeSynced = false, part = UnsentPart.EVERYTHING)
+        return false
     }
 
     override suspend fun updatePlayState(

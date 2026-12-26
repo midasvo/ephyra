@@ -128,7 +128,10 @@ internal class JellyfinUserDataSync(
                 PlaybackStopInfo(
                     itemId = itemId.toUuid(),
                     positionTicks = positionTicks,
-                    failed = false,
+                    // CE (#1355): the server ends the session and leaves the user data alone. A
+                    // stop that did not fail sets the last played date to now, and the item to
+                    // played near its end.
+                    failed = true,
                 ),
             )
         }

@@ -347,7 +347,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart,
-    ) {
+    ): Boolean {
         database.clearUserDataToBeSynced(
             userId = userId,
             itemId = itemId,
@@ -357,6 +357,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
             lastPlayedDate = written.lastPlayedMillis,
             part = part,
         )
+        return hasUserDataToBeSynced(userId, itemId)
     }
 
     override suspend fun updatePlayState(

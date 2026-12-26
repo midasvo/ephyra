@@ -226,8 +226,8 @@ constructor(
 
         // CE (#633): what the server has now, so a row only sends its LastPlayedDate when it is
         // newer: another device that watched the item later keeps it at the top of Continue
-        // Watching. Read before anything is sent, also before a stale session's stop below, which
-        // sets the server's date to now. Without the answer nothing is sent: the run is retried,
+        // Watching. Read before anything is sent. Without the answer nothing is sent: the run is
+        // retried,
         // rather than sending dates that may be older than the server's.
         val onServer =
             try {
@@ -268,8 +268,9 @@ constructor(
                         playingHere = playbackEvents.playingItemId.value,
                     )
                 ) {
-                    // End it with the real position, or the server's idle check ends it minutes
-                    // later with the last position it heard, over what is written below (#584).
+                    // End it now, or the server's idle check ends it minutes later with the last
+                    // position it heard, over what is written below (#584). The stop itself writes
+                    // no user data (#1355).
                     Timber.d(
                         "Ending the server's playback session of ${userData.itemId.asString()}",
                     )
