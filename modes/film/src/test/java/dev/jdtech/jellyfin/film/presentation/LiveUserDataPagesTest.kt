@@ -728,6 +728,8 @@ class LiveUserDataPagesTest {
             capabilities = { ServerCapabilities.ALL },
             downloadDeleter = DownloadDeleter.None,
             downloadQueue = DownloadQueuePort.None,
+            storedSources = StoredEpisodeSources().port,
+            currentServer = { null },
             dataChanges = events,
         )
 
@@ -746,6 +748,7 @@ class LiveUserDataPagesTest {
                 fakeRole<DownloadList> { _, method, _ ->
                     throw NotImplementedError("DownloadList.${method.kotlinName}")
                 },
+            storedSources = StoredEpisodeSources().port,
             dataChanges = events,
             defaultDispatcher = dispatcher,
             ioDispatcher = dispatcher,
