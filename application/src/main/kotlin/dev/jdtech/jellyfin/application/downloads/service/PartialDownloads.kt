@@ -1,9 +1,11 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueLog
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 
@@ -70,4 +72,13 @@ suspend fun DownloadSources.reattached(itemId: ItemId, downloadId: Long): Downlo
         row?.like,
         row?.smartQueued ?: false,
     )
+}
+
+/** The user asked for the download of [itemId]: its rows lose the Smart Downloads mark (#1429). */
+suspend fun DownloadSources.claimForUser(itemId: ItemId, log: DownloadQueueLog) {
+    try {
+        clearSmartQueued(itemId)
+    } catch (e: Exception) {
+        log.error(e, "Failed to mark download ${itemId.asString()} as user-started")
+    }
 }

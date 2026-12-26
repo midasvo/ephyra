@@ -44,6 +44,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * CE (#560): whether [entries] hold anything the queue still has to do: a download that is running
@@ -232,18 +234,22 @@ class DownloadQueue(
                 setEntries(sort(_entries.value.filter { it.id != item.id } + entry))
             }
         }
-        if (DownloadEffect.SavePendingRow in effects) syncPendingRow(item.id)
-        if (DownloadEffect.ClearSmartQueued in effects) claimSmartQueued(item.id)
-        ensurePump()
+        storeRequest(
+            claimed = listOf(item.id).filter { DownloadEffect.ClearSmartQueued in effects },
+            pending = listOf(item.id).filter { DownloadEffect.SavePendingRow in effects },
+        )
     }
 
-    private suspend fun claimSmartQueued(itemId: ItemId) {
-        try {
-            downloadSources.clearSmartQueued(itemId)
-        } catch (e: Exception) {
-            log.error(e, "Failed to mark download ${itemId.asString()} as user-started")
+    /**
+     * Writes the rows of a request the queue has taken, also when the screen that made it is gone.
+     * The claims go first: after a restart a partial row counts before the pending one (#1429).
+     */
+    private suspend fun storeRequest(claimed: Collection<ItemId>, pending: List<ItemId>) =
+        withContext(NonCancellable) {
+            claimed.forEach { downloadSources.claimForUser(it, log) }
+            pending.forEach { syncPendingRow(it) }
+            ensurePump()
         }
-    }
 
     /**
      * Re-attaches an in-flight download started in a previous app session. No-op if the item is
@@ -327,7 +333,7 @@ class DownloadQueue(
     }
 
     override suspend fun enqueueAll(items: List<Item>, maxBitrate: Int?, like: EarlierVersion?) {
-        val persistedItems = mutableListOf<Item>()
+        val persistedItems = mutableListOf<ItemId>()
         // The user asking for them makes them theirs, the rows Smart Downloads left too (#1429).
         val claimedIds = mutableSetOf<ItemId>()
         mutex.withLock {
@@ -377,13 +383,9 @@ class DownloadQueue(
             val newIds = newEntries.map { it.id }.toSet()
             val kept = _entries.value.filter { it.id !in newIds }
             setEntries(sort(kept + newEntries))
-            persistedItems.addAll(newEntries.map { it.item })
+            persistedItems.addAll(newEntries.map { it.id })
         }
-        for (item in persistedItems) {
-            syncPendingRow(item.id)
-        }
-        claimedIds.forEach { claimSmartQueued(it) }
-        ensurePump()
+        storeRequest(claimedIds, persistedItems)
     }
 
     /**

@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
@@ -31,6 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -38,9 +40,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 
@@ -58,6 +62,7 @@ import org.junit.jupiter.api.Test
 class DownloadQueueCharacterisationTest {
     private val first = episode(1)
     private val second = episode(2)
+    private val third = episode(3)
     /**
      * Every start succeeds with [START_ID] unless the test says otherwise; the engine has a task
      * only for the ids a start returned. Its batched poll leaves out an id it has no task for, so
@@ -194,6 +199,38 @@ class DownloadQueueCharacterisationTest {
             awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
         }
     }
+
+    // #1429: leaving the item page cancels the request once the queue has taken it.
+    @Test
+    fun `a request cancelled during its writes still claims and is saved, the claims first`() =
+        runTest {
+            connectivity.online = false
+            val requests =
+                listOf<Pair<List<Item>, suspend (DownloadQueue) -> Unit>>(
+                    listOf(first) to { it.enqueue(first) },
+                    listOf(second, third) to { it.enqueueAll(listOf(second, third)) },
+                )
+            for ((items, request) in requests) {
+                val ids = items.map { it.id }
+                val queue = queue()
+                val job = launch(start = CoroutineStart.LAZY) { request(queue) }
+                val leavePage: suspend () -> Unit = {
+                    job.cancel()
+                    yield()
+                }
+                database.onClaim = leavePage
+                downloader.onSavePending = {
+                    leavePage()
+                    assertTrue(ids.all { database.cleared(it).isNotEmpty() })
+                }
+                job.join()
+
+                assertTrue(job.isCancelled)
+                assertEquals(ids, queue.entries.value.map { it.id })
+                assertTrue(ids.all { database.cleared(it) == listOf("clearSmartQueued") })
+                assertTrue(downloader.persistedPending.keys.containsAll(ids))
+            }
+        }
 
     @Test
     fun `row 2, a user enqueue of a finished smart download takes the mark off its rows`() =
@@ -726,7 +763,6 @@ class DownloadQueueCharacterisationTest {
     fun `rows 29 and 30, a restored partial starts before older pending rows`() = runTest {
         connectivity.online = false
         val queued = wallClock() - 60_000L
-        val third = episode(3)
         downloader.pending =
             listOf(
                 Downloader.PendingDownload(third, queued + 1, maxBitrate = null, false),
@@ -758,7 +794,6 @@ class DownloadQueueCharacterisationTest {
 
     @Test
     fun `server recovery starts the earliest eligible episode`() = runTest {
-        val third = episode(3)
         val fourth = episode(4)
         val queued = wallClock() - 60_000L
         downloader.active = listOf(Downloader.ActiveDownload(first, OLD_ID, null, false))
@@ -920,11 +955,22 @@ class DownloadQueueCharacterisationTest {
         /** The row of a download a screen hands to the queue. */
         @Volatile var stored: StoredSource? = null
 
-        val sources =
+        /** Runs before a claim is recorded. */
+        @Volatile var onClaim: suspend () -> Unit = {}
+
+        private val rows =
             queueSources(
                 onClearSmartQueued = { calls.add("clearSmartQueued" to it) },
                 sourceByDownloadId = { id -> stored?.takeIf { it.downloadId == id } },
             )
+
+        val sources =
+            object : DownloadSources by rows {
+                override suspend fun clearSmartQueued(itemId: ItemId) {
+                    onClaim()
+                    rows.clearSmartQueued(itemId)
+                }
+            }
     }
 
     private class FakeConnectivity : NetworkConnectivity {
