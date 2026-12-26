@@ -16,6 +16,7 @@ import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
+import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.FakeDownloader.SavedPending
@@ -374,6 +375,29 @@ class DownloadQueueCharacterisationTest {
 
             assertEquals(row.id.takeIf { picked }, entry(queue, first).stage.facts.sourceId)
         }
+    }
+
+    // #1340: its Retry then keeps to the cap, and to what the series is like.
+    @Test
+    fun `row 33, a restored download keeps its cap and what it is like`() = runTest {
+        val like = EarlierVersion("360p", height = 360, bitrate = 1_900_000)
+        database.stored =
+            StoredSource(
+                id = "360p".toMediaSourceId(),
+                itemId = first.id,
+                name = "360p",
+                type = ItemSourceType.LOCAL,
+                path = "/downloads/e1.mkv.download",
+                downloadId = RESTORED_ID,
+                downloadMaxBitrate = 2_000_000,
+                like = like,
+            )
+        val queue = queue()
+        queue.restore(first, RESTORED_ID)
+
+        val facts = entry(queue, first).stage.facts
+        assertEquals(2_000_000, facts.maxBitrate)
+        assertEquals(like, facts.like)
     }
 
     // Row 18: a failed finalize ends with the failure notice.

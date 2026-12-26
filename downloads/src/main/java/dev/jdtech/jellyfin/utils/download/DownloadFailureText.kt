@@ -21,5 +21,7 @@ fun DownloadTexts.failureText(reason: DownloadFailure, fileSize: (Long) -> Strin
         // #383: the server answered with an HTTP error.
         is DownloadFailure.ServerRefused ->
             UiText.StringResource(DownloadsR.string.ce_download_error_server, reason.httpStatus)
+        // #1340: nothing the user can act on.
+        DownloadFailure.FileInUse,
         DownloadFailure.DownloadingError -> downloadingError()
     }

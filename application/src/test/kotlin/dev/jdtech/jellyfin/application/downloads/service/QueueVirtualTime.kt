@@ -158,6 +158,7 @@ internal object TestQueueTexts : DownloadQueueTexts {
             is DownloadFailure.StartError -> DownloadText.Resource(START_ERROR)
             is DownloadFailure.ServerRefused ->
                 DownloadText.Resource(SERVER_REFUSED, reason.httpStatus)
+            DownloadFailure.FileInUse,
             DownloadFailure.DownloadingError -> DownloadText.Resource(DOWNLOADING_ERROR)
         }
 }

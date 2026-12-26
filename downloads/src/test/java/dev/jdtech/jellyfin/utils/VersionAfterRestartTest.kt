@@ -37,6 +37,7 @@ import dev.jdtech.jellyfin.testing.TestCurrentServerId
 import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
+import java.io.File
 import java.io.IOException
 import javax.inject.Provider
 import kotlin.test.assertEquals
@@ -252,6 +253,39 @@ class VersionAfterRestartTest {
         assertEquals(small, store.sources(movieId).single().id)
     }
 
+    @Test
+    fun `a start does not write to the file of a partial it leaves alone`(): Unit = runBlocking {
+        // A restore brought back two partials on one path. The first one's row went with its
+        // version; its entry starts again, by its own id, while the other's transfer runs.
+        val downloader = newDownloader()
+        val movie = movie()
+        val other =
+            assertIs<DownloadStart.Started>(downloader.downloadItem(movie, sourceId = large))
+        val row = store.sources(movieId).single()
+        File(row.path).writeText("part")
+
+        for (request in
+            listOf<suspend () -> DownloadStart>(
+                { downloader.downloadItem(movie, sourceId = small, resumeDownloadId = GONE_ID) },
+                // The same version under a cap has that file too.
+                {
+                    downloader.downloadItem(
+                        movie,
+                        maxBitrate = 2_000_000,
+                        resumeDownloadId = GONE_ID,
+                        sourceId = large,
+                    )
+                },
+            )) {
+            val start = request()
+
+            assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(start).reason)
+            assertEquals(row, store.sources(movieId).single())
+            assertEquals("part", File(row.path).readText())
+            assertEquals(setOf(other.downloadId), engines.single().liveTaskIds().toSet())
+        }
+    }
+
     private object Online : NetworkConnectivity {
         override fun isOnline() = true
 
@@ -262,5 +296,6 @@ class VersionAfterRestartTest {
 
     private companion object {
         const val TIMEOUT_MS = 20_000L
+        const val GONE_ID = 999L
     }
 }

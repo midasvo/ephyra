@@ -213,7 +213,11 @@ when its version had left the server the resume failed as gone, and Retry then t
 - A source row says whether somebody picked its version (`sources.picked`, schema 30). A restored
   partial names its version when it was picked (`ActiveDownload.sourceId`,
   `DownloadEvent.RestoredPartial`), and so does one an item page hands to the queue
-  (`DownloadEvent.Reattached`). Retry then fails with the same text as without the restart.
+  (`DownloadEvent.Reattached`), which also keeps its cap and what it is like. Retry then fails with
+  the same text as without the restart.
+- A Retry or a restart that names its version can leave another partial of the item alone. When its
+  own file would have that partial's path, the start is refused (`DownloadFailure.FileInUse`) and
+  waits for the user.
 - The row had the id of the version taken, but not whether anybody asked for that version.
   Always naming it would need no migration. But a download under the cap set in Settings
   (decision 5), or one that follows its series (decision 4), would then fail on every Retry after a

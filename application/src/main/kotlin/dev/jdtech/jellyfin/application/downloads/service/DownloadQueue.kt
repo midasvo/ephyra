@@ -250,14 +250,12 @@ class DownloadQueue(
      * already tracked.
      */
     override suspend fun restore(item: Item, downloadId: Long) {
-        // CE (#1340): a picked version stays the one asked for.
-        val pickedId = downloadSources.sourceByDownloadId(downloadId)?.pickedId
+        val event = downloadSources.reattached(item.id, downloadId)
         mutex.withLock {
             val existing = _entries.value.firstOrNull { it.id == item.id }
             val stage = existing?.stage
             // Row 33: a live download is left alone; a failed or finished one is replaced, so the
             // UI shows the download in flight instead of the old end.
-            val event = DownloadEvent.Reattached(item.id, downloadId, pickedId)
             val next = decide(item.id, stage, event, wallClock()).stage
             if (next == null || next == stage) return@withLock
             val entry = next.toEntry(item, previous = null)

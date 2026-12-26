@@ -250,8 +250,14 @@ class DownloadTransitionTest {
 
     @Test
     fun `row 10a, a version that is gone waits for the user, not for the server`() {
-        // Also an item the server has no version of at all (#1304).
-        for (reason in listOf(DownloadFailure.VersionGone, DownloadFailure.NoSources)) {
+        // Also an item the server has no version of at all (#1304), and a file that is another
+        // download's (#1340).
+        for (reason in
+            listOf(
+                DownloadFailure.VersionGone,
+                DownloadFailure.NoSources,
+                DownloadFailure.FileInUse,
+            )) {
             val gone = starting.on(StartFailed(ATTEMPT, reason, online = true), NOW)
 
             assertEquals(

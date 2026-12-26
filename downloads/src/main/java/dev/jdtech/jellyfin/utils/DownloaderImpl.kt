@@ -289,6 +289,10 @@ class DownloaderImpl(
             val relativePath = buildDownloadPath(item, source.id, extension)
             val destFile =
                 File(storageLocation, DownloadFiles.partialPath("downloads/$relativePath"))
+            // CE (#1340): not into the file of a partial that this start leaves alone.
+            if (partialsOfServer(item, serverId).any { it.path == destFile.absolutePath }) {
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.FileInUse)
+            }
             // source.size is always the original file size, even when a quality cap
             // makes the server transcode to a smaller file — estimate the capped
             // download's size from the bitrate cap instead of flagging false positives.

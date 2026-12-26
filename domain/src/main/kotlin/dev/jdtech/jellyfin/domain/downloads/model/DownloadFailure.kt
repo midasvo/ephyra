@@ -18,6 +18,9 @@ sealed interface DownloadFailure {
     /** The version asked for is no longer on the server (#1294). */
     data object VersionGone : DownloadFailure
 
+    /** Another download has the file this one would be written to (#1340). */
+    data object FileInUse : DownloadFailure
+
     /** The download could not start because of [error]. Its own message is never shown. */
     data class StartError(val error: Throwable) : DownloadFailure
 

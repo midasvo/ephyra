@@ -1,7 +1,10 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 
 /**
@@ -43,4 +46,19 @@ fun List<StoredSource>.partialFor(
         resumeDownloadId == null -> PartialForStart(replace = found)
         else -> PartialForStart()
     }
+}
+
+/**
+ * What the queue is told when a screen hands it download [downloadId] (row 33). What was asked for
+ * stays so (#1340): a picked version, the cap and what it is like, from its source row.
+ */
+suspend fun DownloadSources.reattached(itemId: ItemId, downloadId: Long): DownloadEvent.Reattached {
+    val row = sourceByDownloadId(downloadId)
+    return DownloadEvent.Reattached(
+        itemId,
+        downloadId,
+        row?.pickedId,
+        row?.downloadMaxBitrate,
+        row?.like,
+    )
 }

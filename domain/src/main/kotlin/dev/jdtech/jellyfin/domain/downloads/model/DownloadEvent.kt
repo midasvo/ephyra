@@ -123,12 +123,15 @@ sealed interface DownloadEvent {
     ) : DownloadEvent
 
     /**
-     * A detail screen found [downloadId] still downloading and hands it to the queue (row 33).
-     * [sourceId] is the version somebody picked for it, as for [RestoredPartial].
+     * A detail screen found [downloadId] still downloading and hands it to the queue (row 33). The
+     * version picked for it, its cap and what it is like come from its source row, as for
+     * [RestoredPartial] (#1340).
      */
     data class Reattached(
         val itemId: ItemId,
         val downloadId: Long,
         val sourceId: MediaSourceId? = null,
+        val maxBitrate: Int? = null,
+        val like: EarlierVersion? = null,
     ) : DownloadEvent
 }
