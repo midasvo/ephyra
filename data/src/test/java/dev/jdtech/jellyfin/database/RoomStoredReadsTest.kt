@@ -234,6 +234,20 @@ class RoomStoredReadsTest {
         )
     }
 
+    // #1436: a download keeps the series id it was stored with, the server can give another one.
+    @Test
+    fun `an episode's download is found by its item when the server changed its series id`() =
+        runBlocking {
+            storeEpisodes()
+            val served = listOf(episode, secondEpisode).map { it.copy(seriesId = movie.id) }
+
+            assertTrue(store.sourcesOfSeries(served.first().seriesId, serverId).isEmpty())
+            assertEquals(
+                served.map { it.id }.toSet(),
+                store.localSourcesOfServer(served.map { it.id }, serverId).keys,
+            )
+        }
+
     @Test
     fun `the stored lists hold the finished downloads of the server`() = runBlocking {
         storeMovie(movie)
