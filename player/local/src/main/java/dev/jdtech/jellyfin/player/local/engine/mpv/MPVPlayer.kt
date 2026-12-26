@@ -146,11 +146,19 @@ class MPVPlayer(
     private lateinit var audioFocusRequest: AudioFocusRequestCompat
 
     /** CE (#1400): whether mpv may play over what other apps play, see [MpvAudioFocus]. */
-    private val audioFocus = MpvAudioFocus {
-        !handleAudioFocus ||
-            AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest) ==
-                AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    }
+    private val audioFocus =
+        MpvAudioFocus(
+            ask = {
+                if (handleAudioFocus) {
+                    AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
+                } else {
+                    AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                }
+            },
+            abandon = {
+                AudioManagerCompat.abandonAudioFocusRequest(audioManager, audioFocusRequest)
+            },
+        )
     private val handler: Handler = Handler(context.mainLooper)
     private val appContext: Context = context.applicationContext
     private var becomingNoisyRegistered = false
@@ -437,9 +445,14 @@ class MPVPlayer(
             audioFocusRequest =
                 AudioFocusRequestCompat.Builder(AudioManagerCompat.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(audioAttributes)
+                    // #1400: during a call Android then queues the request (DELAYED) and sends the
+                    // gain when the call is over. Without it the request just fails.
+                    .setAcceptsDelayedFocusGain(true)
                     .setOnAudioFocusChangeListener(this)
                     .build()
-            if (!audioFocus.request()) mpvLib.setPropertyBoolean("pause", true)
+            if (audioFocus.request(suppressed = false) != MpvAudioFocus.Answer.GRANTED) {
+                mpvLib.setPropertyBoolean("pause", true)
+            }
         }
 
         // CE (#707): last, so a player whose construction failed is never kept in the list.
@@ -988,10 +1001,9 @@ class MPVPlayer(
                         val wanted =
                             playWhenReady &&
                                 playbackSuppressionReason == PLAYBACK_SUPPRESSION_REASON_NONE
-                        val play = wanted && audioFocus.heldOrRequested()
+                        val play = wanted && askForFocus()
                         if (play) Timber.d("Starting playback...")
                         mpv.setPropertyBoolean("pause", !play)
-                        if (wanted && !play) reportFocusRefused()
                         for (videoListener in videoListeners) {
                             videoListener.onRenderedFirstFrame()
                         }
@@ -1461,16 +1473,7 @@ class MPVPlayer(
                 )
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                val oldAudioFocusCallback = audioFocusCallback
-                mpv.setPropertyBoolean("pause", true)
-                setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
-                audioFocusCallback = {
-                    oldAudioFocusCallback()
-                    setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
-                    if (playWhenReady && isPlayerReady && playerError == null) {
-                        mpv.setPropertyBoolean("pause", false)
-                    }
-                }
+                waitForFocus()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 mpv.command(arrayOf("multiply", "volume", "$AUDIO_FOCUS_DUCKING"))
@@ -1479,11 +1482,31 @@ class MPVPlayer(
                 }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                audioFocus.onGained()
-                audioFocusCallback()
-                audioFocusCallback = {}
+                audioFocus.onGained(
+                    suppressed = suppressionReason != PLAYBACK_SUPPRESSION_REASON_NONE,
+                )
+                runAudioFocusCallback()
             }
         }
+    }
+
+    /** Suppresses playback until the focus comes (back), and starts it then if it should play. */
+    private fun waitForFocus() {
+        val oldAudioFocusCallback = audioFocusCallback
+        mpv.setPropertyBoolean("pause", true)
+        audioFocusCallback = {
+            oldAudioFocusCallback()
+            setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
+            if (playWhenReady && isPlayerReady && playerError == null) {
+                mpv.setPropertyBoolean("pause", false)
+            }
+        }
+        setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
+    }
+
+    private fun runAudioFocusCallback() {
+        audioFocusCallback()
+        audioFocusCallback = {}
     }
 
     // Player implementation.
@@ -1897,28 +1920,47 @@ class MPVPlayer(
                 // may have moved to another item in the call above (#1400). That file starts when
                 // it is ready, if the focus was given.
                 // The current value: that listener may also have paused.
-                val wanted = currentPlayWhenReady
-                val play = wanted && audioFocus.request()
-                if (play) setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
-                if (isPlayerReady) mpv.setPropertyBoolean("pause", !play)
-                if (wanted && !play) reportFocusRefused()
+                if (currentPlayWhenReady) {
+                    if (askForFocus() && isPlayerReady) mpv.setPropertyBoolean("pause", false)
+                } else {
+                    if (isPlayerReady) mpv.setPropertyBoolean("pause", true)
+                    // Paused while the play waited for a call to end: nothing starts after it. The
+                    // callback ends the suppression, and starts nothing now.
+                    if (audioFocus.cancelWait()) runAudioFocusCallback()
+                }
             }
         }
     }
 
     /**
-     * CE (#1400): Android refused the audio focus for a play. As ExoPlayer, the player is paused
-     * then: still set to play, it would count as stalled ([checkForStall]) and the next play would
-     * change nothing. During a short loss (a call that rings) the play waits instead: playback is
-     * suppressed, and starts when the focus comes back ([onAudioFocusChange]).
+     * CE (#1400): asks for the audio focus for a play; returns whether mpv may play now.
+     *
+     * Refused, the player is paused, as ExoPlayer does: still set to play, it would count as
+     * stalled ([checkForStall]) and the next play would change nothing. When Android puts the
+     * request in its queue (a call), the play waits: playback is suppressed, as after a short loss,
+     * and starts when the focus comes ([onAudioFocusChange]). ExoPlayer plays at once there.
      */
-    private fun reportFocusRefused() {
-        if (suppressionReason != PLAYBACK_SUPPRESSION_REASON_NONE) return
-        Timber.i("mpv: the audio focus was refused, staying paused")
-        setPlayerStateAndNotifyIfChanged(
-            playWhenReady = false,
-            playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
-        )
+    private fun askForFocus(): Boolean {
+        val suppressed = suppressionReason != PLAYBACK_SUPPRESSION_REASON_NONE
+        when (audioFocus.request(suppressed)) {
+            MpvAudioFocus.Answer.GRANTED -> {
+                setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
+                return true
+            }
+            MpvAudioFocus.Answer.WAITING -> if (!suppressed) waitForFocus()
+            MpvAudioFocus.Answer.REFUSED -> {
+                mpv.setPropertyBoolean("pause", true)
+                // After a short loss Android still has the player in its queue: wait for the gain.
+                if (!suppressed) {
+                    Timber.i("mpv: the audio focus was refused, staying paused")
+                    setPlayerStateAndNotifyIfChanged(
+                        playWhenReady = false,
+                        playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
+                    )
+                }
+            }
+        }
+        return false
     }
 
     /**

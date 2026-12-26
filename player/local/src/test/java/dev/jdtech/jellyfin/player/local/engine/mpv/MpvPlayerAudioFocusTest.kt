@@ -102,6 +102,27 @@ class MpvPlayerAudioFocusTest {
     private fun grantFocus() =
         audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
 
+    /** As during a call: Android queues the request. */
+    private fun delayFocus() =
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_DELAYED)
+
+    /** The focus was lost to another app for good, as before a play that is refused it. */
+    private fun loseFocus() {
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        changes.clear()
+    }
+
+    /** A film opened during a call: the player's own first request waits too. */
+    private fun openDuringCall() {
+        player.release()
+        changes.clear()
+        delayFocus()
+        player = MPVPlayer(context)
+        player.addListener(listener)
+        player.setMediaItems(mutableListOf(item("a"), item("b")), 0, 0L)
+        player.prepare()
+    }
+
     private val refused = false to Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
     private val pressed = true to Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
 
@@ -116,6 +137,7 @@ class MpvPlayerAudioFocusTest {
     @Test
     fun `a play refused on a ready player pauses it, is no stall, and can be tried again`() {
         fileIsReady()
+        loseFocus()
         refuseFocus()
 
         player.play()
@@ -156,6 +178,7 @@ class MpvPlayerAudioFocusTest {
 
     @Test
     fun `a play refused while the file loads stays paused when it is ready`() {
+        loseFocus()
         refuseFocus()
         player.play()
         assertEquals(listOf(pressed, refused), changes)
@@ -180,6 +203,7 @@ class MpvPlayerAudioFocusTest {
                 }
             },
         )
+        loseFocus()
         refuseFocus()
 
         player.play()
@@ -207,6 +231,95 @@ class MpvPlayerAudioFocusTest {
 
         player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
 
+        assertTrue(player.isPlaying)
+        assertEquals(false, mpvPaused())
+    }
+
+    @Test
+    fun `a film opened during a call waits, is no stall, and starts when the call is over`() {
+        openDuringCall()
+
+        // Without this Android answers a request during a call with a refusal.
+        assertTrue(audio.lastAudioFocusRequest.audioFocusRequest.acceptsDelayedFocusGain())
+
+        player.play()
+        fileIsReady()
+
+        assertEquals(listOf(pressed), changes)
+        assertTrue(player.playWhenReady)
+        assertFalse(player.isPlaying)
+        assertEquals(
+            Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
+            player.playbackSuppressionReason,
+        )
+        assertEquals(true, mpvPaused())
+        assertNoStall()
+
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+
+        assertTrue(player.isPlaying)
+        assertEquals(false, mpvPaused())
+    }
+
+    @Test
+    fun `a call that ends while the film loads does not hold it back`() {
+        openDuringCall()
+        player.play()
+
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        fileIsReady()
+
+        assertTrue(player.isPlaying)
+        assertEquals(false, mpvPaused())
+    }
+
+    @Test
+    fun `a pause while the play waits for a call cancels it`() {
+        openDuringCall()
+        player.play()
+        fileIsReady()
+
+        val abandoned = audio.lastAbandonedAudioFocusRequest
+        player.pause()
+
+        assertTrue(abandoned !== audio.lastAbandonedAudioFocusRequest)
+        assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, player.playbackSuppressionReason)
+        // A gain that was on its way already.
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertFalse(player.playWhenReady)
+        assertEquals(true, mpvPaused())
+    }
+
+    @Test
+    fun `a release while the play waits for a call cancels it`() {
+        openDuringCall()
+        player.play()
+        fileIsReady()
+
+        val abandoned = audio.lastAbandonedAudioFocusRequest
+        player.release()
+
+        assertTrue(abandoned !== audio.lastAbandonedAudioFocusRequest)
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertFalse(player.playWhenReady)
+        assertTrue(ShadowMpvLib.properties["pause"] == true)
+    }
+
+    @Test
+    fun `the next item asks for no focus that is held`() {
+        fileIsReady()
+        player.play()
+        val before = audio.lastAudioFocusRequest
+        // Android 15 could refuse a request from the background.
+        refuseFocus()
+
+        // The end of the item, as the engine that pauses there reports it, and the advance.
+        player.pause()
+        player.seekTo(1, C.TIME_UNSET)
+        player.play()
+        fileIsReady()
+
+        assertTrue(before === audio.lastAudioFocusRequest)
         assertTrue(player.isPlaying)
         assertEquals(false, mpvPaused())
     }
