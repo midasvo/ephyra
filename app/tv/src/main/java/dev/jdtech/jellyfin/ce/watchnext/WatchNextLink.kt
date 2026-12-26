@@ -3,12 +3,17 @@ package dev.jdtech.jellyfin.ce.watchnext
 import android.content.Context
 import android.content.Intent
 import dev.jdtech.jellyfin.MainActivity
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
 
 /**
  * What a Watch Next program opens: the item, resumed in the player. The user id keeps a program
  * left over from another user from playing in this user's session.
  */
 data class WatchNextLink(val itemId: String, val itemType: WatchNextItemType, val userId: String) {
+    /** Whether this is an item of the user [id]. */
+    fun isFor(id: UserId?): Boolean = id != null && userId == id.asString()
+
     fun toIntent(context: Context): Intent =
         Intent(context, MainActivity::class.java)
             .setAction(ACTION_PLAY)

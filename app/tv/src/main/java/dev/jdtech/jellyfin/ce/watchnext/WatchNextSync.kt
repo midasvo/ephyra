@@ -18,6 +18,8 @@ import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
+import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.domain.catalog.port.ImagePort
 import dev.jdtech.jellyfin.domain.common.model.asString
@@ -105,6 +107,8 @@ constructor(
     @Assisted workerParams: WorkerParameters,
     private val appPreferences: AppPreferences,
     private val serverSession: Lazy<ServerSession>,
+    private val currentServer: CurrentServerId,
+    private val storedUsers: Provider<StoredUsers>,
     private val databaseStartup: ServerDatabaseStartup,
     private val lists: Provider<ItemLists>,
     private val catalog: Provider<ItemCatalog>,
@@ -128,12 +132,20 @@ constructor(
     }
 
     private suspend fun sync(): Result {
-        val userId = serverSession.get().userId?.asString()
-        if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
+        val clientUserId = serverSession.get().userId
+        if (!appPreferences.getValue(appPreferences.tvWatchNext) || clientUserId == null) {
             publisher.clear()
             store.clear()
             return Result.success()
         }
+        // #1408: after a cancelled PIN the client keeps the login, but nobody is the current user.
+        // What the user removed from the row stays, for when they enter their PIN after all.
+        val currentUserId = currentServer.get()?.let { storedUsers.get().currentUser(it)?.id }
+        if (clientUserId != currentUserId) {
+            publisher.clearVisible()
+            return Result.success()
+        }
+        val userId = clientUserId.asString()
         if (store.ownerUserId != userId) {
             // Another user's items must not stay on the launcher.
             publisher.clear()

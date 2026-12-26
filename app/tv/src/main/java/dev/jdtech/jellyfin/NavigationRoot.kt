@@ -33,11 +33,13 @@ import dev.jdtech.jellyfin.ce.presentation.settings.about.AboutScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.DeviceProfileScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.LicenseScreen
 import dev.jdtech.jellyfin.ce.presentation.settings.about.LicensesScreen
+import dev.jdtech.jellyfin.ce.watchnext.OpenWatchNextLink
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextItemType
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextLink
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
@@ -58,10 +60,11 @@ fun NavigationRoot(
     hasServers: Boolean,
     hasCurrentServer: Boolean,
     hasCurrentUser: Boolean,
+    currentUserId: UserId? = null,
     askUserOnStart: Boolean = false,
     profileLocked: Boolean = false,
     watchNextLink: WatchNextLink? = null,
-    onWatchNextLinkOpened: () -> Unit = {},
+    onWatchNextLinkHandled: () -> Unit = {},
 ) {
     val setupComplete = hasServers && hasCurrentServer && hasCurrentUser
 
@@ -95,24 +98,27 @@ fun NavigationRoot(
 
     // CE (#138): a Watch Next program resumes its item. Back from the player goes to the item's
     // page (an episode's season, #130), and from there to Home.
-    if (setupComplete && watchNextLink != null) {
-        LaunchedEffect(watchNextLink) {
+    OpenWatchNextLink(
+        link = watchNextLink,
+        currentUserId = currentUserId.takeIf { setupComplete },
+        onOpen = { link ->
             backStack.clear()
             backStack.add(MainRoute)
-            backStack.addAll(watchNextRoutes(watchNextLink))
-            onWatchNextLinkOpened()
-        }
-    }
+            backStack.addAll(watchNextRoutes(link))
+        },
+        onHandled = onWatchNextLinkHandled,
+    )
 
     // "Ask who is watching" (#245): once per app start, push the Users screen on top of Main. A
-    // Watch Next link wins. Saved so a rotation does not ask again.
+    // Watch Next link of the current user wins. Saved so a rotation does not ask again.
     var askedUserOnStart by rememberSaveable { mutableStateOf(false) }
     // Keyed on setupComplete only: the preference is read once the main mode is entered, so
     // flipping the switch in Settings does not push the screen there and then.
     LaunchedEffect(setupComplete) {
         if (setupComplete && !askedUserOnStart) {
             askedUserOnStart = true
-            if (askUserOnStart && watchNextLink == null) backStack.add(UsersRoute)
+            val opensLink = watchNextLink?.isFor(currentUserId) == true
+            if (askUserOnStart && !opensLink) backStack.add(UsersRoute)
         }
     }
 
