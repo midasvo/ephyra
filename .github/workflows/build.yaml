@@ -81,6 +81,7 @@ jobs:
             artifact: debug-apks-phone-libre
             tasks: >-
               :app:phone:assembleLibreDebug
+              :admin:assembleDebug
               :core:assembleDebug
               :data:assembleDebug
               :downloads:assembleDebug

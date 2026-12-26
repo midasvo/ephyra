@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CE (#1379): managing the server from the app, for its administrator. A "stream" is a movie
+         or an episode somebody is playing from the server; a "device" is where it plays. -->
+
+    <!-- The row at the top of the settings and the title of the page behind it. -->
+    <string name="ce_admin_server">Server</string>
+    <!-- Under the row, joined by dots: "2 streams · 1 transcoding · Restart needed". -->
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d stream</item>
+        <item quantity="other">%1$d streams</item>
+    </plurals>
+    <!-- How many of the streams the server converts. -->
+    <string name="ce_admin_transcoding_count">%1$d transcoding</string>
+    <string name="ce_admin_nothing_playing">Nothing is playing</string>
+    <string name="ce_admin_restart_needed">Restart needed</string>
+    <string name="ce_admin_update_available">Update available</string>
+
+    <string name="ce_admin_version">Version %1$s</string>
+    <!-- Disk space: "400 GB free of 2 TB". -->
+    <string name="ce_admin_free_space">%1$s free of %2$s</string>
+
+    <!-- Header above the streams. -->
+    <string name="ce_admin_now_playing">Now playing</string>
+    <!-- In place of the user's name when nobody is signed in on the device. -->
+    <string name="ce_admin_no_user">No user</string>
+    <string name="ce_admin_paused">Paused</string>
+    <!-- How a stream gets to its device: the file as it is, the same video and audio in another
+         container, or converted. -->
+    <string name="ce_admin_direct_play">Direct play</string>
+    <string name="ce_admin_remux">Remuxing</string>
+    <string name="ce_admin_transcoding">Transcoding</string>
+
+    <!-- Why the server converts a stream: what the device cannot play. -->
+    <string name="ce_admin_reason_container">Container not supported</string>
+    <string name="ce_admin_reason_video_codec">Video codec not supported</string>
+    <string name="ce_admin_reason_video_profile">Video profile not supported</string>
+    <string name="ce_admin_reason_video_range">HDR format not supported</string>
+    <string name="ce_admin_reason_resolution">Resolution not supported</string>
+    <string name="ce_admin_reason_audio_codec">Audio codec not supported</string>
+    <string name="ce_admin_reason_audio_channels">Too many audio channels</string>
+    <string name="ce_admin_reason_subtitle_codec">Subtitle format not supported</string>
+    <string name="ce_admin_reason_bitrate">Bitrate too high</string>
+    <string name="ce_admin_reason_direct_play_error">Direct play failed</string>
+
+    <string name="ce_admin_send_message">Send message</string>
+    <!-- Label of the text field. -->
+    <string name="ce_admin_message">Message</string>
+    <string name="ce_admin_send">Send</string>
+    <string name="ce_admin_message_sent">Message sent</string>
+    <string name="ce_admin_stop">Stop playback</string>
+    <string name="ce_admin_stopping">Stopping…</string>
+    <!-- Below the buttons of a stream when one is disabled. %1$s is the name of the app that plays the stream. -->
+    <string name="ce_admin_not_supported">Not every action works with %1$s</string>
+    <!-- There instead when the server does not let this user control what others play. -->
+    <string name="ce_admin_no_control">Your account can\'t control other users\' devices</string>
+
+    <string name="ce_admin_scan">Scan all libraries</string>
+    <string name="ce_admin_scanning">Scanning libraries…</string>
+    <string name="ce_admin_dashboard">Open the web dashboard</string>
+
+    <string name="ce_admin_restart">Restart server</string>
+    <!-- Title of the question. %1$s is the name of the server. -->
+    <string name="ce_admin_restart_title">Restart %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d stream will stop.</item>
+        <item quantity="other">%1$d streams will stop.</item>
+    </plurals>
+    <!-- After the sentence above, or alone. -->
+    <string name="ce_admin_restart_away">The server will be away for a moment.</string>
+    <!-- The button that does it. -->
+    <string name="ce_admin_restart_confirm">Restart</string>
+    <string name="ce_admin_restarting">The server is restarting…</string>
+    <string name="ce_admin_restarted">The server is back</string>
+
+    <string name="ce_admin_not_allowed">You\'re no longer an administrator of this server</string>
+
+    <!-- On the page of a movie, show, season or episode: the button that opens the menu (read by
+         TalkBack), the item in it, and what appears after it. -->
+    <string name="ce_admin_more_options">More options</string>
+    <string name="ce_admin_refresh_metadata">Refresh metadata</string>
+    <string name="ce_admin_refresh_started">The server is looking for missing metadata</string>
+</resources>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">الخادم</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="zero">%1$d بث</item>
+        <item quantity="one">بث واحد (%1$d)</item>
+        <item quantity="two">بثّان (%1$d)</item>
+        <item quantity="few">%1$d عمليات بث</item>
+        <item quantity="many">%1$d عملية بث</item>
+        <item quantity="other">%1$d بث</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">تحويل الترميز: %1$d</string>
+    <string name="ce_admin_nothing_playing">لا يوجد شيء قيد التشغيل</string>
+    <string name="ce_admin_restart_needed">يلزم إعادة التشغيل</string>
+    <string name="ce_admin_update_available">يتوفر تحديث</string>
+    <string name="ce_admin_version">الإصدار %1$s</string>
+    <string name="ce_admin_free_space">%1$s متاحة من %2$s</string>
+    <string name="ce_admin_now_playing">قيد التشغيل الآن</string>
+    <string name="ce_admin_no_user">لا يوجد مستخدم</string>
+    <string name="ce_admin_paused">متوقف مؤقتًا</string>
+    <string name="ce_admin_direct_play">تشغيل مباشر</string>
+    <string name="ce_admin_remux">إعادة تغليف</string>
+    <string name="ce_admin_transcoding">تحويل الترميز</string>
+    <string name="ce_admin_reason_container">الحاوية غير مدعومة</string>
+    <string name="ce_admin_reason_video_codec">ترميز الفيديو غير مدعوم</string>
+    <string name="ce_admin_reason_video_profile">ملف تعريف الفيديو غير مدعوم</string>
+    <string name="ce_admin_reason_video_range">تنسيق HDR غير مدعوم</string>
+    <string name="ce_admin_reason_resolution">الدقة غير مدعومة</string>
+    <string name="ce_admin_reason_audio_codec">ترميز الصوت غير مدعوم</string>
+    <string name="ce_admin_reason_audio_channels">عدد قنوات الصوت كبير جدًا</string>
+    <string name="ce_admin_reason_subtitle_codec">تنسيق الترجمة غير مدعوم</string>
+    <string name="ce_admin_reason_bitrate">معدل البت مرتفع جدًا</string>
+    <string name="ce_admin_reason_direct_play_error">فشل التشغيل المباشر</string>
+    <string name="ce_admin_send_message">إرسال رسالة</string>
+    <string name="ce_admin_message">الرسالة</string>
+    <string name="ce_admin_send">إرسال</string>
+    <string name="ce_admin_message_sent">تم إرسال الرسالة</string>
+    <string name="ce_admin_stop">إيقاف التشغيل</string>
+    <string name="ce_admin_stopping">جارٍ الإيقاف…</string>
+    <string name="ce_admin_not_supported">لا تعمل كل الإجراءات مع %1$s</string>
+    <string name="ce_admin_no_control">لا يمكن لحسابك التحكم في أجهزة المستخدمين الآخرين</string>
+    <string name="ce_admin_scan">فحص كل المكتبات</string>
+    <string name="ce_admin_scanning">جارٍ فحص المكتبات…</string>
+    <string name="ce_admin_dashboard">فتح لوحة التحكم على الويب</string>
+    <string name="ce_admin_restart">إعادة تشغيل الخادم</string>
+    <string name="ce_admin_restart_title">إعادة تشغيل %1$s؟</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="zero">سيتوقف %1$d بث.</item>
+        <item quantity="one">سيتوقف بث واحد (%1$d).</item>
+        <item quantity="two">سيتوقف بثّان (%1$d).</item>
+        <item quantity="few">ستتوقف %1$d عمليات بث.</item>
+        <item quantity="many">ستتوقف %1$d عملية بث.</item>
+        <item quantity="other">سيتوقف %1$d بث.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">لن يكون الخادم متاحًا لبعض الوقت.</string>
+    <string name="ce_admin_restart_confirm">إعادة التشغيل</string>
+    <string name="ce_admin_restarting">جارٍ إعادة تشغيل الخادم…</string>
+    <string name="ce_admin_restarted">عاد الخادم إلى العمل</string>
+    <string name="ce_admin_not_allowed">لم تعد مسؤولًا عن هذا الخادم</string>
+    <string name="ce_admin_more_options">خيارات إضافية</string>
+    <string name="ce_admin_refresh_metadata">تحديث البيانات الوصفية</string>
+    <string name="ce_admin_refresh_started">يبحث الخادم عن البيانات الوصفية الناقصة</string>
+</resources>

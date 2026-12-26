@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Сървър</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d поток</item>
+        <item quantity="other">%1$d потока</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Прекодирани: %1$d</string>
+    <string name="ce_admin_nothing_playing">Нищо не се възпроизвежда</string>
+    <string name="ce_admin_restart_needed">Нужно е рестартиране</string>
+    <string name="ce_admin_update_available">Има актуализация</string>
+    <string name="ce_admin_version">Версия %1$s</string>
+    <string name="ce_admin_free_space">%1$s свободни от %2$s</string>
+    <string name="ce_admin_now_playing">Възпроизвежда се</string>
+    <string name="ce_admin_no_user">Няма потребител</string>
+    <string name="ce_admin_paused">На пауза</string>
+    <string name="ce_admin_direct_play">Директно възпроизвеждане</string>
+    <string name="ce_admin_remux">Смяна на контейнера</string>
+    <string name="ce_admin_transcoding">Прекодиране</string>
+    <string name="ce_admin_reason_container">Контейнерът не се поддържа</string>
+    <string name="ce_admin_reason_video_codec">Видеокодекът не се поддържа</string>
+    <string name="ce_admin_reason_video_profile">Видеопрофилът не се поддържа</string>
+    <string name="ce_admin_reason_video_range">HDR форматът не се поддържа</string>
+    <string name="ce_admin_reason_resolution">Резолюцията не се поддържа</string>
+    <string name="ce_admin_reason_audio_codec">Аудиокодекът не се поддържа</string>
+    <string name="ce_admin_reason_audio_channels">Твърде много аудиоканали</string>
+    <string name="ce_admin_reason_subtitle_codec">Форматът на субтитрите не се поддържа</string>
+    <string name="ce_admin_reason_bitrate">Твърде висок битрейт</string>
+    <string name="ce_admin_reason_direct_play_error">Директното възпроизвеждане е неуспешно</string>
+    <string name="ce_admin_send_message">Изпращане на съобщение</string>
+    <string name="ce_admin_message">Съобщение</string>
+    <string name="ce_admin_send">Изпращане</string>
+    <string name="ce_admin_message_sent">Съобщението е изпратено</string>
+    <string name="ce_admin_stop">Спиране на възпроизвеждането</string>
+    <string name="ce_admin_stopping">Спиране…</string>
+    <string name="ce_admin_not_supported">Не всички действия работят с %1$s</string>
+    <string name="ce_admin_no_control">Вашият акаунт не може да управлява устройствата на други потребители</string>
+    <string name="ce_admin_scan">Сканиране на всички библиотеки</string>
+    <string name="ce_admin_scanning">Библиотеките се сканират…</string>
+    <string name="ce_admin_dashboard">Отваряне на уеб таблото</string>
+    <string name="ce_admin_restart">Рестартиране на сървъра</string>
+    <string name="ce_admin_restart_title">Да се рестартира ли %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d поток ще спре.</item>
+        <item quantity="other">%1$d потока ще спрат.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Сървърът няма да е достъпен за кратко.</string>
+    <string name="ce_admin_restart_confirm">Рестартиране</string>
+    <string name="ce_admin_restarting">Сървърът се рестартира…</string>
+    <string name="ce_admin_restarted">Сървърът отново работи</string>
+    <string name="ce_admin_not_allowed">Вече не сте администратор на този сървър</string>
+    <string name="ce_admin_more_options">Още опции</string>
+    <string name="ce_admin_refresh_metadata">Обновяване на метаданните</string>
+    <string name="ce_admin_refresh_started">Сървърът търси липсващите метаданни</string>
+</resources>

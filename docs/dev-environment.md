@@ -119,7 +119,7 @@ data. Nothing prints them.
 
 ```bash
 python3 tools/test-server/user.py list
-python3 tools/test-server/user.py add alice              # --no-download, --no-password
+python3 tools/test-server/user.py add alice              # --no-download, --no-password, --admin
 python3 tools/test-server/user.py rotate alice
 python3 tools/test-server/user.py remove alice           # deletes user, its server data, and creds.env entry (refuses setup users)
 ```

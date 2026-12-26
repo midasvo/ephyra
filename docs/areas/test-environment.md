@@ -28,7 +28,7 @@ The full media table, the AVD table, the commands and the notes on older Android
 | [`scripts/doctor.sh`](../../scripts/doctor.sh) | Read-only environment check (`build`, `site`, `server`, `devices`, `github`) |
 | [`tools/test-server/setup.sh`](../../tools/test-server/setup.sh) | Starts/stops/wipes the Docker Jellyfin server, generates media, manages the `https` tunnel |
 | [`tools/test-server/configure.py`](../../tools/test-server/configure.py), [`jf.py`](../../tools/test-server/jf.py), [`pgs.py`](../../tools/test-server/pgs.py) | API wizard/library/user setup and report; shared `creds.env`/API client; PGS subtitle generator |
-| [`tools/test-server/user.py`](../../tools/test-server/user.py) | `list`, `add`, `rotate`, and `remove` test users (protects built-in setup users) |
+| [`tools/test-server/user.py`](../../tools/test-server/user.py) | `list`, `add`, `rotate`, and `remove` test users (protects built-in setup users); `add <name> --admin` makes an administrator who may also control what others play (#1379) |
 | [`tools/test-server/api.py`](../../tools/test-server/api.py) | One GET as a test user (`--as`, `{userId}`, `--pick`); never prints a password, own `DeviceId` |
 | [`tools/test-server/forward.py`](../../tools/test-server/forward.py) | Per-emulator proxy with rate limiting, `--hold` / `--release-file`, `--log`, and clean half-close |
 | [`tools/test-server/caddy-tls.sh`](../../tools/test-server/caddy-tls.sh) | Caddy reverse proxy with throwaway CA and client-cert test ports |

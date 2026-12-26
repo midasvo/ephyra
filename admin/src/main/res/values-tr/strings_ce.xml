@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Sunucu</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="other">%1$d yayın</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d dönüştürülüyor</string>
+    <string name="ce_admin_nothing_playing">Hiçbir şey oynatılmıyor</string>
+    <string name="ce_admin_restart_needed">Yeniden başlatma gerekli</string>
+    <string name="ce_admin_update_available">Güncelleme var</string>
+    <string name="ce_admin_version">Sürüm %1$s</string>
+    <string name="ce_admin_free_space">%2$s alanın %1$s kadarı boş</string>
+    <string name="ce_admin_now_playing">Şimdi oynatılıyor</string>
+    <string name="ce_admin_no_user">Kullanıcı yok</string>
+    <string name="ce_admin_paused">Duraklatıldı</string>
+    <string name="ce_admin_direct_play">Doğrudan oynatma</string>
+    <string name="ce_admin_remux">Yeniden paketleme</string>
+    <string name="ce_admin_transcoding">Dönüştürme</string>
+    <string name="ce_admin_reason_container">Kapsayıcı desteklenmiyor</string>
+    <string name="ce_admin_reason_video_codec">Video codec\'i desteklenmiyor</string>
+    <string name="ce_admin_reason_video_profile">Video profili desteklenmiyor</string>
+    <string name="ce_admin_reason_video_range">HDR biçimi desteklenmiyor</string>
+    <string name="ce_admin_reason_resolution">Çözünürlük desteklenmiyor</string>
+    <string name="ce_admin_reason_audio_codec">Ses codec\'i desteklenmiyor</string>
+    <string name="ce_admin_reason_audio_channels">Çok fazla ses kanalı</string>
+    <string name="ce_admin_reason_subtitle_codec">Altyazı biçimi desteklenmiyor</string>
+    <string name="ce_admin_reason_bitrate">Bit hızı çok yüksek</string>
+    <string name="ce_admin_reason_direct_play_error">Doğrudan oynatma başarısız</string>
+    <string name="ce_admin_send_message">Mesaj gönder</string>
+    <string name="ce_admin_message">Mesaj</string>
+    <string name="ce_admin_send">Gönder</string>
+    <string name="ce_admin_message_sent">Mesaj gönderildi</string>
+    <string name="ce_admin_stop">Oynatmayı durdur</string>
+    <string name="ce_admin_stopping">Durduruluyor…</string>
+    <string name="ce_admin_not_supported">%1$s ile her işlem çalışmaz</string>
+    <string name="ce_admin_no_control">Hesabınız diğer kullanıcıların cihazlarını kontrol edemez</string>
+    <string name="ce_admin_scan">Tüm kitaplıkları tara</string>
+    <string name="ce_admin_scanning">Kitaplıklar taranıyor…</string>
+    <string name="ce_admin_dashboard">Web panelini aç</string>
+    <string name="ce_admin_restart">Sunucuyu yeniden başlat</string>
+    <string name="ce_admin_restart_title">%1$s yeniden başlatılsın mı?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="other">%1$d yayın duracak.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Sunucuya kısa bir süre ulaşılamayacak.</string>
+    <string name="ce_admin_restart_confirm">Yeniden başlat</string>
+    <string name="ce_admin_restarting">Sunucu yeniden başlatılıyor…</string>
+    <string name="ce_admin_restarted">Sunucu yeniden çalışıyor</string>
+    <string name="ce_admin_not_allowed">Artık bu sunucunun yöneticisi değilsiniz</string>
+    <string name="ce_admin_more_options">Diğer seçenekler</string>
+    <string name="ce_admin_refresh_metadata">Meta verileri yenile</string>
+    <string name="ce_admin_refresh_started">Sunucu eksik meta verileri arıyor</string>
+</resources>

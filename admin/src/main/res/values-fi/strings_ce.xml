@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Palvelin</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d suoratoisto</item>
+        <item quantity="other">%1$d suoratoistoa</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Muunnetaan: %1$d</string>
+    <string name="ce_admin_nothing_playing">Mitään ei toisteta</string>
+    <string name="ce_admin_restart_needed">Uudelleenkäynnistys tarvitaan</string>
+    <string name="ce_admin_update_available">Päivitys saatavilla</string>
+    <string name="ce_admin_version">Versio %1$s</string>
+    <string name="ce_admin_free_space">%1$s vapaana, yhteensä %2$s</string>
+    <string name="ce_admin_now_playing">Nyt toistetaan</string>
+    <string name="ce_admin_no_user">Ei käyttäjää</string>
+    <string name="ce_admin_paused">Keskeytetty</string>
+    <string name="ce_admin_direct_play">Suora toisto</string>
+    <string name="ce_admin_remux">Uudelleenpakkaus</string>
+    <string name="ce_admin_transcoding">Muunnos</string>
+    <string name="ce_admin_reason_container">Säiliömuotoa ei tueta</string>
+    <string name="ce_admin_reason_video_codec">Videokoodekkia ei tueta</string>
+    <string name="ce_admin_reason_video_profile">Videoprofiilia ei tueta</string>
+    <string name="ce_admin_reason_video_range">HDR-muotoa ei tueta</string>
+    <string name="ce_admin_reason_resolution">Tarkkuutta ei tueta</string>
+    <string name="ce_admin_reason_audio_codec">Äänikoodekkia ei tueta</string>
+    <string name="ce_admin_reason_audio_channels">Liian monta äänikanavaa</string>
+    <string name="ce_admin_reason_subtitle_codec">Tekstitysmuotoa ei tueta</string>
+    <string name="ce_admin_reason_bitrate">Liian suuri bittinopeus</string>
+    <string name="ce_admin_reason_direct_play_error">Suora toisto epäonnistui</string>
+    <string name="ce_admin_send_message">Lähetä viesti</string>
+    <string name="ce_admin_message">Viesti</string>
+    <string name="ce_admin_send">Lähetä</string>
+    <string name="ce_admin_message_sent">Viesti lähetetty</string>
+    <string name="ce_admin_stop">Lopeta toisto</string>
+    <string name="ce_admin_stopping">Lopetetaan…</string>
+    <string name="ce_admin_not_supported">Kaikki toiminnot eivät toimi sovelluksella %1$s</string>
+    <string name="ce_admin_no_control">Tilisi ei voi ohjata muiden käyttäjien laitteita</string>
+    <string name="ce_admin_scan">Skannaa kaikki kirjastot</string>
+    <string name="ce_admin_scanning">Skannataan kirjastoja…</string>
+    <string name="ce_admin_dashboard">Avaa verkkohallinta</string>
+    <string name="ce_admin_restart">Käynnistä palvelin uudelleen</string>
+    <string name="ce_admin_restart_title">Käynnistetäänkö %1$s uudelleen?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d suoratoisto päättyy.</item>
+        <item quantity="other">%1$d suoratoistoa päättyy.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Palvelin on hetken poissa.</string>
+    <string name="ce_admin_restart_confirm">Käynnistä uudelleen</string>
+    <string name="ce_admin_restarting">Palvelin käynnistyy uudelleen…</string>
+    <string name="ce_admin_restarted">Palvelin on taas käytettävissä</string>
+    <string name="ce_admin_not_allowed">Et ole enää tämän palvelimen ylläpitäjä</string>
+    <string name="ce_admin_more_options">Lisää valintoja</string>
+    <string name="ce_admin_refresh_metadata">Päivitä metatiedot</string>
+    <string name="ce_admin_refresh_started">Palvelin etsii puuttuvia metatietoja</string>
+</resources>

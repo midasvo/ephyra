@@ -53,6 +53,8 @@ These four pages also follow the watch data the server pushes when another devic
 
 `ExternalRatingsLoader` keeps row height stable during loading via `ExternalRatingsState.Pending` when `ExternalRatings.mightHaveRatings` is true, and suppresses MDBList's Rotten Tomatoes chip when `criticRating` from Jellyfin is already shown (`rottenTomatoes = sections.criticRating && item.criticRating == null`). `ExternalRatingsService` coordinates `RatingsProvider` (`MdbListClient` calling `api.mdblist.com` for IMDb, Rotten Tomatoes, Metacritic, and Letterboxd using TMDB/IMDb/TVDB IDs) and `RatingsCache` (`FileRatingsCache` under `cacheDir/external_ratings`), deduplicating concurrent lookups per title and keeping 429/failure/invalid-key back-offs in memory ([#331](https://github.com/midasvo/ephyra/issues/331)).
 
+On phone, an administrator has one more button in `ItemButtonsBar`, a menu with Refresh metadata (`ItemAdministrationMenu`, #1379, [server-admin.md](server-admin.md)).
+
 On phone, `ItemButtonsBar` renders Play / Resume / Play from beginning / Shuffle (`onShuffleClick`), trailer menu, played toggle, favourite toggle, download/delete buttons (hiding server-only actions when `LocalServerStatus.current.confirmedUnreachable`), `VersionDialog` for multi-source items, and `DownloaderCard`. On TV, `ShowScreen` also triggers `ShowViewModel.loadThemeSong` when `tvThemeMusic` and `ServerCapabilities.themeSongs` are enabled ([#141](https://github.com/midasvo/ephyra/issues/141), [#769](https://github.com/midasvo/ephyra/issues/769)).
 
 ## Where the code is

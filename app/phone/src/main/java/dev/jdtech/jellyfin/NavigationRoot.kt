@@ -54,6 +54,9 @@ import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
+import dev.jdtech.jellyfin.presentation.admin.LocalItemAdministration
+import dev.jdtech.jellyfin.presentation.admin.ServerPageScreen
+import dev.jdtech.jellyfin.presentation.admin.rememberItemAdministration
 import dev.jdtech.jellyfin.presentation.cast.CastHost
 import dev.jdtech.jellyfin.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.presentation.film.DownloadedShowScreen
@@ -509,6 +512,7 @@ private fun MainNavigation(
             }
         CompositionLocalProvider(
             LocalServerStatus provides serverStatus.copy(openDownloads = openDownloads),
+            LocalItemAdministration provides rememberItemAdministration(),
         ) {
             // CE (#626): the Cast mini player and player sit around the screens; without Cast in
             // the build this is the display alone.
@@ -822,6 +826,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateToSubtitleStyle = dropUnlessResumed { navigator.navigate(SubtitleStyleRoute) },
             navigateToHomeRows = dropUnlessResumed { navigator.navigate(HomeRowsRoute) },
             navigateToProfilePin = dropUnlessResumed { navigator.navigate(ProfilePinRoute) },
+            navigateToServerPage = dropUnlessResumed { navigator.navigate(ServerPageRoute) },
             navigateToExternalRatings =
                 dropUnlessResumed { navigator.navigate(ExternalRatingsRoute) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
@@ -829,6 +834,9 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     }
     entry<ExternalRatingsRoute> {
         ExternalRatingsScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
+    }
+    entry<ServerPageRoute> {
+        ServerPageScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
     }
     entry<ProfilePinRoute> {
         ProfilePinScreen(navigateBack = dropUnlessResumed { navigator.goBack() })

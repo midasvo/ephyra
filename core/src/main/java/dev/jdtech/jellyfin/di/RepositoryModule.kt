@@ -10,10 +10,12 @@ import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.server.port.KnownServerState
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
+import dev.jdtech.jellyfin.application.server.service.AccountPermissions
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.domain.catalog.model.CollectionType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.work.UserDataSync
@@ -43,6 +45,14 @@ object RepositoryModule {
         CurrentServerCapabilities {
             server.capabilities
         }
+
+    /** CE (#1379): what the user in use may do on the server in use, one for the app. */
+    @Singleton
+    @Provides
+    fun provideAccountPermissions(
+        server: MediaServer,
+        active: ActiveServerHolder,
+    ): AccountPermissions = AccountPermissions(server, active)
 
     /** #899: the repository asks the user data sync to run through this. */
     @Provides

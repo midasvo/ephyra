@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Serveur</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d flux</item>
+        <item quantity="other">%1$d flux</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d en transcodage</string>
+    <string name="ce_admin_nothing_playing">Aucune lecture en cours</string>
+    <string name="ce_admin_restart_needed">Redémarrage nécessaire</string>
+    <string name="ce_admin_update_available">Mise à jour disponible</string>
+    <string name="ce_admin_version">Version %1$s</string>
+    <string name="ce_admin_free_space">%1$s libres sur %2$s</string>
+    <string name="ce_admin_now_playing">En cours de lecture</string>
+    <string name="ce_admin_no_user">Aucun utilisateur</string>
+    <string name="ce_admin_paused">En pause</string>
+    <string name="ce_admin_direct_play">Lecture directe</string>
+    <string name="ce_admin_remux">Remultiplexage</string>
+    <string name="ce_admin_transcoding">Transcodage</string>
+    <string name="ce_admin_reason_container">Conteneur non pris en charge</string>
+    <string name="ce_admin_reason_video_codec">Codec vidéo non pris en charge</string>
+    <string name="ce_admin_reason_video_profile">Profil vidéo non pris en charge</string>
+    <string name="ce_admin_reason_video_range">Format HDR non pris en charge</string>
+    <string name="ce_admin_reason_resolution">Résolution non prise en charge</string>
+    <string name="ce_admin_reason_audio_codec">Codec audio non pris en charge</string>
+    <string name="ce_admin_reason_audio_channels">Trop de canaux audio</string>
+    <string name="ce_admin_reason_subtitle_codec">Format de sous-titres non pris en charge</string>
+    <string name="ce_admin_reason_bitrate">Débit trop élevé</string>
+    <string name="ce_admin_reason_direct_play_error">Échec de la lecture directe</string>
+    <string name="ce_admin_send_message">Envoyer un message</string>
+    <string name="ce_admin_message">Message</string>
+    <string name="ce_admin_send">Envoyer</string>
+    <string name="ce_admin_message_sent">Message envoyé</string>
+    <string name="ce_admin_stop">Arrêter la lecture</string>
+    <string name="ce_admin_stopping">Arrêt en cours…</string>
+    <string name="ce_admin_not_supported">Certaines actions ne fonctionnent pas avec %1$s</string>
+    <string name="ce_admin_no_control">Votre compte ne peut pas contrôler les appareils des autres utilisateurs</string>
+    <string name="ce_admin_scan">Analyser toutes les bibliothèques</string>
+    <string name="ce_admin_scanning">Analyse des bibliothèques…</string>
+    <string name="ce_admin_dashboard">Ouvrir le tableau de bord web</string>
+    <string name="ce_admin_restart">Redémarrer le serveur</string>
+    <string name="ce_admin_restart_title">Redémarrer %1$s ?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d flux va s\'arrêter.</item>
+        <item quantity="other">%1$d flux vont s\'arrêter.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Le serveur sera indisponible un instant.</string>
+    <string name="ce_admin_restart_confirm">Redémarrer</string>
+    <string name="ce_admin_restarting">Le serveur redémarre…</string>
+    <string name="ce_admin_restarted">Le serveur est de retour</string>
+    <string name="ce_admin_not_allowed">Vous n\'êtes plus administrateur de ce serveur</string>
+    <string name="ce_admin_more_options">Plus d\'options</string>
+    <string name="ce_admin_refresh_metadata">Actualiser les métadonnées</string>
+    <string name="ce_admin_refresh_started">Le serveur recherche les métadonnées manquantes</string>
+</resources>

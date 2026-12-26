@@ -63,6 +63,9 @@ data class SeasonRoute(
 // CE (#142)
 @Serializable data object HomeRowsRoute : NavKey
 
+/** CE (#1379): the Server page, for an administrator. */
+@Serializable data object ServerPageRoute : NavKey
+
 // CE (#299)
 @Serializable data object ProfilePinRoute : NavKey
 

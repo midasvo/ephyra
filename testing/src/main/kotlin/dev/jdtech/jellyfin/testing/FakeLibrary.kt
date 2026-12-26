@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.model.ServerStream
 
 /**
  * What a [FakeMediaServer] and a [FakeServerConnector] hold (#771). [ContractLibrary] is the one
@@ -48,4 +49,7 @@ interface FakeLibrary {
 
     /** Theme songs, by the id of their show or movie. */
     val themeSongs: Map<ItemId, String>
+
+    /** #1379: what is playing from the server. */
+    val streams: List<ServerStream>
 }

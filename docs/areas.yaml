@@ -212,6 +212,24 @@ areas:
       - ./gradlew :modes:film:testDebugUnitTest --tests '*Search*' --tests '*ServerAwayReloadTest*'
       - ./gradlew :app:phone:testLibreDebugUnitTest --tests '*Search*' :app:tv:testLibreDebugUnitTest --tests '*Search*'
 
+  - id: server-admin
+    title: Server administration
+    summary: "Managing the server from the phone app: the Server page (streams, library scan, restart) and Refresh metadata, for an administrator."
+    keywords: [admin, administrator, administration, server page, server row, dashboard, streams, now playing, who is watching, stop playback, send message, transcode reason, library scan, scan libraries, refresh metadata, restart server, restart needed, free space, permissions, policy, not allowed, 403, UserPermissions, AccountPermissions, ServerAdministration, ServerStream, ServerPageViewModel, ServerRowViewModel, ItemMetadataViewModel, ProfileLockCheckViewModel]
+    paths:
+      - admin/src/main/java/dev/jdtech/jellyfin/admin/presentation/
+      - app/phone/src/main/java/dev/jdtech/jellyfin/presentation/admin/
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ServerAdministration.kt
+      - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/model/UserPermissions.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/server/service/AccountPermissions.kt
+      - core/src/main/java/dev/jdtech/jellyfin/core/session/AccountPermissionsRefresher.kt
+      - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinAdministration.kt
+      - testing/src/main/kotlin/dev/jdtech/jellyfin/testing/AdministrationContract.kt
+    rules: [R1, R2, R10, R11, R19, R21, R23]
+    tests:
+      - ./gradlew :admin:testDebugUnitTest :application:test --tests '*AccountPermissions*'
+      - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*Administration*'
+
   - id: settings
     title: Settings
     summary: "`AppPreferences` (over SharedPreferences), the settings tree and its screens on phone and TV."

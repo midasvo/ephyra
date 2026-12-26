@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.server.jellyfin.JellyfinDeviceProfiles
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinMediaServer
 import dev.jdtech.jellyfin.server.jellyfin.JellyfinServerConnector
 import dev.jdtech.jellyfin.server.jellyfin.toUuid
+import dev.jdtech.jellyfin.testing.AdministrationContract
 import dev.jdtech.jellyfin.testing.ContractLibrary.Part
 import dev.jdtech.jellyfin.testing.ImageContract
 import dev.jdtech.jellyfin.testing.ItemContract
@@ -117,6 +118,30 @@ class JellyfinItemExtrasContractTest : ItemExtrasContract() {
         get() = contract.notOnServer
 
     override fun server(): MediaServer = jellyfinAt(contract.baseUrl)
+
+    override fun failingServer(): MediaServer = jellyfinAt(servers.failing.baseUrl)
+
+    override fun unreachableServer(): MediaServer = jellyfinAt(servers.unreachable)
+
+    override fun stallingServer(): MediaServer = jellyfinAt(servers.stalling.baseUrl)
+
+    @AfterEach fun stop() = servers.close()
+}
+
+/** #1379: an ordinary user is the same server: its recordings, or the live user, say who it is. */
+@ExtendWith(RobolectricExtension::class)
+@Config(sdk = [34], application = Application::class)
+class JellyfinAdministrationContractTest : AdministrationContract() {
+    @JvmField @RegisterExtension val contract = ContractServer()
+    private val servers = FailingServers()
+    override val library = JellyfinContractLibrary
+
+    override val notOnServer: Set<Part>
+        get() = contract.notOnServer
+
+    override fun server(): MediaServer = jellyfinAt(contract.baseUrl)
+
+    override fun ordinaryUsersServer(): MediaServer = server()
 
     override fun failingServer(): MediaServer = jellyfinAt(servers.failing.baseUrl)
 

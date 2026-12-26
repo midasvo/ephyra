@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Server</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d stream</item>
+        <item quantity="few">%1$d streamy</item>
+        <item quantity="other">%1$d streamů</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Překódování: %1$d</string>
+    <string name="ce_admin_nothing_playing">Nic se nepřehrává</string>
+    <string name="ce_admin_restart_needed">Je potřeba restart</string>
+    <string name="ce_admin_update_available">Dostupná aktualizace</string>
+    <string name="ce_admin_version">Verze %1$s</string>
+    <string name="ce_admin_free_space">Volno %1$s z %2$s</string>
+    <string name="ce_admin_now_playing">Právě se přehrává</string>
+    <string name="ce_admin_no_user">Žádný uživatel</string>
+    <string name="ce_admin_paused">Pozastaveno</string>
+    <string name="ce_admin_direct_play">Přímé přehrávání</string>
+    <string name="ce_admin_remux">Přebalení</string>
+    <string name="ce_admin_transcoding">Překódování</string>
+    <string name="ce_admin_reason_container">Nepodporovaný kontejner</string>
+    <string name="ce_admin_reason_video_codec">Nepodporovaný kodek videa</string>
+    <string name="ce_admin_reason_video_profile">Nepodporovaný profil videa</string>
+    <string name="ce_admin_reason_video_range">Nepodporovaný formát HDR</string>
+    <string name="ce_admin_reason_resolution">Nepodporované rozlišení</string>
+    <string name="ce_admin_reason_audio_codec">Nepodporovaný kodek zvuku</string>
+    <string name="ce_admin_reason_audio_channels">Příliš mnoho zvukových kanálů</string>
+    <string name="ce_admin_reason_subtitle_codec">Nepodporovaný formát titulků</string>
+    <string name="ce_admin_reason_bitrate">Příliš vysoký datový tok</string>
+    <string name="ce_admin_reason_direct_play_error">Přímé přehrávání selhalo</string>
+    <string name="ce_admin_send_message">Poslat zprávu</string>
+    <string name="ce_admin_message">Zpráva</string>
+    <string name="ce_admin_send">Odeslat</string>
+    <string name="ce_admin_message_sent">Zpráva odeslána</string>
+    <string name="ce_admin_stop">Zastavit přehrávání</string>
+    <string name="ce_admin_stopping">Zastavování…</string>
+    <string name="ce_admin_not_supported">Ne všechny akce fungují s aplikací %1$s</string>
+    <string name="ce_admin_no_control">Váš účet nemůže ovládat zařízení jiných uživatelů</string>
+    <string name="ce_admin_scan">Prohledat všechny knihovny</string>
+    <string name="ce_admin_scanning">Prohledávání knihoven…</string>
+    <string name="ce_admin_dashboard">Otevřít webovou správu</string>
+    <string name="ce_admin_restart">Restartovat server</string>
+    <string name="ce_admin_restart_title">Restartovat %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Zastaví se %1$d stream.</item>
+        <item quantity="few">Zastaví se %1$d streamy.</item>
+        <item quantity="other">Zastaví se %1$d streamů.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Server bude chvíli nedostupný.</string>
+    <string name="ce_admin_restart_confirm">Restartovat</string>
+    <string name="ce_admin_restarting">Server se restartuje…</string>
+    <string name="ce_admin_restarted">Server je zpět</string>
+    <string name="ce_admin_not_allowed">Už nejste správcem tohoto serveru</string>
+    <string name="ce_admin_more_options">Další možnosti</string>
+    <string name="ce_admin_refresh_metadata">Obnovit metadata</string>
+    <string name="ce_admin_refresh_started">Server hledá chybějící metadata</string>
+</resources>

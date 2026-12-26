@@ -16,6 +16,8 @@ import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
 import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt
 import dev.jdtech.jellyfin.setup.presentation.pin.PinStep
+import dev.jdtech.jellyfin.setup.presentation.pin.ProfileLockCheckAction
+import dev.jdtech.jellyfin.setup.presentation.pin.ProfileLockCheckViewModel
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinGateAction
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinGateViewModel
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinSettingsAction
@@ -91,6 +93,32 @@ class ProfilePinSwitchTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `a locked page asks for the PIN again, also in an unlocked profile`() = runTest {
+        server = server.copy(currentUserId = adult.id)
+        lock.unlock(adult.id)
+
+        // Twice: each visit has a view model of its own.
+        repeat(2) {
+            val viewModel = ProfileLockCheckViewModel(repository, lock)
+            assertFalse(viewModel.state.value.open)
+            assertEquals("Adult", viewModel.state.value.prompt?.userName)
+
+            viewModel.onAction(ProfileLockCheckAction.OnPinSubmit("1111"))
+            assertFalse(viewModel.state.value.open)
+            assertEquals(PinError.WRONG, viewModel.state.value.prompt?.error)
+
+            viewModel.onAction(ProfileLockCheckAction.OnPinSubmit("2468"))
+            assertTrue(viewModel.state.value.open)
+            assertNull(viewModel.state.value.prompt)
+        }
+    }
+
+    @Test
+    fun `a locked page opens at once for a profile without a lock`() = runTest {
+        assertTrue(ProfileLockCheckViewModel(repository, lock).state.value.open)
     }
 
     @Test

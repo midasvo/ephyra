@@ -318,6 +318,12 @@ features:
     text: Type the code a TV or a browser shows, and it signs in as you without your password.
     on: [phone, tablet]
     setting: Profile sheet → Approve a Quick Connect code
+  - id: server-page
+    area: profiles
+    title: Server page for administrators
+    text: See what plays on your server and why it transcodes, stop a stream or send it a message, scan the libraries and restart the server.
+    on: [phone, tablet]
+    setting: Settings → Server
 
   - id: identity
     area: look

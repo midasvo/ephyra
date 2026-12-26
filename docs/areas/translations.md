@@ -6,7 +6,7 @@ Status: 527 CE-only keys (518 strings, 9 plurals) translated across 48 languages
 
 - Follow [`.claude/skills/translate-strings/SKILL.md`](../../.claude/skills/translate-strings/SKILL.md) whenever a PR adds, edits, or removes user-facing strings or plurals (the skill lists all 48 supported language codes).
 - Put new or edited English CE strings in `<module>/src/main/res/values/strings.xml` and their translations in `<module>/src/main/res/values-<lang>/strings_ce.xml`. Never edit upstream's `values-<lang>/strings.xml` files.
-- Six modules currently carry `strings.xml` and `strings_ce.xml`: `core`, `downloads`, `modes/film`, `player/local`, `settings`, and `setup`.
+- Seven modules currently carry `strings.xml` and `strings_ce.xml`: `admin`, `core`, `downloads`, `modes/film`, `player/local`, `settings`, and `setup`.
 - Before translating a new sentence or updating an existing one, read neighbouring entries in that language's `strings_ce.xml` (and `strings.xml`) so register (form of address) and recurring nouns match (#1021).
 - Check completeness fast: `python3 .claude/skills/translate-strings/scripts/check-translations.py` (requires `upstream/main` fetched).
 

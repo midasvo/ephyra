@@ -14,9 +14,11 @@ import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.domain.server.port.UnsupportedServerTypeException
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
@@ -54,6 +56,8 @@ class CurrentMediaServerTest {
         assertSame(emby.images, server.images)
         assertSame(emby.userData, server.userData)
         assertSame(emby.playback, server.playback)
+        assertSame(emby.permissions, server.permissions)
+        assertSame(emby.administration, server.administration)
     }
 
     @Test
@@ -98,6 +102,7 @@ class CurrentMediaServerTest {
             assertSame(OriginalImages, server.images)
             assertNull(server.playback.chapterImageUrl(ITEM, 0, "tag"))
             assertNull(server.playback.seasonBackdropUrl(ITEM))
+            assertNull(server.administration.status.dashboardUrl())
             val failures =
                 listOf(
                     assertFailsWith<UnsupportedServerTypeException> { server.items.movie(ITEM) },
@@ -113,6 +118,12 @@ class CurrentMediaServerTest {
                     },
                     assertFailsWith<UnsupportedServerTypeException> {
                         server.playback.segments(ITEM)
+                    },
+                    assertFailsWith<UnsupportedServerTypeException> {
+                        server.permissions.permissions()
+                    },
+                    assertFailsWith<UnsupportedServerTypeException> {
+                        server.administration.streams.streams()
                     },
                     assertFailsWith<UnsupportedServerTypeException> { server.type },
                 )
@@ -153,6 +164,8 @@ class CurrentMediaServerTest {
         override val images: ImagePort = uncalled()
         override val userData: UserDataPort = uncalled()
         override val playback: PlaybackPort = uncalled()
+        override val permissions: UserPermissionsPort = uncalled()
+        override val administration: ServerAdministration = uncalled()
     }
 
     private companion object {

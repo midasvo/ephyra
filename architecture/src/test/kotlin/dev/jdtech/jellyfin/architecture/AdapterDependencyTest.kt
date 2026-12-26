@@ -60,6 +60,7 @@ class AdapterDependencyTest {
         /** The feature layer, as docs/architecture/modules.md has it. */
         val FEATURE_MODULES =
             setOf(
+                "admin",
                 "core",
                 "downloads",
                 "modes/film",

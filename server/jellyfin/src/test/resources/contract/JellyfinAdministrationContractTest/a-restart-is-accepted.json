@@ -1,0 +1,7 @@
+[
+    {
+        "request": "POST /System/Restart",
+        "handwritten": true,
+        "status": 204
+    }
+]

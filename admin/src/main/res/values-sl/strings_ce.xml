@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Strežnik</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d pretok</item>
+        <item quantity="two">%1$d pretoka</item>
+        <item quantity="few">%1$d pretoki</item>
+        <item quantity="other">%1$d pretokov</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">Prekodiranje: %1$d</string>
+    <string name="ce_admin_nothing_playing">Nič se ne predvaja</string>
+    <string name="ce_admin_restart_needed">Potreben je ponovni zagon</string>
+    <string name="ce_admin_update_available">Na voljo je posodobitev</string>
+    <string name="ce_admin_version">Različica %1$s</string>
+    <string name="ce_admin_free_space">Prosto %1$s od %2$s</string>
+    <string name="ce_admin_now_playing">Zdaj se predvaja</string>
+    <string name="ce_admin_no_user">Ni uporabnika</string>
+    <string name="ce_admin_paused">Zaustavljeno</string>
+    <string name="ce_admin_direct_play">Neposredno predvajanje</string>
+    <string name="ce_admin_remux">Zamenjava vsebnika</string>
+    <string name="ce_admin_transcoding">Prekodiranje</string>
+    <string name="ce_admin_reason_container">Vsebnik ni podprt</string>
+    <string name="ce_admin_reason_video_codec">Videokodek ni podprt</string>
+    <string name="ce_admin_reason_video_profile">Videoprofil ni podprt</string>
+    <string name="ce_admin_reason_video_range">Oblika HDR ni podprta</string>
+    <string name="ce_admin_reason_resolution">Ločljivost ni podprta</string>
+    <string name="ce_admin_reason_audio_codec">Zvočni kodek ni podprt</string>
+    <string name="ce_admin_reason_audio_channels">Preveč zvočnih kanalov</string>
+    <string name="ce_admin_reason_subtitle_codec">Oblika podnapisov ni podprta</string>
+    <string name="ce_admin_reason_bitrate">Previsoka bitna hitrost</string>
+    <string name="ce_admin_reason_direct_play_error">Neposredno predvajanje ni uspelo</string>
+    <string name="ce_admin_send_message">Pošlji sporočilo</string>
+    <string name="ce_admin_message">Sporočilo</string>
+    <string name="ce_admin_send">Pošlji</string>
+    <string name="ce_admin_message_sent">Sporočilo je poslano</string>
+    <string name="ce_admin_stop">Ustavi predvajanje</string>
+    <string name="ce_admin_stopping">Ustavljanje…</string>
+    <string name="ce_admin_not_supported">Vsa dejanja ne delujejo z aplikacijo %1$s</string>
+    <string name="ce_admin_no_control">Vaš račun ne more upravljati naprav drugih uporabnikov</string>
+    <string name="ce_admin_scan">Preglej vse knjižnice</string>
+    <string name="ce_admin_scanning">Pregledovanje knjižnic…</string>
+    <string name="ce_admin_dashboard">Odpri spletno nadzorno ploščo</string>
+    <string name="ce_admin_restart">Znova zaženi strežnik</string>
+    <string name="ce_admin_restart_title">Znova zagnati %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Ustavil se bo %1$d pretok.</item>
+        <item quantity="two">Ustavila se bosta %1$d pretoka.</item>
+        <item quantity="few">Ustavili se bodo %1$d pretoki.</item>
+        <item quantity="other">Ustavilo se bo %1$d pretokov.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Strežnik nekaj časa ne bo na voljo.</string>
+    <string name="ce_admin_restart_confirm">Znova zaženi</string>
+    <string name="ce_admin_restarting">Strežnik se znova zaganja…</string>
+    <string name="ce_admin_restarted">Strežnik spet deluje</string>
+    <string name="ce_admin_not_allowed">Niste več skrbnik tega strežnika</string>
+    <string name="ce_admin_more_options">Več možnosti</string>
+    <string name="ce_admin_refresh_metadata">Osveži metapodatke</string>
+    <string name="ce_admin_refresh_started">Strežnik išče manjkajoče metapodatke</string>
+</resources>

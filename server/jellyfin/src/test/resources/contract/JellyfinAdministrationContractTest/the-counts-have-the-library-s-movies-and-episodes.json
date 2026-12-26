@@ -1,0 +1,21 @@
+[
+    {
+        "request": "GET /Items/Counts",
+        "status": 200,
+        "contentType": "application/json; charset=utf-8",
+        "json": {
+            "MovieCount": 690,
+            "SeriesCount": 19,
+            "EpisodeCount": 134,
+            "ArtistCount": 0,
+            "ProgramCount": 0,
+            "TrailerCount": 0,
+            "SongCount": 0,
+            "AlbumCount": 0,
+            "MusicVideoCount": 3,
+            "BoxSetCount": 1,
+            "BookCount": 0,
+            "ItemCount": 887
+        }
+    }
+]

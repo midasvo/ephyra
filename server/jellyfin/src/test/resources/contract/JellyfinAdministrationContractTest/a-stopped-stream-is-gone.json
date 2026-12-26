@@ -1,0 +1,88 @@
+[
+    {
+        "request": "POST /Sessions/00000000000000000000000000000601/Playing/Stop",
+        "handwritten": true,
+        "status": 204
+    },
+    {
+        "request": "GET /Sessions?activeWithinSeconds=960",
+        "handwritten": true,
+        "status": 200,
+        "contentType": "application/json; charset=utf-8",
+        "json": [
+            {
+                "PlayState": {
+                    "CanSeek": false,
+                    "IsPaused": false,
+                    "IsMuted": false,
+                    "RepeatMode": "RepeatNone",
+                    "PlaybackOrder": "Default"
+                },
+                "AdditionalUsers": [],
+                "Capabilities": {
+                    "PlayableMediaTypes": [],
+                    "SupportedCommands": [],
+                    "SupportsMediaControl": false,
+                    "SupportsPersistentIdentifier": true
+                },
+                "PlayableMediaTypes": [],
+                "Id": "00000000000000000000000000000602",
+                "UserId": "00000000000000000000000000000001",
+                "UserName": "contract",
+                "Client": "Contract Client",
+                "LastActivityDate": "2026-12-25T18:00:00Z",
+                "LastPlaybackCheckIn": "0001-01-01T00:00:00Z",
+                "DeviceName": "Contract Phone",
+                "DeviceId": "contract-phone",
+                "ApplicationVersion": "1.2.3",
+                "IsActive": true,
+                "SupportsMediaControl": false,
+                "SupportsRemoteControl": false,
+                "NowPlayingQueue": [],
+                "NowPlayingQueueFullItems": [],
+                "HasCustomDeviceName": false,
+                "ServerId": "00000000000000000000000000000002",
+                "SupportedCommands": []
+            },
+            {
+                "PlayState": {
+                    "PositionTicks": 1800000000,
+                    "CanSeek": true,
+                    "IsPaused": false,
+                    "IsMuted": false,
+                    "MediaSourceId": "00000000000000000000000000000101",
+                    "PlayMethod": "Transcode",
+                    "RepeatMode": "RepeatNone",
+                    "PlaybackOrder": "Default"
+                },
+                "AdditionalUsers": [],
+                "Capabilities": {
+                    "PlayableMediaTypes": [],
+                    "SupportedCommands": [],
+                    "SupportsMediaControl": false,
+                    "SupportsPersistentIdentifier": true
+                },
+                "PlayableMediaTypes": [],
+                "Id": "00000000000000000000000000000601",
+                "UserId": "00000000000000000000000000000001",
+                "UserName": "contract",
+                "Client": "Contract Client",
+                "LastActivityDate": "2026-12-25T18:00:00Z",
+                "LastPlaybackCheckIn": "0001-01-01T00:00:00Z",
+                "DeviceName": "Contract TV",
+                "DeviceId": "contract-tv",
+                "ApplicationVersion": "1.2.3",
+                "IsActive": true,
+                "SupportsMediaControl": true,
+                "SupportsRemoteControl": true,
+                "NowPlayingQueue": [],
+                "NowPlayingQueueFullItems": [],
+                "HasCustomDeviceName": false,
+                "ServerId": "00000000000000000000000000000002",
+                "SupportedCommands": [
+                    "DisplayMessage"
+                ]
+            }
+        ]
+    }
+]

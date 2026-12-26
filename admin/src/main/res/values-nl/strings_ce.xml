@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Server</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d stream</item>
+        <item quantity="other">%1$d streams</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d met transcodering</string>
+    <string name="ce_admin_nothing_playing">Er wordt niets afgespeeld</string>
+    <string name="ce_admin_restart_needed">Herstart nodig</string>
+    <string name="ce_admin_update_available">Update beschikbaar</string>
+    <string name="ce_admin_version">Versie %1$s</string>
+    <string name="ce_admin_free_space">%1$s vrij van %2$s</string>
+    <string name="ce_admin_now_playing">Wordt nu afgespeeld</string>
+    <string name="ce_admin_no_user">Geen gebruiker</string>
+    <string name="ce_admin_paused">Gepauzeerd</string>
+    <string name="ce_admin_direct_play">Direct afspelen</string>
+    <string name="ce_admin_remux">Remuxen</string>
+    <string name="ce_admin_transcoding">Transcoderen</string>
+    <string name="ce_admin_reason_container">Container niet ondersteund</string>
+    <string name="ce_admin_reason_video_codec">Videocodec niet ondersteund</string>
+    <string name="ce_admin_reason_video_profile">Videoprofiel niet ondersteund</string>
+    <string name="ce_admin_reason_video_range">HDR-formaat niet ondersteund</string>
+    <string name="ce_admin_reason_resolution">Resolutie niet ondersteund</string>
+    <string name="ce_admin_reason_audio_codec">Audiocodec niet ondersteund</string>
+    <string name="ce_admin_reason_audio_channels">Te veel audiokanalen</string>
+    <string name="ce_admin_reason_subtitle_codec">Ondertitelformaat niet ondersteund</string>
+    <string name="ce_admin_reason_bitrate">Bitrate te hoog</string>
+    <string name="ce_admin_reason_direct_play_error">Direct afspelen mislukt</string>
+    <string name="ce_admin_send_message">Bericht sturen</string>
+    <string name="ce_admin_message">Bericht</string>
+    <string name="ce_admin_send">Versturen</string>
+    <string name="ce_admin_message_sent">Bericht verstuurd</string>
+    <string name="ce_admin_stop">Afspelen stoppen</string>
+    <string name="ce_admin_stopping">Stoppen…</string>
+    <string name="ce_admin_not_supported">Niet elke actie werkt met %1$s</string>
+    <string name="ce_admin_no_control">Je account kan de apparaten van andere gebruikers niet bedienen</string>
+    <string name="ce_admin_scan">Alle bibliotheken scannen</string>
+    <string name="ce_admin_scanning">Bibliotheken scannen…</string>
+    <string name="ce_admin_dashboard">Webdashboard openen</string>
+    <string name="ce_admin_restart">Server herstarten</string>
+    <string name="ce_admin_restart_title">%1$s herstarten?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$d stream stopt.</item>
+        <item quantity="other">%1$d streams stoppen.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">De server is even niet bereikbaar.</string>
+    <string name="ce_admin_restart_confirm">Herstarten</string>
+    <string name="ce_admin_restarting">De server wordt herstart…</string>
+    <string name="ce_admin_restarted">De server is er weer</string>
+    <string name="ce_admin_not_allowed">Je bent geen beheerder meer van deze server</string>
+    <string name="ce_admin_more_options">Meer opties</string>
+    <string name="ce_admin_refresh_metadata">Metadata vernieuwen</string>
+    <string name="ce_admin_refresh_started">De server zoekt naar ontbrekende metadata</string>
+</resources>

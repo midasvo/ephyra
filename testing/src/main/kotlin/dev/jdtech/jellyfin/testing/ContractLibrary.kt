@@ -19,10 +19,15 @@ import dev.jdtech.jellyfin.domain.catalog.model.SegmentType
 import dev.jdtech.jellyfin.domain.catalog.model.Show
 import dev.jdtech.jellyfin.domain.catalog.model.SubtitleDeliveryMethod
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.model.ServerStream
+import dev.jdtech.jellyfin.domain.server.model.StreamDelivery
+import dev.jdtech.jellyfin.domain.server.model.StreamTranscode
+import dev.jdtech.jellyfin.domain.server.model.TranscodeReason
 
 /**
  * The library every implementation of the server ports presents to the contract suites (#771).
@@ -61,6 +66,17 @@ open class ContractLibrary(
          * Items similar to [movieWithResume]: the test server finds none among its test patterns.
          */
         SIMILAR_ITEMS,
+        /** #1379: a user who is an administrator: [userName] is none on the test server. */
+        ADMINISTRATOR,
+        /** #1379: a user who is no administrator. */
+        ORDINARY_USER,
+        /** #1379: [stream]: nobody is playing anything on the test server when the tests run. */
+        STREAM,
+        /**
+         * #1379: a server that may be restarted. The test server never is: other tests use it at
+         * the same time.
+         */
+        RESTART,
     }
 
     private fun id(n: Int): ItemId = ids.item(n)
@@ -114,6 +130,40 @@ open class ContractLibrary(
                     ),
             )
         }
+
+    /** #1379: Long Movie, playing on another device and transcoded for it. */
+    val stream =
+        ServerStream(
+            // Without dashes, as Jellyfin writes the id of a session.
+            id = ServerStreamId(id(601).asString().replace("-", "")),
+            itemId = movieWithResume.id,
+            title = movieWithResume.name,
+            userId = userId,
+            userName = userName,
+            deviceName = "Contract TV",
+            clientName = "Contract Client",
+            clientVersion = "1.2.3",
+            positionTicks = 3 * Ticks.PER_MINUTE,
+            runtimeTicks = movieWithResume.runtimeTicks,
+            delivery = StreamDelivery.TRANSCODE,
+            transcode =
+                StreamTranscode(
+                    reasons =
+                        listOf(
+                            TranscodeReason("VideoCodecNotSupported"),
+                            TranscodeReason("AudioCodecNotSupported"),
+                        ),
+                    bitrate = 1_902_926,
+                    videoCodec = "h264",
+                    audioCodec = "aac",
+                    width = 640,
+                    height = 360,
+                ),
+            canStop = true,
+            canShowMessages = true,
+        )
+
+    override val streams = listOf(stream)
 
     /**
      * An item with an external subtitle. A movie: the test server has no episode with one (#771

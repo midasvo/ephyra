@@ -8,10 +8,13 @@ import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 
 /**
@@ -31,12 +34,17 @@ class CurrentMediaServer(
     private val servers: Map<ServerType, MediaServer>,
     private val active: ActiveServerHolder,
 ) : MediaServer {
-    private fun current(): MediaServer {
-        val server = active.value
+    private fun current(): MediaServer = at(active.value)
+
+    /**
+     * #1379: the adapter for the type of [active], held to that value: for requests that belong
+     * together and must all go to one server, whatever is switched to in between.
+     */
+    override fun at(active: ActiveServer): MediaServer {
         val adapter =
-            servers.forStoredType(server.type)
-                ?: UnsupportedMediaServer(server.type ?: ServerType.JELLYFIN.value)
-        return adapter.at(server)
+            servers.forStoredType(active.type)
+                ?: UnsupportedMediaServer(active.type ?: ServerType.JELLYFIN.value)
+        return adapter.at(active)
     }
 
     override val type: ServerType
@@ -72,4 +80,10 @@ class CurrentMediaServer(
 
     override val playback: PlaybackPort
         get() = current().playback
+
+    override val permissions: UserPermissionsPort
+        get() = current().permissions
+
+    override val administration: ServerAdministration
+        get() = current().administration
 }

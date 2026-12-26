@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Servidor</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$d transmisión</item>
+        <item quantity="other">%1$d transmisiones</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d en transcodificación</string>
+    <string name="ce_admin_nothing_playing">No se está reproduciendo nada</string>
+    <string name="ce_admin_restart_needed">Hay que reiniciar</string>
+    <string name="ce_admin_update_available">Actualización disponible</string>
+    <string name="ce_admin_version">Versión %1$s</string>
+    <string name="ce_admin_free_space">%1$s libres de %2$s</string>
+    <string name="ce_admin_now_playing">En reproducción</string>
+    <string name="ce_admin_no_user">Sin usuario</string>
+    <string name="ce_admin_paused">En pausa</string>
+    <string name="ce_admin_direct_play">Reproducción directa</string>
+    <string name="ce_admin_remux">Cambio de contenedor</string>
+    <string name="ce_admin_transcoding">Transcodificación</string>
+    <string name="ce_admin_reason_container">Contenedor no compatible</string>
+    <string name="ce_admin_reason_video_codec">Códec de video no compatible</string>
+    <string name="ce_admin_reason_video_profile">Perfil de video no compatible</string>
+    <string name="ce_admin_reason_video_range">Formato HDR no compatible</string>
+    <string name="ce_admin_reason_resolution">Resolución no compatible</string>
+    <string name="ce_admin_reason_audio_codec">Códec de audio no compatible</string>
+    <string name="ce_admin_reason_audio_channels">Demasiados canales de audio</string>
+    <string name="ce_admin_reason_subtitle_codec">Formato de subtítulos no compatible</string>
+    <string name="ce_admin_reason_bitrate">Tasa de bits demasiado alta</string>
+    <string name="ce_admin_reason_direct_play_error">Falló la reproducción directa</string>
+    <string name="ce_admin_send_message">Enviar mensaje</string>
+    <string name="ce_admin_message">Mensaje</string>
+    <string name="ce_admin_send">Enviar</string>
+    <string name="ce_admin_message_sent">Mensaje enviado</string>
+    <string name="ce_admin_stop">Detener reproducción</string>
+    <string name="ce_admin_stopping">Deteniendo…</string>
+    <string name="ce_admin_not_supported">No todas las acciones funcionan con %1$s</string>
+    <string name="ce_admin_no_control">Tu cuenta no puede controlar los dispositivos de otros usuarios</string>
+    <string name="ce_admin_scan">Escanear todas las bibliotecas</string>
+    <string name="ce_admin_scanning">Escaneando bibliotecas…</string>
+    <string name="ce_admin_dashboard">Abrir el panel web</string>
+    <string name="ce_admin_restart">Reiniciar servidor</string>
+    <string name="ce_admin_restart_title">¿Reiniciar %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">Se detendrá %1$d transmisión.</item>
+        <item quantity="other">Se detendrán %1$d transmisiones.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">El servidor no estará disponible por un momento.</string>
+    <string name="ce_admin_restart_confirm">Reiniciar</string>
+    <string name="ce_admin_restarting">El servidor se está reiniciando…</string>
+    <string name="ce_admin_restarted">El servidor volvió</string>
+    <string name="ce_admin_not_allowed">Ya no eres administrador de este servidor</string>
+    <string name="ce_admin_more_options">Más opciones</string>
+    <string name="ce_admin_refresh_metadata">Actualizar metadatos</string>
+    <string name="ce_admin_refresh_started">El servidor está buscando los metadatos que faltan</string>
+</resources>

@@ -28,11 +28,14 @@ import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.GrantedPermissions
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.NoServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.domain.server.port.UserImage
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPush
@@ -209,4 +212,11 @@ internal class UnansweredServer(
 
             override suspend fun resumeThresholds(): ResumeThresholds? = fail()
         }
+
+    override val permissions =
+        object : UserPermissionsPort {
+            override suspend fun permissions(): GrantedPermissions = fail()
+        }
+
+    override val administration = NoServerAdministration(failure = { failure() })
 }

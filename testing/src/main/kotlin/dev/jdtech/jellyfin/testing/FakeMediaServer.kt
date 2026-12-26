@@ -26,21 +26,35 @@ import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemQuery
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
+import dev.jdtech.jellyfin.domain.server.model.LibraryScan
+import dev.jdtech.jellyfin.domain.server.model.MediaCounts
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.model.ServerStorage
+import dev.jdtech.jellyfin.domain.server.model.ServerStream
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.model.SystemStatus
+import dev.jdtech.jellyfin.domain.server.model.UserPermissions
+import dev.jdtech.jellyfin.domain.server.port.GrantedPermissions
+import dev.jdtech.jellyfin.domain.server.port.ItemMetadataPort
+import dev.jdtech.jellyfin.domain.server.port.LibraryScanPort
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
+import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.ServerStreamsPort
+import dev.jdtech.jellyfin.domain.server.port.SystemStatusPort
 import dev.jdtech.jellyfin.domain.server.port.UserImage
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.model.PlayStop
 import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
@@ -79,7 +93,7 @@ class FakeMediaServer(
             },
         )
 
-    @Volatile private var failure: ServerException? = null
+    @Volatile private var failure: Exception? = null
     @Volatile private var failingCalls: Set<String>? = null
 
     private val callLog: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -111,7 +125,7 @@ class FakeMediaServer(
      * A [ServerException.HttpStatus] 401 also reaches [ServerSession.unauthorized] with the
      * session's token, as a real client reports a refused token.
      */
-    fun failWith(error: ServerException?, only: Set<String>? = null) {
+    fun failWith(error: Exception?, only: Set<String>? = null) {
         failure = error
         failingCalls = only
     }
@@ -674,6 +688,152 @@ class FakeMediaServer(
             call("currentUserImage") { UserImage(userId ?: library.userId, tag = null) }
     }
 
+    /**
+     * #1379: what the signed-in user may do: everything, unless a test takes it away. On a server
+     * without `administration` never an administrator.
+     */
+    @Volatile
+    var userPermissions: UserPermissions =
+        UserPermissions(
+            administrator = capabilities.administration,
+            deleteContent = true,
+            manageSubtitles = true,
+            manageCollections = true,
+            controlOtherDevices = true,
+        )
+
+    /** Fails the question what the user may do, next to what [failWith] fails. */
+    @Volatile var permissionsFailure: Exception? = null
+
+    private inner class Permissions : UserPermissionsPort {
+        override suspend fun permissions(): GrantedPermissions =
+            call("permissions") {
+                permissionsFailure?.let { throw it }
+                GrantedPermissions(session.userId ?: library.userId, userPermissions)
+            }
+    }
+
+    /**
+     * #1379: the server's administration, for a user whose [userPermissions] say administrator. As
+     * on Jellyfin, anyone gets the status, the counts, a restart and their own streams. What it
+     * answers is set through its properties; what it was asked is in them too. A scan stays at its
+     * start until a test moves it on with [scan].
+     */
+    inner class Administration :
+        ServerAdministration,
+        SystemStatusPort,
+        ServerStreamsPort,
+        LibraryScanPort,
+        ItemMetadataPort {
+        override val status: SystemStatusPort = this
+        override val streams: ServerStreamsPort = this
+        override val libraryScan: LibraryScanPort = this
+        override val metadata: ItemMetadataPort = this
+
+        @Volatile
+        var systemStatus =
+            SystemStatus(
+                name = library.server.name,
+                version = library.server.version,
+                restartNeeded = false,
+                updateAvailable = false,
+            )
+
+        @Volatile var serverStorage: ServerStorage? = ServerStorage(400L shl 30, 1_000L shl 30)
+
+        @Volatile var playing: List<ServerStream> = library.streams
+
+        @Volatile var scan = LibraryScan(running = false)
+
+        /** Whether a stop ends the stream. Off, the device ignores what the server passes on. */
+        @Volatile var devicesListen = true
+
+        /** Whether a scan runs once it is asked for. Off, it is over before anyone can see it. */
+        @Volatile var scanTakesTime = true
+
+        /** The messages sent, as the stream, the title and the text. */
+        val messages: MutableList<Triple<ServerStreamId, String, String>> =
+            Collections.synchronizedList(mutableListOf())
+
+        /** The items whose metadata was refreshed. */
+        val refreshed: MutableList<ItemId> = Collections.synchronizedList(mutableListOf())
+
+        @Volatile
+        var restarts = 0
+            private set
+
+        private suspend fun <T> answerAnyone(name: String, block: suspend () -> T): T =
+            call(name) {
+                if (!capabilities.administration) throw ServerException.NotAllowed()
+                block()
+            }
+
+        private suspend fun <T> administer(name: String, block: suspend () -> T): T =
+            answerAnyone(name) {
+                if (!userPermissions.administrator) throw ServerException.NotAllowed()
+                block()
+            }
+
+        private val ServerStream.own: Boolean
+            get() = userId == (session.userId ?: library.userId)
+
+        /** For the device that plays [id]: the user's own, or with the permission for others'. */
+        private suspend fun control(
+            name: String,
+            id: ServerStreamId,
+            block: suspend (ServerStream) -> Unit,
+        ) =
+            answerAnyone(name) {
+                val stream = playing.firstOrNull { it.id == id } ?: notFound()
+                if (!stream.own && !userPermissions.controlOtherDevices) {
+                    throw ServerException.NotAllowed()
+                }
+                block(stream)
+            }
+
+        override suspend fun status(): SystemStatus = answerAnyone("status") { systemStatus }
+
+        override suspend fun storage(): ServerStorage? = administer("storage") { serverStorage }
+
+        override suspend fun mediaCounts(): MediaCounts =
+            answerAnyone("mediaCounts") {
+                MediaCounts(
+                    movies = library.items.count { it is Movie },
+                    shows = library.items.count { it is Show },
+                    episodes = library.items.count { it is Episode },
+                )
+            }
+
+        override suspend fun restart() = answerAnyone("restart") { restarts++ }.let {}
+
+        override fun dashboardUrl(): String? =
+            answer("dashboardUrl") {
+                session.baseUrl?.takeIf { capabilities.administration }?.let { "$it/dashboard" }
+            }
+
+        override suspend fun streams(): List<ServerStream> =
+            answerAnyone("streams") { playing.filter { userPermissions.administrator || it.own } }
+
+        override suspend fun stop(id: ServerStreamId) =
+            control("stop", id) { stream -> if (devicesListen) playing = playing - stream }
+
+        override suspend fun sendMessage(id: ServerStreamId, title: String, text: String) =
+            control("sendMessage", id) { stream -> messages += Triple(stream.id, title, text) }
+
+        override suspend fun start() =
+            administer("startScan") {
+                if (scanTakesTime) scan = LibraryScan(running = true, progress = 0f)
+            }
+
+        override suspend fun current(): LibraryScan = administer("currentScan") { scan }
+
+        override suspend fun refresh(id: ItemId) =
+            administer("refreshMetadata") {
+                stored(id) ?: notFound()
+                refreshed += id
+            }
+    }
+
     override val session: Session = Session()
     private val catalog = Catalog()
     override val items: ItemPort = catalog
@@ -683,6 +843,8 @@ class FakeMediaServer(
     override val images: ImagePort = Images()
     override val userData: UserDataPort = UserData()
     override val playback: PlaybackPort = Playback()
+    override val permissions: UserPermissionsPort = Permissions()
+    override val administration: Administration = Administration()
 
     companion object {
         /** The access token of the fake's session. */

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">সার্ভার</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="one">%1$dটি স্ট্রিম</item>
+        <item quantity="other">%1$dটি স্ট্রিম</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$dটি ট্রান্সকোড হচ্ছে</string>
+    <string name="ce_admin_nothing_playing">কিছুই চলছে না</string>
+    <string name="ce_admin_restart_needed">রিস্টার্ট প্রয়োজন</string>
+    <string name="ce_admin_update_available">আপডেট আছে</string>
+    <string name="ce_admin_version">সংস্করণ %1$s</string>
+    <string name="ce_admin_free_space">%2$s-এর মধ্যে %1$s খালি</string>
+    <string name="ce_admin_now_playing">এখন চলছে</string>
+    <string name="ce_admin_no_user">কোনো ব্যবহারকারী নেই</string>
+    <string name="ce_admin_paused">বিরতিতে</string>
+    <string name="ce_admin_direct_play">সরাসরি প্লে</string>
+    <string name="ce_admin_remux">রিমাক্সিং</string>
+    <string name="ce_admin_transcoding">ট্রান্সকোডিং</string>
+    <string name="ce_admin_reason_container">কন্টেইনার সমর্থিত নয়</string>
+    <string name="ce_admin_reason_video_codec">ভিডিও কোডেক সমর্থিত নয়</string>
+    <string name="ce_admin_reason_video_profile">ভিডিও প্রোফাইল সমর্থিত নয়</string>
+    <string name="ce_admin_reason_video_range">HDR ফরম্যাট সমর্থিত নয়</string>
+    <string name="ce_admin_reason_resolution">রেজোলিউশন সমর্থিত নয়</string>
+    <string name="ce_admin_reason_audio_codec">অডিও কোডেক সমর্থিত নয়</string>
+    <string name="ce_admin_reason_audio_channels">অডিও চ্যানেল খুব বেশি</string>
+    <string name="ce_admin_reason_subtitle_codec">সাবটাইটেল ফরম্যাট সমর্থিত নয়</string>
+    <string name="ce_admin_reason_bitrate">বিটরেট খুব বেশি</string>
+    <string name="ce_admin_reason_direct_play_error">সরাসরি প্লে ব্যর্থ হয়েছে</string>
+    <string name="ce_admin_send_message">বার্তা পাঠান</string>
+    <string name="ce_admin_message">বার্তা</string>
+    <string name="ce_admin_send">পাঠান</string>
+    <string name="ce_admin_message_sent">বার্তা পাঠানো হয়েছে</string>
+    <string name="ce_admin_stop">প্লেব্যাক বন্ধ করুন</string>
+    <string name="ce_admin_stopping">বন্ধ হচ্ছে…</string>
+    <string name="ce_admin_not_supported">%1$s-এ সব কাজ চলে না</string>
+    <string name="ce_admin_no_control">আপনার অ্যাকাউন্ট অন্য ব্যবহারকারীদের ডিভাইস নিয়ন্ত্রণ করতে পারে না</string>
+    <string name="ce_admin_scan">সব লাইব্রেরি স্ক্যান করুন</string>
+    <string name="ce_admin_scanning">লাইব্রেরি স্ক্যান হচ্ছে…</string>
+    <string name="ce_admin_dashboard">ওয়েব ড্যাশবোর্ড খুলুন</string>
+    <string name="ce_admin_restart">সার্ভার রিস্টার্ট করুন</string>
+    <string name="ce_admin_restart_title">%1$s রিস্টার্ট করবেন?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="one">%1$dটি স্ট্রিম বন্ধ হবে।</item>
+        <item quantity="other">%1$dটি স্ট্রিম বন্ধ হবে।</item>
+    </plurals>
+    <string name="ce_admin_restart_away">সার্ভার কিছুক্ষণ পাওয়া যাবে না।</string>
+    <string name="ce_admin_restart_confirm">রিস্টার্ট</string>
+    <string name="ce_admin_restarting">সার্ভার রিস্টার্ট হচ্ছে…</string>
+    <string name="ce_admin_restarted">সার্ভার ফিরে এসেছে</string>
+    <string name="ce_admin_not_allowed">আপনি আর এই সার্ভারের অ্যাডমিনিস্ট্রেটর নন</string>
+    <string name="ce_admin_more_options">আরও বিকল্প</string>
+    <string name="ce_admin_refresh_metadata">মেটাডেটা রিফ্রেশ করুন</string>
+    <string name="ce_admin_refresh_started">সার্ভার অনুপস্থিত মেটাডেটা খুঁজছে</string>
+</resources>

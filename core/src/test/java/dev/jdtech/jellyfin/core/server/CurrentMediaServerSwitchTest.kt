@@ -13,8 +13,10 @@ import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import dev.jdtech.jellyfin.testing.fakeProxy
 import java.util.Collections
@@ -61,6 +63,8 @@ class CurrentMediaServerSwitchTest {
         override val itemExtras: ItemExtrasPort = uncalled()
         override val info: ServerInfoPort = uncalled()
         override val images: ImagePort = uncalled()
+        override val permissions: UserPermissionsPort = uncalled()
+        override val administration: ServerAdministration = uncalled()
 
         override val itemLists: ItemListPort =
             object : ItemListPort by uncalled() {
@@ -100,6 +104,18 @@ class CurrentMediaServerSwitchTest {
         val server = currentServer()
 
         requestAcrossASwitch(server)
+
+        assertEquals(listOf(Sent(ServerType.JELLYFIN, A, "token-a")), sent.toList())
+    }
+
+    @Test
+    fun `a server taken with at stays that server for every request`() = runBlocking {
+        active.switchTo(JELLYFIN_A)
+        val taken = currentServer().at(active.value)
+        gate.complete(Unit)
+
+        active.switchTo(EMBY_B)
+        taken.itemLists.libraries()
 
         assertEquals(listOf(Sent(ServerType.JELLYFIN, A, "token-a")), sent.toList())
     }

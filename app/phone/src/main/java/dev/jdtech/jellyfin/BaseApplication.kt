@@ -28,6 +28,7 @@ import dev.jdtech.jellyfin.core.image.ImageCacheStrategy
 import dev.jdtech.jellyfin.core.image.ImageSizeInterceptor
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
+import dev.jdtech.jellyfin.core.session.AccountPermissionsRefresher
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
 import dev.jdtech.jellyfin.core.session.UserDataPushListener
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
@@ -59,6 +60,7 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     // Session restoration may open Room during injection when no preference snapshot exists.
     @Inject lateinit var serverSessionKeeper: Lazy<ServerSessionKeeper>
+    @Inject lateinit var accountPermissionsRefresher: Lazy<AccountPermissionsRefresher>
     @Inject lateinit var userDataPushListener: Lazy<UserDataPushListener>
 
     @Inject lateinit var downloadQueue: Lazy<DownloadQueue>
@@ -131,6 +133,10 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         // CE (#281): know while the app runs whether the server answers, for the banner that
         // points at Downloads. Takes over the network callback the sync below had.
         serverReachability.get().start()
+
+        // CE (#1379): know what the user may do on the server, for what only its administrator
+        // gets.
+        accountPermissionsRefresher.get().start()
 
         // CE (#552): send progress watched offline as soon as the server can be reached again.
         userDataSync.get().start()

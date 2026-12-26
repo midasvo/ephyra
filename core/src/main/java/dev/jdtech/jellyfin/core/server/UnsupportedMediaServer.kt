@@ -27,10 +27,14 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.server.port.GrantedPermissions
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
+import dev.jdtech.jellyfin.domain.server.port.NoServerAdministration
+import dev.jdtech.jellyfin.domain.server.port.ServerAdministration
 import dev.jdtech.jellyfin.domain.server.port.ServerInfoPort
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.domain.server.port.UnsupportedServerTypeException
+import dev.jdtech.jellyfin.domain.server.port.UserPermissionsPort
 import dev.jdtech.jellyfin.domain.userdata.model.ResumeThresholds
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPort
 import java.time.LocalDateTime
@@ -173,4 +177,13 @@ internal class UnsupportedMediaServer(private val storedType: String) : MediaSer
 
             override suspend fun resumeThresholds(): ResumeThresholds? = unsupported()
         }
+
+    override val permissions: UserPermissionsPort =
+        object : UserPermissionsPort {
+            override suspend fun permissions(): GrantedPermissions = unsupported()
+        }
+
+    override val administration: ServerAdministration = NoServerAdministration {
+        UnsupportedServerTypeException(storedType)
+    }
 }

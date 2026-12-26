@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ce_admin_server">Server</string>
+    <plurals name="ce_admin_streams">
+        <item quantity="other">%1$d streaming</item>
+    </plurals>
+    <string name="ce_admin_transcoding_count">%1$d ditranskode</string>
+    <string name="ce_admin_nothing_playing">Tidak ada yang diputar</string>
+    <string name="ce_admin_restart_needed">Perlu dimulai ulang</string>
+    <string name="ce_admin_update_available">Pembaruan tersedia</string>
+    <string name="ce_admin_version">Versi %1$s</string>
+    <string name="ce_admin_free_space">%1$s kosong dari %2$s</string>
+    <string name="ce_admin_now_playing">Sedang diputar</string>
+    <string name="ce_admin_no_user">Tidak ada pengguna</string>
+    <string name="ce_admin_paused">Dijeda</string>
+    <string name="ce_admin_direct_play">Putar langsung</string>
+    <string name="ce_admin_remux">Remux</string>
+    <string name="ce_admin_transcoding">Transkode</string>
+    <string name="ce_admin_reason_container">Kontainer tidak didukung</string>
+    <string name="ce_admin_reason_video_codec">Codec video tidak didukung</string>
+    <string name="ce_admin_reason_video_profile">Profil video tidak didukung</string>
+    <string name="ce_admin_reason_video_range">Format HDR tidak didukung</string>
+    <string name="ce_admin_reason_resolution">Resolusi tidak didukung</string>
+    <string name="ce_admin_reason_audio_codec">Codec audio tidak didukung</string>
+    <string name="ce_admin_reason_audio_channels">Terlalu banyak kanal audio</string>
+    <string name="ce_admin_reason_subtitle_codec">Format subtitel tidak didukung</string>
+    <string name="ce_admin_reason_bitrate">Bitrate terlalu tinggi</string>
+    <string name="ce_admin_reason_direct_play_error">Putar langsung gagal</string>
+    <string name="ce_admin_send_message">Kirim pesan</string>
+    <string name="ce_admin_message">Pesan</string>
+    <string name="ce_admin_send">Kirim</string>
+    <string name="ce_admin_message_sent">Pesan terkirim</string>
+    <string name="ce_admin_stop">Hentikan pemutaran</string>
+    <string name="ce_admin_stopping">Menghentikan…</string>
+    <string name="ce_admin_not_supported">Tidak semua tindakan berfungsi dengan %1$s</string>
+    <string name="ce_admin_no_control">Akun Anda tidak dapat mengontrol perangkat pengguna lain</string>
+    <string name="ce_admin_scan">Pindai semua pustaka</string>
+    <string name="ce_admin_scanning">Memindai pustaka…</string>
+    <string name="ce_admin_dashboard">Buka dasbor web</string>
+    <string name="ce_admin_restart">Mulai ulang server</string>
+    <string name="ce_admin_restart_title">Mulai ulang %1$s?</string>
+    <plurals name="ce_admin_restart_streams">
+        <item quantity="other">%1$d streaming akan berhenti.</item>
+    </plurals>
+    <string name="ce_admin_restart_away">Server tidak akan tersedia sebentar.</string>
+    <string name="ce_admin_restart_confirm">Mulai ulang</string>
+    <string name="ce_admin_restarting">Server sedang dimulai ulang…</string>
+    <string name="ce_admin_restarted">Server sudah kembali</string>
+    <string name="ce_admin_not_allowed">Anda bukan lagi administrator server ini</string>
+    <string name="ce_admin_more_options">Opsi lainnya</string>
+    <string name="ce_admin_refresh_metadata">Segarkan metadata</string>
+    <string name="ce_admin_refresh_started">Server sedang mencari metadata yang belum ada</string>
+</resources>

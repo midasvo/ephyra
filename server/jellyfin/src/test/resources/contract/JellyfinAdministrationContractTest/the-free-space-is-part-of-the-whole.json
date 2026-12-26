@@ -1,0 +1,164 @@
+[
+    {
+        "request": "GET /System/Info/Storage",
+        "status": 200,
+        "contentType": "application/json; charset=utf-8",
+        "json": {
+            "ProgramDataFolder": {
+                "Path": "/config",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/config"
+            },
+            "WebFolder": {
+                "Path": "/jellyfin/jellyfin-web",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/"
+            },
+            "ImageCacheFolder": {
+                "Path": "/cache/images",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/cache"
+            },
+            "CacheFolder": {
+                "Path": "/cache",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/cache"
+            },
+            "LogFolder": {
+                "Path": "/config/log",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/config"
+            },
+            "InternalMetadataFolder": {
+                "Path": "/config/metadata",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/config"
+            },
+            "TranscodingTempFolder": {
+                "Path": "/cache/transcodes",
+                "FreeSpace": 866867064832,
+                "UsedSpace": 214234112000,
+                "StorageType": "Fixed",
+                "DeviceId": "/cache"
+            },
+            "Libraries": [
+                {
+                    "Id": "000000000000f44adc100e3602e3d17c",
+                    "Name": "Collections",
+                    "Folders": [
+                        {
+                            "Path": "/config/data/collections",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/config"
+                        }
+                    ]
+                },
+                {
+                    "Id": "0000000000008518f2f772ca21672426",
+                    "Name": "Real Shows",
+                    "Folders": [
+                        {
+                            "Path": "/media/shows-meta",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                },
+                {
+                    "Id": "000000000000ea054c91404dc3768d3d",
+                    "Name": "Home Videos",
+                    "Folders": [
+                        {
+                            "Path": "/media/homevideos",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                },
+                {
+                    "Id": "000000000000b0af03c1faac12901618",
+                    "Name": "Real Movies",
+                    "Folders": [
+                        {
+                            "Path": "/media/movies-meta",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                },
+                {
+                    "Id": "00000000000098a117afa16d085916bf",
+                    "Name": "Music Videos",
+                    "Folders": [
+                        {
+                            "Path": "/media/musicvideos",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                },
+                {
+                    "Id": "000000000000879cc9254bbb31f386e5",
+                    "Name": "Big Movies",
+                    "Folders": [
+                        {
+                            "Path": "/media/movies-big",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                },
+                {
+                    "Id": "0000000000003941914b7daf9f1ebf1b",
+                    "Name": "Shows",
+                    "Folders": [
+                        {
+                            "Path": "/media/shows",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                },
+                {
+                    "Id": "000000000000c0e8ca136459aad6b921",
+                    "Name": "Movies",
+                    "Folders": [
+                        {
+                            "Path": "/media/movies",
+                            "FreeSpace": 866867060736,
+                            "UsedSpace": 214234116096,
+                            "StorageType": "Fixed",
+                            "DeviceId": "/media"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+]

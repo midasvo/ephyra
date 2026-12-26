@@ -1,0 +1,437 @@
+[
+    {
+        "request": "POST /Library/Refresh",
+        "status": 204
+    },
+    {
+        "request": "GET /ScheduledTasks",
+        "status": 200,
+        "contentType": "application/json; charset=utf-8",
+        "json": [
+            {
+                "Name": "Audio Normalization",
+                "State": "Idle",
+                "Id": "000000000000b45e84d68d3a53033e3e",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.6078913Z",
+                    "EndTimeUtc": "2026-12-25T15:15:42.6084202Z",
+                    "Status": "Completed",
+                    "Name": "Audio Normalization",
+                    "Key": "AudioNormalization",
+                    "Id": "000000000000b45e84d68d3a53033e3e"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Scans files for audio normalization data.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "AudioNormalization"
+            },
+            {
+                "Name": "Clean Activity Log",
+                "State": "Idle",
+                "Id": "00000000000004d5f8a49aac5e5ffd0d",
+                "Triggers": [],
+                "Description": "Deletes activity log entries older than the configured age.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "CleanActivityLog"
+            },
+            {
+                "Name": "Clean Cache Directory",
+                "State": "Idle",
+                "Id": "0000000000005b724ae56ff522fea4b0",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.6077123Z",
+                    "EndTimeUtc": "2026-12-25T15:15:42.7337884Z",
+                    "Status": "Completed",
+                    "Name": "Clean Cache Directory",
+                    "Key": "DeleteCacheFiles",
+                    "Id": "0000000000005b724ae56ff522fea4b0"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Deletes cache files no longer needed by the system.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "DeleteCacheFiles"
+            },
+            {
+                "Name": "Clean Log Directory",
+                "State": "Idle",
+                "Id": "000000000000fc90c8996d56e43e4249",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.6077421Z",
+                    "EndTimeUtc": "2026-12-25T15:15:42.8252982Z",
+                    "Status": "Completed",
+                    "Name": "Clean Log Directory",
+                    "Key": "CleanLogFiles",
+                    "Id": "000000000000fc90c8996d56e43e4249"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Deletes log files that are more than 3 days old.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "CleanLogFiles"
+            },
+            {
+                "Name": "Clean Transcode Directory",
+                "State": "Idle",
+                "Id": "0000000000006b2de571b795dbf746ad",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T17:49:41.4366111Z",
+                    "EndTimeUtc": "2026-12-25T17:49:41.4367909Z",
+                    "Status": "Completed",
+                    "Name": "Clean Transcode Directory",
+                    "Key": "DeleteTranscodeFiles",
+                    "Id": "0000000000006b2de571b795dbf746ad"
+                },
+                "Triggers": [
+                    {
+                        "Type": "StartupTrigger"
+                    },
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Deletes transcode files more than one day old.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "DeleteTranscodeFiles"
+            },
+            {
+                "Name": "Download missing lyrics",
+                "State": "Idle",
+                "Id": "000000000000accf2e884e42d63c7a82",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.6081536Z",
+                    "EndTimeUtc": "2026-12-25T15:15:42.6532204Z",
+                    "Status": "Completed",
+                    "Name": "Download missing lyrics",
+                    "Key": "DownloadLyrics",
+                    "Id": "000000000000accf2e884e42d63c7a82"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Downloads lyrics for songs",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "DownloadLyrics"
+            },
+            {
+                "Name": "Download missing subtitles",
+                "State": "Idle",
+                "Id": "0000000000002c02d66cd05940c99627",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.5190467Z",
+                    "EndTimeUtc": "2026-12-25T15:15:42.5193724Z",
+                    "Status": "Completed",
+                    "Name": "Download missing subtitles",
+                    "Key": "DownloadSubtitles",
+                    "Id": "0000000000002c02d66cd05940c99627"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Searches the internet for missing subtitles based on metadata configuration.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "DownloadSubtitles"
+            },
+            {
+                "Name": "Extract Chapter Images",
+                "State": "Idle",
+                "Id": "000000000000ab55c767b9344749a812",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T02:01:37.4100992Z",
+                    "EndTimeUtc": "2026-12-25T02:01:37.5024751Z",
+                    "Status": "Completed",
+                    "Name": "Extract Chapter Images",
+                    "Key": "RefreshChapterImages",
+                    "Id": "000000000000ab55c767b9344749a812"
+                },
+                "Triggers": [
+                    {
+                        "Type": "DailyTrigger",
+                        "TimeOfDayTicks": 72000000000,
+                        "MaxRuntimeTicks": 144000000000
+                    }
+                ],
+                "Description": "Creates thumbnails for videos that have chapters.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "RefreshChapterImages"
+            },
+            {
+                "Name": "Generate Trickplay Images",
+                "State": "Idle",
+                "Id": "000000000000b5dca34e3a4e6dedd2d7",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T03:01:37.4082459Z",
+                    "EndTimeUtc": "2026-12-25T03:01:37.6991022Z",
+                    "Status": "Completed",
+                    "Name": "Generate Trickplay Images",
+                    "Key": "RefreshTrickplayImages",
+                    "Id": "000000000000b5dca34e3a4e6dedd2d7"
+                },
+                "Triggers": [
+                    {
+                        "Type": "DailyTrigger",
+                        "TimeOfDayTicks": 108000000000
+                    }
+                ],
+                "Description": "Creates trickplay previews for videos in enabled libraries.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "RefreshTrickplayImages"
+            },
+            {
+                "Name": "Keyframe Extractor",
+                "State": "Idle",
+                "Id": "0000000000000386aa5b0c02c0b64348",
+                "Triggers": [],
+                "Description": "Extracts keyframes from video files to create more precise HLS playlists. This task may run for a long time.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "KeyframeExtraction"
+            },
+            {
+                "Name": "Media Segment Scan",
+                "State": "Idle",
+                "Id": "000000000000f9aee70e7a5dd0a3a2b6",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:17:44.5399636Z",
+                    "EndTimeUtc": "2026-12-25T15:17:44.8514637Z",
+                    "Status": "Completed",
+                    "Name": "Media Segment Scan",
+                    "Key": "TaskExtractMediaSegments",
+                    "Id": "000000000000f9aee70e7a5dd0a3a2b6"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 432000000000
+                    }
+                ],
+                "Description": "Extracts or obtains media segments from MediaSegment enabled plugins.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "TaskExtractMediaSegments"
+            },
+            {
+                "Name": "Migrate Trickplay Image Location",
+                "State": "Idle",
+                "Id": "00000000000028f35a03e3730c04e2a0",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-11-23T12:09:39.0625675Z",
+                    "EndTimeUtc": "2026-11-23T12:09:39.2528636Z",
+                    "Status": "Completed",
+                    "Name": "Migrate Trickplay Image Location",
+                    "Key": "MoveTrickplayImages",
+                    "Id": "00000000000028f35a03e3730c04e2a0"
+                },
+                "Triggers": [],
+                "Description": "Moves existing trickplay files according to the library settings.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "MoveTrickplayImages"
+            },
+            {
+                "Name": "Optimize database",
+                "State": "Idle",
+                "Id": "000000000000e535cc7ccef74439b260",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:21:48.5555129Z",
+                    "EndTimeUtc": "2026-12-25T15:21:48.6926261Z",
+                    "Status": "Completed",
+                    "Name": "Optimize database",
+                    "Key": "OptimizeDatabaseTask",
+                    "Id": "000000000000e535cc7ccef74439b260"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 216000000000
+                    }
+                ],
+                "Description": "Compacts database and truncates free space. Running this task after scanning the library or doing other changes that imply database modifications might improve performance.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "OptimizeDatabaseTask"
+            },
+            {
+                "Name": "Refresh Channels",
+                "State": "Idle",
+                "Id": "0000000000009e128f5cc6ebd4723b1e",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.6918186Z",
+                    "EndTimeUtc": "2026-12-25T15:15:42.6935227Z",
+                    "Status": "Completed",
+                    "Name": "Refresh Channels",
+                    "Key": "RefreshInternetChannels",
+                    "Id": "0000000000009e128f5cc6ebd4723b1e"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Refreshes internet channel information.",
+                "Category": "Internet Channels",
+                "IsHidden": true,
+                "Key": "RefreshInternetChannels"
+            },
+            {
+                "Name": "Refresh Guide",
+                "State": "Idle",
+                "Id": "000000000000450f601cb8fb8d15a4b2",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T15:15:42.6918373Z",
+                    "EndTimeUtc": "2026-12-25T15:15:45.7762175Z",
+                    "Status": "Completed",
+                    "Name": "Refresh Guide",
+                    "Key": "RefreshGuide",
+                    "Id": "000000000000450f601cb8fb8d15a4b2"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Downloads channel information from live tv services.",
+                "Category": "Live TV",
+                "IsHidden": true,
+                "Key": "RefreshGuide"
+            },
+            {
+                "Name": "Refresh People",
+                "State": "Idle",
+                "Id": "000000000000f35cc8ec8e74614861f5",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-11-11T09:25:15.0872394Z",
+                    "EndTimeUtc": "2026-11-11T09:25:15.1644848Z",
+                    "Status": "Completed",
+                    "Name": "Refresh People",
+                    "Key": "RefreshPeople",
+                    "Id": "000000000000f35cc8ec8e74614861f5"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 6048000000000
+                    }
+                ],
+                "Description": "Updates metadata for actors and directors in your media library.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "RefreshPeople"
+            },
+            {
+                "Name": "Refresh upcoming and missing episodes (TheMovieDb)",
+                "State": "Idle",
+                "Id": "0000000000007922bea2b7784b525143",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-11-11T09:25:14.9995105Z",
+                    "EndTimeUtc": "2026-11-11T09:25:15.4218325Z",
+                    "Status": "Completed",
+                    "Name": "Refresh upcoming and missing episodes (TheMovieDb)",
+                    "Key": "TmdbRefreshUpcomingEpisodes",
+                    "Id": "0000000000007922bea2b7784b525143"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 6048000000000
+                    }
+                ],
+                "Description": "Checks TheMovieDb for newly announced episodes and creates virtual entries for unaired and missing episodes, according to the TMDb plugin settings. When both options are disabled, removes any virtual entries previously created.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "TmdbRefreshUpcomingEpisodes"
+            },
+            {
+                "Name": "Scan Media Library",
+                "State": "Running",
+                "CurrentProgressPercentage": 0,
+                "Id": "0000000000003035007131f362e3c32f",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T17:49:42.4571731Z",
+                    "EndTimeUtc": "2026-12-25T17:49:50.8898259Z",
+                    "Status": "Completed",
+                    "Name": "Scan Media Library",
+                    "Key": "RefreshLibrary",
+                    "Id": "0000000000003035007131f362e3c32f"
+                },
+                "Triggers": [
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 432000000000
+                    }
+                ],
+                "Description": "Scans your media library for new files and refreshes metadata.",
+                "Category": "Library",
+                "IsHidden": false,
+                "Key": "RefreshLibrary"
+            },
+            {
+                "Name": "Update Plugins",
+                "State": "Idle",
+                "Id": "0000000000001d63ff4b8feb2109bb93",
+                "LastExecutionResult": {
+                    "StartTimeUtc": "2026-12-25T17:49:41.4366111Z",
+                    "EndTimeUtc": "2026-12-25T17:49:41.9314463Z",
+                    "Status": "Completed",
+                    "Name": "Update Plugins",
+                    "Key": "PluginUpdates",
+                    "Id": "0000000000001d63ff4b8feb2109bb93"
+                },
+                "Triggers": [
+                    {
+                        "Type": "StartupTrigger"
+                    },
+                    {
+                        "Type": "IntervalTrigger",
+                        "IntervalTicks": 864000000000
+                    }
+                ],
+                "Description": "Downloads and installs updates for plugins that are configured to update automatically.",
+                "Category": "Application",
+                "IsHidden": false,
+                "Key": "PluginUpdates"
+            },
+            {
+                "Name": "User data cleanup task",
+                "State": "Idle",
+                "Id": "00000000000017b6761c6a0dba3af586",
+                "Triggers": [],
+                "Description": "Cleans all user data (Watch state, favorite status etc) from media that is no longer present for at least 90 days.",
+                "Category": "Maintenance",
+                "IsHidden": false,
+                "Key": "CleanupUserDataTask"
+            }
+        ]
+    }
+]
