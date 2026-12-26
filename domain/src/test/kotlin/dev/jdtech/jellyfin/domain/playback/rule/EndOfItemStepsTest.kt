@@ -501,6 +501,17 @@ class EndOfItemStepsTest {
         assertFalse(steps.confirmFrom("a", positionMs = 100_000L))
     }
 
+    @Test
+    fun `A19 a seek past the real end after the prompt is no seek back when the player stands there`() {
+        val (steps, _) = steps(autoAdvanceThreshold = 1)
+        assertEquals(asks, steps.advanceFrom("a"))
+        // Stop, then a seek to the container's duration, 5 s past where the file ends.
+        steps.onSeek("a", 105_000L)
+        steps.tick("a", 100_000L)
+
+        assertEquals(Advance.Next, steps.advanceFrom("a"))
+    }
+
     // The "Up next" card: updateUpNext.
 
     @Test

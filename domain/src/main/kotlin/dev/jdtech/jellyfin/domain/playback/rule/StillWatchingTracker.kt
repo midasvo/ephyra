@@ -81,9 +81,19 @@ class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThreshol
      */
     fun onPosition(itemId: String?, positionMs: Long) {
         if (askedItemId == null || itemId == null) return
+        onSeek(itemId, positionMs)
+        askedUpToMs = maxOf(askedUpToMs, positionMs)
+    }
+
+    /**
+     * CE (#1400): a seek to [positionMs] of [itemId], which forgets the item as [onPosition] does.
+     * It is where the player was sent, and it may never get there (a seek past the real end of the
+     * file), so it does not count as a position seen.
+     */
+    fun onSeek(itemId: String?, positionMs: Long) {
+        if (askedItemId == null || itemId == null) return
         val left = itemId != askedItemId
         if (left || positionMs < askedUpToMs - SEEK_BACK_TOLERANCE_MS) forgetAsked()
-        askedUpToMs = maxOf(askedUpToMs, positionMs)
     }
 
     /**

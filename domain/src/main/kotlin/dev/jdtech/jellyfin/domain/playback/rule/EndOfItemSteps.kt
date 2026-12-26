@@ -116,7 +116,7 @@ class EndOfItemSteps(
      * old place until it reports the seek, so a play right after it would look like one at the
      * prompt.
      */
-    fun onSeek(itemId: String?, positionMs: Long) = stillWatching.onPosition(itemId, positionMs)
+    fun onSeek(itemId: String?, positionMs: Long) = stillWatching.onSeek(itemId, positionMs)
 
     /**
      * CE (#1400): the player moved to item [itemId], or loaded it again. The tracker forgets the

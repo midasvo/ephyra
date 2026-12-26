@@ -32,6 +32,9 @@ import org.robolectric.shadows.ShadowSystemClock
  * each item. The listener does what `PlayerViewModel` does: it answers the prompt from inside
  * `onPlayWhenReadyChanged`, while ExoPlayer is about to move on by itself. The player's one
  * renderer takes no track, so its clock alone plays the four items.
+ *
+ * The listener is a copy of the view model's logic; `PlayerInvariantsTest` (the #1400 test) checks
+ * that the view model itself makes these calls.
  */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
@@ -101,12 +104,15 @@ class StillWatchingPlayTest {
         player.release()
     }
 
-    /** Lets the device's clock run, 10 ms at a time, until [done]. */
+    /**
+     * Lets the device's clock run, 10 ms at a time, until [done]. The limit is in real time, and
+     * wide: the playback thread is a real one, and a busy machine can hold it up for seconds.
+     */
     private fun runUntil(what: String, done: () -> Boolean) {
-        repeat(3_000) {
+        val giveUpAt = System.nanoTime() + WAIT_LIMIT_NS
+        while (System.nanoTime() < giveUpAt) {
             if (done()) return
             ShadowSystemClock.advanceBy(Duration.ofMillis(10))
-            // The playback thread is a real one: give it time to do its work.
             Thread.sleep(1)
             shadowOf(Looper.getMainLooper()).idle()
         }
@@ -177,5 +183,8 @@ class StillWatchingPlayTest {
     private companion object {
         /** Longer than the two seconds a seek back has to be to count. */
         const val DURATION_MS = 4_000L
+
+        /** A minute. */
+        const val WAIT_LIMIT_NS = 60_000_000_000L
     }
 }
