@@ -222,12 +222,12 @@ areas:
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/port/ServerAdministration.kt
       - domain/src/main/kotlin/dev/jdtech/jellyfin/domain/server/model/UserPermissions.kt
       - application/src/main/kotlin/dev/jdtech/jellyfin/application/server/service/AccountPermissions.kt
+      - application/src/main/kotlin/dev/jdtech/jellyfin/application/server/service/ServerManagement.kt
       - core/src/main/java/dev/jdtech/jellyfin/core/session/AccountPermissionsRefresher.kt
       - server/jellyfin/src/main/java/dev/jdtech/jellyfin/server/jellyfin/JellyfinAdministration.kt
-      - testing/src/main/kotlin/dev/jdtech/jellyfin/testing/AdministrationContract.kt
     rules: [R1, R2, R10, R11, R19, R21, R23]
     tests:
-      - ./gradlew :admin:testDebugUnitTest :application:test --tests '*AccountPermissions*'
+      - ./gradlew :admin:testDebugUnitTest :application:test --tests '*AccountPermissions*' --tests '*ServerManagement*'
       - ./gradlew :server:jellyfin:testDebugUnitTest --tests '*Administration*'
 
   - id: settings

@@ -26,16 +26,22 @@ class ServerManagement(
             return permissions.value.administrator && !settings.isHidden(account)
         }
 
-    /** [offered] now and every later change. */
+    /**
+     * Whether the user in use has hidden it, whatever the server allows. For a page that is already
+     * open: it must not close while the permissions are still unknown, as after a cold start.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
+    val hidden: Flow<Boolean> =
+        active.flow
+            .flatMapLatest { server ->
+                server.account?.let(settings::observeHidden) ?: flowOf(false)
+            }
+            .distinctUntilChanged()
+
+    /** [offered] now and every later change. */
     val flow: Flow<Boolean> =
-        combine(
-                permissions.flow,
-                active.flow.flatMapLatest { server ->
-                    server.account?.let(settings::observeHidden) ?: flowOf(false)
-                },
-            ) { _, _ ->
-                // Read anew: after a switch one of the two can still be of the account before.
+        combine(permissions.flow, active.flow, hidden) { _, _, _ ->
+                // Read anew: after a switch one of them can still be of the account before.
                 offered
             }
             .distinctUntilChanged()

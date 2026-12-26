@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
 import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.R as SettingsR
@@ -229,6 +230,37 @@ class SettingsPagesTest {
 
         val tv = topPage(tree(AppVariant.TV), active, permissions)
         assertTrue(tv.rows().none { it.nameStringResource == name })
+    }
+
+    @Test
+    fun `each of two administrators of a server hides it for themselves`() {
+        val name = SettingsR.string.ce_pref_hide_server_management
+        val one = ActiveServer(serverId = "server".toServerId(), userId = "one".toUserId())
+        val two = one.copy(userId = "two".toUserId())
+        val active = ActiveServerHolder(one)
+        val server = FakeMediaServer()
+        server.session.use(baseUrl = null, accessToken = null, userId = one.userId)
+        val permissions = AccountPermissions(server, active)
+        runBlocking { permissions.refresh() }
+        val page = topPage(tree(), active, permissions)
+        page.onAction(SettingsAction.OnUpdate(page.row<PreferenceSwitch>(name).copy(value = true)))
+
+        // The page stays open while the account changes.
+        active.switchTo(two)
+        server.session.use(baseUrl = null, accessToken = null, userId = two.userId)
+        runBlocking { permissions.refresh() }
+        shadowOf(Looper.getMainLooper()).idle()
+        val row =
+            page.state.value.preferenceGroups
+                .flatMap { it.preferences }
+                .filterIsInstance<PreferenceSwitch>()
+                .first { it.nameStringResource == name }
+
+        assertFalse(row.value)
+        assertEquals(
+            appPreferences.hideServerManagement(assertNotNull(two.account)),
+            row.backendPreference,
+        )
     }
 
     @Test

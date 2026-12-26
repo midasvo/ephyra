@@ -12,6 +12,8 @@ import dev.jdtech.jellyfin.settings.presentation.enums.DeviceType
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import javax.inject.Inject
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -30,7 +32,12 @@ constructor(
 ) : SettingsPageViewModel(tree) {
     init {
         // The server can answer, or the account change, while the page is open.
-        viewModelScope.launch { permissions.flow.drop(1).collect { loadPreferences() } }
+        viewModelScope.launch {
+            combine(permissions.flow, active.flow) { allowed, server -> allowed to server.account }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { loadPreferences() }
+        }
     }
 
     /**

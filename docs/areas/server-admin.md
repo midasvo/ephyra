@@ -17,7 +17,7 @@ Status: the first slice of [#1379](https://github.com/midasvo/ephyra/issues/1379
 
 The Server row shows what plays and whether a restart is needed. It is hidden while the server is away, and a summary is shown only for the account it was read for. A profile's PIN does not guard the row, nor Refresh metadata.
 
-**Hide server management** is a switch in Settings, below Users and Profile lock. It takes the Server row and the item menu away for one user of one server on this device (`ServerManagementSettings`, stored by `AppPreferences.hideServerManagement`). Only an administrator sees the switch. It stays there when it is on, because it is the way back, and it asks for no PIN. The permissions are still read then, or the switch would be gone too. TV does not have it, as it has no server management.
+**Hide server management** is a switch in Settings, below Users and Profile lock. It takes the Server row and the item menu away, and closes a Server page that is open in another window, for one user of one server on this device (`ServerManagementSettings`, stored by `AppPreferences.hideServerManagement`). Only an administrator sees the switch. It stays there when it is on, because it is the way back, and it asks for no PIN. The permissions are still read then, or the switch would be gone too. TV does not have it, as it has no server management.
 
 The Server page asks for the PIN or pattern of a profile that has one, on every visit, also when the profile is unlocked (`ProfileLockCheckViewModel` in `setup`). The page's own view model is created after that, so nothing is fetched before.
 

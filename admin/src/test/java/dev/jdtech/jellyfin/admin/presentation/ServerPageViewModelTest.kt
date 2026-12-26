@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
+import dev.jdtech.jellyfin.testing.FakeServerManagementSettings
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,12 +45,15 @@ class ServerPageViewModelTest {
         server: MediaServer = this@ServerPageViewModelTest.server,
         active: ActiveServerHolder = signedIn(),
         permissions: AccountPermissions? = null,
+        settings: FakeServerManagementSettings = FakeServerManagementSettings(),
     ): Pair<ServerPageViewModel, Job> {
+        val known = permissions ?: permissionsOf(server, active)
         val viewModel =
             ServerPageViewModel(
                 server,
-                permissions ?: permissionsOf(server, active),
+                known,
                 active,
+                managementOf(known, active, settings),
                 testScheduler.timeSource,
             )
         backgroundScope.launch { viewModel.events.collect { events += it } }
@@ -62,6 +66,25 @@ class ServerPageViewModelTest {
         get() = events.filterIsInstance<ServerPageEvent.ShowMessage>().map { it.text.resource }
 
     private fun count(call: String) = server.calls.count { it == call }
+
+    @Test
+    fun `the page closes when the management is hidden in another window`() = runViewModelTest {
+        val active = signedIn()
+        val settings = FakeServerManagementSettings()
+        // Not known yet, as after a cold start on this page: that alone does not close it.
+        openPage(
+            active = active,
+            permissions = AccountPermissions(server, active),
+            settings = settings,
+        )
+        assertFalse(ServerPageEvent.Close in events)
+
+        settings.hidden.value = setOfNotNull(active.value.account)
+        runCurrent()
+
+        assertTrue(ServerPageEvent.Close in events)
+        assertEquals(emptyList(), messages)
+    }
 
     @Test
     fun `the page shows the status, the space, the counts and what plays`() = runViewModelTest {
