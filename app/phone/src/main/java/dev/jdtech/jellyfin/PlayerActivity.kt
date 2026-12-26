@@ -813,6 +813,7 @@ class PlayerActivity : BasePlayerActivity() {
         viewModel.attachWindow(window)
 
         binding.playerView.player = viewModel.player
+        binding.playerView.showPauseWhileWaiting()
         binding.playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
                 if (visibility == View.GONE) {

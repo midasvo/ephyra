@@ -78,7 +78,8 @@ internal const val BUFFERING_SHOW_DELAY_MS = 1_000L
 
 /**
  * CE (#486): the play/pause button shows Play unless the player means to play. While it buffers it
- * means to play (`isPlaying` is false then), so the button shows Pause and pauses.
+ * means to play (`isPlaying` is false then), so the button shows Pause and pauses. The same goes
+ * while it waits for another app that has the audio, such as a call (#1409).
  */
 internal fun showsPlayButton(playWhenReady: Boolean, playbackState: Int): Boolean =
     !playWhenReady || playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED
@@ -86,7 +87,8 @@ internal fun showsPlayButton(playWhenReady: Boolean, playbackState: Int): Boolea
 /**
  * CE (#1351): the player keeps the screen on while it means to play: playing or buffering, and
  * while an item is still [loading] (asked from the server, the player idle until it is there). Not
- * while it is paused, ended or stopped by an error, so a paused frame does not stay up all night.
+ * while it is paused, ended or stopped by an error, so a paused frame does not stay up all night. A
+ * player that waits for a call to end still means to play, so it keeps the screen on (#1409).
  */
 internal fun keepsScreenOn(playWhenReady: Boolean, playbackState: Int, loading: Boolean): Boolean =
     loading || !showsPlayButton(playWhenReady, playbackState)

@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import dev.jdtech.mpv.MPVLib
 import dev.jdtech.mpv.MPVLib.MpvEvent
 import java.time.Duration
@@ -286,6 +287,60 @@ class MpvPlayerAudioFocusTest {
         assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, player.playbackSuppressionReason)
         // A gain that was on its way already.
         player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertFalse(player.playWhenReady)
+        assertEquals(true, mpvPaused())
+    }
+
+    /** The button of the phone player and of the notification: Pause while the player waits. */
+    private fun pressPlayPause() =
+        Util.handlePlayPauseButtonAction(player, /* shouldShowPlayIfSuppressed= */ false)
+
+    @Test
+    fun `one press of the button during a call that interrupts a film keeps it paused`() {
+        fileIsReady()
+        player.play()
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertTrue(player.playWhenReady)
+
+        pressPlayPause()
+        assertFalse(player.playWhenReady)
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+
+        assertFalse(player.playWhenReady)
+        assertEquals(true, mpvPaused())
+
+        // After the call the button plays again.
+        pressPlayPause()
+        assertTrue(player.isPlaying)
+        assertEquals(false, mpvPaused())
+    }
+
+    @Test
+    fun `a second press during the call waits for its end again`() {
+        fileIsReady()
+        player.play()
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        delayFocus()
+
+        pressPlayPause()
+        pressPlayPause()
+        assertTrue(player.playWhenReady)
+        assertEquals(true, mpvPaused())
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+
+        assertTrue(player.isPlaying)
+        assertEquals(false, mpvPaused())
+    }
+
+    @Test
+    fun `one press of the button on a film opened during a call cancels the wait`() {
+        openDuringCall()
+        player.play()
+        fileIsReady()
+
+        pressPlayPause()
+        player.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+
         assertFalse(player.playWhenReady)
         assertEquals(true, mpvPaused())
     }
