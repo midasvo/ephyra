@@ -14,4 +14,10 @@ sealed class ServerException(message: String?, cause: Throwable?) : Exception(me
 
     /** The server could not be reached. */
     class Unreachable(cause: Throwable? = null) : ServerException("unreachable", cause)
+
+    /**
+     * CE (#1360): the server at [address] is not the saved one, for example because it was
+     * reinstalled there.
+     */
+    class OtherServer(val address: String) : ServerException("another server", null)
 }

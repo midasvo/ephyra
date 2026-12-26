@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Leidimas %1$s nesuteiktas. Norėdami naudotis, sistemos nustatymų dalyje Leidimai leiskite \"%2$s\".</string>
     <string name="ce_quick_connect_error_expired">Quick Connect kodo galiojimas baigėsi. Paspauskite Quick Connect, kad gautumėte naują kodą.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect šiame serveryje išjungtas. Prisijunkite naudotojo vardu ir slaptažodžiu.</string>
+    <string name="ce_login_error_other_server">Adresu %1$s dabar atsako kitas serveris. Jei savo serverį įdiegėte iš naujo, vėl pridėkite jį serverių sąraše.</string>
     <string name="ce_quick_connect_approve">Patvirtinti Quick Connect kodą</string>
     <string name="ce_quick_connect_approve_message">Įveskite kitame įrenginyje rodomą kodą. Tame įrenginyje bus prisijungta jūsų paskyra.</string>
     <string name="ce_quick_connect_approve_code">Kodas</string>

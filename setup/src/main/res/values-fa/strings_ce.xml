@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">مجوز %1$s رد شد. برای استفاده، در بخش مجوزهای تنظیمات سیستم، «%2$s» را مجاز کنید.</string>
     <string name="ce_quick_connect_error_expired">کد اتصال سریع منقضی شده است. برای دریافت کدی تازه، اتصال سریع را بزنید.</string>
     <string name="ce_quick_connect_error_disabled">اتصال سریع در این سرور خاموش است. با نام کاربری و گذرواژه وارد شوید.</string>
+    <string name="ce_login_error_other_server">اکنون سرور دیگری در %1$s پاسخ می‌دهد. اگر سرور خود را دوباره نصب کرده‌اید، آن را از فهرست سرورها دوباره اضافه کنید.</string>
     <string name="ce_quick_connect_approve">تأیید کد اتصال سریع</string>
     <string name="ce_quick_connect_approve_message">کدی را وارد کنید که دستگاه دیگر نمایش می‌دهد. آن دستگاه با حساب شما وارد می‌شود.</string>
     <string name="ce_quick_connect_approve_code">کد</string>

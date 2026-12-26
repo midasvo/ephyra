@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">ההרשאה %1$s נדחתה. כדי להשתמש בה, יש לאשר את \"%2$s\" תחת הרשאות בהגדרות המערכת.</string>
     <string name="ce_quick_connect_error_expired">תוקף הקוד של החיבור המהיר פג. לחצו על \"חיבור מהיר\" כדי לקבל קוד חדש.</string>
     <string name="ce_quick_connect_error_disabled">החיבור המהיר כבוי בשרת הזה. התחברו עם שם המשתמש והסיסמה.</string>
+    <string name="ce_login_error_other_server">שרת אחר עונה כעת בכתובת %1$s. אם התקנתם מחדש את השרת, הוסיפו אותו שוב מרשימת השרתים.</string>
     <string name="ce_quick_connect_approve">אישור קוד חיבור מהיר</string>
     <string name="ce_quick_connect_approve_message">הזינו את הקוד שמוצג במכשיר השני. המכשיר הזה יתחבר אז בתור המשתמש שלכם.</string>
     <string name="ce_quick_connect_approve_code">קוד</string>

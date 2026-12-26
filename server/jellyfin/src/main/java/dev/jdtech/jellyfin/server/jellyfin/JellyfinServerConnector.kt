@@ -95,16 +95,20 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
      * CE (#1338): one request to [address] itself. [findAddress] waits for every candidate the SDK
      * makes from an address (`:8096` and `:8920` next to a default port), and one that is dropped
      * holds it for the SDK's 3.5 s.
+     *
+     * #1360: true when the answer has the id [serverId], false when it has another one, and null
+     * when no id could be read: no answer in time, a redirect, an error status, or an answer that
+     * is not a server's or has no id.
      */
-    override suspend fun answersAt(address: String, serverId: ServerId): Boolean =
+    override suspend fun answersAt(address: String, serverId: ServerId): Boolean? =
         withContext(Dispatchers.IO) {
             try {
                 val info = api.unwatchedClient(address).systemApi.getPublicSystemInfo().content
-                info.id == serverId.asString()
+                info.id?.takeIf { it.isNotBlank() }?.let { it == serverId.asString() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                false
+                null
             }
         }
 
