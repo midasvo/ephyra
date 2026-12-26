@@ -1036,7 +1036,7 @@ class DownloaderImpl(
                     continue
                 }
                 Timber.i("Sweeping completed source with missing file: ${source.path}")
-                cleanupOrphanSource(source.itemId, userId)
+                cleanupOrphanSource(source, userId)
             }
 
             for (source in downloadSources.activeDownloadSources()) {
@@ -1059,7 +1059,7 @@ class DownloaderImpl(
                         }
                     ActiveSourceSweep.REMOVE -> {
                         Timber.i("Sweeping dead active source: ${source.path}")
-                        cleanupOrphanSource(source.itemId, userId)
+                        cleanupOrphanSource(source, userId)
                     }
                     ActiveSourceSweep.SKIP,
                     ActiveSourceSweep.KEEP -> Unit
@@ -1446,30 +1446,24 @@ class DownloaderImpl(
         }
     }
 
-    private suspend fun cleanupOrphanSource(itemId: ItemId, userId: UserId) {
-        val item: Item? =
-            try {
-                downloadList.movieOrNull(itemId, userId)
-            } catch (_: Exception) {
-                null
-            }
-                ?: try {
-                    downloadList.episodeOrNull(itemId, userId)
-                } catch (_: Exception) {
-                    null
-                }
-        if (item == null) {
-            // Item record is already gone — drop lingering source rows directly.
-            for (source in downloadSources.sources(itemId)) {
-                downloadStreams.deleteMediaStreamsOfSource(source.id)
-                downloadSources.deleteSource(source.id)
-            }
-            return
-        }
+    /**
+     * CE (#1405): removes the version [broken] with its trickplay, and the item only with its last
+     * version. When the rows cannot be read, nothing goes until the next sweep.
+     */
+    private suspend fun cleanupOrphanSource(broken: StoredSource, userId: UserId) {
         try {
-            deleteItem(item)
+            val item: Item? =
+                downloadList.movieOrNull(broken.itemId, userId)
+                    ?: downloadList.episodeOrNull(broken.itemId, userId)
+            val source = downloadSources.itemSource(broken)
+            // Asked again: a start or resume since the sweep read the tasks makes it alive. Nothing
+            // locks out one between here and the deletion: that download still goes.
+            if (broken.downloadId in engine.liveTaskIds()) return
+            broken.downloadId?.let { engine.cancel(it) }
+            if (item == null) deleteSource(source) else deleteVersion(item, source)
+            trickplayDir(broken.itemId, broken.id).deleteRecursively()
         } catch (e: Exception) {
-            Timber.w(e, "Failed to delete orphan item ${item.name}")
+            Timber.w(e, "Failed to remove the broken version at ${broken.path}")
         }
     }
 
