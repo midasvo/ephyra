@@ -3,6 +3,9 @@ package dev.jdtech.jellyfin.ce.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.presentation.ephyra.AvatarColors
@@ -10,6 +13,8 @@ import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraAvatar
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.model.hasPin
+import dev.jdtech.jellyfin.domain.server.model.profileLockType
+import dev.jdtech.jellyfin.setup.presentation.users.userBadges
 
 /**
  * A user's avatar in the TV theme. The picture comes from the server of [LocalServerSession], the
@@ -45,6 +50,11 @@ fun UserAvatar(
                 lockContent = onHighest,
             )
         }
+    // The badges are only drawn; a clickable around the avatar takes this over (#1425).
+    val badges =
+        userBadges(current, user.profileLockType.takeIf { showLock })
+            .map { stringResource(it) }
+            .joinToString()
     val session = LocalServerSession.current
     EphyraAvatar(
         name = user.name,
@@ -52,7 +62,8 @@ fun UserAvatar(
         seed = user.id,
         size = size,
         colors = colors,
-        modifier = modifier,
+        modifier =
+            if (badges.isEmpty()) modifier else modifier.semantics { stateDescription = badges },
         current = current,
         locked = showLock && user.hasPin,
     )

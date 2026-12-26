@@ -225,6 +225,24 @@ class RowStateSemanticsTest {
         }
 
     @Test
+    fun `no audio track is on, and the first still has focus`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            show {
+                TvSelectionDialog(
+                    title = "Audio",
+                    options = listOf("English", "Nederlands"),
+                    selectedIndex = -1,
+                    onSelect = {},
+                    onDismiss = {},
+                )
+            }
+
+            assertRadio("English", selected = false)
+            assertRadio("Nederlands", selected = false)
+            onNode(row("English")).assertIsFocused()
+        }
+
+    @Test
     fun `the subtitle tracks`() =
         runAndroidComposeUiTest<ComponentActivity> {
             show {
@@ -253,6 +271,24 @@ class RowStateSemanticsTest {
             onAllNodesWithText("Sign in").assertCountEquals(0)
         }
 
+    @Test
+    fun `a face says its badges`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            show {
+                UserItem(user = dummyUser.copy(name = "Midas", pinHash = "x"), current = true)
+            }
+
+            onNodeWithContentDescription("Midas")
+                .assertHasClickAction()
+                .assert(
+                    state(
+                        string(SetupR.string.ce_users_signed_in) +
+                            ", " +
+                            string(SetupR.string.ce_profile_pin_status_on),
+                    ),
+                )
+        }
+
     private fun AndroidComposeUiTest<ComponentActivity>.show(content: @Composable () -> Unit) {
         setContent { FindroidTheme { content() } }
         waitForIdle()
@@ -279,6 +315,9 @@ class RowStateSemanticsTest {
             .assert(role(Role.RadioButton))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, selected))
     }
+
+    private fun state(value: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 
     private fun row(text: String) = hasText(text) and hasClickAction()
 

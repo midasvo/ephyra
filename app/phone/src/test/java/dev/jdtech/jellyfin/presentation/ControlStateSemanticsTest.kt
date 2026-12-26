@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.presentation
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +23,7 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServerAddress
+import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
 import dev.jdtech.jellyfin.domain.common.model.toServerAddressId
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.film.R as FilmR
@@ -37,6 +39,7 @@ import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ServerSelectionItem
 import dev.jdtech.jellyfin.presentation.settings.HomeRowsScreenLayout
 import dev.jdtech.jellyfin.presentation.setup.addresses.ServerAddressesLayout
+import dev.jdtech.jellyfin.presentation.setup.components.UserItem
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.presentation.addresses.ServerAddressesState
@@ -195,6 +198,30 @@ class ControlStateSemanticsTest {
             onNodeWithContentDescription("$up, ${otherAddress.address}").assertHasClickAction()
         }
 
+    @Test
+    fun `a face says its badges`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            show {
+                Column {
+                    UserItem(
+                        user = dummyUser.copy(name = "Alice", pinHash = "x", lockType = "pattern"),
+                        current = true,
+                    )
+                    UserItem(user = dummyUser.copy(name = "Bob"))
+                }
+            }
+
+            stop("Alice")
+                .assert(
+                    state(
+                        string(SetupR.string.ce_users_signed_in) +
+                            ", " +
+                            string(SetupR.string.ce_profile_lock_status_pattern),
+                    ),
+                )
+            stop("Bob").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        }
+
     private fun AndroidComposeUiTest<ComponentActivity>.showButtons(favorite: Boolean) = show {
         ItemButtonsBar(
             item = dummyEpisode.copy(favorite = favorite),
@@ -223,6 +250,9 @@ class ControlStateSemanticsTest {
 
     private fun selected(value: Boolean) =
         SemanticsMatcher.expectValue(SemanticsProperties.Selected, value)
+
+    private fun state(value: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 
     private fun role(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
 }
