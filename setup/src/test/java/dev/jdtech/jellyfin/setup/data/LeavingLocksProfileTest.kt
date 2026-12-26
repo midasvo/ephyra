@@ -220,24 +220,27 @@ class LeavingLocksProfileTest {
     }
 
     @Test
-    fun `leaving without another user`() = runBlocking {
-        repository.clearCurrentUser()
+    fun `cancelling the start lock keeps the profile closed and its login on the client`() =
+        runBlocking {
+            val restarted = ProfileLock(database.role(), database.role(), session.active)
+            assertTrue(restarted.isLocked(users[alice.id]))
 
-        assertNull(session.userId)
-        assertNull(session.accessToken)
-        assertTrue(lock.needsPinToSwitch(alice.id))
-    }
+            repository.clearCurrentUser()
+
+            assertNull(servers.getValue(serverA).currentUserId)
+            assertEquals(alice.accessToken, session.accessToken)
+            assertTrue(restarted.needsPinToSwitch(alice.id))
+        }
 
     @Test
     fun `removing the current user leaves nobody unlocked`() = runBlocking {
-        users[bob.id] = bob
-        lock.setPin(bob.id, "4321")
-        lock.unlock(bob.id)
-        repository.setCurrentUser(bob.id)
+        val locked = users.getValue(alice.id)
 
-        repository.deleteUser(bob.id)
+        repository.deleteUser(alice.id)
 
         assertNull(session.userId)
+        // Her row is gone; with it put back, only the turn that ended can lock her.
+        users[alice.id] = locked
         assertTrue(lock.needsPinToSwitch(alice.id))
     }
 

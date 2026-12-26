@@ -87,7 +87,7 @@ internal class SavedSessionRestorer(
                         storedServers.serverWithAddressAndUser(serverId).toApiSession(serverId)
                     }
             }
-        initial?.let { active.switchTo(it.toActiveServer()) }
+        initial?.let { active.switchTo(it.toActiveServer(), expected = ActiveServer.NONE) }
 
         mirrorApiSession(active, appPreferences, storedServers, initial)
     }

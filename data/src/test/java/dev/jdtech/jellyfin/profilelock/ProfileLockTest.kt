@@ -144,6 +144,42 @@ class ProfileLockTest {
     }
 
     @Test
+    fun `#1384 the start keeps its setting when the saved session is corrected`() = runBlocking {
+        lock.setPin(alice.id, "1234")
+        lock.setPinOnStart(alice.id, false)
+        lock.setPin(bob.id, "4321")
+        val stale = ActiveServer(serverId = "s".toServerId(), userId = bob.id)
+        val starting = ActiveServerHolder()
+        starting.switchTo(stale, expected = ActiveServer.NONE)
+        val restarted = ProfileLock(fakeStore(users).role(), fakeStore(users).role(), starting)
+
+        starting.switchTo(stale.copy(userId = alice.id), expected = stale)
+
+        assertFalse(restarted.isLocked(users[alice.id]))
+        // With the setting on it asks, corrected or not.
+        assertTrue(restarted.isLocked(users.getValue(alice.id).copy(pinOnStart = true)))
+
+        // A later way back to her is not the start.
+        starting.onSameServer { stale }
+        starting.onSameServer { it.copy(userId = alice.id) }
+        assertTrue(restarted.isLocked(users[alice.id]))
+    }
+
+    @Test
+    fun `#1384 an unlock for a switch that never came does not count later`() = runBlocking {
+        lock.setPin(bob.id, "4321")
+        lock.unlock(bob.id)
+
+        // Somebody else comes on first.
+        active.switchTo(ActiveServer(serverId = "other".toServerId()))
+        assertTrue(lock.needsPinToSwitch(bob.id))
+        putOn(bob)
+
+        assertTrue(lock.needsPinToSwitch(bob.id))
+        assertTrue(lock.isLocked(users[bob.id]))
+    }
+
+    @Test
     fun `#1384 a sign-out locks the profile`() = runBlocking {
         lock.setPin(alice.id, "1234")
         putOn(null)

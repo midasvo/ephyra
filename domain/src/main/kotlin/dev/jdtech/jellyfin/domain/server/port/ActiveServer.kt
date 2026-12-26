@@ -46,9 +46,11 @@ data class ActiveServer(
 
 /**
  * CE (#1384): one stretch of time in which the same user of the same server is on. [number] goes up
- * each time another one is put on, so a user who left and came back has a new turn.
+ * each time another one is put on, so a user who left and came back has a new turn. [atStart] is
+ * true for the session the app started with, until anything but the restore of that session puts
+ * another user or server on.
  */
-data class AccountTurn(val userId: UserId?, val number: Long)
+data class AccountTurn(val userId: UserId?, val number: Long, val atStart: Boolean = false)
 
 /**
  * #899: holds the [ActiveServer], the only place that does. One instance for the whole app (a
@@ -79,7 +81,7 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
      */
     val serverChanges: StateFlow<Long> = changes.asStateFlow()
 
-    private val turns = MutableStateFlow(AccountTurn(initial.userId, number = 0L))
+    private val turns = MutableStateFlow(AccountTurn(initial.userId, number = 0L, atStart = true))
 
     /**
      * CE (#1384): the turn of the user who is on. Every way to another user or server ends it: a
@@ -88,12 +90,18 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
      */
     val accountTurn: StateFlow<AccountTurn> = turns.asStateFlow()
 
-    private fun countChange(before: ActiveServer, after: ActiveServer) {
+    private fun countChange(
+        before: ActiveServer,
+        after: ActiveServer,
+        restoring: Boolean = false,
+    ) {
         if (before.type != after.type || before.serverId != after.serverId) {
             changes.update { it + 1 }
         }
         if (before.serverId != after.serverId || before.userId != after.userId) {
-            turns.update { AccountTurn(after.userId, it.number + 1) }
+            turns.update {
+                AccountTurn(after.userId, it.number + 1, atStart = restoring && it.atStart)
+            }
         }
     }
 
@@ -109,12 +117,14 @@ class ActiveServerHolder(initial: ActiveServer = ActiveServer.NONE) {
 
     /**
      * Puts [server] on only while [expected] is still on: false, and nothing changed, when
-     * something else was put on meanwhile.
+     * something else was put on meanwhile. For the restore of the saved session alone: its first
+     * value, and its correction from the database. Until something else ends the turn, what it puts
+     * on is still the start ([AccountTurn.atStart]).
      */
     fun switchTo(server: ActiveServer, expected: ActiveServer): Boolean =
         synchronized(writing) {
             state.compareAndSet(expected, server).also { done ->
-                if (done) countChange(before = expected, after = server)
+                if (done) countChange(before = expected, after = server, restoring = true)
             }
         }
 

@@ -14,6 +14,7 @@ import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.pin.PinError
+import dev.jdtech.jellyfin.setup.presentation.pin.PinPrompt
 import dev.jdtech.jellyfin.setup.presentation.pin.PinStep
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinGateAction
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfilePinGateViewModel
@@ -170,6 +171,7 @@ class ProfilePinSwitchTest {
         assertTrue(restarted.isLocked(users[adult.id]))
 
         val gate = ProfilePinGateViewModel(repository, restarted)
+        gate.load()
         gate.onAction(ProfilePinGateAction.OnPinSubmit("0000"))
         assertEquals(PinError.WRONG, gate.state.value.prompt?.error)
         assertTrue(restarted.isLocked(users[adult.id]))
@@ -339,6 +341,7 @@ class ProfilePinSwitchTest {
         val restarted = newLock()
 
         val gate = ProfilePinGateViewModel(repository, restarted)
+        gate.load()
         assertEquals(ProfileLockType.PATTERN, gate.state.value.prompt?.lockType)
         gate.onAction(ProfilePinGateAction.OnPatternSubmit(zed))
         assertEquals(PinError.WRONG, gate.state.value.prompt?.error)
@@ -346,6 +349,65 @@ class ProfilePinSwitchTest {
 
         gate.onAction(ProfilePinGateAction.OnPatternSubmit(square))
         assertFalse(restarted.isLocked(users[adult.id]))
+    }
+
+    @Test
+    fun `#1384 one gate asks for the lock of each profile it is shown for`() = runTest {
+        lock.setPin(kid.id, "1357")
+        val gate = ProfilePinGateViewModel(repository, lock)
+
+        // A profile that is reached without its PIN, as by picking its server.
+        putOn(adult.id)
+        gate.load()
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("0000"))
+        assertEquals(PinError.WRONG, gate.state.value.prompt?.error)
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
+        assertFalse(lock.isLocked(users[adult.id]))
+
+        putOn(kid.id)
+        gate.load()
+        assertEquals("Kid", gate.state.value.user?.name)
+        assertEquals(PinPrompt(kid.id, "Kid"), gate.state.value.prompt)
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("1357"))
+        assertFalse(lock.isLocked(users[kid.id]))
+
+        putOn(adult.id)
+        assertTrue(lock.isLocked(users[adult.id]))
+        gate.load()
+        assertEquals(PinPrompt(adult.id, "Adult"), gate.state.value.prompt)
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
+        assertFalse(lock.isLocked(users[adult.id]))
+    }
+
+    @Test
+    fun `#1384 one gate follows a change from a PIN to a pattern`() = runTest {
+        putOn(adult.id)
+        val gate = ProfilePinGateViewModel(repository, lock)
+        gate.load()
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("2468"))
+
+        lock.setPattern(adult.id, square)
+        putOn(kid.id)
+        putOn(adult.id)
+        gate.load()
+
+        assertEquals(ProfileLockType.PATTERN, gate.state.value.prompt?.lockType)
+        gate.onAction(ProfilePinGateAction.OnPatternSubmit(square))
+        assertFalse(lock.isLocked(users[adult.id]))
+    }
+
+    @Test
+    fun `#1384 the gate keeps its error when the same one is shown again`() = runTest {
+        putOn(adult.id)
+        val gate = ProfilePinGateViewModel(repository, lock)
+        gate.load()
+        gate.onAction(ProfilePinGateAction.OnPinSubmit("0000"))
+
+        gate.load() // a rotation
+
+        assertEquals(1, gate.state.value.prompt?.errorCount)
+        gate.onAction(ProfilePinGateAction.OnCancel)
+        assertNull(gate.state.value.prompt)
     }
 
     /** The lock of a process that starts now. */

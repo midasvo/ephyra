@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
 import dev.jdtech.jellyfin.core.server.CurrentServerSession
 import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.database.RoomServerStore
@@ -32,6 +33,7 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.FakeServerConnector
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -331,6 +333,27 @@ class ServerSessionKeeperTest {
 
         assertNotNull(database.getServerCurrentUser(SERVER.toServerId()))
         assertTrue(session.uses.isEmpty())
+    }
+
+    @Test
+    fun `#1384 a sign-out ends the unlock of the profile`() {
+        val store = RoomServerStore(database)
+        val lock = ProfileLock(store, store, session.active)
+        val locked = runBlocking {
+            lock.setPin(USER_ID, "1234")
+            assertFalse(lock.needsPinToSwitch(USER_ID))
+            database.getUser(USER_ID)!!
+        }
+        session.tokenCheck = { false }
+
+        assertNull(unauthorized(TOKEN))
+
+        runBlocking {
+            assertNull(database.getUser(USER_ID))
+            // With the row and its PIN put back, only the turn that ended can lock the profile.
+            database.insertUser(locked)
+            assertTrue(lock.needsPinToSwitch(USER_ID))
+        }
     }
 
     @Test

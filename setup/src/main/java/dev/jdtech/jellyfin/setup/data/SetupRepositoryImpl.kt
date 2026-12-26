@@ -596,15 +596,14 @@ class SetupRepositoryImpl(
         }
     }
 
-    // CE (#1384): the client has no user after this either, as after a sign-out.
-    override suspend fun clearCurrentUser() = selection.withLock {
-        withContext(NonCancellable) {
-            val server = getCurrentServer() ?: return@withContext
-            storedUsers.clearCurrentUser(server.id)
-            active.onSameServer {
-                if (it.serverId == server.id) it.copy(accessToken = null, userId = null) else it
-            }
-        }
+    /**
+     * Only in Room: cancelling the start lock calls this, and the user's queued downloads go on
+     * with the login that is on the client. CE (#1384): `ProfileLock` does not need the client to
+     * change, as the profile that is left here was not unlocked.
+     */
+    override suspend fun clearCurrentUser() {
+        val server = getCurrentServer() ?: return
+        storedUsers.clearCurrentUser(server.id)
     }
 
     /**

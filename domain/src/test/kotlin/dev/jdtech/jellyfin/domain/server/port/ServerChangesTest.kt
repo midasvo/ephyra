@@ -58,9 +58,35 @@ class ServerChangesTest {
         val before = holder.value
         holder.switchTo(b.copy(userId = alice))
         assertEquals(AccountTurn(alice, 2), holder.accountTurn.value)
-        holder.switchTo(before, expected = holder.value)
+        holder.switchTo(before)
         assertEquals(AccountTurn(alice, 3), holder.accountTurn.value)
         holder.onSameServer { it.copy(userId = null, accessToken = null) }
         assertEquals(AccountTurn(null, 4), holder.accountTurn.value)
+    }
+
+    @Test
+    fun `#1384 restoring the saved session is still the start`() {
+        val saved = a.copy(userId = "alice".toUserId())
+        val inRoom = a.copy(userId = "bob".toUserId())
+        val starting = ActiveServerHolder()
+
+        starting.switchTo(saved, expected = ActiveServer.NONE)
+        starting.switchTo(inRoom, expected = saved)
+
+        assertEquals(inRoom.userId, starting.accountTurn.value.userId)
+        assertEquals(true, starting.accountTurn.value.atStart)
+    }
+
+    @Test
+    fun `#1384 after another user was on, a restore is not the start`() {
+        val saved = a.copy(userId = "alice".toUserId())
+        val starting = ActiveServerHolder(saved)
+
+        // Away and back: the value is the saved one again, and the turn is not.
+        starting.onSameServer { it.copy(userId = null) }
+        starting.onSameServer { saved }
+        starting.switchTo(b, expected = saved)
+
+        assertEquals(false, starting.accountTurn.value.atStart)
     }
 }

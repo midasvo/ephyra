@@ -55,9 +55,6 @@ class ProfileLock(
 
     private val unlocks = MutableStateFlow(Unlocks())
 
-    /** The turn the process started in; only there can [User.pinOnStart] leave out the lock. */
-    private val startTurn = active.accountTurn.value.number
-
     suspend fun hasPin(userId: UserId): Boolean = storedUsers.user(userId)?.hasPin == true
 
     /**
@@ -163,7 +160,7 @@ class ProfileLock(
         if (user == null || !user.hasPin) return false
         val turn = active.accountTurn.value
         if (turn.userId != user.id) return user.pinOnStart && user.id !in unlocks.value.earlier
-        return !isOpen(user.id) && (user.pinOnStart || turn.number != startTurn)
+        return !isOpen(user.id) && (user.pinOnStart || !turn.atStart)
     }
 
     /** [isLocked] for each current user [users] reports, again on each unlock and each turn. */
