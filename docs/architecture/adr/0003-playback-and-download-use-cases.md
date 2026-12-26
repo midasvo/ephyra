@@ -561,8 +561,8 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 
 | # | From | Event | To | Effects | Pinned by |
 |---|---|---|---|---|---|
-| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row | `DownloadQueueCharacterisationTest` |
-| 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row | `DownloadQueueCharacterisationTest` |
+| 1 | (none) | Enqueue (also `enqueueAll`) | Queued (`addedAt` now; `enqueueAll` adds one per item, in order) | save the pending row; asked for by the user, also `clearSmartQueued` on the rows it has (#1429) | `DownloadQueueCharacterisationTest` |
+| 2 | Failed or Finished | Enqueue of the same item | Queued, fresh (new quality, counters at 0) | save the pending row; asked for by the user, also `clearSmartQueued` on the rows, as the start can go on with the partial one (#1429) | `DownloadQueueCharacterisationTest` |
 | 3 | Queued, Running, Paused or Finalizing, queued by Smart Downloads | Enqueue by the user | same stage, no longer Smart Downloads' | `clearSmartQueued` on the rows | `DownloadQueueCharacterisationTest` |
 | 4 | Queued, Running, Paused or Finalizing | any other Enqueue | unchanged | none | `DownloadQueueCharacterisationTest` |
 | 5 | Queued, not starting, `retryAt` passed, online, a slot free (Running and Paused count) | Start | Queued (`starting`, with an attempt id of its own, #1003) | call the downloader; the pending row stays until the start succeeds (#1002) | partly: `DownloadQueueNetworkTest`, `DownloadQueuePendingPersistenceTest` |
@@ -584,7 +584,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 20 | Running or Paused | EngineFailed, permanent (a 4xx but 408 and 429, #383) | Failed (server refused, with the status), not flagged | the failure notice | `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |
 | 21 | Running or Paused | EngineFailed, retries used up | Failed (server refused when it had a status, else no text); flagged only without a text | the failure notice; no pending row is saved | `DownloadQueueRetryTransitionTest`, `DownloadQueueCharacterisationTest` |
 | 22 | Failed by row 21 in this poll, flagged | the server was confirmed after the poll began | Queued, as row 24 | as row 24 | `DownloadQueueCharacterisationTest` |
-| 23 | Failed | Retry | Queued (counters at 0, `addedAt` now) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
+| 23 | Failed | Retry | Queued (counters at 0, `addedAt` now), still Smart Downloads' when it was: a Retry repeats the download, and only an enqueue by the user claims it (#116, #1429) | save the pending row | `DownloadQueueHttpErrorTest`, `DownloadQueueFinalizeTest` |
 | 24 | Failed, flagged | ServerConfirmed | Queued (retry count at 0, original `addedAt` kept, #1124) | save the pending row with the queue timestamp | `DownloadTransitionTest`, `DownloadQueueServerReturnTest`, `DownloadQueueCharacterisationTest` |
 | 25 | Failed, not flagged | ServerConfirmed | unchanged | none | `DownloadQueueServerReturnTest` |
 | 26 | Queued, Running, Paused or Failed | Remove | (none) | delete the pending row; for every unfinished download id (the entry's, and those on its partial rows, #426) cancel the engine task and delete the source of that id | `DownloadQueueCancelTest`, `DownloadQueueHttpErrorTest`, `DownloadQueueServerReturnTest` |

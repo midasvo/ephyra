@@ -175,6 +175,72 @@ class DownloadQueueCharacterisationTest {
         )
     }
 
+    // #1429: the partial or finished row it left would still be Smart Downloads' to remove.
+    @Test
+    fun `row 2, a user enqueue of a failed smart download takes the mark off its rows`() = runTest {
+        for (enqueue in userEnqueues) {
+            val queue = queue()
+            downloader.onStart = { START_FAILED }
+            queue.enqueue(first, smartQueued = true)
+            awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+            val before = database.cleared(first.id).size
+
+            connectivity.online = false
+            enqueue(queue)
+
+            assertFalse(entry(queue, first).smartQueued)
+            assertEquals(before + 1, database.cleared(first.id).size)
+            connectivity.online = true
+            awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+        }
+    }
+
+    @Test
+    fun `row 2, a user enqueue of a finished smart download takes the mark off its rows`() =
+        runTest {
+            val queue = queue()
+            queue.enqueue(first, smartQueued = true)
+            val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+            downloader.progressOf[running.downloadId!!] = SUCCEEDED
+            awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
+            assertEquals(emptyList(), database.cleared(first.id))
+
+            connectivity.online = false
+            queue.enqueue(first)
+
+            assertFalse(entry(queue, first).smartQueued)
+            assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+        }
+
+    @Test
+    fun `row 1, a user enqueue takes the mark off the rows of a download not in the queue`() =
+        runTest {
+            connectivity.online = false
+            for ((index, enqueue) in userEnqueues.withIndex()) {
+                enqueue(queue())
+                assertEquals(index + 1, database.cleared(first.id).size)
+            }
+        }
+
+    @Test
+    fun `rows 2 and 23, Smart Downloads asking again and a Retry keep the mark`() = runTest {
+        downloader.onStart = { START_FAILED }
+        val queue = queue()
+        queue.enqueue(first, smartQueued = true)
+        awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+
+        connectivity.online = false
+        queue.retry(first.id)
+        assertTrue(awaitEntry(queue, first) { it.waitingForNetwork }.smartQueued)
+        connectivity.online = true
+        awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+
+        connectivity.online = false
+        queue.enqueue(first, smartQueued = true)
+        assertTrue(awaitEntry(queue, first) { it.waitingForNetwork }.smartQueued)
+        assertEquals(emptyList(), database.cleared(first.id))
+    }
+
     // Row 3: the user asking for a download Smart Downloads queued makes it theirs.
 
     @Test
@@ -218,6 +284,7 @@ class DownloadQueueCharacterisationTest {
         val queue = queue()
         queue.enqueue(first, maxBitrate = 1_000_000)
         val before = awaitEntry(queue, first) { it.waitingForNetwork }
+        val cleared = database.cleared(first.id)
 
         queue.enqueue(first, maxBitrate = 2_000_000)
         queue.enqueue(first, maxBitrate = 3_000_000, smartQueued = true)
@@ -225,7 +292,7 @@ class DownloadQueueCharacterisationTest {
 
         assertEquals(listOf(before), queue.entries.value)
         assertEquals(1, downloader.savedPending.size)
-        assertEquals(emptyList(), database.cleared(first.id))
+        assertEquals(cleared, database.cleared(first.id))
     }
 
     // Row 7: a start that lands after the download was removed cancels its engine task.
@@ -736,6 +803,13 @@ class DownloadQueueCharacterisationTest {
             queue.entries.value.map { it.id },
         )
     }
+
+    /** The two ways the user asks for [first]: its own page, and a season or a show. */
+    private val userEnqueues =
+        listOf<suspend (DownloadQueue) -> Unit>(
+            { it.enqueue(first) },
+            { it.enqueueAll(listOf(first)) },
+        )
 
     /** The source row of a download of [first] that Smart Downloads queued. */
     private val smartRow =

@@ -130,7 +130,8 @@ fun DownloadStage.withFacts(facts: DownloadFacts): DownloadStage =
     }
 
 private fun DownloadStage?.enqueue(event: DownloadEvent.Enqueue, now: Long): Transition {
-    // Rows 1 and 2: new, or afresh after a failure or a finish.
+    // Rows 1 and 2: new, or afresh after a failure or a finish. Asked for by the user it is theirs,
+    // and so are the rows it left: the start can go on with a partial one (#1429).
     if (this == null || this is Failed || this is Finished) {
         return Transition(
             Queued(
@@ -143,7 +144,8 @@ private fun DownloadStage?.enqueue(event: DownloadEvent.Enqueue, now: Long): Tra
                     like = event.like,
                 ),
             ),
-            listOf(SavePendingRow),
+            if (event.smartQueued) listOf(SavePendingRow)
+            else listOf(SavePendingRow, ClearSmartQueued),
         )
     }
     // Row 3: the user takes over a download Smart Downloads queued.

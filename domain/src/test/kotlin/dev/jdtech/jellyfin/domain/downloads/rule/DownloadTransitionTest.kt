@@ -149,9 +149,14 @@ class DownloadTransitionTest {
             assertEquals(
                 Transition(
                     Queued(DownloadFacts(item, 3_000_000, smartQueued = false, addedAt = NOW)),
-                    listOf(SavePendingRow),
+                    listOf(SavePendingRow, ClearSmartQueued),
                 ),
                 stage.on(Enqueue(item, 3_000_000, smartQueued = false), NOW),
+            )
+            // Smart Downloads asking again takes no mark off (#1429).
+            assertEquals(
+                listOf(SavePendingRow),
+                stage.on(Enqueue(item, 3_000_000, smartQueued = true), NOW).effects,
             )
         }
     }

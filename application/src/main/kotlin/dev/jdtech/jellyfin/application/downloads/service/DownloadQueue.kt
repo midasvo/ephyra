@@ -221,7 +221,7 @@ class DownloadQueue(
             val transition = decide(item.id, stage, event, wallClock())
             effects = transition.effects
             val next = transition.stage?.takeIf { it != stage }
-            if (existing != null && (next == null || DownloadEffect.ClearSmartQueued in effects)) {
+            if (existing != null && (next == null || DownloadEffect.SavePendingRow !in effects)) {
                 // Row 3: the user takes over a download Smart Downloads queued. CE (#1359): asked
                 // for again, it is for the server it is asked on now (#718).
                 val kept = (next?.toEntry(item, existing) ?: existing).askedOn(serverId)
@@ -328,7 +328,7 @@ class DownloadQueue(
 
     override suspend fun enqueueAll(items: List<Item>, maxBitrate: Int?, like: EarlierVersion?) {
         val persistedItems = mutableListOf<Item>()
-        // Already queued by Smart Downloads; the user asking for them makes them theirs.
+        // The user asking for them makes them theirs, the rows Smart Downloads left too (#1429).
         val claimedIds = mutableSetOf<ItemId>()
         mutex.withLock {
             val before = _entries.value
@@ -350,6 +350,7 @@ class DownloadQueue(
                     val next = decide(item.id, stage, event, base + newEntries.size).stage
                     if (next != null && next != stage) {
                         newEntries.add(next.toEntry(item, null).copy(serverId = serverId))
+                        claimedIds.add(item.id)
                     }
                     continue
                 }
