@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
@@ -223,6 +224,8 @@ internal fun StandInServer.repository(
         JellyfinApi(context).apply {
             api.update(baseUrl = baseUrl, accessToken = "token")
             userId = StandInServer.USER_ID.toUuid()
+            // #1418: a change is marked for the server in use, so it needs one, as in the app.
+            activeServer.switchTo(activeServer.value.copy(serverId = "server".toServerId()))
         }
     val jellyfin = JellyfinMediaServer(api, JellyfinDeviceProfiles())
     // #966: the repository is in application; the stores are data's, over [database].

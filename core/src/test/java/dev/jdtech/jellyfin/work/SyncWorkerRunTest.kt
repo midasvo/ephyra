@@ -32,6 +32,7 @@ import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
@@ -85,22 +86,27 @@ class SyncWorkerRunTest {
     @AfterEach fun close() = room.close()
 
     /** The saved server with its address and one user. */
-    private suspend fun storeServer(type: String = ServerType.JELLYFIN.value) {
+    private suspend fun storeServer(
+        type: String = ServerType.JELLYFIN.value,
+        id: String = SERVER,
+        address: String = ADDRESS,
+    ) {
+        val addressId = if (id == SERVER) ADDRESS_ID else COPY_ADDRESS_ID
         database.insertServer(
             ServerEntity(
-                id = SERVER.toServerId(),
+                id = id.toServerId(),
                 name = "Server",
-                currentServerAddressId = ADDRESS_ID,
+                currentServerAddressId = addressId,
                 currentUserId = USER_ID,
                 type = type,
             ),
         )
-        database.insertServerAddress(ServerAddressEntity(ADDRESS_ID, SERVER.toServerId(), ADDRESS))
+        database.insertServerAddress(ServerAddressEntity(addressId, id.toServerId(), address))
         database.insertUser(
             UserEntity(
                 id = USER_ID,
                 name = "User",
-                serverId = SERVER.toServerId(),
+                serverId = id.toServerId(),
                 accessToken = TOKEN,
             ),
         )
@@ -192,7 +198,7 @@ class SyncWorkerRunTest {
         writeAndReport(
             RoomDownloadStore(database),
             requester,
-            USER_ID,
+            AccountKey(SERVER.toServerId(), USER_ID),
             ITEM_ID,
             change,
             part = part,
@@ -373,6 +379,36 @@ class SyncWorkerRunTest {
         assertTrue(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
         assertEquals(1, smartDownloads.checks)
     }
+
+    @Test
+    fun `a change its server refused is not offered to a copy of that server, 1418`() =
+        runBlocking {
+            storeServer()
+            storeMovie()
+            storeSyncedRow()
+            favoriteOffline()
+            port.failPut = ServerException.HttpStatus(403)
+            run()
+            assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+
+            // The same user signs in on the copy: Room has one row per user id, so it moves there.
+            port.failPut = null
+            port.calls.clear()
+            storeServer(id = COPY, address = COPY_ADDRESS)
+            assertEquals(ListenableWorker.Result.success(), run())
+
+            assertEquals(emptyList(), port.writes)
+            assertTrue(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+
+            // Back on the first server, the change goes there.
+            storeServer()
+            opened.clear()
+            assertEquals(ListenableWorker.Result.success(), run())
+
+            assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+            assertEquals(listOf(ADDRESS), opened.map { it.first })
+            assertFalse(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+        }
 
     @Test
     fun `a change for a server without an adapter asks for no other run, 1419`() = runBlocking {
@@ -562,7 +598,7 @@ class SyncWorkerRunTest {
         writeAndReport(
             RoomDownloadStore(database),
             { syncs++ },
-            USER_ID,
+            AccountKey(SERVER.toServerId(), USER_ID),
             ITEM_ID,
             { it.withFavorite(true) },
             part = UnsentPart.FAVORITE,
@@ -849,6 +885,9 @@ class SyncWorkerRunTest {
     private companion object {
         const val SERVER = "server"
         const val ADDRESS = "http://jellyfin.test:8096"
+        const val COPY = "copy"
+        const val COPY_ADDRESS = "http://copy.test:8096"
+        val COPY_ADDRESS_ID = "00000000-0000-0000-0000-0000000000ae".toServerAddressId()
         const val TOKEN = "token"
         val ADDRESS_ID = "00000000-0000-0000-0000-0000000000ad".toServerAddressId()
         val USER_ID: UserId = "00000000-0000-0000-0000-000000000001".toUserId()

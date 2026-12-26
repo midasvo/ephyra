@@ -442,7 +442,7 @@ class PendingUserDataSyncTest {
         storeMovie(positionTicks = 600_000_000L)
         repository.markAsPlayed(movieId)
         assertEquals(UnsentPart.PROGRESS, part())
-        database.setUserDataToBeSynced(userId, movieId, false)
+        database.setUserDataToBeSynced(userId, movieId, false, SERVER.toServerId())
         assertEquals(
             UnsentPart.EVERYTHING,
             database.getUserData(movieId, userId)!!.unsentPart,
