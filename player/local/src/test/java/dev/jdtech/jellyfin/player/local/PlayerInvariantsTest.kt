@@ -604,4 +604,36 @@ class PlayerInvariantsTest {
         // Every other move on leaves the item, and forgets it.
         assertTrue(viewModel.contains("if (leaving) playbackReporter.forgetTaken()"))
     }
+
+    @Test
+    fun `a play under the still-watching prompt answers it, and an item change closes it (#1400)`() {
+        val viewModel = source("presentation/PlayerViewModel.kt")
+        fun body(function: String) =
+            Regex("""fun $function\([\s\S]*?\n    }""").find(viewModel)?.value
+                ?: error("PlayerViewModel.$function not found")
+        // ExoPlayer moves on by itself after a play at the end of an item. The answer has to seek
+        // before that, in the callback itself: from a posted coroutine it would skip an item.
+        val answer =
+            "\n            " +
+                "if (playWhenReady && _uiState.value.showStillWatching) acknowledgeStillWatching()\n"
+        val changed = body("onPlayWhenReadyChanged")
+        assertTrue(changed.contains(answer), message = "a play must answer the prompt")
+        assertTrue(
+            changed.indexOf("} else {") < changed.indexOf(answer),
+            message = "the answer must be in the else branch, outside viewModelScope.launch",
+        )
+        // Closed before the player moves, so the play in the advance is no second answer.
+        val acknowledge = body("acknowledgeStillWatching")
+        val confirm = acknowledge.indexOf("endOfItem.confirmStillWatching(id, at,")
+        assertTrue(acknowledge.indexOf("dismissStillWatching()") in 0 until confirm)
+        assertTrue(acknowledge.indexOf("autoAdvanceToNextItem()") > confirm)
+        // Next on a remote, or any other way to another item, leaves no prompt on top of it.
+        assertTrue(
+            body("onMediaItemTransition")
+                .contains(
+                    "if (endOfItem.closesStillWatching(mediaItem?.mediaId)) dismissStillWatching()",
+                ),
+            message = "an item transition must close the prompt",
+        )
+    }
 }

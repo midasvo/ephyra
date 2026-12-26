@@ -390,14 +390,12 @@ constructor(
      */
     private val endOfItem: EndOfItemSteps
 
-    // Armed immediately before an app-initiated seekToNextMediaItem() (auto-advance). Because
-    // pauseAtEndOfMediaItems is on, the app performs that transition as an explicit seek, which
-    // surfaces in onPositionDiscontinuity as DISCONTINUITY_REASON_SEEK — indistinguishable from a
-    // user seek without this hint. onPositionDiscontinuity checks and clears the flag so it does
-    // not treat our own advance as a user interaction (which would reset the still-watching
-    // counter and refresh the inactivity timer). The flag persists until the callback fires rather
-    // than being cleared right after the seek call, so it holds whether a backend delivers the
-    // discontinuity synchronously from seekTo() (mpv) or later on the main looper.
+    // Armed right before the app's own seekToNextMediaItem() (auto-advance). With
+    // pauseAtEndOfMediaItems on, that is an explicit seek, which onPositionDiscontinuity gets as
+    // DISCONTINUITY_REASON_SEEK, like a user's. It checks and clears the flag, so our own advance
+    // is no user interaction (which would reset the still-watching counter and the inactivity
+    // timer). The callback clears it, not the code after the seek, so it holds whether a backend
+    // delivers the discontinuity from within seekTo() (mpv) or later on the main looper.
     private var pendingAutoAdvanceSeek = false
 
     /**
@@ -1121,6 +1119,7 @@ constructor(
         // closes.
         playbackEvents.onPlaying(newId)
         if (sleepTimer.onItemChanged(mediaItem?.mediaId)) updateSleepTimerState()
+        if (endOfItem.closesStillWatching(mediaItem?.mediaId)) dismissStillWatching()
 
         viewModelScope.launch {
             try {
@@ -1275,11 +1274,13 @@ constructor(
                 }
             }
         } else {
-            // CE (#674): a pause or a resume (by the user, the notification, a headset, the sleep
-            // timer or a lost audio focus) reaches the server now instead of at the next 5 s
-            // tick. A pause in the background had no tick at all. Not on buffering: playWhenReady
-            // does not change there. The end of an item is left to the branch above, which
-            // reports it itself (a stop, an advance or the sleep timer's pause).
+            // CE (#1400): a play under the prompt answers it. In this call, not posted: ExoPlayer
+            // is about to move on by itself, and a later advance would skip that item.
+            if (playWhenReady && _uiState.value.showStillWatching) acknowledgeStillWatching()
+            // CE (#674): a pause or a resume (the user, the notification, a headset, the sleep
+            // timer, a lost audio focus) reaches the server now, not at the next 5 s tick, which
+            // the background did not have. Buffering does not change playWhenReady. The branch
+            // above reports the end of an item itself (a stop, an advance, the timer's pause).
             updatePlaybackProgress()
         }
     }
@@ -1436,17 +1437,17 @@ constructor(
         }
     }
 
-    /** Called when the user confirms the still-watching prompt. Resumes auto-advance. */
+    /** The user confirms the still-watching prompt, with "Yes" or a play (#1400): plays on. */
     fun acknowledgeStillWatching() {
-        stillWatchingTimeoutJob?.cancel()
-        stillWatchingTimeoutJob = null
-        val advance =
-            endOfItem.confirmStillWatching(player.hasNextMediaItem(), System.currentTimeMillis())
-        _uiState.update { it.copy(showStillWatching = false) }
-        if (advance) autoAdvanceToNextItem()
+        dismissStillWatching()
+        val id = player.currentMediaItem?.mediaId
+        val at = player.currentPosition
+        val wall = System.currentTimeMillis()
+        val next = endOfItem.confirmStillWatching(id, at, player.hasNextMediaItem(), wall)
+        if (next) autoAdvanceToNextItem() else player.play()
     }
 
-    /** Called when the user dismisses the still-watching prompt without confirming. */
+    /** Closes the still-watching prompt: the user stops it, answered it or left the item. */
     fun dismissStillWatching() {
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = null
