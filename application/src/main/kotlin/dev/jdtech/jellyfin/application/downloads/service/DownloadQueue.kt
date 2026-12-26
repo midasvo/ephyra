@@ -249,8 +249,8 @@ class DownloadQueue(
 
     /**
      * Writes the rows of a request the queue has taken, also when the screen that made it is gone.
-     * The claims go first: after a restart a partial row counts before the pending one (#1429). They
-     * wait for a pending row being saved: it can still have the mark (#1432).
+     * The claims go first: after a restart a partial row counts before the pending one (#1429).
+     * They wait for a pending row being saved: it can still have the mark (#1432).
      */
     private suspend fun storeRequest(claimed: Collection<ItemId>, pending: List<ItemId>) =
         withContext(NonCancellable) {
