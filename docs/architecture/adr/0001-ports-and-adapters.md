@@ -88,8 +88,9 @@ All five were decided on 2026-11-21. Nothing in the plan waits for a decision an
   whose server numbers its items (Emby: `104`) makes them unique itself: it hands out
   `<server id>.<the server's id>` and takes the prefix off again when it asks the server. That
   holds for every id it hands out: items, media sources (`sources` has the source id as its only
-  key) and users. Such an id stays within 50 bytes: an episode's file name holds the id next to a
-  title cut to 180 bytes (`buildDownloadPath`), and a name is at most 255. Nothing outside the
+  key) and users. Such an id stays within 50 bytes: an episode's file name holds its id and the
+  source's (#1412) next to the title, which gets what they leave of the 255 bytes a name can
+  have (`buildDownloadPath`). Nothing outside the
   adapter may read what is in an id (R10). Three places still
   told an id by its GUID form when this was decided (a stored home row, the orphan sweep of
   artwork, the item on a Cast receiver); #1368 removed them, before any adapter with other

@@ -9,14 +9,19 @@ import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 
 /**
  * What a start does with the partial downloads its item has: go on with [resume], or remove
- * [replace] and start afresh. With neither it starts afresh and leaves what there is.
+ * [replace] and start afresh. With neither it starts afresh and leaves what there is. [restart] is
+ * the version to take then, when the start names none itself ([partialForStart]).
  */
-data class PartialForStart(val resume: StoredSource? = null, val replace: StoredSource? = null)
+data class PartialForStart(
+    val resume: StoredSource? = null,
+    val replace: List<StoredSource> = emptyList(),
+    val restart: MediaSourceId? = null,
+)
 
 /**
  * The partial of download [id] among these partial rows of one item, as a restore can bring back
- * two (#1109), else the first. Two rows that share one file (the path has no source id) are one
- * download: both go on as the first.
+ * two (#1109), else the first. Two rows that share one file (an older build gave the versions of an
+ * item one path, #1412) are one download: both go on as the first.
  */
 fun List<StoredSource>.partialOf(id: Long?): StoredSource? =
     firstOrNull { own -> own.downloadId == id && none { it.path == own.path && it !== own } }
@@ -31,7 +36,8 @@ fun List<StoredSource>.partialOf(id: Long?): StoredSource? =
  *
  * A start that names none is a new request. It goes on with the partial it asks for again
  * ([isAskedAgain]). A request for another version, cap or comparison is another download, and the
- * partial gives way (#1304, #1309).
+ * partial gives way (#1304, #1309). So does another one in the same file, which goes with it, and
+ * one of the version named, whose row the new download takes (#1412).
  */
 fun List<StoredSource>.partialFor(
     resumeDownloadId: Long?,
@@ -43,7 +49,8 @@ fun List<StoredSource>.partialFor(
     val recovers = resumeDownloadId != null && any { it.downloadId == resumeDownloadId }
     return when {
         recovers || found.isAskedAgain(sourceId, maxBitrate, like) -> PartialForStart(found)
-        resumeDownloadId == null -> PartialForStart(replace = found)
+        resumeDownloadId == null ->
+            PartialForStart(replace = filter { it.path == found.path || it.id == sourceId })
         else -> PartialForStart()
     }
 }

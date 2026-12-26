@@ -24,7 +24,9 @@ import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.application.downloads.port.StoredMediaStream
 import dev.jdtech.jellyfin.application.downloads.port.StoredPendingDownload
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
-import dev.jdtech.jellyfin.application.downloads.service.partialFor
+import dev.jdtech.jellyfin.application.downloads.service.finishesInAnothersFile
+import dev.jdtech.jellyfin.application.downloads.service.isFileInUse
+import dev.jdtech.jellyfin.application.downloads.service.partialForStart
 import dev.jdtech.jellyfin.application.downloads.service.partialOf
 import dev.jdtech.jellyfin.application.downloads.service.versionToCompare
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
@@ -171,16 +173,21 @@ class DownloaderImpl(
 
         // ---- RESUME BRANCH -------------------------------------------------------
         // CE (#718): only this server's partial files; another server's copy of the item gives way
-        // in the fresh branch. Which partial goes on, and which gives way, is `partialFor`.
+        // in the fresh branch. Which partial goes on, and which gives way, is `partialForStart`.
         val partial =
             try {
-                partialsOfServer(item, serverId)
-                    .partialFor(resumeDownloadId, sourceId, maxBitrate, like)
+                downloadSources.partialForStart(
+                    partialsOfServer(item, serverId),
+                    resumeDownloadId,
+                    sourceId,
+                    maxBitrate,
+                    like,
+                )
             } catch (e: Exception) {
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
             }
-        partial?.replace?.downloadId?.let { cancelDownload(item, it) }
+        partial?.replace?.forEach { row -> row.downloadId?.let { cancelDownload(item, it) } }
 
         val existingSource = partial?.resume
         val existingDownloadId = existingSource?.downloadId
@@ -252,12 +259,12 @@ class DownloaderImpl(
             }
         // CE (#1294): the version asked for, or the rule's pick when none was named.
         // An episode that names none repeats the series' nearest earlier download (decision 4).
-        val compared = downloadSources.versionToCompare(item, serverId, maxBitrate, sourceId, like)
+        val named = sourceId ?: partial?.restart
+        val compared = downloadSources.versionToCompare(item, serverId, maxBitrate, named, like)
         val source =
-            downloadSource(sources, capped = maxBitrate != null, named = sourceId, like = compared)
+            downloadSource(sources, capped = maxBitrate != null, named = named, like = compared)
                 ?: return@coroutineScope DownloadStart.Failed(
-                    if (sourceId != null) DownloadFailure.VersionGone
-                    else DownloadFailure.NoSources,
+                    if (named != null) DownloadFailure.VersionGone else DownloadFailure.NoSources,
                 )
         var mintedDownloadId: Long? = null
         try {
@@ -289,8 +296,9 @@ class DownloaderImpl(
             val relativePath = buildDownloadPath(item, source.id, extension)
             val destFile =
                 File(storageLocation, DownloadFiles.partialPath("downloads/$relativePath"))
-            // CE (#1340): not into the file of a partial that this start leaves alone.
-            if (partialsOfServer(item, serverId).any { it.path == destFile.absolutePath }) {
+            // CE (#1340, #1412): a file is one download's.
+            val left = partialsOfServer(item, serverId)
+            if (downloadSources.isFileInUse(destFile.absolutePath, source.id, left)) {
                 return@coroutineScope DownloadStart.Failed(DownloadFailure.FileInUse)
             }
             // source.size is always the original file size, even when a quality cap
@@ -967,12 +975,14 @@ class DownloaderImpl(
 
     /**
      * A `.download` row whose file has its final name already: only the rename of a finished
-     * transfer makes that file. A task the engine knows is still this session's, and left alone.
+     * transfer makes that file, unless it is another version's (#1412). A task the engine knows is
+     * still this session's, and left alone.
      */
-    private fun renamedBeforeStop(source: StoredSource, downloadId: Long): Boolean {
-        if (engine.snapshot(downloadId) != null) return false
+    private suspend fun renamedBeforeStop(source: StoredSource, downloadId: Long): Boolean {
+        if (engine.snapshot(downloadId) != null || File(source.path).exists()) return false
+        if (downloadSources.finishesInAnothersFile(source)) return false
         val finalFile = File(DownloadFiles.finalPath(source.path))
-        return !File(source.path).exists() && finalFile.isFile && finalFile.length() > 0
+        return finalFile.isFile && finalFile.length() > 0
     }
 
     /**

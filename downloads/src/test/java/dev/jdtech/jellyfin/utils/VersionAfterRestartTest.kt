@@ -254,9 +254,9 @@ class VersionAfterRestartTest {
     }
 
     @Test
-    fun `a start does not write to the file of a partial it leaves alone`(): Unit = runBlocking {
-        // A restore brought back two partials on one path. The first one's row went with its
-        // version; its entry starts again, by its own id, while the other's transfer runs.
+    fun `a start does not touch a partial it leaves alone`(): Unit = runBlocking {
+        // A restore brought back two partials. The first one's row went with its version; its
+        // entry starts again, by its own id, while the other's transfer runs.
         val downloader = newDownloader()
         val movie = movie()
         val other =
@@ -264,26 +264,27 @@ class VersionAfterRestartTest {
         val row = store.sources(movieId).single()
         File(row.path).writeText("part")
 
-        for (request in
-            listOf<suspend () -> DownloadStart>(
-                { downloader.downloadItem(movie, sourceId = small, resumeDownloadId = GONE_ID) },
-                // The same version under a cap has that file too.
-                {
-                    downloader.downloadItem(
-                        movie,
-                        maxBitrate = 2_000_000,
-                        resumeDownloadId = GONE_ID,
-                        sourceId = large,
-                    )
-                },
-            )) {
-            val start = request()
+        // The same version under a cap would replace the row and the file.
+        val same =
+            downloader.downloadItem(
+                movie,
+                maxBitrate = 2_000_000,
+                resumeDownloadId = GONE_ID,
+                sourceId = large,
+            )
+        assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(same).reason)
+        assertEquals(listOf(row), store.sources(movieId))
+        assertEquals(setOf(other.downloadId), engines.single().liveTaskIds().toSet())
 
-            assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(start).reason)
-            assertEquals(row, store.sources(movieId).single())
-            assertEquals("part", File(row.path).readText())
-            assertEquals(setOf(other.downloadId), engines.single().liveTaskIds().toSet())
-        }
+        // Another version has a file of its own (#1412).
+        val own = downloader.downloadItem(movie, sourceId = small, resumeDownloadId = GONE_ID)
+        assertIs<DownloadStart.Started>(own)
+        assertEquals(row, store.sources(movieId).single { it.id == large })
+        assertEquals("part", File(row.path).readText())
+        assertEquals(
+            setOf(other.downloadId, own.downloadId),
+            engines.single().liveTaskIds().toSet(),
+        )
     }
 
     private object Online : NetworkConnectivity {
