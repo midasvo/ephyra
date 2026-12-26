@@ -19,6 +19,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.rule.serverExceptionOrNull
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
@@ -178,7 +179,8 @@ constructor(
      * changed here is still sent, on its own (the rules are in [mergeWithServer]). A session the
      * server still has playing for this device is ended at the server's own position, or its idle
      * check would end it later with the position it last heard from here (#584). Returns whether
-     * the row took the server's progress.
+     * the row took the server's progress. CE (#1355): the same for a row with only its favourite to
+     * send, whenever the server's progress is from.
      */
     private suspend fun applyServerProgress(
         port: UserDataSyncPort,
@@ -187,15 +189,16 @@ constructor(
         merge: SyncMerge.TakeServer,
         leftPlaying: ItemId?,
     ): Boolean {
-        Timber.d(
-            "Item ${row.itemId.asString()} was played later elsewhere, keeping the server's progress",
-        )
+        val reason =
+            if (row.part == UnsentPart.FAVORITE) "has only its favourite to send"
+            else "was played later elsewhere"
+        Timber.d("Item ${row.itemId.asString()} $reason, keeping the server's progress")
         val stored = merge.stored
         if (endsStaleSession(row.itemId, leftPlaying, playbackEvents.playingItemId.value)) {
             port.reportStopped(row.itemId, stored.positionTicks)
         }
         merge.favoriteToSend?.let { port.setFavorite(row.itemId, it) }
-        val took = store.takeServerProgress(account, sent = row, server = stored) > 0
+        val took = store.storeSynced(account, sent = row, stored = stored) > 0
         store.deleteIfOrphaned(account, row.itemId)
         return took
     }
@@ -223,8 +226,8 @@ constructor(
 
         // CE (#633): what the server has now, so a row only sends its LastPlayedDate when it is
         // newer: another device that watched the item later keeps it at the top of Continue
-        // Watching. Read before anything is sent, also before a stale session's stop below, which
-        // sets the server's date to now. Without the answer nothing is sent: the run is retried,
+        // Watching. Read before anything is sent. Without the answer nothing is sent: the run is
+        // retried,
         // rather than sending dates that may be older than the server's.
         val onServer =
             try {
@@ -242,7 +245,11 @@ constructor(
         for (userData in items) {
             try {
                 // #898: the rules of who wins and what is sent are in PlayState.mergeWithServer.
-                val merge = userData.state.mergeWithServer(onServer[userData.itemId]?.toPlayState())
+                val merge =
+                    userData.state.mergeWithServer(
+                        server = onServer[userData.itemId]?.toPlayState(),
+                        part = userData.part,
+                    )
                 val send =
                     when (merge) {
                         is SyncMerge.TakeServer -> {
@@ -261,28 +268,41 @@ constructor(
                         playingHere = playbackEvents.playingItemId.value,
                     )
                 ) {
-                    // End it with the real position, or the server's idle check ends it minutes
-                    // later with the last position it heard, over what is written below (#584).
+                    // End it now, or the server's idle check ends it minutes later with the last
+                    // position it heard, over what is written below (#584). The stop itself writes
+                    // no user data (#1355).
                     Timber.d(
                         "Ending the server's playback session of ${userData.itemId.asString()}",
                     )
                     port.reportStopped(userData.itemId, send.state.positionTicks)
                 }
 
-                port.putUserData(
-                    ServerUserData(
+                // CE (#633): moves the item up in Continue Watching on every device. Null leaves
+                // the server's date as it is.
+                val lastPlayed = send.lastPlayedMillisToSend?.let(::localDateTimeOf)
+                if (send.sendsFavorite) {
+                    port.putUserData(
+                        ServerUserData(
+                            itemId = userData.itemId,
+                            played = send.state.played,
+                            favorite = send.state.favorite,
+                            playbackPositionTicks = send.state.positionTicks,
+                            lastPlayedDate = lastPlayed,
+                        ),
+                    )
+                } else {
+                    // CE (#1355): the favourite did not change here; another device may
+                    // have set it.
+                    port.setProgress(
                         itemId = userData.itemId,
                         played = send.state.played,
-                        favorite = send.state.favorite,
-                        playbackPositionTicks = send.state.positionTicks,
-                        // CE (#633): moves the item up in Continue Watching on every device. Null
-                        // leaves the server's date as it is.
-                        lastPlayedDate = send.lastPlayedMillisToSend?.let(::localDateTimeOf),
-                    ),
-                )
+                        positionTicks = send.state.positionTicks,
+                        lastPlayedDate = lastPlayed,
+                    )
+                }
                 sent++
 
-                store.clearToBeSynced(account, userData.itemId, send.state)
+                store.storeSynced(account, sent = userData, stored = send.state)
                 // A row kept only for this sync, because its download was deleted first.
                 store.deleteIfOrphaned(account, userData.itemId)
             } catch (e: CancellationException) {

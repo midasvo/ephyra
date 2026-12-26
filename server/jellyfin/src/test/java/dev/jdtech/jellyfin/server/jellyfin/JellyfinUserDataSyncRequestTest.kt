@@ -29,9 +29,9 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 
 /**
  * #762: the requests of the user data sync, as `SyncWorker` made them with the SDK before they
- * moved into [JellyfinUserDataSync]: the reads in batches of 100, the two writes, the stop of a
- * session left open, and the question which item this device still plays, asked only of the app's
- * own client.
+ * moved into [JellyfinUserDataSync]: the reads in batches of 100, the writes, the stop of a session
+ * left open, and the question which item this device still plays, asked only of the app's own
+ * client.
  */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
@@ -139,6 +139,25 @@ class JellyfinUserDataSyncRequestTest {
     }
 
     @Test
+    fun `progress is written without the favourite, 1355`() = runBlocking {
+        port.setProgress(
+            ITEM,
+            played = true,
+            positionTicks = 0L,
+            lastPlayedDate = LocalDateTime.of(2026, 11, 20, 20, 15, 0),
+        )
+
+        val write = server.requests.single()
+        assertEquals("POST /UserItems/${ITEM.asString()}/UserData", "${write.method} ${write.path}")
+        assertEquals(USER.asString(), query(write.decodedTarget, "userId"))
+        val body = write.json()
+        assertNull(body.value("IsFavorite"))
+        assertEquals("true", body.value("Played"))
+        assertEquals("0", body.value("PlaybackPositionTicks"))
+        assertTrue(body.value("LastPlayedDate").orEmpty().startsWith("2026-11-20T20:15:00"))
+    }
+
+    @Test
     fun `a favourite is written on its own`() = runBlocking {
         port.setFavorite(ITEM, favorite = true)
 
@@ -152,7 +171,7 @@ class JellyfinUserDataSyncRequestTest {
     }
 
     @Test
-    fun `a session left open is stopped at the given position`() = runBlocking {
+    fun `a session left open is stopped without touching the user data, 1355`() = runBlocking {
         port.reportStopped(ITEM, positionTicks = 1_800_000_000L)
 
         val stop = server.requests.single()
@@ -160,7 +179,7 @@ class JellyfinUserDataSyncRequestTest {
         val body = stop.json()
         assertEquals(ITEM.asString(), body.value("ItemId"))
         assertEquals("1800000000", body.value("PositionTicks"))
-        assertEquals("false", body.value("Failed"))
+        assertEquals("true", body.value("Failed"))
     }
 
     @Test

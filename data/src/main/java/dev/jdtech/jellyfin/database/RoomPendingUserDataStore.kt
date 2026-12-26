@@ -25,7 +25,7 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
 
     override suspend fun pending(account: AccountKey): List<PendingUserData> =
         database.getAllUserDataToBeSynced(account.serverId, account.userId).map {
-            PendingUserData(it.itemId, it.toPlayState())
+            PendingUserData(it.itemId, it.toPlayState(), it.unsentPart)
         }
 
     override suspend fun syncedItemIds(account: AccountKey): List<ItemId> =
@@ -49,33 +49,24 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
             lastPlayedDate = state.lastPlayedMillis,
         )
 
-    override suspend fun takeServerProgress(
+    override suspend fun storeSynced(
         account: AccountKey,
         sent: PendingUserData,
-        server: PlayState,
+        stored: PlayState,
     ): Int =
-        database.takeServerProgress(
+        database.storeSyncedUserData(
             userId = account.userId,
             itemId = sent.itemId,
-            played = server.played,
-            playbackPositionTicks = server.positionTicks,
-            lastPlayedDate = server.lastPlayedMillis,
+            played = stored.played,
+            favorite = stored.favorite,
+            playbackPositionTicks = stored.positionTicks,
+            lastPlayedDate = stored.lastPlayedMillis,
             sentPlayed = sent.state.played,
             sentFavorite = sent.state.favorite,
             sentPlaybackPositionTicks = sent.state.positionTicks,
             sentLastPlayedDate = sent.state.lastPlayedMillis,
+            sentPart = sent.part,
         )
-
-    override suspend fun clearToBeSynced(account: AccountKey, itemId: ItemId, sent: PlayState) {
-        database.clearUserDataToBeSynced(
-            userId = account.userId,
-            itemId = itemId,
-            played = sent.played,
-            favorite = sent.favorite,
-            playbackPositionTicks = sent.positionTicks,
-            lastPlayedDate = sent.lastPlayedMillis,
-        )
-    }
 
     override suspend fun dropToBeSynced(account: AccountKey, itemId: ItemId) {
         database.setUserDataToBeSynced(account.userId, itemId, false)

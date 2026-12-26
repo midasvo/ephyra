@@ -23,6 +23,7 @@ import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -31,7 +32,12 @@ import kotlinx.coroutines.Dispatchers
  * is still to be sent. Only an item with a row is written, as in Room; [put] makes one.
  */
 class FakeDownloadUserData : DownloadUserData {
-    data class Row(val state: PlayState, val toBeSynced: Boolean = false)
+    /** [part] is everything on a row that is not marked, as in Room (#1355). */
+    data class Row(
+        val state: PlayState,
+        val toBeSynced: Boolean = false,
+        val part: UnsentPart = UnsentPart.EVERYTHING,
+    )
 
     val rows = mutableMapOf<Pair<UserId, ItemId>, Row>()
 
@@ -62,23 +68,40 @@ class FakeDownloadUserData : DownloadUserData {
     override suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         updatePlayState(userId, itemId, change)
         val row = rows[userId to itemId] ?: return MarkedUserData(marked = false, written = null)
-        rows[userId to itemId] = row.copy(toBeSynced = true)
-        return MarkedUserData(marked = true, written = row.state)
+        rows[userId to itemId] =
+            row.copy(
+                toBeSynced = true,
+                part = if (row.toBeSynced) row.part + part else part,
+            )
+        return MarkedUserData(marked = !row.toBeSynced, written = row.state)
     }
 
-    override suspend fun markToBeSynced(userId: UserId, itemId: ItemId): Boolean {
+    override suspend fun markToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        part: UnsentPart,
+    ): Boolean {
         val row = rows[userId to itemId] ?: return false
-        rows[userId to itemId] = row.copy(toBeSynced = true)
-        return true
+        rows[userId to itemId] =
+            row.copy(toBeSynced = true, part = if (row.toBeSynced) row.part + part else part)
+        return !row.toBeSynced
     }
 
-    override suspend fun clearToBeSynced(userId: UserId, itemId: ItemId, written: PlayState) {
-        val row = rows[userId to itemId] ?: return
-        if (row.state == written) rows[userId to itemId] = row.copy(toBeSynced = false)
+    override suspend fun clearToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        written: PlayState,
+        part: UnsentPart,
+    ): Boolean {
+        val row = rows[userId to itemId] ?: return false
+        if (row.state != written || row.part != part) return row.toBeSynced
+        rows[userId to itemId] = row.copy(toBeSynced = false, part = UnsentPart.EVERYTHING)
+        return false
     }
 
     override suspend fun updatePlayState(

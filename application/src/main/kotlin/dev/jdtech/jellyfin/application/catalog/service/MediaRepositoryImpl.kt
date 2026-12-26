@@ -62,6 +62,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerInfo
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.PlayStop
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -861,7 +862,9 @@ class MediaRepositoryImpl(
                 } catch (_: Exception) {}
                 return@withContext
             }
-            reportUserData(itemId, report = stop) { it.stopped(playStop, at = clock()) }
+            reportUserData(itemId, report = stop, part = UnsentPart.PROGRESS) {
+                it.stopped(playStop, at = clock())
+            }
         }
     }
 
@@ -888,6 +891,7 @@ class MediaRepositoryImpl(
                         ),
                     )
                 },
+                part = UnsentPart.PROGRESS,
             ) {
                 it.progressed(positionTicks, at = clock())
             }
@@ -900,6 +904,7 @@ class MediaRepositoryImpl(
                 itemId,
                 report = { server.userData.setFavorite(itemId, true) },
                 throwWithoutRow = true,
+                part = UnsentPart.FAVORITE,
             ) {
                 it.withFavorite(true)
             }
@@ -912,6 +917,7 @@ class MediaRepositoryImpl(
                 itemId,
                 report = { server.userData.setFavorite(itemId, false) },
                 throwWithoutRow = true,
+                part = UnsentPart.FAVORITE,
             ) {
                 it.withFavorite(false)
             }
@@ -931,6 +937,7 @@ class MediaRepositoryImpl(
                     report = { server.userData.setPlayed(itemId, true) },
                     userId = userId,
                     throwWithoutRow = true,
+                    part = UnsentPart.PROGRESS,
                 ) { state ->
                     before = state
                     state.markedPlayed(at = clock()).also { marked = it }
@@ -954,6 +961,7 @@ class MediaRepositoryImpl(
                     report = { server.userData.setPlayed(itemId, false) },
                     userId = userId,
                     throwWithoutRow = true,
+                    part = UnsentPart.PROGRESS,
                 ) {
                     it.markedUnplayed(markedAt)
                 }
@@ -966,13 +974,15 @@ class MediaRepositoryImpl(
      * before [report] (for a show or season: written once [report] got through, #1356). #898: the
      * rules are in [PlayState]; this reads the row and writes the result. [userId] is the user the
      * change is for, the current one unless the caller read it. The marks pass [throwWithoutRow],
-     * the playback reports do not (#1390).
+     * the playback reports do not (#1390). Each passes the [part] of the user data it changes
+     * (#1355).
      */
     private suspend fun reportUserData(
         itemId: ItemId,
         report: suspend () -> Unit,
         userId: UserId = currentUserId,
         throwWithoutRow: Boolean = false,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): Boolean {
         return writeAndReport(
@@ -982,6 +992,7 @@ class MediaRepositoryImpl(
             itemId,
             change,
             throwWithoutRow,
+            part,
             report,
         )
     }

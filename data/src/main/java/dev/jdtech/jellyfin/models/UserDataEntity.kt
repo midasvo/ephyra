@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.models
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
@@ -7,6 +8,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -24,6 +26,12 @@ data class UserDataEntity(
      * Continue Watching on other devices. Null when unknown.
      */
     val lastPlayedDate: Long? = null,
+    /**
+     * CE (#1355): the part of a marked row that changed here since the server last had it, stored
+     * as [UnsentPart.stored]. Everything on a row that is not marked, and on the rows a build
+     * before schema 29 left marked.
+     */
+    @ColumnInfo(defaultValue = "0") val unsentPart: UnsentPart = UnsentPart.EVERYTHING,
 )
 
 fun Item.toUserDataEntity(userId: UserId): UserDataEntity {

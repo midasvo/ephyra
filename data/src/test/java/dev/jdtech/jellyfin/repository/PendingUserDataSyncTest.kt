@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.SeasonEntity
@@ -290,10 +291,11 @@ class PendingUserDataSyncTest {
 
             // #635: the sync read the row as stored; the server has a later play that finished it.
             val took =
-                database.takeServerProgress(
+                database.storeSyncedUserData(
                     userId = userId,
                     itemId = movieId,
                     played = true,
+                    favorite = true,
                     playbackPositionTicks = 0L,
                     lastPlayedDate = 2_000L,
                     sentPlayed = false,
@@ -308,7 +310,7 @@ class PendingUserDataSyncTest {
             assertTrue(row.played)
             assertEquals(0L, row.playbackPositionTicks)
             assertEquals(2_000L, row.lastPlayedDate)
-            // The phone's favourite stays: the sync sends it on its own.
+            // The phone's favourite, which the sync sent on its own.
             assertTrue(row.favorite)
         }
     }
@@ -320,10 +322,11 @@ class PendingUserDataSyncTest {
             database.setLastPlayedDate(userId, movieId, 3_000L)
 
             // The sync read the row at 600 / 1000; it has been played since.
-            database.takeServerProgress(
+            database.storeSyncedUserData(
                 userId = userId,
                 itemId = movieId,
                 played = false,
+                favorite = false,
                 playbackPositionTicks = 900_000_000L,
                 lastPlayedDate = 2_000L,
                 sentPlayed = false,
@@ -345,10 +348,11 @@ class PendingUserDataSyncTest {
         database.setLastPlayedDate(userId, movieId, 1_000L)
 
         val took =
-            database.takeServerProgress(
+            database.storeSyncedUserData(
                 userId = userId,
                 itemId = movieId,
                 played = false,
+                favorite = false,
                 playbackPositionTicks = 900_000_000L,
                 lastPlayedDate = 2_000L,
                 sentPlayed = false,
@@ -415,6 +419,64 @@ class PendingUserDataSyncTest {
         assertEquals(0, second)
         assertFalse(pending().single().favorite)
     }
+
+    private suspend fun part() = pending().single().unsentPart
+
+    @Test
+    fun `a marked row says which part changed, and everything once both did, 1355`() = runBlocking {
+        storeMovie(positionTicks = 600_000_000L)
+
+        repository.markAsFavorite(movieId)
+        assertEquals(UnsentPart.FAVORITE, part())
+        repository.unmarkAsFavorite(movieId)
+        assertEquals(UnsentPart.FAVORITE, part())
+        repository.markAsPlayed(movieId)
+        assertEquals(UnsentPart.EVERYTHING, part())
+        // The mark is still to be sent, so a favourite after it changes nothing.
+        repository.markAsFavorite(movieId)
+        assertEquals(UnsentPart.EVERYTHING, part())
+    }
+
+    @Test
+    fun `a synced row starts over with what changes next, 1355`() = runBlocking {
+        storeMovie(positionTicks = 600_000_000L)
+        repository.markAsPlayed(movieId)
+        assertEquals(UnsentPart.PROGRESS, part())
+        database.setUserDataToBeSynced(userId, movieId, false)
+        assertEquals(
+            UnsentPart.EVERYTHING,
+            database.getUserData(movieId, userId)!!.unsentPart,
+            message = "an unmarked row holds the default",
+        )
+
+        repository.markAsFavorite(movieId)
+
+        assertEquals(UnsentPart.FAVORITE, part())
+    }
+
+    @Test
+    fun `a change of a part that was not sent keeps the row marked, 1355`() =
+        runBlocking<Unit> {
+            storeMovie()
+            val account = AccountKey(SERVER.toServerId(), userId)
+            val store = RoomPendingUserDataStore(database)
+            for ((sentPart, other) in
+                listOf(
+                    UnsentPart.FAVORITE to UnsentPart.PROGRESS,
+                    UnsentPart.PROGRESS to UnsentPart.FAVORITE,
+                )) {
+                database.setUserDataToBeSynced(userId, movieId, false)
+                database.writeAndMarkToBeSynced(userId, movieId, sentPart) {}
+                val sent = store.pending(account).single()
+
+                // Made while the sync sends the first; the row holds the same values.
+                database.writeAndMarkToBeSynced(userId, movieId, other) {}
+
+                assertEquals(0, store.storeSynced(account, sent, sent.state))
+                database.clearUserDataToBeSynced(userId, movieId, false, false, 0L, null, sentPart)
+                assertEquals(UnsentPart.EVERYTHING, store.pending(account).single().part)
+            }
+        }
 
     private suspend fun storeShow(toBeSynced: Boolean = false) {
         database.insertShow(

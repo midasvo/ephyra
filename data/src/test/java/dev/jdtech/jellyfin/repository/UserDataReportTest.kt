@@ -4,22 +4,36 @@ import android.app.Application
 import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.application.downloads.port.DownloadUserData
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.application.userdata.service.writeAndReport
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -153,6 +167,189 @@ class UserDataReportTest {
 
         assertEquals(700_000_000L, row().playbackPositionTicks)
         assertTrue(row().toBeSynced, message = "the newer change still has to reach the server")
+    }
+
+    @Test
+    fun `a change that fails beside one that succeeds gets a sync, 1355`() = runBlocking {
+        storeMovie()
+
+        writeAndReport(
+            RoomDownloadStore(database),
+            syncRequester,
+            userId,
+            movieId,
+            change = { it.withFavorite(true) },
+            part = UnsentPart.FAVORITE,
+        ) {
+            // The played mark finds the row marked, fails, and asks for nothing itself.
+            writeAndReport(
+                RoomDownloadStore(database),
+                syncRequester,
+                userId,
+                movieId,
+                change = { it.markedPlayed(at = 1_000L) },
+                part = UnsentPart.PROGRESS,
+            ) {
+                throw IOException("no server")
+            }
+            assertEquals(0, syncRequests)
+        }
+
+        assertTrue(row().toBeSynced)
+        assertEquals(UnsentPart.EVERYTHING, row().unsentPart)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `a cancelled report asks for a sync, and the cancellation goes through, 1355`() =
+        runBlocking {
+            storeMovie()
+            val asked = CompletableDeferred<Unit>()
+            var cancelled = false
+
+            val call = launch {
+                try {
+                    report(600_000_000L) {
+                        asked.complete(Unit)
+                        awaitCancellation()
+                    }
+                } catch (e: CancellationException) {
+                    cancelled = true
+                    throw e
+                }
+            }
+            asked.await()
+            call.cancelAndJoin()
+
+            assertTrue(cancelled, message = "the caller sees the cancellation")
+            assertTrue(row().toBeSynced, message = "the change waits for the sync")
+            assertEquals(1, syncRequests)
+        }
+
+    /**
+     * Reports over [userData] in a coroutine of its own and waits for its end. Returns whether the
+     * code that called [writeAndReport] saw a cancellation.
+     */
+    private suspend fun cancelledWhileReporting(
+        userData: DownloadUserData,
+        request: suspend () -> Unit,
+    ): Boolean = coroutineScope {
+        var cancelled = false
+        launch {
+            try {
+                writeAndReport(
+                    userData,
+                    syncRequester,
+                    userId,
+                    movieId,
+                    change = { it.copy(positionTicks = 600_000_000L) },
+                    report = request,
+                )
+            } catch (e: CancellationException) {
+                cancelled = true
+                throw e
+            }
+        }
+            .join()
+        cancelled
+    }
+
+    /** The page is left at this moment: the next suspension point throws, unless shielded. */
+    private suspend fun leavePage(page: Job) {
+        page.cancel()
+        yield()
+    }
+
+    @Test
+    fun `a failed report asks for a sync when the page is left during the mark, 1355`() =
+        runBlocking {
+            storeMovie()
+            val store = RoomDownloadStore(database)
+            lateinit var page: Job
+            val userData =
+                object : DownloadUserData by store {
+                    override suspend fun markToBeSynced(
+                        userId: UserId,
+                        itemId: ItemId,
+                        part: UnsentPart,
+                    ): Boolean {
+                        leavePage(page)
+                        return store.markToBeSynced(userId, itemId, part)
+                    }
+                }
+
+            val cancelled =
+                cancelledWhileReporting(userData) {
+                    page = currentCoroutineContext().job
+                    throw IOException("no server")
+                }
+
+            assertTrue(cancelled, message = "the caller sees the cancellation")
+            assertTrue(row().toBeSynced, message = "the change waits for the sync")
+            assertEquals(1, syncRequests)
+        }
+
+    @Test
+    fun `the mark comes off when the page is left during the clear, 1355`() = runBlocking {
+        storeMovie()
+        val store = RoomDownloadStore(database)
+        lateinit var page: Job
+        val userData =
+            object : DownloadUserData by store {
+                override suspend fun clearToBeSynced(
+                    userId: UserId,
+                    itemId: ItemId,
+                    written: PlayState,
+                    part: UnsentPart,
+                ): Boolean {
+                    leavePage(page)
+                    return store.clearToBeSynced(userId, itemId, written, part)
+                }
+            }
+
+        val cancelled = cancelledWhileReporting(userData) { page = currentCoroutineContext().job }
+
+        assertTrue(cancelled, message = "the caller sees the cancellation")
+        assertFalse(row().toBeSynced, message = "the server has the change")
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun `a change that fails after another marked the row again is sent too, 1355`() = runBlocking {
+        storeMovie()
+
+        writeAndReport(
+            RoomDownloadStore(database),
+            syncRequester,
+            userId,
+            movieId,
+            change = { it.withFavorite(true) },
+            part = UnsentPart.FAVORITE,
+        ) {
+            // A sync takes the mark off, and a progress report puts one on for its own part.
+            database.setUserDataToBeSynced(userId, movieId, false)
+            database.writeAndMarkToBeSynced(userId, movieId, UnsentPart.PROGRESS) {}
+            throw IOException("no server")
+        }
+
+        assertTrue(row().toBeSynced)
+        assertEquals(UnsentPart.EVERYTHING, row().unsentPart, message = "both changes are sent")
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `reports that overlap ask for one sync for each mark, 1355`() = runBlocking {
+        storeMovie()
+
+        report(100L) {
+            // Each of these is under way while the first is, and reaches the server.
+            for (position in 200L..210L) report(position)
+        }
+        // The row is still marked: later reports leave the sync that was asked for to it.
+        for (position in 300L..310L) report(position)
+
+        assertTrue(row().toBeSynced)
+        assertEquals(1, syncRequests)
     }
 
     @Test

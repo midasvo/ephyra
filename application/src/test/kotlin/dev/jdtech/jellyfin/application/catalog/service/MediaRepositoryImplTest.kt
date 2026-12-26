@@ -22,6 +22,7 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeLibrary
 import dev.jdtech.jellyfin.testing.FakeMediaServer
@@ -524,6 +525,37 @@ class MediaRepositoryImplTest {
         assertTrue(row.state.favorite)
         assertTrue(row.toBeSynced)
         assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `each change is kept as the part it touched (#1355)`() = runOnIo {
+        away()
+        val changes =
+            mapOf<String, suspend () -> Unit>(
+                "favourite" to { repository.markAsFavorite(movie.id) },
+                "no favourite" to { repository.unmarkAsFavorite(movie.id) },
+                "played" to { repository.markAsPlayed(movie.id) },
+                "unplayed" to { repository.markAsUnplayed(movie.id) },
+                "progress" to { repository.postPlaybackProgress(movie.id, 1L, false, false) },
+                "stop" to { repository.postPlaybackStop(movie.id, 1L, playedPercentage = 50) },
+            )
+        val parts = changes.mapValues { (_, change) ->
+            stores.userData.put(userId, movie.id)
+            change()
+            stores.userData.row(userId, movie.id)!!.part
+        }
+
+        assertEquals(
+            mapOf(
+                "favourite" to UnsentPart.FAVORITE,
+                "no favourite" to UnsentPart.FAVORITE,
+                "played" to UnsentPart.PROGRESS,
+                "unplayed" to UnsentPart.PROGRESS,
+                "progress" to UnsentPart.PROGRESS,
+                "stop" to UnsentPart.PROGRESS,
+            ),
+            parts,
+        )
     }
 
     @Test

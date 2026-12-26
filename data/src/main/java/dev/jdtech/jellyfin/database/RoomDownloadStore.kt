@@ -40,6 +40,7 @@ import dev.jdtech.jellyfin.domain.playback.rule.originalLanguageCode
 import dev.jdtech.jellyfin.domain.playback.rule.storedOriginalLanguage
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.MediaStreamEntity
 import dev.jdtech.jellyfin.models.PendingDownloadDto
@@ -317,6 +318,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     override suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
@@ -327,17 +329,25 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
-            database.writeAndMarkToBeSynced(userId, itemId) {
+            database.writeAndMarkToBeSynced(userId, itemId, part) {
                 database.updatePlayState(userId, itemId, change)
                 written = database.getUserData(itemId, userId)?.toPlayState()
             }
         return MarkedUserData(marked = marked > 0, written = written)
     }
 
-    override suspend fun markToBeSynced(userId: UserId, itemId: ItemId): Boolean =
-        database.markUserDataToBeSynced(userId, itemId) > 0
+    override suspend fun markToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        part: UnsentPart,
+    ): Boolean = database.markOrAddToBeSynced(userId, itemId, part) > 0
 
-    override suspend fun clearToBeSynced(userId: UserId, itemId: ItemId, written: PlayState) {
+    override suspend fun clearToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        written: PlayState,
+        part: UnsentPart,
+    ): Boolean {
         database.clearUserDataToBeSynced(
             userId = userId,
             itemId = itemId,
@@ -345,7 +355,9 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
             favorite = written.favorite,
             playbackPositionTicks = written.positionTicks,
             lastPlayedDate = written.lastPlayedMillis,
+            part = part,
         )
+        return hasUserDataToBeSynced(userId, itemId)
     }
 
     override suspend fun updatePlayState(

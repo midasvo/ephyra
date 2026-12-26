@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
+import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -90,6 +91,27 @@ internal class JellyfinUserDataSync(
         }
     }
 
+    override suspend fun setProgress(
+        itemId: ItemId,
+        played: Boolean,
+        positionTicks: Long,
+        lastPlayedDate: LocalDateTime?,
+    ) {
+        serverCall {
+            api.userDataApi.updateItemUserData(
+                itemId = itemId.toUuid(),
+                userId = userId.toUuid(),
+                // Without a favourite the server leaves its own as it is (Jellyfin 12.4.0).
+                data =
+                    UpdateUserItemDataDto(
+                        playbackPositionTicks = positionTicks,
+                        played = played,
+                        lastPlayedDate = lastPlayedDate,
+                    ),
+            )
+        }
+    }
+
     override suspend fun setFavorite(itemId: ItemId, favorite: Boolean) {
         serverCall {
             api.userDataApi.updateItemUserData(
@@ -106,7 +128,10 @@ internal class JellyfinUserDataSync(
                 PlaybackStopInfo(
                     itemId = itemId.toUuid(),
                     positionTicks = positionTicks,
-                    failed = false,
+                    // CE (#1355): the server ends the session and leaves the user data alone. A
+                    // stop that did not fail sets the last played date to now, and the item to
+                    // played near its end.
+                    failed = true,
                 ),
             )
         }
