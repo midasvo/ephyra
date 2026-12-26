@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.settings.domain.models.Preference
 import javax.inject.Inject
 import kotlinx.coroutines.channels.awaitClose
@@ -443,6 +444,16 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
 
     /** Makes [id] the current server, or none. */
     fun setCurrentServerId(id: ServerId?) = setValue(currentServer, id?.asString())
+
+    /**
+     * CE (#1379): the server's management is out of the app for [account]. Its own switch for each:
+     * the administrator of one server can be anyone on another.
+     */
+    fun hideServerManagement(account: AccountKey): Preference<Boolean> =
+        Preference(
+            "ce_hide_server_management_${account.serverId.asString()}_${account.userId.asString()}",
+            false,
+        )
 
     inline fun <reified T> getValue(preference: Preference<T>): T {
         return try {

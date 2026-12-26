@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Julisteen koko</string>
     <string name="ce_poster_size_small">Pieni</string>
     <string name="ce_poster_size_medium">Keskikokoinen</string>
+    <string name="ce_pref_hide_server_management">Piilota palvelimen hallinta</string>
+    <string name="ce_pref_hide_server_management_summary">Tälle profiilille tällä laitteella</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.admin.R
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.application.server.service.ServerManagement
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.models.UiText
@@ -29,19 +30,22 @@ sealed interface ItemMetadataEvent {
     data class ShowMessage(val text: UiText) : ItemMetadataEvent
 }
 
-/** CE (#1379): "Refresh metadata" on the item pages, for an administrator. */
+/** CE (#1379): "Refresh metadata" on the item pages, where [ServerManagement] is offered. */
 @HiltViewModel
 class ItemMetadataViewModel
 @Inject
-constructor(private val server: MediaServer, private val permissions: AccountPermissions) :
-    ViewModel() {
+constructor(
+    private val server: MediaServer,
+    private val permissions: AccountPermissions,
+    management: ServerManagement,
+) : ViewModel() {
     val state: StateFlow<ItemMetadataState> =
-        permissions.flow
-            .map { ItemMetadataState(canRefresh = it.administrator) }
+        management.flow
+            .map { ItemMetadataState(canRefresh = it) }
             .stateIn(
                 viewModelScope,
                 SharingStarted.Eagerly,
-                ItemMetadataState(canRefresh = permissions.value.administrator),
+                ItemMetadataState(canRefresh = management.offered),
             )
 
     private val eventsChannel = Channel<ItemMetadataEvent>(Channel.BUFFERED)

@@ -277,4 +277,6 @@
     <string name="ce_playback_log_empty">Paleidus programą dar niekas nebuvo atkurta</string>
     <string name="ce_playback_log_saved">Atkūrimo žurnalas išsaugotas: %1$s</string>
     <string name="ce_playback_log_save_failed">Nepavyko išsaugoti atkūrimo žurnalo</string>
+    <string name="ce_pref_hide_server_management">Slėpti serverio valdymą</string>
+    <string name="ce_pref_hide_server_management_summary">Šiam profiliui šiame įrenginyje</string>
 </resources>

@@ -281,4 +281,6 @@
     <string name="ce_pref_poster_size">حجم الملصق</string>
     <string name="ce_poster_size_small">صغير</string>
     <string name="ce_poster_size_medium">متوسط</string>
+    <string name="ce_pref_hide_server_management">إخفاء إدارة الخادم</string>
+    <string name="ce_pref_hide_server_management_summary">لهذا الملف الشخصي على هذا الجهاز</string>
 </resources>

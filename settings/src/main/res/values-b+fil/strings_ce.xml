@@ -273,4 +273,6 @@
     <string name="ce_playback_log_empty">Walang na-play mula nang buksan ang app</string>
     <string name="ce_playback_log_saved">Na-save ang log ng pag-play sa %1$s</string>
     <string name="ce_playback_log_save_failed">Hindi na-save ang log ng pag-play</string>
+    <string name="ce_pref_hide_server_management">Itago ang pamamahala ng server</string>
+    <string name="ce_pref_hide_server_management_summary">Para sa profile na ito sa device na ito</string>
 </resources>

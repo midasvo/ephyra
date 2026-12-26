@@ -39,7 +39,7 @@ import dev.jdtech.jellyfin.presentation.utils.LocalServerStatus
 
 /**
  * CE (#1379): the Server row for the top of the settings, null when it is not there: for a user who
- * is no administrator, and while the server is away.
+ * is no administrator or has hidden it, and while the server is away.
  */
 @Composable
 fun serverRow(

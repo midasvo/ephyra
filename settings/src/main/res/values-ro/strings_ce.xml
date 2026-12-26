@@ -275,4 +275,6 @@
     <string name="ce_pref_poster_size">Dimensiunea posterelor</string>
     <string name="ce_poster_size_small">Mic</string>
     <string name="ce_poster_size_medium">Mediu</string>
+    <string name="ce_pref_hide_server_management">Ascunde administrarea serverului</string>
+    <string name="ce_pref_hide_server_management_summary">Pentru acest profil pe acest dispozitiv</string>
 </resources>

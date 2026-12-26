@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Poster boyutu</string>
     <string name="ce_poster_size_small">Küçük</string>
     <string name="ce_poster_size_medium">Orta</string>
+    <string name="ce_pref_hide_server_management">Sunucu yönetimini gizle</string>
+    <string name="ce_pref_hide_server_management_summary">Bu cihazdaki bu profil için</string>
 </resources>

@@ -273,4 +273,6 @@
     <string name="ce_playback_log_empty">Δεν έγινε αναπαραγωγή από την εκκίνηση της εφαρμογής</string>
     <string name="ce_playback_log_saved">Το αρχείο καταγραφής αναπαραγωγής αποθηκεύτηκε σε %1$s</string>
     <string name="ce_playback_log_save_failed">Δεν ήταν δυνατή η αποθήκευση του αρχείου καταγραφής αναπαραγωγής</string>
+    <string name="ce_pref_hide_server_management">Απόκρυψη διαχείρισης διακομιστή</string>
+    <string name="ce_pref_hide_server_management_summary">Για αυτό το προφίλ σε αυτή τη συσκευή</string>
 </resources>

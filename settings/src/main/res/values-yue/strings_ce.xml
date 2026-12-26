@@ -271,4 +271,6 @@
     <string name="ce_pref_poster_size">海報大小</string>
     <string name="ce_poster_size_small">細</string>
     <string name="ce_poster_size_medium">中</string>
+    <string name="ce_pref_hide_server_management">隱藏伺服器管理</string>
+    <string name="ce_pref_hide_server_management_summary">只限呢部裝置上嘅呢個個人檔案</string>
 </resources>
