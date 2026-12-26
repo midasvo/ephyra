@@ -302,10 +302,8 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         database.insertTrickplayInfo(info.toItemTrickplayInfoEntity(sourceId))
     }
 
-    override suspend fun storeUserDataOfDownload(userId: UserId, item: Item) {
-        if (database.getUserDataToBeSynced(userId, item.id) == null) {
-            database.insertUserData(item.toUserDataEntity(userId))
-        }
+    override suspend fun storeUserDataOfDownload(account: AccountKey, item: Item) {
+        database.insertUserDataOfDownload(account.serverId, item.toUserDataEntity(account.userId))
     }
 
     override suspend fun hasUserDataToBeSynced(userId: UserId, itemId: ItemId): Boolean =
@@ -316,7 +314,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     }
 
     override suspend fun writeAndMarkToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
         change: (PlayState) -> PlayState,
@@ -329,35 +327,36 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
-            database.writeAndMarkToBeSynced(userId, itemId, part) {
-                database.updatePlayState(userId, itemId, change)
-                written = database.getUserData(itemId, userId)?.toPlayState()
+            database.writeAndMarkToBeSynced(account.userId, itemId, part, account.serverId) {
+                database.updatePlayState(account.userId, itemId, change)
+                written = database.getUserData(itemId, account.userId)?.toPlayState()
             }
         return MarkedUserData(marked = marked > 0, written = written)
     }
 
     override suspend fun markToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
-    ): Boolean = database.markOrAddToBeSynced(userId, itemId, part) > 0
+    ): Boolean = database.markOrAddToBeSynced(account.userId, itemId, part, account.serverId) > 0
 
     override suspend fun clearToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart,
     ): Boolean {
         database.clearUserDataToBeSynced(
-            userId = userId,
+            userId = account.userId,
             itemId = itemId,
             played = written.played,
             favorite = written.favorite,
             playbackPositionTicks = written.positionTicks,
             lastPlayedDate = written.lastPlayedMillis,
             part = part,
+            serverId = account.serverId,
         )
-        return hasUserDataToBeSynced(userId, itemId)
+        return hasUserDataToBeSynced(account.userId, itemId)
     }
 
     override suspend fun updatePlayState(

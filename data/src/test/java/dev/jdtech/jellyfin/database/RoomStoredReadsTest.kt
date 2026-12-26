@@ -22,6 +22,7 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -64,6 +65,8 @@ class RoomStoredReadsTest {
     private val serverId = "server-1".toServerId()
     private val otherServer = "server-2".toServerId()
     private val userId = FakeContractLibrary.userId
+    private val account
+        get() = AccountKey(serverId, userId)
 
     private val movie = FakeContractLibrary.movieWithResume
     private val favorite = FakeContractLibrary.favoriteMovie
@@ -73,7 +76,7 @@ class RoomStoredReadsTest {
     /** [item] stored for [server] with its user data and a local source at [path]. */
     private suspend fun storeMovie(item: Movie, path: String = "/movies/${item.id.value}.mkv") {
         store.insertMovie(item, serverId)
-        store.storeUserDataOfDownload(userId, item)
+        store.storeUserDataOfDownload(account, item)
         store.insertSource(item.id, item.sources.first(), path, 1L, null, false)
     }
 
@@ -85,7 +88,7 @@ class RoomStoredReadsTest {
                 FakeContractLibrary.season1,
                 serverId,
             )
-            store.storeUserDataOfDownload(userId, e)
+            store.storeUserDataOfDownload(account, e)
             store.insertSource(e.id, e.sources.first(), "/shows/${e.id.value}.mkv", 2L, null, false)
         }
     }
@@ -357,24 +360,25 @@ class RoomStoredReadsTest {
         runBlocking {
             storeMovie(movie)
 
-            val marked = store.writeAndMarkToBeSynced(userId, movie.id) { it.copy(favorite = true) }
+            val marked =
+                store.writeAndMarkToBeSynced(account, movie.id) { it.copy(favorite = true) }
             assertTrue(marked.marked)
             val written = assertNotNull(marked.written)
             assertTrue(written.favorite)
             assertTrue(store.hasUserDataToBeSynced(userId, movie.id))
 
             store.updatePlayState(userId, movie.id) { it.copy(positionTicks = 1L) }
-            store.clearToBeSynced(userId, movie.id, written)
+            store.clearToBeSynced(account, movie.id, written)
             assertTrue(store.hasUserDataToBeSynced(userId, movie.id), "a later change keeps it")
 
-            store.clearToBeSynced(userId, movie.id, written.copy(positionTicks = 1L))
+            store.clearToBeSynced(account, movie.id, written.copy(positionTicks = 1L))
             assertFalse(store.hasUserDataToBeSynced(userId, movie.id))
-            assertTrue(store.markToBeSynced(userId, movie.id))
+            assertTrue(store.markToBeSynced(account, movie.id))
 
-            val notStored = store.writeAndMarkToBeSynced(userId, favorite.id) { it }
+            val notStored = store.writeAndMarkToBeSynced(account, favorite.id) { it }
             assertFalse(notStored.marked)
             assertNull(notStored.written)
-            assertFalse(store.markToBeSynced(userId, favorite.id))
+            assertFalse(store.markToBeSynced(account, favorite.id))
         }
 
     @Test

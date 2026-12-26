@@ -11,10 +11,10 @@ import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.MovieEntity
@@ -49,6 +49,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 @Config(sdk = [34], application = Application::class)
 class UserDataReportTest {
     private val userId = "00000000-0000-0000-0000-000000000001".toUserId()
+    private val account = AccountKey(SERVER.toServerId(), userId)
     private val movieId = "00000000-0000-0000-0000-000000000040".toItemId()
     private val notStoredId = "00000000-0000-0000-0000-000000000099".toItemId()
 
@@ -104,7 +105,7 @@ class UserDataReportTest {
         writeAndReport(
             RoomDownloadStore(database),
             syncRequester,
-            userId,
+            account,
             itemId,
             change = { it.copy(positionTicks = positionTicks) },
             report = request,
@@ -176,7 +177,7 @@ class UserDataReportTest {
         writeAndReport(
             RoomDownloadStore(database),
             syncRequester,
-            userId,
+            account,
             movieId,
             change = { it.withFavorite(true) },
             part = UnsentPart.FAVORITE,
@@ -185,7 +186,7 @@ class UserDataReportTest {
             writeAndReport(
                 RoomDownloadStore(database),
                 syncRequester,
-                userId,
+                account,
                 movieId,
                 change = { it.markedPlayed(at = 1_000L) },
                 part = UnsentPart.PROGRESS,
@@ -240,7 +241,7 @@ class UserDataReportTest {
                 writeAndReport(
                     userData,
                     syncRequester,
-                    userId,
+                    account,
                     movieId,
                     change = { it.copy(positionTicks = 600_000_000L) },
                     report = request,
@@ -269,12 +270,12 @@ class UserDataReportTest {
             val userData =
                 object : DownloadUserData by store {
                     override suspend fun markToBeSynced(
-                        userId: UserId,
+                        account: AccountKey,
                         itemId: ItemId,
                         part: UnsentPart,
                     ): Boolean {
                         leavePage(page)
-                        return store.markToBeSynced(userId, itemId, part)
+                        return store.markToBeSynced(account, itemId, part)
                     }
                 }
 
@@ -297,13 +298,13 @@ class UserDataReportTest {
         val userData =
             object : DownloadUserData by store {
                 override suspend fun clearToBeSynced(
-                    userId: UserId,
+                    account: AccountKey,
                     itemId: ItemId,
                     written: PlayState,
                     part: UnsentPart,
                 ): Boolean {
                     leavePage(page)
-                    return store.clearToBeSynced(userId, itemId, written, part)
+                    return store.clearToBeSynced(account, itemId, written, part)
                 }
             }
 
@@ -321,13 +322,13 @@ class UserDataReportTest {
         writeAndReport(
             RoomDownloadStore(database),
             syncRequester,
-            userId,
+            account,
             movieId,
             change = { it.withFavorite(true) },
             part = UnsentPart.FAVORITE,
         ) {
             // A sync takes the mark off, and a progress report puts one on for its own part.
-            database.setUserDataToBeSynced(userId, movieId, false)
+            database.setUserDataToBeSynced(userId, movieId, false, account.serverId)
             database.writeAndMarkToBeSynced(userId, movieId, UnsentPart.PROGRESS) {}
             throw IOException("no server")
         }

@@ -72,6 +72,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.trackFinalize
 import dev.jdtech.jellyfin.domain.downloads.rule.transferPercent
 import dev.jdtech.jellyfin.domain.downloads.rule.trickplaySheetCount
 import dev.jdtech.jellyfin.domain.downloads.rule.versionLike
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
@@ -363,8 +364,8 @@ class DownloaderImpl(
             )
             // Progress from an earlier download of this item that has not reached the server yet
             // is newer than what the server sent with the item: keep it.
-            val userId = account.getUserId()
-            downloadUserData.storeUserDataOfDownload(userId, item)
+            val owner = AccountKey(serverId, account.getUserId())
+            downloadUserData.storeUserDataOfDownload(owner, item)
 
             val resolvedStorageIndex = dirs.indexOf(storageLocation)
             downloadExternalMediaStreams(

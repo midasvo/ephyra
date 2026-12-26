@@ -24,7 +24,7 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
     }
 
     override suspend fun pending(account: AccountKey): List<PendingUserData> =
-        database.getAllUserDataToBeSynced(account.serverId, account.userId).map {
+        database.unsentUserDataOf(account.serverId, account.userId).map {
             PendingUserData(it.itemId, it.toPlayState(), it.unsentPart)
         }
 
@@ -39,15 +39,7 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
         account: AccountKey,
         itemId: ItemId,
         state: PlayState,
-    ): Int =
-        database.refreshUserDataFromServer(
-            userId = account.userId,
-            itemId = itemId,
-            played = state.played,
-            favorite = state.favorite,
-            playbackPositionTicks = state.positionTicks,
-            lastPlayedDate = state.lastPlayedMillis,
-        )
+    ): Int = database.refreshUserDataOf(account.serverId, account.userId, itemId, state)
 
     override suspend fun storeSynced(
         account: AccountKey,
@@ -66,10 +58,11 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
             sentPlaybackPositionTicks = sent.state.positionTicks,
             sentLastPlayedDate = sent.state.lastPlayedMillis,
             sentPart = sent.part,
+            serverId = account.serverId,
         )
 
     override suspend fun dropToBeSynced(account: AccountKey, itemId: ItemId) {
-        database.setUserDataToBeSynced(account.userId, itemId, false)
+        database.setUserDataToBeSynced(account.userId, itemId, false, account.serverId)
     }
 
     override suspend fun deleteIfOrphaned(account: AccountKey, itemId: ItemId) {

@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.application.userdata.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadUserData
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import kotlinx.coroutines.CancellationException
@@ -42,25 +42,28 @@ import kotlinx.coroutines.withContext
  * CE (#1355): [part] is what [change] can touch: the favourite, the progress, or everything when
  * unsure. A sync sends that part alone and leaves the rest as another device may have set it.
  *
+ * CE (#1418): the row is marked for the server of [account], the one [report] asks, and no sync
+ * offers it to another one.
+ *
  * Returns whether [report] reached the server. #966: over [DownloadUserData], moved from `data`.
  */
 suspend fun writeAndReport(
     userData: DownloadUserData,
     syncRequester: UserDataSyncRequester,
-    userId: UserId,
+    account: AccountKey,
     itemId: ItemId,
     change: (PlayState) -> PlayState,
     throwWithoutRow: Boolean = false,
     part: UnsentPart = UnsentPart.EVERYTHING,
     report: suspend () -> Unit,
 ): Boolean {
-    val marked = userData.writeAndMarkToBeSynced(userId, itemId, part, change)
+    val marked = userData.writeAndMarkToBeSynced(account, itemId, part, change)
     if (marked.notSynced) {
         // Not cancellable: a caller that goes away while the request is out (the page is left)
         // must not leave the server with a mark the row lacks until the next refresh (#1389).
         withContext(NonCancellable) {
             report()
-            userData.updatePlayState(userId, itemId, change)
+            userData.updatePlayState(account.userId, itemId, change)
         }
         return true
     }
@@ -69,7 +72,7 @@ suspend fun writeAndReport(
             // Marked again, also when this call set the mark: a concurrent call or a sync may have
             // taken it off, and another change may have marked the row since for its own part
             // (#1355).
-            val markedAgain = userData.markToBeSynced(userId, itemId, part)
+            val markedAgain = userData.markToBeSynced(account, itemId, part)
             if (marked.marked || markedAgain) syncRequester.request()
         }
     try {
@@ -89,7 +92,7 @@ suspend fun writeAndReport(
         // CE (#1355): another change was made meanwhile. Its own call asks for no sync, as the row
         // was marked already, so this one does: once for each time a row is marked.
         withContext(NonCancellable) {
-            if (userData.clearToBeSynced(userId, itemId, row, part)) syncRequester.request()
+            if (userData.clearToBeSynced(account, itemId, row, part)) syncRequester.request()
         }
         currentCoroutineContext().ensureActive()
     }

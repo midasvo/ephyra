@@ -18,10 +18,11 @@ import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
  */
 interface DownloadUserData {
     /**
-     * Stores [item]'s user data, as the server sent it, for [userId], unless the user has progress
-     * for it that is still to be sent to the server: that is newer, and stays.
+     * Stores [item]'s user data, as the server sent it, for [account], unless the user has progress
+     * for it that is still to be sent to that server: that is newer, and stays. CE (#1418): what is
+     * still to be sent to another server, a copy with the same ids, is kept aside for it.
      */
-    suspend fun storeUserDataOfDownload(userId: UserId, item: Item)
+    suspend fun storeUserDataOfDownload(account: AccountKey, item: Item)
 
     /** Whether [userId] has user data for [itemId] still to be sent to the server. */
     suspend fun hasUserDataToBeSynced(userId: UserId, itemId: ItemId): Boolean
@@ -33,8 +34,8 @@ interface DownloadUserData {
     suspend fun deleteSyncedUserData(itemId: ItemId)
 
     /**
-     * #966: applies [change] to the user data of [itemId] for [userId] and marks it to be sent to
-     * the server, in one transaction, so the sync's refresh from the server (which leaves marked
+     * #966: applies [change] to the user data of [itemId] for [account] and marks it to be sent to
+     * its server, in one transaction, so the sync's refresh from the server (which leaves marked
      * rows alone) cannot land in between (CE, #635). Without a row (the item is not stored) nothing
      * is written or marked. Says whether a row was marked, and what it holds after the write.
      *
@@ -44,33 +45,36 @@ interface DownloadUserData {
      *
      * CE (#1355): [part] is what [change] can touch, and all the sync sends, unless another part of
      * the row is still to be sent.
+     *
+     * CE (#1418): the mark is for the server of [account] only. A change that waits for another
+     * server, a copy with the same user and item ids, is kept for that server.
      */
     suspend fun writeAndMarkToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart = UnsentPart.EVERYTHING,
         change: (PlayState) -> PlayState,
     ): MarkedUserData
 
     /**
-     * #966: marks the user data of [itemId] for [userId] to be sent; false without a row, or when
+     * #966: marks the user data of [itemId] for [account] to be sent; false without a row, or when
      * it was marked already. [part] as in [writeAndMarkToBeSynced]; CE (#1355): on a row that was
      * marked already it is added to what the row has to send, in one transaction.
      */
     suspend fun markToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart = UnsentPart.EVERYTHING,
     ): Boolean
 
     /**
-     * #966: takes the mark off the user data of [itemId] for [userId], only while it still holds
+     * #966: takes the mark off the user data of [itemId] for [account], only while it still holds
      * [written]: a later change keeps its mark. CE (#1355): and only while what the row has to send
      * is still [part], as it was marked. Returns whether the row is still marked, so it still has
      * something to send.
      */
     suspend fun clearToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart = UnsentPart.EVERYTHING,

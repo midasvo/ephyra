@@ -21,6 +21,7 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
@@ -52,9 +53,9 @@ class FakeDownloadUserData : DownloadUserData {
 
     fun row(userId: UserId, itemId: ItemId): Row? = rows[userId to itemId]
 
-    override suspend fun storeUserDataOfDownload(userId: UserId, item: Item) {
-        if (rows[userId to item.id]?.toBeSynced == true) return
-        rows[userId to item.id] =
+    override suspend fun storeUserDataOfDownload(account: AccountKey, item: Item) {
+        if (rows[account.userId to item.id]?.toBeSynced == true) return
+        rows[account.userId to item.id] =
             Row(PlayState(item.played, item.favorite, item.playbackPositionTicks, null))
     }
 
@@ -66,14 +67,15 @@ class FakeDownloadUserData : DownloadUserData {
     }
 
     override suspend fun writeAndMarkToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
-        updatePlayState(userId, itemId, change)
-        val row = rows[userId to itemId] ?: return MarkedUserData(marked = false, written = null)
-        rows[userId to itemId] =
+        updatePlayState(account.userId, itemId, change)
+        val row =
+            rows[account.userId to itemId] ?: return MarkedUserData(marked = false, written = null)
+        rows[account.userId to itemId] =
             row.copy(
                 toBeSynced = true,
                 part = if (row.toBeSynced) row.part + part else part,
@@ -82,25 +84,25 @@ class FakeDownloadUserData : DownloadUserData {
     }
 
     override suspend fun markToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
     ): Boolean {
-        val row = rows[userId to itemId] ?: return false
-        rows[userId to itemId] =
+        val row = rows[account.userId to itemId] ?: return false
+        rows[account.userId to itemId] =
             row.copy(toBeSynced = true, part = if (row.toBeSynced) row.part + part else part)
         return !row.toBeSynced
     }
 
     override suspend fun clearToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart,
     ): Boolean {
-        val row = rows[userId to itemId] ?: return false
+        val row = rows[account.userId to itemId] ?: return false
         if (row.state != written || row.part != part) return row.toBeSynced
-        rows[userId to itemId] = row.copy(toBeSynced = false, part = UnsentPart.EVERYTHING)
+        rows[account.userId to itemId] = row.copy(toBeSynced = false, part = UnsentPart.EVERYTHING)
         return false
     }
 

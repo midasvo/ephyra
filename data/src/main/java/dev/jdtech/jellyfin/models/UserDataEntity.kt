@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
@@ -32,6 +33,12 @@ data class UserDataEntity(
      * before schema 29 left marked.
      */
     @ColumnInfo(defaultValue = "0") val unsentPart: UnsentPart = UnsentPart.EVERYTHING,
+    /**
+     * CE (#1418): the server a marked row is to be sent to. Two copies of a server share their user
+     * and item ids, so those do not tell. Null on a row that is not marked, and on the rows a build
+     * before schema 30 left marked: those go to the server the user is saved on.
+     */
+    @ColumnInfo(defaultValue = "NULL") val markedOn: ServerId? = null,
 )
 
 fun Item.toUserDataEntity(userId: UserId): UserDataEntity {

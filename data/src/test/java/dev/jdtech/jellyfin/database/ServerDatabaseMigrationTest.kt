@@ -114,7 +114,7 @@ class ServerDatabaseMigrationTest {
                     described
                 }
 
-            helper.runMigrationsAndValidate(latest, MIGRATIONS).apply {
+            helper.runMigrationsAndValidate(29, MIGRATIONS).apply {
                 assertEquals(
                     listOf(
                         listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0"),
@@ -126,6 +126,45 @@ class ServerDatabaseMigrationTest {
                     ),
                 )
                 assertEquals(before + UNSENT_PART_COLUMN, describeSchema())
+                close()
+            }
+        }
+
+    /** #1418: the last schema before a marked row says which server it is for. */
+    @Test fun `schema 29 migrates with its data`() = migratesWithData(29)
+
+    /**
+     * CE (#1418): rows of schema 29 are kept as they are, and a marked one names no server, because
+     * nothing says where it was marked. The column and the table for changes kept for another
+     * server are the only differences.
+     */
+    @Test
+    fun `schema 29 user data migrates without a server`() =
+        runBlocking<Unit> {
+            val before =
+                helper.createDatabase(29).run {
+                    insertRows(29)
+                    execSQL(
+                        "INSERT INTO userdata (userId, itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart) VALUES ('$USER', '$EPISODE', 1, 0, 0, 1, NULL, 2)",
+                    )
+                    val described = describeSchema()
+                    close()
+                    described
+                }
+
+            helper.runMigrationsAndValidate(30, MIGRATIONS).apply {
+                assertEquals(
+                    listOf(
+                        listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0", null),
+                        listOf(EPISODE, "1", "0", "0", "1", null, "2", null),
+                    ),
+                    rowsOf(
+                        "SELECT itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart, markedOn FROM userdata ORDER BY itemId",
+                        (0..7).toList(),
+                    ),
+                )
+                assertEquals(before + UNSENT_BY_SERVER, describeSchema())
+                assertEquals(emptyList(), rowsOf("SELECT itemId FROM unsentuserdata", listOf(0)))
                 close()
             }
         }
@@ -218,7 +257,8 @@ class ServerDatabaseMigrationTest {
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
-                        UNSENT_PART_COLUMN,
+                        UNSENT_PART_COLUMN -
+                        UNSENT_BY_SERVER,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
@@ -254,7 +294,8 @@ class ServerDatabaseMigrationTest {
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
                         ADDRESS_ORDER_COLUMNS -
-                        UNSENT_PART_COLUMN,
+                        UNSENT_PART_COLUMN -
+                        UNSENT_BY_SERVER,
                     message = "the migration changed more than the movies table's new column",
                 )
                 assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
@@ -1018,8 +1059,23 @@ class ServerDatabaseMigrationTest {
             listOf("movies", "shows", "episodes").map {
                 "$it column originalLanguage TEXT 0 NULL 0"
             }
+
         /** CE (#1355): which part of a marked row is to be sent. */
         const val UNSENT_PART_COLUMN = "userdata column unsentPart INTEGER 1 0 0"
+        /** CE (#1418): the server of a marked row, and the changes kept for another server. */
+        val UNSENT_BY_SERVER =
+            listOf(
+                "userdata column markedOn TEXT 0 NULL 0",
+                "unsentuserdata column serverId TEXT 1 null 1",
+                "unsentuserdata column userId TEXT 1 null 2",
+                "unsentuserdata column itemId TEXT 1 null 3",
+                "unsentuserdata column played INTEGER 1 null 0",
+                "unsentuserdata column favorite INTEGER 1 null 0",
+                "unsentuserdata column playbackPositionTicks INTEGER 1 null 0",
+                "unsentuserdata column lastPlayedDate INTEGER 0 null 0",
+                "unsentuserdata column unsentPart INTEGER 1 null 0",
+                "unsentuserdata index sqlite_autoindex_unsentuserdata_1 1 pk (serverId,userId,itemId)",
+            )
         /** CE (#1167): the order of a server's addresses and its automatic switch. */
         val ADDRESS_ORDER_COLUMNS =
             listOf(
