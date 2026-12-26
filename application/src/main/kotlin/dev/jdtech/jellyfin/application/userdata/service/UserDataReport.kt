@@ -8,6 +8,8 @@ import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -23,7 +25,9 @@ import kotlinx.coroutines.withContext
  * row marked before holds an earlier change [report] did not send) and only while the row still
  * holds what was written here (a later change keeps its mark, and a sync is asked for). When
  * [report] fails or is cancelled, the row stays marked and a sync is asked for, once for a run of
- * failures. The cancellation still reaches the caller.
+ * failures. What follows [report] runs to its end also when the caller is cancelled (#1355): a mark
+ * left on without a sync could undo, much later, what another device did since. The cancellation
+ * still reaches the caller.
  *
  * CE (#1356): the row of a show or a season is sent by no sync, so it never holds a change the
  * server did not get: nothing is written before [report], [change] is applied once [report] reached
@@ -60,28 +64,34 @@ suspend fun writeAndReport(
         }
         return true
     }
-    suspend fun leaveToSync() {
-        // Marked again, also when this call set the mark: a concurrent call or a sync may have
-        // taken it off, and another change may have marked the row since for its own part (#1355).
-        val markedAgain = userData.markToBeSynced(userId, itemId, part)
-        if (marked.marked || markedAgain) syncRequester.request()
-    }
+    suspend fun leaveToSync() =
+        withContext(NonCancellable) {
+            // Marked again, also when this call set the mark: a concurrent call or a sync may have
+            // taken it off, and another change may have marked the row since for its own part
+            // (#1355).
+            val markedAgain = userData.markToBeSynced(userId, itemId, part)
+            if (marked.marked || markedAgain) syncRequester.request()
+        }
     try {
         report()
     } catch (e: CancellationException) {
         // CE (#1355): the page was left while the request was out. The change still has to be sent.
-        withContext(NonCancellable) { leaveToSync() }
+        leaveToSync()
         throw e
     } catch (e: Exception) {
         if (throwWithoutRow && marked.written == null) throw e
         leaveToSync()
+        currentCoroutineContext().ensureActive()
         return false
     }
     val row = marked.written
     if (marked.marked && row != null) {
         // CE (#1355): another change was made meanwhile. Its own call asks for no sync, as the row
         // was marked already, so this one does: once for each time a row is marked.
-        if (userData.clearToBeSynced(userId, itemId, row, part)) syncRequester.request()
+        withContext(NonCancellable) {
+            if (userData.clearToBeSynced(userId, itemId, row, part)) syncRequester.request()
+        }
+        currentCoroutineContext().ensureActive()
     }
     return true
 }

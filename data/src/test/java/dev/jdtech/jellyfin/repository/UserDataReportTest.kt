@@ -4,15 +4,18 @@ import android.app.Application
 import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.jdtech.jellyfin.application.downloads.port.DownloadUserData
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.application.userdata.service.writeAndReport
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
@@ -22,10 +25,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -217,6 +225,94 @@ class UserDataReportTest {
             assertTrue(row().toBeSynced, message = "the change waits for the sync")
             assertEquals(1, syncRequests)
         }
+
+    /**
+     * Reports over [userData] in a coroutine of its own and waits for its end. Returns whether the
+     * code that called [writeAndReport] saw a cancellation.
+     */
+    private suspend fun cancelledWhileReporting(
+        userData: DownloadUserData,
+        request: suspend () -> Unit,
+    ): Boolean = coroutineScope {
+        var cancelled = false
+        launch {
+            try {
+                writeAndReport(
+                    userData,
+                    syncRequester,
+                    userId,
+                    movieId,
+                    change = { it.copy(positionTicks = 600_000_000L) },
+                    report = request,
+                )
+            } catch (e: CancellationException) {
+                cancelled = true
+                throw e
+            }
+        }
+            .join()
+        cancelled
+    }
+
+    /** The page is left at this moment: the next suspension point throws, unless shielded. */
+    private suspend fun leavePage(page: Job) {
+        page.cancel()
+        yield()
+    }
+
+    @Test
+    fun `a failed report asks for a sync when the page is left during the mark, 1355`() =
+        runBlocking {
+            storeMovie()
+            val store = RoomDownloadStore(database)
+            lateinit var page: Job
+            val userData =
+                object : DownloadUserData by store {
+                    override suspend fun markToBeSynced(
+                        userId: UserId,
+                        itemId: ItemId,
+                        part: UnsentPart,
+                    ): Boolean {
+                        leavePage(page)
+                        return store.markToBeSynced(userId, itemId, part)
+                    }
+                }
+
+            val cancelled =
+                cancelledWhileReporting(userData) {
+                    page = currentCoroutineContext().job
+                    throw IOException("no server")
+                }
+
+            assertTrue(cancelled, message = "the caller sees the cancellation")
+            assertTrue(row().toBeSynced, message = "the change waits for the sync")
+            assertEquals(1, syncRequests)
+        }
+
+    @Test
+    fun `the mark comes off when the page is left during the clear, 1355`() = runBlocking {
+        storeMovie()
+        val store = RoomDownloadStore(database)
+        lateinit var page: Job
+        val userData =
+            object : DownloadUserData by store {
+                override suspend fun clearToBeSynced(
+                    userId: UserId,
+                    itemId: ItemId,
+                    written: PlayState,
+                    part: UnsentPart,
+                ): Boolean {
+                    leavePage(page)
+                    return store.clearToBeSynced(userId, itemId, written, part)
+                }
+            }
+
+        val cancelled = cancelledWhileReporting(userData) { page = currentCoroutineContext().job }
+
+        assertTrue(cancelled, message = "the caller sees the cancellation")
+        assertFalse(row().toBeSynced, message = "the server has the change")
+        assertEquals(0, syncRequests)
+    }
 
     @Test
     fun `a change that fails after another marked the row again is sent too, 1355`() = runBlocking {
