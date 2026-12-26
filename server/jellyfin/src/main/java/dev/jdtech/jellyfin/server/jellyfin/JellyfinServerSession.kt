@@ -121,8 +121,8 @@ class JellyfinServerSession(
      *
      * #1387: a push is for the server the socket is connected to, which is not yet the one in use
      * right after a switch. That server is read before [flowOn]'s buffer, so a slow collector does
-     * not change it. What the old server still sends after the socket has started to connect to the
-     * next one counts as the next one's: the SDK does not say which connection a message came from.
+     * not change it. A message of the old server that gets here after the socket started to connect
+     * to the next one counts as the next one's (see [JellyfinApi.socketServerId]).
      */
     override fun userDataChanges(): Flow<UserDataPush> = flow {
         coroutineScope {

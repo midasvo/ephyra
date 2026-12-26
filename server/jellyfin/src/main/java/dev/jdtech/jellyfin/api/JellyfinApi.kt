@@ -284,11 +284,21 @@ class JellyfinApi(
     /** #899: see [ActiveServerClient.serverMoved]. */
     internal fun socketMoved() = (api as ActiveServerClient).serverMoved()
 
-    /** #1387: where the socket connected last, and the server in use then if it went there. */
+    /**
+     * #1387: where the socket last started to connect to, whether or not that worked, and the
+     * server in use then if it went there.
+     */
     private class SocketTarget(val url: String, val token: String, val serverId: ServerId?)
 
     @Volatile private var socketTarget: SocketTarget? = null
 
+    /**
+     * #1387: called when the old socket has been told to close and right before the new one is
+     * made. It is not undone when connecting fails, and [socketServerId] does not wait for it to
+     * succeed. The SDK's `connect` returns only at the first message or a disconnect, so a wait
+     * would drop the new server's first pushes. It also returns false when the old socket's close
+     * comes in late, while the new socket goes on to work; its pushes would then all be dropped.
+     */
     private fun onSocketConnect(url: String, token: String) {
         // The SDK read the address and the token a moment ago: the holder may be on another by now.
         val server = activeServer.value.takeIf { it.isSocketTarget(url, token) }
@@ -296,9 +306,15 @@ class JellyfinApi(
     }
 
     /**
-     * #1387: the server whose socket is open, null when that is not known. After a switch this is
-     * the server before it until the socket has moved. The socket's own address and token are
-     * compared with the ones in use, as a switch away and straight back does not reconnect it.
+     * #1387: the server the socket last started to connect to, null when that is not known. After a
+     * switch this is the server before it until the socket starts to connect to the next one. The
+     * socket's own address and token are compared with the ones in use, as a switch away and
+     * straight back does not reconnect it.
+     *
+     * From that start on, a message of the old connection counts as the next server's: one that
+     * comes in while the old socket is still closing, or one that was received before and is still
+     * on its way through the SDK. That also holds when the attempt fails. The SDK does not say
+     * which connection a message came from.
      */
     internal fun socketServerId(): ServerId? {
         val target = socketTarget ?: return null

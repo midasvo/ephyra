@@ -184,6 +184,58 @@ class SocketUserDataChangesTest {
         }
     }
 
+    // #1387: the gap that is left, see JellyfinApi.socketServerId. The message is one of the old
+    // connection: nothing in it says so.
+    @Test
+    fun `an old message during the connect to the next server counts as that server's`() =
+        runBlocking {
+            val connected = CompletableDeferred<Boolean>()
+            afterSwitchToB({ connected.await() }) { serverOfNextPush ->
+                assertEquals("b", serverOfNextPush())
+                connected.complete(true)
+            }
+        }
+
+    // #1387: the same gap. A failed attempt is not undone.
+    @Test
+    fun `an old message after a failed connect counts as the server that was tried`() =
+        runBlocking {
+            afterSwitchToB({ false }) { serverOfNextPush ->
+                withTimeout(5_000) { while (sockets.failedConnects < 1) delay(10) }
+                assertEquals("b", serverOfNextPush())
+            }
+        }
+
+    /**
+     * Switches from server a to b, with [answer] as what the connect to b does, and runs [check]
+     * once that connect has begun. [check] is given what delivers a push on the connection and
+     * tells the server it was counted for.
+     */
+    private suspend fun CoroutineScope.afterSwitchToB(
+        answer: suspend () -> Boolean,
+        check: suspend (serverOfNextPush: suspend () -> String) -> Unit,
+    ) {
+        val received = Collections.synchronizedList(mutableListOf<UserDataPush>())
+        val collector =
+            launch(Dispatchers.IO) { session.userDataChanges().collect { received += it } }
+        try {
+            sockets.awaitConnects(1)
+            delay(100)
+            sockets.connectAnswer = answer
+            active.switchTo(
+                active.value.copy(serverId = "b".toServerId(), baseUrl = "http://b.test"),
+            )
+            sockets.awaitConnects(2)
+            check {
+                sockets.made.single().receive(userDataChanged(ITEM_HEX, MESSAGE_1))
+                withTimeout(2_000) { while (received.isEmpty()) delay(10) }
+                received.single().account.serverId.value
+            }
+        } finally {
+            collector.cancel()
+        }
+    }
+
     @Test
     fun `a push after a change of user names the user of the message`() = runBlocking {
         val received = Collections.synchronizedList(mutableListOf<UserDataPush>())
@@ -257,6 +309,10 @@ class SocketUserDataChangesTest {
         /** Runs before an open socket closes. */
         @Volatile var beforeDisconnect: suspend () -> Unit = {}
 
+        /** What a connect returns, once it is under way. */
+        @Volatile var connectAnswer: suspend () -> Boolean = { true }
+        @Volatile var failedConnects = 0
+
         override fun create(
             clientOptions: HttpClientOptions,
             scope: CoroutineScope,
@@ -284,10 +340,16 @@ class SocketUserDataChangesTest {
             ): Boolean {
                 if (open) disconnect()
                 tokens += accessToken
-                connects += url
                 open = true
                 _state.value = SocketConnectionState.Connecting
-                return true
+                connects += url
+                val connected = connectAnswer()
+                if (!connected) {
+                    open = false
+                    _state.value = SocketConnectionState.Disconnected()
+                    failedConnects++
+                }
+                return connected
             }
 
             fun receive(raw: String) {
