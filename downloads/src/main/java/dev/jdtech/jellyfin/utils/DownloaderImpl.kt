@@ -440,15 +440,15 @@ class DownloaderImpl(
         dataChanges.onChanged()
     }
 
-    // Not locked against [releaseOtherServersCopy]: a copy replaced after the check goes too.
-    override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) {
-        if (storedServerOf(item)?.serverId == serverId) deleteCopy(item)
-    }
+    // Not locked against [releaseOtherServersCopy]: a copy replaced right after a check goes too.
+    override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) =
+        deleteCopy(item, owner = serverId)
 
     // Every source before the item, so what a cut-off deletion leaves is found by its server. Read
-    // again after each: the queue can store another version while this runs.
-    private suspend fun deleteCopy(item: StoredItemRow) {
+    // again after each: the queue can store another version, or one of another server than [owner].
+    private suspend fun deleteCopy(item: StoredItemRow, owner: ServerId? = null) {
         while (true) {
+            if (owner != null && storedServerOf(item)?.serverId != owner) return
             val source = downloadSources.sources(item.id).firstOrNull() ?: break
             source.downloadId?.let { engine.cancel(it) }
             deleteSource(downloadSources.itemSource(source))

@@ -27,6 +27,7 @@ import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
@@ -170,6 +171,11 @@ class OtherServersCopyTest {
     }
 
     private suspend fun storeMovie(serverId: String): File {
+        storeMovieRow(serverId)
+        return storeSource(movieId)
+    }
+
+    private suspend fun storeMovieRow(serverId: String) =
         database.insertMovie(
             MovieEntity(
                 id = movieId,
@@ -187,8 +193,6 @@ class OtherServersCopyTest {
                 chapters = null,
             ),
         )
-        return storeSource(movieId)
-    }
 
     private suspend fun storeEpisode(serverId: String, id: ItemId, index: Int): File {
         database.insertShow(
@@ -531,6 +535,45 @@ class OtherServersCopyTest {
         assertEquals(emptyList(), database.getSources(movieId))
         assertTrue(listOfNotNull(first, second).none { it.exists() }, "both files")
     }
+
+    @Test
+    fun `a removal leaves the download another server starts of the same id meanwhile`(): Unit =
+        runBlocking {
+            val ofA = storeMovie(SERVER_A)
+            var ofB: File? = null
+            val store = RoomDownloadStore(database)
+            val racing =
+                object : DownloadSources by store {
+                    // B takes the item over right after A's source is gone.
+                    override suspend fun deleteSource(id: MediaSourceId) {
+                        store.deleteSource(id)
+                        if (ofB != null) return
+                        store.deleteMovie(movieId)
+                        storeMovieRow(SERVER_B)
+                        val partial =
+                            storeSecondSource(downloadId = 7L, fileName = "second.mkv.download")
+                        engine.start(
+                            MediaDownloadEngine.Request(
+                                7L,
+                                "http://localhost/",
+                                partial,
+                                true,
+                                true,
+                            ),
+                        )
+                        ofB = partial
+                    }
+                }
+
+            newDownloader(sources = racing)
+                .deleteStoredItem(StoredItemRow(movieId), SERVER_A.toServerId())
+
+            assertFalse(ofA.exists(), "A's file")
+            assertEquals(SERVER_B.toServerId(), database.getMovie(movieId).serverId)
+            assertEquals(listOf(7L), database.getSources(movieId).map { it.downloadId })
+            assertTrue(assertNotNull(ofB).exists(), "B's partial file")
+            assertEquals(setOf(7L), engine.liveTaskIds())
+        }
 
     @Test
     fun `deleting a movie stops the version that is still downloading`(): Unit = runBlocking {
