@@ -1456,6 +1456,9 @@ class DownloaderImpl(
                 downloadList.movieOrNull(broken.itemId, userId)
                     ?: downloadList.episodeOrNull(broken.itemId, userId)
             val source = downloadSources.itemSource(broken)
+            // Asked again: a start or resume since the sweep read the tasks makes it alive. Nothing
+            // locks out one between here and the deletion: that download still goes.
+            if (broken.downloadId in engine.liveTaskIds()) return
             broken.downloadId?.let { engine.cancel(it) }
             if (item == null) deleteSource(source) else deleteVersion(item, source)
             trickplayDir(broken.itemId, broken.id).deleteRecursively()

@@ -7,6 +7,9 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadList
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
+import dev.jdtech.jellyfin.application.downloads.port.StoredSource
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.database.RoomDownloadStore
@@ -14,6 +17,7 @@ import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
@@ -30,6 +34,7 @@ import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.io.IOException
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -68,7 +73,25 @@ class OrphanSweepVersionsTest {
     private val database: ServerDatabaseDao = room.getServerDatabaseDao()
     private val root = File(context.getExternalFilesDirs(null).first(), "downloads")
 
-    private val downloader by lazy {
+    /** A transfer answers nothing and runs until it is cancelled. */
+    private val engine =
+        MediaDownloadEngine(
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    while (!chain.call().isCanceled()) Thread.sleep(5)
+                    throw IOException("cancelled")
+                }
+                .build(),
+            Online,
+        )
+
+    private val store = RoomDownloadStore(database)
+    private val downloader by lazy { newDownloader() }
+
+    private fun newDownloader(
+        list: DownloadList = store,
+        sources: DownloadSources = store,
+    ): DownloaderImpl {
         val repository =
             FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
                 _,
@@ -79,12 +102,11 @@ class OrphanSweepVersionsTest {
                     else -> throw IllegalStateException(method.kotlinName)
                 }
             }
-        val store = RoomDownloadStore(database)
-        DownloaderImpl(
+        return DownloaderImpl(
             context,
+            list,
             store,
-            store,
-            store,
+            sources,
             store,
             store,
             store,
@@ -95,7 +117,7 @@ class OrphanSweepVersionsTest {
             TestDownloadSettings(),
             TestCurrentServerId(serverId),
             Provider { error("No WorkManager in this test") },
-            MediaDownloadEngine(OkHttpClient(), Offline),
+            engine,
         )
     }
 
@@ -110,6 +132,7 @@ class OrphanSweepVersionsTest {
 
     @AfterEach
     fun close() {
+        engine.liveTaskIds().forEach { engine.cancel(it) }
         room.close()
         root.deleteRecursively()
         File(context.filesDir, "trickplay").deleteRecursively()
@@ -301,8 +324,71 @@ class OrphanSweepVersionsTest {
         assertEquals(emptyList(), database.getAllItemIds())
     }
 
-    private object Offline : NetworkConnectivity {
-        override fun isOnline() = false
+    @Test
+    fun `a dead transfer that starts again during the sweep stays`(): Unit = runBlocking {
+        storeMovie()
+        val partial = version("resumed.mkv.download", downloadId = 7L)
+        val row = database.getSources(movieId).single()
+        val resuming =
+            object : DownloadSources by store {
+                // Read by the cleanup, once the sweep has found the transfer dead.
+                override suspend fun itemSource(source: StoredSource) =
+                    store.itemSource(source).also {
+                        partial.onDisk()
+                        engine.start(
+                            MediaDownloadEngine.Request(
+                                7L,
+                                "http://localhost/",
+                                partial,
+                                true,
+                                true,
+                            ),
+                        )
+                    }
+            }
+
+        newDownloader(sources = resuming).sweepOrphans()
+
+        assertEquals(setOf(7L), engine.liveTaskIds())
+        assertEquals(listOf(row), database.getSources(movieId))
+        assertTrue(partial.exists(), "the partial file")
+        assertNotNull(database.getMovieOrNull(movieId))
+    }
+
+    @Test
+    fun `item rows that cannot be read delete nothing`(): Unit = runBlocking {
+        storeMovie()
+        val healthy = version("healthy.mkv").onDisk()
+        version("gone.mp4")
+        val rows = database.getSources(movieId)
+        val unreadable =
+            object : DownloadList by store {
+                override suspend fun movieOrNull(id: ItemId, userId: UserId) =
+                    throw IllegalStateException("unreadable")
+            }
+
+        newDownloader(list = unreadable).sweepOrphans()
+
+        assertEquals(rows, database.getSources(movieId))
+        assertTrue(healthy.exists(), "the healthy version's file")
+        assertTrue(trickplay("gone.mp4").exists())
+        assertNotNull(database.getMovieOrNull(movieId))
+    }
+
+    @Test
+    fun `without an item row only the broken version goes`(): Unit = runBlocking {
+        val healthy = version("healthy.mkv").onDisk()
+        val row = database.getSources(movieId).single()
+        version("gone.mp4")
+
+        downloader.sweepOrphans()
+
+        assertEquals(listOf(row), database.getSources(movieId))
+        assertTrue(healthy.exists(), "the healthy version's file")
+    }
+
+    private object Online : NetworkConnectivity {
+        override fun isOnline() = true
 
         override fun isMetered() = false
 
