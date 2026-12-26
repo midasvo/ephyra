@@ -83,6 +83,8 @@ class VersionAfterRestartTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val engines = mutableListOf<MediaDownloadEngine>()
 
+    @Volatile private var serverAway = false
+
     /** The versions the server has of the movie, the default one first. */
     @Volatile private var offered = listOf(large, small)
 
@@ -127,7 +129,9 @@ class VersionAfterRestartTest {
                 method,
                 _ ->
                 when (method.kotlinName) {
-                    "getMediaSources" -> offered.map(::version)
+                    "getMediaSources" ->
+                        if (serverAway) throw IOException("away") else offered.map(::version)
+                    "getMovie" -> runBlocking { movie() }
                     "getServerSegments" -> emptyList<Any>()
                     "getUserId" -> userId
                     else -> throw IllegalStateException(method.kotlinName)
@@ -198,21 +202,24 @@ class VersionAfterRestartTest {
         stopApp()
         offered = offered - store.sources(movieId).single().id
 
-        val queue =
-            DownloadQueue(
-                downloader = newDownloader(),
-                settings = TestDownloadSettings(),
-                downloadSources = store,
-                pump = DownloadPump {},
-                failureNotice = DownloadFailureNotice {},
-                texts = DownloadQueueTexts { DownloadText.Dynamic("") },
-                currentServerId = TestCurrentServerId(serverId),
-                scope = scope,
-            )
+        val queue = newQueue()
         queue.restoreAll()
         assertEquals(DownloadFailure.VersionGone, queue.awaitFailure().reason)
         return queue
     }
+
+    /** The queue of a new process. */
+    private fun newQueue() =
+        DownloadQueue(
+            downloader = newDownloader(),
+            settings = TestDownloadSettings(),
+            downloadSources = store,
+            pump = DownloadPump {},
+            failureNotice = DownloadFailureNotice {},
+            texts = DownloadQueueTexts { DownloadText.Dynamic("") },
+            currentServerId = TestCurrentServerId(serverId),
+            scope = scope,
+        )
 
     private suspend fun DownloadQueue.awaitFailure() =
         withTimeout(TIMEOUT_MS) { entries.first { it.single().stage is DownloadStage.Failed } }
@@ -243,6 +250,33 @@ class VersionAfterRestartTest {
             assertEquals(DownloadFailure.VersionGone, assertIs<DownloadStage.Failed>(stage).reason)
             assertEquals(emptyList(), store.sources(movieId))
         }
+
+    @Test
+    fun `a request for another version stays that when the server is away`(): Unit = runBlocking {
+        // A failed 360p with a partial file, and the user asks for 720p instead.
+        val movie = movie()
+        assertIs<DownloadStart.Started>(newDownloader().downloadItem(movie, sourceId = small))
+        stopApp()
+        serverAway = true
+        val queue = newQueue()
+        queue.enqueue(movie, sourceId = large)
+        assertIs<DownloadFailure.StartError>(queue.awaitFailure().reason)
+
+        // The item page hands a partial it finds to the queue.
+        for (row in store.sources(movieId)) queue.restore(movie, row.downloadId!!)
+        assertEquals(large, queue.entries.value.single().stage.facts.sourceId)
+
+        // The app stops, and the server is back at the next start.
+        stopApp()
+        serverAway = false
+        val restarted = newQueue()
+        restarted.restoreAll()
+        withTimeout(TIMEOUT_MS) {
+            restarted.entries.first { it.singleOrNull()?.stage is DownloadStage.Running }
+        }
+        assertEquals(large, restarted.entries.value.single().stage.facts.sourceId)
+        assertEquals(large, store.sources(movieId).single().id)
+    }
 
     @Test
     fun `a version nobody picked is chosen again on Retry`(): Unit = runBlocking {

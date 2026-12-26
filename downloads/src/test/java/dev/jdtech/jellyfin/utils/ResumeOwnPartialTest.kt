@@ -36,10 +36,11 @@ import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -296,12 +297,11 @@ class ResumeOwnPartialTest {
 
                 val start = request(item)
 
-                // The server's answer is not complete in this test, so the fresh start fails. The
-                // partial is not resumed, and goes only when a start can go on (#1412, see
-                // TwoVersionsTest).
-                assertIs<DownloadStart.Failed>(start)
-                assertEquals(listOf(firstSource), partialIds())
-                assertTrue(file.exists(), "the partial file is kept")
+                // The fresh start has no storage to write to in this test: what counts is that
+                // the partial was not resumed and is gone.
+                assertNotEquals(FIRST_ID, (start as? DownloadStart.Started)?.downloadId)
+                assertEquals(emptyList(), partialIds())
+                assertFalse(file.exists(), "the partial file is removed")
             }
         }
 

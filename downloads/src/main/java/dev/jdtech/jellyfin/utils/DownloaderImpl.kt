@@ -188,6 +188,11 @@ class DownloaderImpl(
                 Timber.w(e, "Failed to query existing source for resume check")
                 null
             }
+        // CE (#1412): a new request is a choice for something else, so what it replaces goes now:
+        // it would come back in its place at the next start. A recovery waits until it can go on.
+        if (partial != null && partial.restart == null) {
+            remove(item, downloadSources.rowsAtStart(item.id, serverId, partial.replace))
+        }
 
         val existingSource = partial?.resume
         val existingDownloadId = existingSource?.downloadId

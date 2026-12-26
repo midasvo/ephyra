@@ -80,9 +80,9 @@ class TwoVersionsTest {
     private val store = RoomDownloadStore(room.getServerDatabaseDao())
     private val engines = mutableListOf<MediaDownloadEngine>()
 
-    /** The versions the server has of the movie, the default one first. */
     @Volatile private var serverAway = false
 
+    /** The versions the server has of the movie, the default one first. */
     @Volatile private var offered = listOf(large, small)
 
     @BeforeEach
@@ -317,20 +317,20 @@ class TwoVersionsTest {
         }
 
     @Test
-    fun `a new request that fails on the server keeps the partial it would replace`(): Unit =
-        runBlocking {
-            val movie = movie()
-            oldFile.parentFile!!.mkdirs()
-            storeAtOldPath(small, 2L, partial = true)
-            val partial = File(row(small).path).apply { writeText("36") }
-            serverAway = true
+    fun `a new request lets the partial go also when it fails on the server`(): Unit = runBlocking {
+        val movie = movie()
+        oldFile.parentFile!!.mkdirs()
+        storeAtOldPath(small, 2L, partial = true)
+        val partial = File(row(small).path).apply { writeText("36") }
+        serverAway = true
 
-            val start = newDownloader().downloadItem(movie, sourceId = large)
+        val start = newDownloader().downloadItem(movie, sourceId = large)
 
-            assertIs<DownloadStart.Failed>(start)
-            assertEquals(2L, row(small).downloadId)
-            assertEquals("36", partial.readText())
-        }
+        assertIs<DownloadStart.Failed>(start)
+        // It would come back at the next start, in place of what was asked for since.
+        assertEquals(emptyList(), store.sources(movieId))
+        assertFalse(partial.exists())
+    }
 
     @Test
     fun `a start whose row the sweep took does not replace a finished version`(): Unit =

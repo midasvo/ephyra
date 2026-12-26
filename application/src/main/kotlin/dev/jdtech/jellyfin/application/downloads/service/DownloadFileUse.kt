@@ -32,9 +32,9 @@ suspend fun DownloadSources.partialForStart(
 }
 
 /**
- * The rows of an item right before a start writes its own: [goes] make way for it, [stays] do not.
- * Nothing is removed before every check that can refuse the start (#1412), so a start that fails on
- * the server costs no bytes.
+ * The rows of an item when a start makes room: [goes] make way for it, [stays] do not. For a new
+ * request that is at once. For a recovery ([PartialForStart.restart]) it is after every check that
+ * can refuse the start (#1412): the row it removes is what tells the next try its version.
  */
 class RowsAtStart(val goes: List<StoredSource>, val stays: List<StoredSource>) {
     /**
