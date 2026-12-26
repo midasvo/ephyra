@@ -12,10 +12,18 @@ import java.net.InetSocketAddress
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
@@ -168,6 +176,7 @@ class AddAddressUnwatchedTest {
         val connector = JellyfinServerConnector(JellyfinApi(context))
         val other = """{"Id":"other","ServerName":"Ephyra Test","Version":"10.11.0"}"""
         val stalled = CountDownLatch(1)
+        val reached = CountDownLatch(2)
 
         val executor = Executors.newCachedThreadPool()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -187,10 +196,13 @@ class AddAddressUnwatchedTest {
         answer("no-id", 200, """{"ServerName":"Ephyra Test","Version":"10.11.0"}""")
         answer("blank-id", 200, """{"Id":"","ServerName":"Ephyra Test"}""")
         answer("html", 200, "<html>Sign in to this network</html>")
-        for (status in listOf(302, 307, 308, 401, 403, 404, 500, 503)) {
+        for (status in listOf(301, 302, 307, 308, 401, 403, 404, 500, 503)) {
             answer("$status", status, other)
         }
-        answer("stalled", 200, other) { stalled.await() }
+        answer("stalled", 200, other) {
+            reached.countDown()
+            stalled.await()
+        }
         server.executor = executor
         server.start()
         try {
@@ -204,10 +216,32 @@ class AddAddressUnwatchedTest {
                 assertEquals(false, ask(path), path)
             }
             for (path in
-                listOf("no-id", "blank-id", "html", "302", "307", "308", "401", "403", "404") +
-                    listOf("500", "503", "stalled")) {
+                listOf(
+                    "no-id",
+                    "blank-id",
+                    "html",
+                    "301",
+                    "302",
+                    "307",
+                    "308",
+                    "401",
+                    "403",
+                    "404",
+                ) + listOf("500", "503", "stalled")) {
                 assertNull(ask(path), path)
             }
+
+            // TLS to a port that does not speak it, and a name that does not exist.
+            val port = server.address.port
+            assertNull(connector.answersAt("https://127.0.0.1:$port", serverId.toServerId()))
+            assertNull(connector.answersAt("http://nobody.invalid", serverId.toServerId()))
+
+            // Cancelled while it waits: that is no answer of any kind.
+            var result: Result<Boolean?>? = null
+            val waiting = launch(Dispatchers.IO) { result = runCatching { ask("stalled") } }
+            assertTrue(withContext(Dispatchers.IO) { reached.await(10, TimeUnit.SECONDS) })
+            waiting.cancelAndJoin()
+            assertIs<CancellationException>(result?.exceptionOrNull())
         } finally {
             stalled.countDown()
             server.stop(0)
