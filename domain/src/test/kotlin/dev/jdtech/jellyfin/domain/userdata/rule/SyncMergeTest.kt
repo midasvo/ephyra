@@ -126,6 +126,59 @@ class SyncMergeTest {
     }
 
     @Test
+    fun `a row with only its favourite to send leaves the server's progress (#1355)`() {
+        // Half watched and synced here, then marked unplayed on another device, which cleared the
+        // server's position and date. Only the favourite changed here.
+        val row = at(1_000L).copy(favorite = true)
+        val cleared = PlayState(false, false, positionTicks = 0L, lastPlayedMillis = null)
+
+        assertEquals(
+            SyncMerge.TakeServer(
+                stored = cleared.copy(favorite = true),
+                favoriteToSend = true,
+            ),
+            row.mergeWithServer(cleared, onlyFavorite = true),
+        )
+        // Whatever the server's date is: this device has no progress to send.
+        for (date in listOf(500L, 1_000L, 2_000L)) {
+            val server = at(date).copy(positionTicks = 70L)
+            assertEquals(
+                SyncMerge.TakeServer(
+                    stored = server.copy(favorite = true),
+                    favoriteToSend = true,
+                ),
+                row.mergeWithServer(server, onlyFavorite = true),
+            )
+        }
+    }
+
+    @Test
+    fun `a favourite the server has already is not sent (#1355)`() {
+        val server = at(1_000L).copy(favorite = true)
+        assertEquals(
+            SyncMerge.TakeServer(stored = server, favoriteToSend = null),
+            at(1_000L).copy(favorite = true).mergeWithServer(server, onlyFavorite = true),
+        )
+    }
+
+    @Test
+    fun `a favourite of an item the server does not have is sent alone (#1355)`() {
+        val row = at(1_000L).copy(favorite = true)
+        assertEquals(
+            SyncMerge.TakeServer(stored = row, favoriteToSend = true),
+            row.mergeWithServer(null, onlyFavorite = true),
+        )
+    }
+
+    @Test
+    fun `offline progress is sent over a server that was cleared (#1355)`() {
+        // The same row and the same server as the favourite above; only the flag tells them apart.
+        val row = at(1_000L).copy(favorite = true)
+        val cleared = PlayState(false, false, positionTicks = 0L, lastPlayedMillis = null)
+        assertEquals(SyncMerge.SendLocal(row, 1_000L), row.mergeWithServer(cleared))
+    }
+
+    @Test
     fun `the server's values are stored, with its last played date`() {
         val item = ItemId("00000000-0000-0000-0000-000000000001")
         val state = at(9_000L).copy(favorite = true, positionTicks = 1_270_000_000L)

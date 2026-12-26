@@ -900,6 +900,7 @@ class MediaRepositoryImpl(
                 itemId,
                 report = { server.userData.setFavorite(itemId, true) },
                 throwWithoutRow = true,
+                onlyFavorite = true,
             ) {
                 it.withFavorite(true)
             }
@@ -912,6 +913,7 @@ class MediaRepositoryImpl(
                 itemId,
                 report = { server.userData.setFavorite(itemId, false) },
                 throwWithoutRow = true,
+                onlyFavorite = true,
             ) {
                 it.withFavorite(false)
             }
@@ -966,13 +968,14 @@ class MediaRepositoryImpl(
      * before [report] (for a show or season: written once [report] got through, #1356). #898: the
      * rules are in [PlayState]; this reads the row and writes the result. [userId] is the user the
      * change is for, the current one unless the caller read it. The marks pass [throwWithoutRow],
-     * the playback reports do not (#1390).
+     * the playback reports do not (#1390). The favourites pass [onlyFavorite] (#1355).
      */
     private suspend fun reportUserData(
         itemId: ItemId,
         report: suspend () -> Unit,
         userId: UserId = currentUserId,
         throwWithoutRow: Boolean = false,
+        onlyFavorite: Boolean = false,
         change: (PlayState) -> PlayState,
     ): Boolean {
         return writeAndReport(
@@ -982,6 +985,7 @@ class MediaRepositoryImpl(
             itemId,
             change,
             throwWithoutRow,
+            onlyFavorite,
             report,
         )
     }

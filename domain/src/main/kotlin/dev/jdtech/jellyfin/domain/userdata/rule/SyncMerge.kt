@@ -9,10 +9,11 @@ import dev.jdtech.jellyfin.domain.userdata.model.PlayState
  */
 sealed interface SyncMerge {
     /**
-     * Another device played the item after this one did, so the server's progress wins: [stored]
-     * replaces the row (the server's played flag, position and date, the row's own favourite) and
-     * nothing of this device's progress is sent. A favourite changed here is still sent on its own:
-     * [favoriteToSend], null when the server has it already.
+     * Another device played the item after this one did, or only the favourite changed here
+     * (CE #1355), so the server's progress wins: [stored] replaces the row (the server's played
+     * flag, position and date, the row's own favourite) and nothing of this device's progress is
+     * sent. A favourite changed here is still sent on its own: [favoriteToSend], null when the
+     * server has it already.
      */
     data class TakeServer(val stored: PlayState, val favoriteToSend: Boolean?) : SyncMerge
 
@@ -35,6 +36,10 @@ fun PlayState.playedAfter(server: Long?): Boolean =
 /**
  * The sync's decision for this row, marked to be sent, against [server], what the server has for
  * the item (null when it has nothing):
+ * - CE (#1355): [onlyFavorite], the favourite is all that changed here since the server last had
+ *   the row: [SyncMerge.TakeServer] whatever the dates. This device has no progress to send, and
+ *   the row's old progress would undo what another device did since: an unplayed mark there clears
+ *   the server's date, which the comparison below reads as never played.
  * - CE (#635): the server played it later ([server]'s date is newer than this one's; a row without
  *   a date always loses to a server with one): [SyncMerge.TakeServer].
  * - otherwise [SyncMerge.SendLocal]; CE (#633): the date only when newer, so a device that watched
@@ -44,8 +49,11 @@ fun PlayState.playedAfter(server: Long?): Boolean =
  *   watched and move its show up in Next Up. So is a play given up at its very start, which loses
  *   its date with it; that moves nothing in Continue Watching, where a row needs a position.
  */
-fun PlayState.mergeWithServer(server: PlayState?): SyncMerge =
-    if (server != null && server.playedAfter(lastPlayedMillis)) {
+fun PlayState.mergeWithServer(server: PlayState?, onlyFavorite: Boolean = false): SyncMerge =
+    if (onlyFavorite && server == null) {
+        // Most likely gone from the server. Its answer to the favourite tells the sync.
+        SyncMerge.TakeServer(stored = this, favoriteToSend = favorite)
+    } else if (server != null && (onlyFavorite || server.playedAfter(lastPlayedMillis))) {
         SyncMerge.TakeServer(
             stored = server.copy(favorite = favorite),
             favoriteToSend = favorite.takeIf { it != server.favorite },

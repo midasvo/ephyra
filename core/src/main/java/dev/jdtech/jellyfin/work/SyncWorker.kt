@@ -178,7 +178,8 @@ constructor(
      * changed here is still sent, on its own (the rules are in [mergeWithServer]). A session the
      * server still has playing for this device is ended at the server's own position, or its idle
      * check would end it later with the position it last heard from here (#584). Returns whether
-     * the row took the server's progress.
+     * the row took the server's progress. CE (#1355): the same for a row with only its favourite to
+     * send, whenever the server's progress is from.
      */
     private suspend fun applyServerProgress(
         port: UserDataSyncPort,
@@ -187,9 +188,9 @@ constructor(
         merge: SyncMerge.TakeServer,
         leftPlaying: ItemId?,
     ): Boolean {
-        Timber.d(
-            "Item ${row.itemId.asString()} was played later elsewhere, keeping the server's progress",
-        )
+        val reason =
+            if (row.onlyFavorite) "has only its favourite to send" else "was played later elsewhere"
+        Timber.d("Item ${row.itemId.asString()} $reason, keeping the server's progress")
         val stored = merge.stored
         if (endsStaleSession(row.itemId, leftPlaying, playbackEvents.playingItemId.value)) {
             port.reportStopped(row.itemId, stored.positionTicks)
@@ -242,7 +243,11 @@ constructor(
         for (userData in items) {
             try {
                 // #898: the rules of who wins and what is sent are in PlayState.mergeWithServer.
-                val merge = userData.state.mergeWithServer(onServer[userData.itemId]?.toPlayState())
+                val merge =
+                    userData.state.mergeWithServer(
+                        server = onServer[userData.itemId]?.toPlayState(),
+                        onlyFavorite = userData.onlyFavorite,
+                    )
                 val send =
                     when (merge) {
                         is SyncMerge.TakeServer -> {

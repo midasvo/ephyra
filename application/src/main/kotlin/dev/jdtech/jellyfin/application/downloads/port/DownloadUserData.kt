@@ -40,21 +40,38 @@ interface DownloadUserData {
      * CE (#1356): the row of a show or a season is neither written nor marked: the sync sends the
      * rows of movies and episodes only. The answer says so ([MarkedUserData.notSynced]), and the
      * caller applies the change with [updatePlayState] once the server has it.
+     *
+     * CE (#1355): [onlyFavorite] says [change] touches the favourite alone. The sync then sends the
+     * favourite alone, unless the row has another change that is still to be sent.
      */
     suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        onlyFavorite: Boolean = false,
         change: (PlayState) -> PlayState,
     ): MarkedUserData
 
-    /** #966: marks the user data of [itemId] for [userId] to be sent; false without a row. */
-    suspend fun markToBeSynced(userId: UserId, itemId: ItemId): Boolean
+    /**
+     * #966: marks the user data of [itemId] for [userId] to be sent; false without a row, or when
+     * it was marked already. [onlyFavorite] as in [writeAndMarkToBeSynced].
+     */
+    suspend fun markToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        onlyFavorite: Boolean = false,
+    ): Boolean
 
     /**
      * #966: takes the mark off the user data of [itemId] for [userId], only while it still holds
-     * [written]: a later change keeps its mark.
+     * [written]: a later change keeps its mark. CE (#1355): and only while what the row has to send
+     * is still [onlyFavorite], as it was marked.
      */
-    suspend fun clearToBeSynced(userId: UserId, itemId: ItemId, written: PlayState)
+    suspend fun clearToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        written: PlayState,
+        onlyFavorite: Boolean = false,
+    )
 
     /**
      * #966: applies [change] to the user data of [itemId] for [userId], in one transaction, without

@@ -42,7 +42,7 @@ import dev.jdtech.jellyfin.models.UserEntity
             PendingDownloadDto::class,
             SeriesTrackPreferenceDto::class,
         ],
-    version = 28,
+    version = 29,
     autoMigrations =
         [
             AutoMigration(from = 2, to = 3),
@@ -79,6 +79,9 @@ import dev.jdtech.jellyfin.models.UserEntity
             // CE (#1309): what a queued download that names no version should be like
             // (pending_downloads.likeName, likeHeight, likeBitrate), null for the rows there are.
             AutoMigration(from = 27, to = 28),
+            // CE (#1355): whether a marked row has only its favourite to send
+            // (userdata.syncOnlyFavorite), false for the rows there are: they are sent whole.
+            AutoMigration(from = 28, to = 29),
         ],
 )
 @ColumnTypeConverters(Converters::class)

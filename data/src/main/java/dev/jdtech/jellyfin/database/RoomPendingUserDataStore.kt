@@ -25,7 +25,7 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
 
     override suspend fun pending(account: AccountKey): List<PendingUserData> =
         database.getAllUserDataToBeSynced(account.serverId, account.userId).map {
-            PendingUserData(it.itemId, it.toPlayState())
+            PendingUserData(it.itemId, it.toPlayState(), it.syncOnlyFavorite)
         }
 
     override suspend fun syncedItemIds(account: AccountKey): List<ItemId> =
@@ -64,6 +64,7 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
             sentFavorite = sent.state.favorite,
             sentPlaybackPositionTicks = sent.state.positionTicks,
             sentLastPlayedDate = sent.state.lastPlayedMillis,
+            sentOnlyFavorite = sent.onlyFavorite,
         )
 
     override suspend fun clearToBeSynced(account: AccountKey, itemId: ItemId, sent: PlayState) {

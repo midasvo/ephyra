@@ -416,6 +416,51 @@ class PendingUserDataSyncTest {
         assertFalse(pending().single().favorite)
     }
 
+    @Test
+    fun `a row says its favourite is all there is to send until something else changes, 1355`() =
+        runBlocking {
+            storeMovie(positionTicks = 600_000_000L)
+
+            repository.markAsFavorite(movieId)
+            assertTrue(pending().single().syncOnlyFavorite)
+            repository.unmarkAsFavorite(movieId)
+            assertTrue(pending().single().syncOnlyFavorite)
+
+            repository.markAsPlayed(movieId)
+            assertFalse(pending().single().syncOnlyFavorite)
+            // The mark is still to be sent, so a favourite after it changes nothing.
+            repository.markAsFavorite(movieId)
+            assertFalse(pending().single().syncOnlyFavorite)
+        }
+
+    @Test
+    fun `a synced row starts over with what changes next, 1355`() = runBlocking {
+        storeMovie(positionTicks = 600_000_000L)
+        repository.markAsPlayed(movieId)
+        database.setUserDataToBeSynced(userId, movieId, false)
+
+        repository.markAsFavorite(movieId)
+
+        assertTrue(pending().single().syncOnlyFavorite)
+    }
+
+    @Test
+    fun `a mark that changes no value while a favourite is sent stays marked, 1355`() =
+        runBlocking<Unit> {
+            storeMovie()
+            repository.markAsFavorite(movieId)
+            val account = AccountKey(SERVER.toServerId(), userId)
+            val store = RoomPendingUserDataStore(database)
+            val sent = store.pending(account).single()
+
+            // Made while the sync sends the favourite; the row holds the same values.
+            database.writeAndMarkToBeSynced(userId, movieId) {}
+
+            assertEquals(0, store.takeServerProgress(account, sent, sent.state))
+            database.clearUserDataToBeSynced(userId, movieId, false, true, 0L, null, true)
+            assertFalse(store.pending(account).single().onlyFavorite)
+        }
+
     private suspend fun storeShow(toBeSynced: Boolean = false) {
         database.insertShow(
             ShowEntity(

@@ -11,6 +11,9 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.downloads.port.SmartDownloadChecker
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
+import dev.jdtech.jellyfin.application.userdata.service.writeAndReport
+import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.RoomPendingUserDataStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
@@ -23,6 +26,7 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerType
+import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.port.ServerUserData
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPort
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataSyncPorts
@@ -156,6 +160,47 @@ class SyncWorkerRunTest {
         )
     }
 
+    /** A row the server has: half watched, not a favourite, not marked. */
+    private suspend fun storeSyncedRow() {
+        storeMarkedRow()
+        database.setUserDataToBeSynced(USER_ID, ITEM_ID, false)
+    }
+
+    /** #1355: a favourite made while the server is away, as the repository writes it. */
+    private suspend fun favoriteOffline() = offline(onlyFavorite = true) { it.withFavorite(true) }
+
+    /** #1355: [change] as the repository writes it while the server is away. */
+    private suspend fun offline(
+        onlyFavorite: Boolean = false,
+        change: (PlayState) -> PlayState,
+    ) {
+        writeAndReport(
+            RoomDownloadStore(database),
+            UserDataSyncRequester {},
+            USER_ID,
+            ITEM_ID,
+            change,
+            onlyFavorite = onlyFavorite,
+        ) {
+            throw ServerException.Unreachable()
+        }
+    }
+
+    /** Another device marked the item unplayed: the server has no position and no date. */
+    private fun clearedOnServer() {
+        port.userData =
+            mapOf(
+                ITEM_ID to
+                    ServerUserData(
+                        itemId = ITEM_ID,
+                        played = false,
+                        favorite = false,
+                        playbackPositionTicks = 0L,
+                        lastPlayedDate = null,
+                    ),
+            )
+    }
+
     private fun onServer(lastPlayed: LocalDateTime) {
         port.userData =
             mapOf(
@@ -249,6 +294,150 @@ class SyncWorkerRunTest {
     }
 
     @Test
+    fun `a favourite made offline leaves the progress another device cleared, 1355`() =
+        runBlocking {
+            storeServer()
+            storeMovie()
+            storeSyncedRow()
+            favoriteOffline()
+            clearedOnServer()
+
+            assertEquals(ListenableWorker.Result.success(), run())
+
+            assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+            val row = assertNotNull(database.getUserData(ITEM_ID, USER_ID))
+            assertTrue(row.favorite)
+            assertEquals(0L, row.playbackPositionTicks)
+            assertNull(row.lastPlayedDate)
+            assertFalse(row.toBeSynced)
+        }
+
+    /** The whole row as `putUserData` gets it. */
+    private fun sent(played: Boolean, favorite: Boolean, position: Long, date: LocalDateTime?) =
+        "putUserData ${ServerUserData(ITEM_ID, played, favorite, position, date)}"
+
+    @Test
+    fun `progress and a favourite made offline are both sent, in either order, 1355`() =
+        runBlocking {
+            val watched = LOCAL_PLAYED.plusHours(2)
+            val progress: suspend () -> Unit = {
+                offline { it.progressed(LOCAL_POSITION + 1, at = epochMillisOf(watched)) }
+            }
+            storeServer()
+            storeMovie()
+            clearedOnServer()
+            for (favoriteFirst in listOf(true, false)) {
+                port.calls.clear()
+                storeSyncedRow()
+                if (favoriteFirst) favoriteOffline()
+                progress()
+                if (!favoriteFirst) favoriteOffline()
+
+                assertEquals(ListenableWorker.Result.success(), run())
+
+                assertEquals(
+                    listOf(sent(false, true, LOCAL_POSITION + 1, watched)),
+                    port.writes,
+                    message = "favourite first: $favoriteFirst",
+                )
+            }
+        }
+
+    @Test
+    fun `a played or unplayed mark and a favourite made offline are both sent, 1355`() =
+        runBlocking {
+            val marked = LOCAL_PLAYED.plusHours(2)
+            storeServer()
+            storeMovie()
+            // #1358: played elsewhere after the row's date and before the mark.
+            onServer(lastPlayed = LOCAL_PLAYED.plusHours(1))
+            for (favoriteFirst in listOf(true, false)) {
+                for (played in listOf(true, false)) {
+                    port.calls.clear()
+                    storeSyncedRow()
+                    if (favoriteFirst) favoriteOffline()
+                    offline {
+                        if (played) it.markedPlayed(epochMillisOf(marked))
+                        else it.markedUnplayed(epochMillisOf(marked))
+                    }
+                    if (!favoriteFirst) favoriteOffline()
+
+                    assertEquals(ListenableWorker.Result.success(), run())
+
+                    assertEquals(
+                        listOf(sent(played, true, 0L, marked.takeIf { played })),
+                        port.writes,
+                        message = "favourite first: $favoriteFirst, played: $played",
+                    )
+                }
+            }
+        }
+
+    @Test
+    fun `a mark made offline loses to a later play, and the favourite is sent, 1355`() =
+        runBlocking {
+            storeServer()
+            storeMovie()
+            storeSyncedRow()
+            favoriteOffline()
+            offline { it.markedPlayed(epochMillisOf(LOCAL_PLAYED.plusHours(1))) }
+            onServer(lastPlayed = LOCAL_PLAYED.plusHours(2))
+
+            assertEquals(ListenableWorker.Result.success(), run())
+
+            assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+            val row = assertNotNull(database.getUserData(ITEM_ID, USER_ID))
+            assertFalse(row.played)
+            assertEquals(SERVER_POSITION, row.playbackPositionTicks)
+            assertTrue(row.favorite)
+        }
+
+    @Test
+    fun `a row an older build left marked is sent whole, also after a favourite, 1355`() =
+        runBlocking {
+            storeServer()
+            storeMovie()
+            clearedOnServer()
+            // The older build did not say what changed.
+            storeMarkedRow()
+            favoriteOffline()
+
+            assertEquals(ListenableWorker.Result.success(), run())
+
+            assertEquals(listOf(sent(false, true, LOCAL_POSITION, LOCAL_PLAYED)), port.writes)
+        }
+
+    @Test
+    fun `a favourite of an item gone from the server drops its row, 1355`() = runBlocking {
+        storeServer()
+        storeSyncedRow()
+        favoriteOffline()
+        port.failPut = ServerException.HttpStatus(404)
+
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+        assertNull(database.getUserData(ITEM_ID, USER_ID))
+    }
+
+    @Test
+    fun `a favourite that is not sent stays the only thing to send, 1355`() = runBlocking {
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        favoriteOffline()
+        clearedOnServer()
+        port.failPut = ServerException.HttpStatus(503)
+
+        assertEquals(ListenableWorker.Result.retry(), run())
+        port.failPut = null
+        port.calls.clear()
+        assertEquals(ListenableWorker.Result.success(), run())
+
+        assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+    }
+
+    @Test
     fun `a show's row takes the server's values and is never sent, 1389`() = runBlocking {
         storeServer()
         storeMarkedShow()
@@ -337,6 +526,10 @@ class SyncWorkerRunTest {
         var failLeftPlaying: Exception? = null
         val calls = mutableListOf<String>()
 
+        /** The calls that write user data. */
+        val writes: List<String>
+            get() = calls.filter { it.startsWith("putUserData") || it.startsWith("setFavorite") }
+
         override suspend fun userDataOf(itemIds: List<ItemId>): Map<ItemId, ServerUserData> {
             calls += "userDataOf ${itemIds.map { it.asString() }}"
             return userData.filterKeys { it in itemIds }
@@ -349,6 +542,7 @@ class SyncWorkerRunTest {
 
         override suspend fun setFavorite(itemId: ItemId, favorite: Boolean) {
             calls += "setFavorite ${itemId.asString()} $favorite"
+            failPut?.let { throw it }
         }
 
         override suspend fun reportStopped(itemId: ItemId, positionTicks: Long) {

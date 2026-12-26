@@ -31,7 +31,12 @@ import kotlinx.coroutines.Dispatchers
  * is still to be sent. Only an item with a row is written, as in Room; [put] makes one.
  */
 class FakeDownloadUserData : DownloadUserData {
-    data class Row(val state: PlayState, val toBeSynced: Boolean = false)
+    /** [onlyFavorite] is false on a row that is not marked, as in Room (#1355). */
+    data class Row(
+        val state: PlayState,
+        val toBeSynced: Boolean = false,
+        val onlyFavorite: Boolean = false,
+    )
 
     val rows = mutableMapOf<Pair<UserId, ItemId>, Row>()
 
@@ -62,23 +67,39 @@ class FakeDownloadUserData : DownloadUserData {
     override suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        onlyFavorite: Boolean,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         updatePlayState(userId, itemId, change)
         val row = rows[userId to itemId] ?: return MarkedUserData(marked = false, written = null)
-        rows[userId to itemId] = row.copy(toBeSynced = true)
-        return MarkedUserData(marked = true, written = row.state)
+        rows[userId to itemId] =
+            row.copy(
+                toBeSynced = true,
+                onlyFavorite = onlyFavorite && (!row.toBeSynced || row.onlyFavorite),
+            )
+        return MarkedUserData(marked = !row.toBeSynced, written = row.state)
     }
 
-    override suspend fun markToBeSynced(userId: UserId, itemId: ItemId): Boolean {
+    override suspend fun markToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        onlyFavorite: Boolean,
+    ): Boolean {
         val row = rows[userId to itemId] ?: return false
-        rows[userId to itemId] = row.copy(toBeSynced = true)
+        if (row.toBeSynced) return false
+        rows[userId to itemId] = row.copy(toBeSynced = true, onlyFavorite = onlyFavorite)
         return true
     }
 
-    override suspend fun clearToBeSynced(userId: UserId, itemId: ItemId, written: PlayState) {
+    override suspend fun clearToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        written: PlayState,
+        onlyFavorite: Boolean,
+    ) {
         val row = rows[userId to itemId] ?: return
-        if (row.state == written) rows[userId to itemId] = row.copy(toBeSynced = false)
+        if (row.state == written && row.onlyFavorite == onlyFavorite)
+            rows[userId to itemId] = row.copy(toBeSynced = false, onlyFavorite = false)
     }
 
     override suspend fun updatePlayState(

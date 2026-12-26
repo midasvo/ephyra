@@ -49,9 +49,9 @@ interface PendingUserDataStore {
     suspend fun refreshFromServer(account: AccountKey, itemId: ItemId, state: PlayState): Int
 
     /**
-     * Another device played the item later: replaces the row's progress with [server]'s and counts
-     * the row as sent, but only while it still holds [sent]. The row's favourite is kept. Returns 1
-     * when the row was taken over.
+     * Another device played the item later, or only the favourite changed here (#1355): replaces
+     * the row's progress with [server]'s and counts the row as sent, but only while it still holds
+     * [sent]. The row's favourite is kept. Returns 1 when the row was taken over.
      */
     suspend fun takeServerProgress(
         account: AccountKey,
@@ -59,7 +59,7 @@ interface PendingUserDataStore {
         server: PlayState,
     ): Int
 
-    /** Marks the row of [itemId] as sent, but only while it still holds [sent]. */
+    /** Marks the row of [itemId], sent whole, as sent, but only while it still holds [sent]. */
     suspend fun clearToBeSynced(account: AccountKey, itemId: ItemId, sent: PlayState)
 
     /** Unmarks the row of [itemId] without sending it: the item is gone from the server. */
@@ -69,8 +69,15 @@ interface PendingUserDataStore {
     suspend fun deleteIfOrphaned(account: AccountKey, itemId: ItemId)
 }
 
-/** A row of the user data still to be sent: the item and the state the row holds. */
-data class PendingUserData(val itemId: ItemId, val state: PlayState)
+/**
+ * A row of the user data still to be sent: the item and the state the row holds. CE (#1355):
+ * [onlyFavorite] when the favourite is all that changed here since the server last had the row.
+ */
+data class PendingUserData(
+    val itemId: ItemId,
+    val state: PlayState,
+    val onlyFavorite: Boolean = false,
+)
 
 /** A saved server as the sync visits it. */
 data class SyncServer(val id: ServerId, val type: String)

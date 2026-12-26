@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.models
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
@@ -24,6 +25,12 @@ data class UserDataEntity(
      * Continue Watching on other devices. Null when unknown.
      */
     val lastPlayedDate: Long? = null,
+    /**
+     * CE (#1355): whether the favourite is all that changed here since the server last had this
+     * row, so the sync sends the favourite alone. False on a row that is not marked. On a marked
+     * row false sends the whole row, as for the rows a build before schema 29 left marked.
+     */
+    @ColumnInfo(defaultValue = "0") val syncOnlyFavorite: Boolean = false,
 )
 
 fun Item.toUserDataEntity(userId: UserId): UserDataEntity {

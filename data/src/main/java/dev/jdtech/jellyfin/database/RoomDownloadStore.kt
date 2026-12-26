@@ -317,6 +317,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     override suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        onlyFavorite: Boolean,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
@@ -327,17 +328,25 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
-            database.writeAndMarkToBeSynced(userId, itemId) {
+            database.writeAndMarkToBeSynced(userId, itemId, onlyFavorite) {
                 database.updatePlayState(userId, itemId, change)
                 written = database.getUserData(itemId, userId)?.toPlayState()
             }
         return MarkedUserData(marked = marked > 0, written = written)
     }
 
-    override suspend fun markToBeSynced(userId: UserId, itemId: ItemId): Boolean =
-        database.markUserDataToBeSynced(userId, itemId) > 0
+    override suspend fun markToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        onlyFavorite: Boolean,
+    ): Boolean = database.markUserDataToBeSynced(userId, itemId, onlyFavorite) > 0
 
-    override suspend fun clearToBeSynced(userId: UserId, itemId: ItemId, written: PlayState) {
+    override suspend fun clearToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        written: PlayState,
+        onlyFavorite: Boolean,
+    ) {
         database.clearUserDataToBeSynced(
             userId = userId,
             itemId = itemId,
@@ -345,6 +354,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
             favorite = written.favorite,
             playbackPositionTicks = written.positionTicks,
             lastPlayedDate = written.lastPlayedMillis,
+            onlyFavorite = onlyFavorite,
         )
     }
 

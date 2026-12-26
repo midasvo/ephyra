@@ -93,6 +93,43 @@ class ServerDatabaseMigrationTest {
     // should be like.
     @Test fun `schema 27 migrates with its data`() = migratesWithData(27)
 
+    /** #1355: the last schema before a marked row says that only its favourite is to be sent. */
+    @Test fun `schema 28 migrates with its data`() = migratesWithData(28)
+
+    /**
+     * CE (#1355): rows of schema 28 are kept as they are and a marked one is sent whole, because
+     * nothing says what changed in it. The new column is the only change.
+     */
+    @Test
+    fun `schema 28 user data migrates to be sent whole`() =
+        runBlocking<Unit> {
+            val before =
+                helper.createDatabase(28).run {
+                    insertRows(28)
+                    execSQL(
+                        "INSERT INTO userdata (userId, itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate) VALUES ('$USER', '$EPISODE', 1, 0, 0, 0, NULL)",
+                    )
+                    val described = describeSchema()
+                    close()
+                    described
+                }
+
+            helper.runMigrationsAndValidate(latest, MIGRATIONS).apply {
+                assertEquals(
+                    listOf(
+                        listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0"),
+                        listOf(EPISODE, "1", "0", "0", "0", null, "0"),
+                    ),
+                    rowsOf(
+                        "SELECT itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, syncOnlyFavorite FROM userdata ORDER BY itemId",
+                        (0..6).toList(),
+                    ),
+                )
+                assertEquals(before + ONLY_FAVORITE_COLUMN, describeSchema())
+                close()
+            }
+        }
+
     @Test
     fun `an older build leaves a newer database intact`() = runBlocking {
         val file = context.getDatabasePath("servers")
@@ -180,7 +217,8 @@ class ServerDatabaseMigrationTest {
                         PENDING_LIKE_COLUMNS -
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
-                        ADDRESS_ORDER_COLUMNS,
+                        ADDRESS_ORDER_COLUMNS -
+                        ONLY_FAVORITE_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
@@ -215,7 +253,8 @@ class ServerDatabaseMigrationTest {
                         PENDING_LIKE_COLUMNS -
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
-                        ADDRESS_ORDER_COLUMNS,
+                        ADDRESS_ORDER_COLUMNS -
+                        ONLY_FAVORITE_COLUMN,
                     message = "the migration changed more than the movies table's new column",
                 )
                 assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
@@ -979,6 +1018,8 @@ class ServerDatabaseMigrationTest {
             listOf("movies", "shows", "episodes").map {
                 "$it column originalLanguage TEXT 0 NULL 0"
             }
+        /** CE (#1355): whether a marked row has only its favourite to send. */
+        const val ONLY_FAVORITE_COLUMN = "userdata column syncOnlyFavorite INTEGER 1 0 0"
         /** CE (#1167): the order of a server's addresses and its automatic switch. */
         val ADDRESS_ORDER_COLUMNS =
             listOf(

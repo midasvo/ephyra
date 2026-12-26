@@ -632,7 +632,8 @@ interface ServerDatabaseDao {
     suspend fun getAllUserDataToBeSynced(serverId: ServerId, userId: UserId): List<UserDataEntity>
 
     @Query(
-        "UPDATE userdata SET toBeSynced = :toBeSynced WHERE itemId = :itemId AND userId = :userId",
+        "UPDATE userdata SET toBeSynced = :toBeSynced, syncOnlyFavorite = 0 " +
+            "WHERE itemId = :itemId AND userId = :userId",
     )
     suspend fun setUserDataToBeSynced(userId: UserId, itemId: ItemId, toBeSynced: Boolean)
 
@@ -645,13 +646,26 @@ interface ServerDatabaseDao {
 
     /**
      * Marks a row as still to be sent to the server. Returns 1 when this call marked it, 0 when it
-     * was marked already or there is no row (the item is not stored).
+     * was marked already or there is no row (the item is not stored). CE (#1355): [onlyFavorite]
+     * says the favourite is all this change touched. A row that was marked already keeps what it
+     * says, see [sendWholeUserData].
      */
     @Query(
-        "UPDATE userdata SET toBeSynced = 1 " +
+        "UPDATE userdata SET toBeSynced = 1, syncOnlyFavorite = :onlyFavorite " +
             "WHERE itemId = :itemId AND userId = :userId AND toBeSynced = 0",
     )
-    suspend fun markUserDataToBeSynced(userId: UserId, itemId: ItemId): Int
+    suspend fun markUserDataToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        onlyFavorite: Boolean = false,
+    ): Int
+
+    /** CE (#1355): a marked row has more than its favourite to send from here on. */
+    @Query(
+        "UPDATE userdata SET syncOnlyFavorite = 0 " +
+            "WHERE itemId = :itemId AND userId = :userId AND toBeSynced = 1",
+    )
+    suspend fun sendWholeUserData(userId: UserId, itemId: ItemId)
 
     /**
      * CE (#1356): whether [itemId] is a stored show or season. Their user data rows are sent by no
@@ -668,15 +682,20 @@ interface ServerDatabaseDao {
      * The refresh from the server ([refreshUserDataFromServer]) only touches rows that are not
      * marked, so it cannot land between the write and the mark and replace what was just written.
      * Returns what [markUserDataToBeSynced] returns.
+     *
+     * CE (#1355): [onlyFavorite] says [write] changes the favourite alone. The row is sent as a
+     * favourite only while every change since the server last had it was one.
      */
     @Transaction
     suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        onlyFavorite: Boolean = false,
         write: suspend ServerDatabaseDao.() -> Unit,
     ): Int {
         write()
-        return markUserDataToBeSynced(userId, itemId)
+        if (!onlyFavorite) sendWholeUserData(userId, itemId)
+        return markUserDataToBeSynced(userId, itemId, onlyFavorite)
     }
 
     /**
@@ -737,14 +756,16 @@ interface ServerDatabaseDao {
      * row's and the row counts as sent. Only while the row still holds what the sync read
      * (`sent*`), as [clearUserDataToBeSynced] does: a write in between keeps the row marked. The
      * row's favourite is kept; the sync sends it on its own. Returns 1 when the row was taken over.
+     * CE (#1355): also for a row with only its favourite to send, whatever the dates.
      */
     @Query(
         "UPDATE userdata SET played = :played, playbackPositionTicks = :playbackPositionTicks, " +
-            "lastPlayedDate = :lastPlayedDate, toBeSynced = 0 " +
+            "lastPlayedDate = :lastPlayedDate, toBeSynced = 0, syncOnlyFavorite = 0 " +
             "WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 1 " +
             "AND played = :sentPlayed " +
             "AND favorite = :sentFavorite AND playbackPositionTicks = :sentPlaybackPositionTicks " +
-            "AND lastPlayedDate IS :sentLastPlayedDate",
+            "AND lastPlayedDate IS :sentLastPlayedDate " +
+            "AND syncOnlyFavorite = :sentOnlyFavorite",
     )
     suspend fun takeServerProgress(
         userId: UserId,
@@ -756,17 +777,21 @@ interface ServerDatabaseDao {
         sentFavorite: Boolean,
         sentPlaybackPositionTicks: Long,
         sentLastPlayedDate: Long?,
+        sentOnlyFavorite: Boolean = false,
     ): Int
 
     /**
      * Marks a row as sent, but only while it still holds the values that were sent: a write that
-     * failed during the sync keeps the row marked.
+     * failed during the sync keeps the row marked. CE (#1355): and while [onlyFavorite] still
+     * holds: a mark made meanwhile that left the values as they were was not sent with a favourite.
      */
     @Query(
-        "UPDATE userdata SET toBeSynced = 0 WHERE itemId = :itemId AND userId = :userId " +
+        "UPDATE userdata SET toBeSynced = 0, syncOnlyFavorite = 0 " +
+            "WHERE itemId = :itemId AND userId = :userId " +
             "AND played = :played AND favorite = :favorite " +
             "AND playbackPositionTicks = :playbackPositionTicks " +
-            "AND lastPlayedDate IS :lastPlayedDate",
+            "AND lastPlayedDate IS :lastPlayedDate " +
+            "AND syncOnlyFavorite = :onlyFavorite",
     )
     suspend fun clearUserDataToBeSynced(
         userId: UserId,
@@ -775,6 +800,7 @@ interface ServerDatabaseDao {
         favorite: Boolean,
         playbackPositionTicks: Long,
         lastPlayedDate: Long?,
+        onlyFavorite: Boolean = false,
     )
 
     // CE (#775): the lists Room answers while the server is away, see StoredLists. Only the rows of

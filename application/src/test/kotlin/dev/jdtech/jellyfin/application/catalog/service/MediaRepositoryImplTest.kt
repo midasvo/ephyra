@@ -527,6 +527,30 @@ class MediaRepositoryImplTest {
     }
 
     @Test
+    fun `only a favourite is kept as a favourite alone to send (#1355)`() = runOnIo {
+        away()
+        val changes =
+            mapOf<String, suspend () -> Unit>(
+                "favourite" to { repository.markAsFavorite(movie.id) },
+                "no favourite" to { repository.unmarkAsFavorite(movie.id) },
+                "played" to { repository.markAsPlayed(movie.id) },
+                "unplayed" to { repository.markAsUnplayed(movie.id) },
+                "progress" to { repository.postPlaybackProgress(movie.id, 1L, false, false) },
+                "stop" to { repository.postPlaybackStop(movie.id, 1L, playedPercentage = 50) },
+            )
+        val onlyFavorite = changes.mapValues { (_, change) ->
+            stores.userData.put(userId, movie.id)
+            change()
+            stores.userData.row(userId, movie.id)!!.onlyFavorite
+        }
+
+        assertEquals(
+            setOf("favourite", "no favourite"),
+            onlyFavorite.filterValues { it }.keys,
+        )
+    }
+
+    @Test
     fun `a mark of an item without a stored row is the server call alone`() = runOnIo {
         repository.markAsPlayed(movie.id)
 
