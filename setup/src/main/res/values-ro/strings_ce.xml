@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s a fost refuzat. Pentru a-l folosi, permite „%2$s” la Permisiuni, în setările sistemului.</string>
     <string name="ce_quick_connect_error_expired">Codul pentru Conectare rapidă a expirat. Apăsați Conectare rapidă pentru un cod nou.</string>
     <string name="ce_quick_connect_error_disabled">Conectarea rapidă este dezactivată pe acest server. Conectați-vă cu numele de utilizator și parola.</string>
+    <string name="ce_login_error_other_server">La %1$s răspunde acum alt server. Dacă v-ați reinstalat serverul, adăugați-l din nou din lista de servere.</string>
     <string name="ce_quick_connect_approve">Aprobă un cod de conectare rapidă</string>
     <string name="ce_quick_connect_approve_message">Introduceți codul afișat pe celălalt dispozitiv. Acel dispozitiv se va conecta apoi ca dvs.</string>
     <string name="ce_quick_connect_approve_code">Cod</string>

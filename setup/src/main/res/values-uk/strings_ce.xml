@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Дозвіл «%1$s» відхилено. Щоб користуватися ним, дозвольте «%2$s» у розділі «Дозволи» в налаштуваннях системи.</string>
     <string name="ce_quick_connect_error_expired">Термін дії коду Quick Connect минув. Натисніть Quick Connect, щоб отримати новий код.</string>
     <string name="ce_quick_connect_error_disabled">Quick Connect вимкнено на цьому сервері. Увійдіть з іменем користувача та паролем.</string>
+    <string name="ce_login_error_other_server">За адресою %1$s тепер відповідає інший сервер. Якщо ви перевстановили свій сервер, додайте його знову зі списку серверів.</string>
     <string name="ce_quick_connect_approve">Підтвердити код Quick Connect</string>
     <string name="ce_quick_connect_approve_message">Введіть код, який показує інший пристрій. Той пристрій увійде під вашим обліковим записом.</string>
     <string name="ce_quick_connect_approve_code">Код</string>

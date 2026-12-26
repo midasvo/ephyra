@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$sは拒否されました。使用するには、システム設定の「権限」で「%2$s」を許可してください。</string>
     <string name="ce_quick_connect_error_expired">Quick Connectのコードの有効期限が切れました。新しいコードを取得するには、Quick Connectを押してください。</string>
     <string name="ce_quick_connect_error_disabled">このサーバーではQuick Connectが無効になっています。ユーザー名とパスワードでログインしてください。</string>
+    <string name="ce_login_error_other_server">%1$s では現在、別のサーバーが応答しています。サーバーを再インストールした場合は、サーバー一覧からもう一度追加してください。</string>
     <string name="ce_quick_connect_approve">Quick Connectのコードを承認</string>
     <string name="ce_quick_connect_approve_message">もう一方のデバイスに表示されているコードを入力してください。そのデバイスがあなたとしてサインインします。</string>
     <string name="ce_quick_connect_approve_code">コード</string>

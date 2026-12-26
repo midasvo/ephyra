@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">Tinanggihan ang %1$s. Para magamit ito, payagan ang \"%2$s\" sa ilalim ng Mga pahintulot sa mga setting ng system.</string>
     <string name="ce_quick_connect_error_expired">Nag-expire na ang code ng Quick Connect. Pindutin ang Quick Connect para sa bagong code.</string>
     <string name="ce_quick_connect_error_disabled">Naka-off ang Quick Connect sa server na ito. Mag-sign in gamit ang username at password mo.</string>
+    <string name="ce_login_error_other_server">Ibang server na ang sumasagot sa %1$s. Kung ni-reinstall mo ang iyong server, idagdag itong muli mula sa listahan ng mga server.</string>
     <string name="ce_quick_connect_approve">Aprubahan ang code ng Quick Connect</string>
     <string name="ce_quick_connect_approve_message">Ilagay ang code na ipinapakita sa kabilang device. Masa-sign in ang device na iyon sa account mo.</string>
     <string name="ce_quick_connect_approve_code">Code</string>

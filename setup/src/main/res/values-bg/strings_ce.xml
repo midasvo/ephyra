@@ -60,6 +60,7 @@
     <string name="ce_permission_permanently_denied">%1$s беше отказано. За да го използвате, разрешете „%2$s“ в Разрешения в системните настройки.</string>
     <string name="ce_quick_connect_error_expired">Кодът за Бързо свързване е изтекъл. Натиснете „Бързо свързване“ за нов код.</string>
     <string name="ce_quick_connect_error_disabled">Бързото свързване е изключено на този сървър. Влезте с потребителското си име и парола.</string>
+    <string name="ce_login_error_other_server">На %1$s вече отговаря друг сървър. Ако сте преинсталирали сървъра си, добавете го отново от списъка със сървъри.</string>
     <string name="ce_quick_connect_approve">Одобряване на код за бързо свързване</string>
     <string name="ce_quick_connect_approve_message">Въведете кода, който показва другото устройство. То ще влезе с вашия профил.</string>
     <string name="ce_quick_connect_approve_code">Код</string>
