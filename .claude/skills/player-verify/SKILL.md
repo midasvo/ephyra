@@ -239,7 +239,10 @@ start`, let it play past 10 % of the runtime (over 72 s), and read `PV pos $S`. 
   from the launcher and switch to user B.
 - b. The same again, but switch to the other server.
 - c. Turn the gesture off and "Play in the background" on, press Home while it plays, open the app
-  and switch to user B.
+  and switch to user B. The launcher brings the player back, not the app's own screens, so open a
+  second window of the app over the playback and switch there:
+  `adb -s $S shell am start -f 0x18000000 -n nl.midasvo.findroid.ce.debug/dev.jdtech.jellyfin.MainActivity`
+  (the flags are `NEW_TASK` and `MULTIPLE_TASK`).
 
 Pass, each time: the window (a, b) or the notification (c) goes away and `PV pos $S` finds no media
 session. `PV status $S` has one `Sending playback stop for <id> at <position>`, at the position
