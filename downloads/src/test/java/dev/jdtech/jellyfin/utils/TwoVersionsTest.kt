@@ -81,6 +81,7 @@ class TwoVersionsTest {
     private val engines = mutableListOf<MediaDownloadEngine>()
 
     @Volatile private var serverAway = false
+    @Volatile private var signedIn = true
 
     /** The versions the server has of the movie, the default one first. */
     @Volatile private var offered = listOf(large, small)
@@ -142,7 +143,7 @@ class TwoVersionsTest {
                                     }
                         }
                     "getServerSegments" -> emptyList<Any>()
-                    "getUserId" -> userId
+                    "getUserId" -> if (signedIn) userId else error("no user")
                     else -> throw IllegalStateException(method.kotlinName)
                 }
             }
@@ -330,6 +331,51 @@ class TwoVersionsTest {
         // It would come back at the next start, in place of what was asked for since.
         assertEquals(emptyList(), store.sources(movieId))
         assertFalse(partial.exists())
+    }
+
+    @Test
+    fun `a new request without a user keeps the partial it would replace, 1418`(): Unit =
+        runBlocking {
+            val movie = movie()
+            oldFile.parentFile!!.mkdirs()
+            storeAtOldPath(small, 2L, partial = true)
+            val partial = File(row(small).path).apply { writeText("36") }
+            signedIn = false
+
+            val start = newDownloader().downloadItem(movie, sourceId = large)
+
+            assertIs<DownloadFailure.StartError>(assertIs<DownloadStart.Failed>(start).reason)
+            assertEquals(listOf(small), store.sources(movieId).map { it.id })
+            assertEquals("36", partial.readText())
+        }
+
+    @Test
+    fun `a recovery that starts afresh without a user keeps its partial, 1418`(): Unit =
+        runBlocking {
+            sharedPath()
+            val partial = File(row(small).path).apply { writeText("36") }
+            val downloader = newDownloader()
+            val item = downloader.getActiveDownloads().single().item
+            signedIn = false
+
+            val start = downloader.downloadItem(item, resumeDownloadId = 2L)
+
+            assertIs<DownloadFailure.StartError>(assertIs<DownloadStart.Failed>(start).reason)
+            assertEquals(2L, row(small).downloadId)
+            assertEquals("36", partial.readText())
+            assertEquals("720p", oldFile.readText())
+        }
+
+    @Test
+    fun `a partial goes on without a user, 1418`(): Unit = runBlocking {
+        val movie = movie()
+        oldFile.parentFile!!.mkdirs()
+        storeAtOldPath(small, 2L, partial = true)
+        signedIn = false
+
+        val start = newDownloader().downloadItem(movie, resumeDownloadId = 2L)
+
+        assertEquals(2L, assertIs<DownloadStart.Started>(start).downloadId)
     }
 
     @Test

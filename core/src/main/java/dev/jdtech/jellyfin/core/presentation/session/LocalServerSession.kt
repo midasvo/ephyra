@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.core.presentation.session
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
@@ -26,6 +27,7 @@ val LocalServerSession = staticCompositionLocalOf<ServerSession> { NoServerSessi
 object NoServerSession : ServerSession {
     override val baseUrl: String? = null
     override val userId: UserId? = null
+    override val account: AccountKey? = null
     override val accessToken: String? = null
     override val unauthorized: Flow<String> = emptyFlow()
     override val serverReturned: Flow<Unit> = emptyFlow()

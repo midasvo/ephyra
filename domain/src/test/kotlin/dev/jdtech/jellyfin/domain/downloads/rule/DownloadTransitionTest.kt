@@ -149,9 +149,14 @@ class DownloadTransitionTest {
             assertEquals(
                 Transition(
                     Queued(DownloadFacts(item, 3_000_000, smartQueued = false, addedAt = NOW)),
-                    listOf(SavePendingRow),
+                    listOf(SavePendingRow, ClearSmartQueued),
                 ),
                 stage.on(Enqueue(item, 3_000_000, smartQueued = false), NOW),
+            )
+            // Smart Downloads asking again takes no mark off (#1429).
+            assertEquals(
+                listOf(SavePendingRow),
+                stage.on(Enqueue(item, 3_000_000, smartQueued = true), NOW).effects,
             )
         }
     }
@@ -579,6 +584,14 @@ class DownloadTransitionTest {
         val partial = RestoredPartial(item, null, smartQueued = false, NOW, sourceId = picked)
         for (event in listOf(partial, Reattached(item, 9L, picked))) {
             assertEquals(picked, null.on(event, NOW).stage?.facts?.sourceId)
+        }
+    }
+
+    @Test
+    fun `row 33, a reattached download is still the one Smart Downloads queued`() {
+        for (smart in listOf(true, false)) {
+            val event = Reattached(item, 9L, smartQueued = smart)
+            assertEquals(smart, null.on(event, NOW).stage?.facts?.smartQueued)
         }
     }
 

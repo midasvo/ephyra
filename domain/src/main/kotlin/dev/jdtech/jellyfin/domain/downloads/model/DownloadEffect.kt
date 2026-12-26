@@ -13,7 +13,7 @@ sealed interface DownloadEffect {
     /** Delete the download's `pending_downloads` row (#1002). */
     data object DeletePendingRow : DownloadEffect
 
-    /** The user took over a download Smart Downloads queued: clear the mark on its rows. */
+    /** The user asked for the download: clear the Smart Downloads mark on the rows it has. */
     data object ClearSmartQueued : DownloadEffect
 
     /**

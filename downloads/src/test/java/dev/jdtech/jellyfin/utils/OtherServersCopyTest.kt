@@ -35,6 +35,7 @@ import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
 import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.MovieEntity
@@ -71,6 +72,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowStatFs
 
 /**
  * CE (#718): Room keeps one copy per item id. A download from one server of an id another server
@@ -335,6 +337,7 @@ class OtherServersCopyTest {
                 when (name) {
                     "PlaybackMedia.getMediaSources" -> listOf(serverSource(Long.MAX_VALUE / 4))
                     "PlaybackMedia.getServerSegments" -> emptyList<Any>()
+                    "CurrentAccount.getUserId" -> userB
                     else -> throw IllegalStateException(name)
                 }
             }
@@ -346,7 +349,8 @@ class OtherServersCopyTest {
                     sourceId = "source-${movieId.asString()}".toMediaSourceId(),
                 )
 
-            assertIs<DownloadStart.Failed>(start, "the refusal")
+            val reason = assertIs<DownloadStart.Failed>(start, "the refusal").reason
+            assertIs<DownloadFailure.NotEnoughStorage>(reason)
             assertMovieKept(file)
         }
 
@@ -358,6 +362,7 @@ class OtherServersCopyTest {
         server = { name ->
             when (name) {
                 "PlaybackMedia.getMediaSources" -> listOf(serverSource(1L))
+                "CurrentAccount.getUserId" -> userB
                 else -> throw IllegalStateException(name)
             }
         }
@@ -370,6 +375,31 @@ class OtherServersCopyTest {
             )
 
         assertIs<DownloadStart.Failed>(start)
+        assertMovieKept(file)
+    }
+
+    @Test
+    fun `a download without a user leaves the other server's copy, 1418`(): Unit = runBlocking {
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
+        for (external in context.getExternalFilesDirs(null)) {
+            ShadowEnvironment.setExternalStorageState(external, Environment.MEDIA_MOUNTED)
+            ShadowStatFs.registerStats(external.path, 1024, 1024, 1024)
+        }
+        val file = storeMovie(SERVER_A)
+        val movie = database.getMovie(movieId).toMovie(database, userB)
+        // Everything but the user is answered.
+        server = { name ->
+            when (name) {
+                "PlaybackMedia.getMediaSources" -> listOf(serverSource(1L))
+                "PlaybackMedia.getServerSegments" -> emptyList<Any>()
+                else -> throw IllegalStateException(name)
+            }
+        }
+
+        current(SERVER_B)
+        val start = downloader.downloadItem(movie)
+
+        assertIs<DownloadFailure.StartError>(assertIs<DownloadStart.Failed>(start).reason)
         assertMovieKept(file)
     }
 
