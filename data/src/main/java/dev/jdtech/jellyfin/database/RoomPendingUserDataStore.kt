@@ -24,7 +24,7 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
     }
 
     override suspend fun pending(account: AccountKey): List<PendingUserData> =
-        database.unsentUserDataOf(account.serverId, account.userId).map {
+        database.getAllUserDataToBeSynced(account.serverId, account.userId).map {
             PendingUserData(it.itemId, it.toPlayState(), it.unsentPart)
         }
 
@@ -39,7 +39,15 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
         account: AccountKey,
         itemId: ItemId,
         state: PlayState,
-    ): Int = database.refreshUserDataOf(account.serverId, account.userId, itemId, state)
+    ): Int =
+        database.refreshUserDataFromServer(
+            userId = account.userId,
+            itemId = itemId,
+            played = state.played,
+            favorite = state.favorite,
+            playbackPositionTicks = state.positionTicks,
+            lastPlayedDate = state.lastPlayedMillis,
+        )
 
     override suspend fun storeSynced(
         account: AccountKey,

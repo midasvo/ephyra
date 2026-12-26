@@ -302,8 +302,10 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         database.insertTrickplayInfo(info.toItemTrickplayInfoEntity(sourceId))
     }
 
-    override suspend fun storeUserDataOfDownload(account: AccountKey, item: Item) {
-        database.insertUserDataOfDownload(account.serverId, item.toUserDataEntity(account.userId))
+    override suspend fun storeUserDataOfDownload(userId: UserId, item: Item) {
+        if (database.getUserDataToBeSynced(userId, item.id) == null) {
+            database.insertUserData(item.toUserDataEntity(userId))
+        }
     }
 
     override suspend fun hasUserDataToBeSynced(userId: UserId, itemId: ItemId): Boolean =

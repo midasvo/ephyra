@@ -72,7 +72,6 @@ import dev.jdtech.jellyfin.domain.downloads.rule.trackFinalize
 import dev.jdtech.jellyfin.domain.downloads.rule.transferPercent
 import dev.jdtech.jellyfin.domain.downloads.rule.trickplaySheetCount
 import dev.jdtech.jellyfin.domain.downloads.rule.versionLike
-import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
@@ -168,6 +167,8 @@ class DownloaderImpl(
         val serverId =
             currentServerId.get()
                 ?: return@coroutineScope DownloadStart.Failed(DownloadFailure.NoSources)
+        // CE (#1418): the user too. Without one only a new download fails, not a resume.
+        val startedBy = runCatching { account.getUserId() }
 
         // ---- RESUME BRANCH -------------------------------------------------------
         // Match the first in-progress .download source row for this item, regardless of
@@ -364,8 +365,7 @@ class DownloaderImpl(
             )
             // Progress from an earlier download of this item that has not reached the server yet
             // is newer than what the server sent with the item: keep it.
-            val owner = AccountKey(serverId, account.getUserId())
-            downloadUserData.storeUserDataOfDownload(owner, item)
+            downloadUserData.storeUserDataOfDownload(startedBy.getOrThrow(), item)
 
             val resolvedStorageIndex = dirs.indexOf(storageLocation)
             downloadExternalMediaStreams(

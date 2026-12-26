@@ -42,6 +42,9 @@ class FakeDownloadUserData : DownloadUserData {
 
     val rows = mutableMapOf<Pair<UserId, ItemId>, Row>()
 
+    /** #1418: runs once a change is written and marked, before the server is asked. */
+    var afterMark: () -> Unit = {}
+
     fun put(
         userId: UserId,
         itemId: ItemId,
@@ -53,9 +56,9 @@ class FakeDownloadUserData : DownloadUserData {
 
     fun row(userId: UserId, itemId: ItemId): Row? = rows[userId to itemId]
 
-    override suspend fun storeUserDataOfDownload(account: AccountKey, item: Item) {
-        if (rows[account.userId to item.id]?.toBeSynced == true) return
-        rows[account.userId to item.id] =
+    override suspend fun storeUserDataOfDownload(userId: UserId, item: Item) {
+        if (rows[userId to item.id]?.toBeSynced == true) return
+        rows[userId to item.id] =
             Row(PlayState(item.played, item.favorite, item.playbackPositionTicks, null))
     }
 
@@ -80,6 +83,7 @@ class FakeDownloadUserData : DownloadUserData {
                 toBeSynced = true,
                 part = if (row.toBeSynced) row.part + part else part,
             )
+        afterMark()
         return MarkedUserData(marked = !row.toBeSynced, written = row.state)
     }
 

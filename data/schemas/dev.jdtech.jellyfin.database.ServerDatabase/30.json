@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 30,
-    "identityHash": "76d0bdfc6a2a925a9852e493c8b6f78b",
+    "identityHash": "96ebd55e5590316dfe1abc1fc114b212",
     "entities": [
       {
         "tableName": "servers",
@@ -887,67 +887,6 @@
         }
       },
       {
-        "tableName": "unsentuserdata",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`serverId` TEXT NOT NULL, `userId` TEXT NOT NULL, `itemId` TEXT NOT NULL, `played` INTEGER NOT NULL, `favorite` INTEGER NOT NULL, `playbackPositionTicks` INTEGER NOT NULL, `lastPlayedDate` INTEGER, `unsentPart` INTEGER NOT NULL, PRIMARY KEY(`serverId`, `userId`, `itemId`))",
-        "fields": [
-          {
-            "fieldPath": "serverId",
-            "columnName": "serverId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "userId",
-            "columnName": "userId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "itemId",
-            "columnName": "itemId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "played",
-            "columnName": "played",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "favorite",
-            "columnName": "favorite",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "playbackPositionTicks",
-            "columnName": "playbackPositionTicks",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastPlayedDate",
-            "columnName": "lastPlayedDate",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "unsentPart",
-            "columnName": "unsentPart",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "serverId",
-            "userId",
-            "itemId"
-          ]
-        }
-      },
-      {
         "tableName": "trickplayInfos",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceId` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `tileWidth` INTEGER NOT NULL, `tileHeight` INTEGER NOT NULL, `thumbnailCount` INTEGER NOT NULL, `interval` INTEGER NOT NULL, `bandwidth` INTEGER NOT NULL, PRIMARY KEY(`sourceId`), FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
@@ -1186,7 +1125,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '76d0bdfc6a2a925a9852e493c8b6f78b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '96ebd55e5590316dfe1abc1fc114b212')"
     ]
   }
 }

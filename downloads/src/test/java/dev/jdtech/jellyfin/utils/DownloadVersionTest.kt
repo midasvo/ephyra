@@ -82,6 +82,11 @@ class DownloadVersionTest {
     /** What the server answers with for the movie's sources. */
     private var serverSources: List<ItemSource> = emptyList()
 
+    private var currentUser = userId
+
+    /** Runs while the server is asked for the sources. */
+    private var whileAsked: () -> Unit = {}
+
     private val downloader: DownloaderImpl by lazy {
         val repository =
             FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
@@ -89,11 +94,11 @@ class DownloadVersionTest {
                 method,
                 _ ->
                 when (method.kotlinName) {
-                    "getMediaSources" -> serverSources
+                    "getMediaSources" -> serverSources.also { whileAsked() }
                     "getServerSegments" -> emptyList<Any>()
                     "getShow" -> show
                     "getSeason" -> season
-                    "getUserId" -> userId
+                    "getUserId" -> currentUser
                     else -> throw IllegalStateException(method.kotlinName)
                 }
             }
@@ -189,6 +194,21 @@ class DownloadVersionTest {
             val start = downloader.downloadItem(movie(), maxBitrate = 10_000_000)
 
             assertEquals(SMALL, refusedSize(start))
+        }
+
+    @Test
+    fun `the user data is stored for the user who started the download, 1418`(): Unit =
+        runBlocking {
+            roomOnTheDevice()
+            serverSources = listOf(version("1080p", 1L, 8_000_000, transcoded = false))
+            val item = movie().copy(favorite = true)
+            val other = "00000000-0000-0000-0000-0000000000b1".toUserId()
+            whileAsked = { currentUser = other }
+
+            assertIs<DownloadStart.Started>(downloader.downloadItem(item))
+
+            assertEquals(null, database.getUserData(movieId, other))
+            assertEquals(true, database.getUserData(movieId, userId)?.favorite)
         }
 
     @Test

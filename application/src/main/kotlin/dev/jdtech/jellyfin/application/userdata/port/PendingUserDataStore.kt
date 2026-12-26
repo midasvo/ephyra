@@ -26,16 +26,14 @@ interface PendingUserDataStore {
     /**
      * The rows of [account] that still have to reach the server: those of the downloaded movies and
      * episodes of its server, and those of items whose download was deleted before the sync ran. CE
-     * (#1418): only changes made on that server. A copy of it has the same user and item ids.
+     * (#1418): not those marked for another server. A copy has the same user and item ids.
      */
     suspend fun pending(account: AccountKey): List<PendingUserData>
 
     /**
      * The downloaded movies and episodes of [account]'s server whose user data has reached the
      * server, so the server's values may replace it. Rows still to be sent are left out. CE
-     * (#1389): and its stored shows and seasons, marked or not, as no sync sends their rows. CE
-     * (#1418): a row marked for another server is among them; [refreshFromServer] keeps its change
-     * for that server.
+     * (#1389): and its stored shows and seasons, marked or not, as no sync sends their rows.
      */
     suspend fun syncedItemIds(account: AccountKey): List<ItemId>
 
@@ -49,9 +47,9 @@ interface PendingUserDataStore {
     suspend fun hasSyncedUserData(): Boolean
 
     /**
-     * Writes the server's [state] into the row of a download, unless the row is marked to be sent
-     * to the server of [account]. CE (#1389): the row of a show or a season takes it whatever its
-     * mark, and loses the mark. Returns how many rows changed (1 or 0).
+     * Writes the server's [state] into the row of a download, unless the row is marked to be sent.
+     * CE (#1389): the row of a show or a season takes it whatever its mark, and loses the mark.
+     * Returns how many rows changed (1 or 0).
      */
     suspend fun refreshFromServer(account: AccountKey, itemId: ItemId, state: PlayState): Int
 

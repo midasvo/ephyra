@@ -76,7 +76,7 @@ class RoomStoredReadsTest {
     /** [item] stored for [server] with its user data and a local source at [path]. */
     private suspend fun storeMovie(item: Movie, path: String = "/movies/${item.id.value}.mkv") {
         store.insertMovie(item, serverId)
-        store.storeUserDataOfDownload(account, item)
+        store.storeUserDataOfDownload(userId, item)
         store.insertSource(item.id, item.sources.first(), path, 1L, null, false)
     }
 
@@ -88,7 +88,7 @@ class RoomStoredReadsTest {
                 FakeContractLibrary.season1,
                 serverId,
             )
-            store.storeUserDataOfDownload(account, e)
+            store.storeUserDataOfDownload(userId, e)
             store.insertSource(e.id, e.sources.first(), "/shows/${e.id.value}.mkv", 2L, null, false)
         }
     }

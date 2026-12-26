@@ -24,6 +24,7 @@ import dev.jdtech.jellyfin.testing.FakeContractLibrary
 import dev.jdtech.jellyfin.testing.FakeResumeThresholdsStore
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
@@ -156,81 +157,42 @@ class UnsentByServerTest {
         changeOnA()
         database.deleteMovie(movieId)
         storeMovie(onB)
-        RoomDownloadStore(database).storeUserDataOfDownload(onB, FROM_B)
+        RoomDownloadStore(database).storeUserDataOfDownload(userId, FROM_B)
 
-        // The download of B shows what B sent, and nothing of A goes there.
-        assertEquals(emptyList(), pendingItems(onB))
-        assertEquals(FROM_B_POSITION, row()!!.playbackPositionTicks)
-        assertFalse(row()!!.toBeSynced)
-        assertChangeOfA(store.pending(onA))
-    }
-
-    @Test
-    fun `a new download keeps the change that waits for its own server`() = runBlocking {
-        changeOnA()
-
-        RoomDownloadStore(database).storeUserDataOfDownload(onA, FROM_B)
-
-        assertChangeOfA(store.pending(onA))
-    }
-
-    @Test
-    fun `changes of one item on two servers each go to their own`() = runBlocking {
-        changeOnA()
-
-        server.serverId = onB.serverId
-        repository.markAsUnplayed(movieId)
-
-        val onlyB = store.pending(onB).single()
-        assertEquals(UnsentPart.PROGRESS, onlyB.part)
-        assertEquals(0L, onlyB.state.positionTicks)
-        assertEquals(1, store.storeSynced(onB, onlyB, onlyB.state))
-        store.deleteIfOrphaned(onB, movieId)
         assertEquals(emptyList(), pendingItems(onB))
         assertChangeOfA(store.pending(onA))
     }
 
     @Test
-    fun `a later change on the first server is added to what waits for it`() = runBlocking {
-        changeOnA()
-        server.serverId = onB.serverId
-        repository.unmarkAsFavorite(movieId)
+    fun `a change on a copy takes over the one that waited, which its server never gets`() =
+        runBlocking {
+            // The known limit of one row per user and item.
+            changeOnA()
 
-        server.serverId = onA.serverId
-        repository.postPlaybackProgress(movieId, POSITION * 2, isPaused = false, transcoded = false)
+            server.serverId = onB.serverId
+            repository.markAsUnplayed(movieId)
 
-        val again = store.pending(onA).single()
-        assertTrue(again.state.favorite)
-        assertEquals(POSITION * 2, again.state.positionTicks)
-        val waiting = store.pending(onB).single()
-        assertEquals(UnsentPart.FAVORITE, waiting.part)
-        assertFalse(waiting.state.favorite)
-    }
-
-    @Test
-    fun `a refresh from a copy keeps the change that waits for the other`() = runBlocking {
-        changeOnA()
-        database.deleteMovie(movieId)
-        storeMovie(onB)
-
-        assertEquals(listOf(movieId), store.syncedItemIds(onB))
-        assertEquals(1, store.refreshFromServer(onB, movieId, STATE_ON_B))
-
-        assertEquals(FROM_B_POSITION, row()!!.playbackPositionTicks)
-        assertChangeOfA(store.pending(onA))
-        assertEquals(0, store.refreshFromServer(onA, movieId, STATE_ON_B))
-        assertChangeOfA(store.pending(onA))
-    }
+            assertEquals(emptyList(), pendingItems(onA))
+            val forB = store.pending(onB).single()
+            assertEquals(UnsentPart.EVERYTHING, forB.part)
+            assertTrue(forB.state.favorite)
+            assertEquals(0L, forB.state.positionTicks)
+            assertEquals(1, store.storeSynced(onB, forB, forB.state))
+            assertEquals(emptyList(), pendingItems(onB))
+        }
 
     @Test
-    fun `a push of a copy leaves the marked row of the other's download alone`() = runBlocking {
-        changeOnA()
+    fun `a refresh or a push of a copy leaves a row that waits for the other alone`() =
+        runBlocking {
+            changeOnA()
+            database.deleteMovie(movieId)
+            storeMovie(onB)
 
-        assertEquals(0, store.refreshFromServer(onB, movieId, STATE_ON_B))
+            assertEquals(emptyList(), store.syncedItemIds(onB))
+            assertEquals(0, store.refreshFromServer(onB, movieId, STATE_ON_B))
 
-        assertEquals(POSITION, row()!!.playbackPositionTicks)
-        assertChangeOfA(store.pending(onA))
-    }
+            assertChangeOfA(store.pending(onA))
+        }
 
     @Test
     fun `an answer of a copy takes no mark of another server off`() = runBlocking {
@@ -270,23 +232,21 @@ class UnsentByServerTest {
     }
 
     @Test
-    fun `a change counts as waiting once its user is signed in on its server`() = runBlocking {
-        saveServer(onA)
-        saveServer(onB)
-        signIn(onA)
-        changeOnA()
-        assertTrue(store.hasUserDataToBeSynced())
+    fun `a change counts as waiting only while its user is signed in on its server`() =
+        runBlocking {
+            saveServer(onA)
+            saveServer(onB)
+            signIn(onA)
+            changeOnA()
+            assertTrue(store.hasUserDataToBeSynced())
 
-        signIn(onB)
-        assertFalse(store.hasUserDataToBeSynced(), message = "no sync can send it")
-        server.serverId = onB.serverId
-        repository.markAsUnplayed(movieId)
-        assertTrue(store.hasUserDataToBeSynced())
+            signIn(onB)
+            assertFalse(store.hasUserDataToBeSynced(), message = "no sync can send it")
 
-        signIn(onA)
-        assertTrue(store.hasUserDataToBeSynced(), message = "kept beside the row of B")
-        assertChangeOfA(store.pending(onA))
-    }
+            signIn(onA)
+            assertTrue(store.hasUserDataToBeSynced())
+            assertChangeOfA(store.pending(onA))
+        }
 
     @Test
     fun `removing a copy keeps what waits for the server that stays`() = runBlocking {
@@ -306,17 +266,10 @@ class UnsentByServerTest {
         saveServer(onB)
         signIn(onB)
         changeOnA()
-        database.deleteServerWithUserData(onA.serverId)
-        assertFalse(row()!!.toBeSynced)
-        assertEquals(emptyList(), pendingItems(onA))
 
-        // The same with the change kept beside the row.
-        repository.markAsFavorite(movieId)
-        server.serverId = onB.serverId
-        repository.markAsUnplayed(movieId)
         database.deleteServerWithUserData(onA.serverId)
-        assertEquals(emptyList(), pendingItems(onA))
-        assertEquals(listOf(movieId), pendingItems(onB))
+
+        assertNull(row())
     }
 
     private companion object {

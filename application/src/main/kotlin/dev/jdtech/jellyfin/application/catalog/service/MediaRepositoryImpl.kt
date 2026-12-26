@@ -987,6 +987,10 @@ class MediaRepositoryImpl(
      * change is for and the server that is asked (#1418), the current one unless the caller read
      * it. The marks pass [throwWithoutRow], the playback reports do not (#1390). Each passes the
      * [part] of the user data it changes (#1355).
+     *
+     * CE (#1418): [report] asks the server in use at that moment. After a switch since [account]
+     * was read nothing is sent: that counts as a failure, so a row waits for its own server. A
+     * switch between this check and the request itself is not seen.
      */
     private suspend fun reportUserData(
         itemId: ItemId,
@@ -1004,8 +1008,10 @@ class MediaRepositoryImpl(
             change,
             throwWithoutRow,
             part,
-            report,
-        )
+        ) {
+            check(server.session.account == account) { "Another account is in use, not sent" }
+            report()
+        }
     }
 
     override fun chapterImageUrl(itemId: ItemId, chapterIndex: Int, tag: String) =

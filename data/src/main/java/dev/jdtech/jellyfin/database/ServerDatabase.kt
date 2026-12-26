@@ -21,7 +21,6 @@ import dev.jdtech.jellyfin.models.SeriesTrackPreferenceDto
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.ShowEntity
-import dev.jdtech.jellyfin.models.UnsentUserDataEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 
@@ -38,7 +37,6 @@ import dev.jdtech.jellyfin.models.UserEntity
             ItemSourceEntity::class,
             MediaStreamEntity::class,
             UserDataEntity::class,
-            UnsentUserDataEntity::class,
             ItemTrickplayInfoEntity::class,
             SegmentEntity::class,
             PendingDownloadDto::class,
@@ -85,7 +83,7 @@ import dev.jdtech.jellyfin.models.UserEntity
             // the rows there are: everything.
             AutoMigration(from = 28, to = 29),
             // CE (#1418): the server a marked row is for (userdata.markedOn), null for the rows
-            // there are, and the changes kept for another server (unsentuserdata).
+            // there are.
             AutoMigration(from = 29, to = 30),
         ],
 )

@@ -18,11 +18,10 @@ import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
  */
 interface DownloadUserData {
     /**
-     * Stores [item]'s user data, as the server sent it, for [account], unless the user has progress
-     * for it that is still to be sent to that server: that is newer, and stays. CE (#1418): what is
-     * still to be sent to another server, a copy with the same ids, is kept aside for it.
+     * Stores [item]'s user data, as the server sent it, for [userId], unless the user has progress
+     * for it that is still to be sent to the server: that is newer, and stays.
      */
-    suspend fun storeUserDataOfDownload(account: AccountKey, item: Item)
+    suspend fun storeUserDataOfDownload(userId: UserId, item: Item)
 
     /** Whether [userId] has user data for [itemId] still to be sent to the server. */
     suspend fun hasUserDataToBeSynced(userId: UserId, itemId: ItemId): Boolean
@@ -46,8 +45,8 @@ interface DownloadUserData {
      * CE (#1355): [part] is what [change] can touch, and all the sync sends, unless another part of
      * the row is still to be sent.
      *
-     * CE (#1418): the mark is for the server of [account] only. A change that waits for another
-     * server, a copy with the same user and item ids, is kept for that server.
+     * CE (#1418): the mark is for the server of [account] only. A change that waited for another
+     * server, a copy with the same user and item ids, goes to this one with it.
      */
     suspend fun writeAndMarkToBeSynced(
         account: AccountKey,

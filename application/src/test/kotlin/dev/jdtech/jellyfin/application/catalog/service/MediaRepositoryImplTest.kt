@@ -527,6 +527,19 @@ class MediaRepositoryImplTest {
         assertEquals(1, syncRequests)
     }
 
+    /** #1418: the copy has the same user and item ids, so it would take the change. */
+    @Test
+    fun `a switch to a copy before the request keeps the change for its own server`() = runOnIo {
+        stores.userData.put(userId, movie.id)
+        stores.userData.afterMark = { server.session.serverId = otherServer }
+
+        repository.markAsFavorite(movie.id)
+
+        assertFalse("setFavorite" in server.calls)
+        assertTrue(stores.userData.row(userId, movie.id)!!.toBeSynced)
+        assertEquals(1, syncRequests)
+    }
+
     @Test
     fun `each change is kept as the part it touched (#1355)`() = runOnIo {
         away()
