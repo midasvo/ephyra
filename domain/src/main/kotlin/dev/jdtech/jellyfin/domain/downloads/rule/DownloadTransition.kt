@@ -58,6 +58,12 @@ fun isPermanentHttpFailure(httpStatus: Int): Boolean =
 fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
     when (event) {
         is DownloadEvent.Enqueue -> enqueue(event, now)
+        DownloadEvent.Claim ->
+            // Row 3a.
+            Transition(
+                this?.withFacts(facts.copy(smartQueued = false)),
+                listOf(ClearSmartQueued),
+            )
         is DownloadEvent.Start -> start(event, now)
         is DownloadEvent.Started -> started(event, now)
         is DownloadEvent.StartFailed -> startFailed(event)

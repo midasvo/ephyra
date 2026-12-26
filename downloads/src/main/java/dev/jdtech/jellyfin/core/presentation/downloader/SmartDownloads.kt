@@ -152,12 +152,9 @@ constructor(
 
         // CE (#718): only this server's downloads count as downloaded here.
         val serverId = currentServerId.get() ?: return
-        val sourcesByEpisode = episodes.associate { episode ->
-            episode.id to
-                downloadSources.sourcesOfServer(episode.id, serverId).filter {
-                    it.type == ItemSourceType.LOCAL
-                }
-        }
+        suspend fun downloadsOf(id: ItemId) =
+            downloadSources.sourcesOfServer(id, serverId).filter { it.type == ItemSourceType.LOCAL }
+        val sourcesByEpisode = episodes.associate { it.id to downloadsOf(it.id) }
         val completed =
             sourcesByEpisode
                 .mapValues { (_, sources) -> sources.filter { !DownloadFiles.isPartial(it.path) } }
@@ -208,6 +205,8 @@ constructor(
         for (episode in plan.toDelete) {
             // The player may have opened or queued it since the plan was made.
             if (playbackEvents.holdsDownload(episode.id)) continue
+            // #1432: and the user may have asked for it since.
+            if (downloadsOf(episode.id).any { !it.smartQueued }) continue
             Timber.i("Smart Downloads: removing watched ${episode.describe()}")
             downloader.deleteItem(episode)
         }

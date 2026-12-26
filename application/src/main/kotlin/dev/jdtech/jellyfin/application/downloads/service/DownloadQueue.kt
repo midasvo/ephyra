@@ -240,6 +240,13 @@ class DownloadQueue(
         )
     }
 
+    override suspend fun claim(ids: Collection<ItemId>) {
+        mutex.withLock {
+            setEntries(_entries.value.map { if (it.id in ids) it.claimed() else it })
+        }
+        storeRequest(claimed = ids, pending = emptyList())
+    }
+
     /**
      * Writes the rows of a request the queue has taken, also when the screen that made it is gone.
      * The claims go first: after a restart a partial row counts before the pending one (#1429).
@@ -282,7 +289,7 @@ class DownloadQueue(
         } catch (e: Exception) {
             log.error(e, "Failed to finalize the subtitles of finished downloads")
         }
-        val active =
+        val partials =
             try {
                 downloader.getActiveDownloads()
             } catch (e: Exception) {
@@ -296,6 +303,7 @@ class DownloadQueue(
                 log.error(e, "Failed to query pending downloads for restore")
                 emptyList()
             }
+        val active = downloadSources.withClaims(partials, pending, log)
         if (active.isEmpty() && pending.isEmpty()) return
         mutex.withLock {
             val known = _entries.value.associate { it.id to it.stage }
@@ -878,6 +886,7 @@ class DownloadQueue(
             }
         val errorText = (start as? DownloadStart.Failed)?.let { failureText(it.reason) }
         var effects = emptyList<DownloadEffect>()
+        var claimed = false
         mutex.withLock {
             val current =
                 _entries.value.firstOrNull {
@@ -885,6 +894,7 @@ class DownloadQueue(
                         (it.stage as? DownloadStage.Queued)?.startAttemptId == attemptId
                 }
             val stage = current?.stage
+            claimed = facts.smartQueued && stage?.facts?.smartQueued == false
             val transition = decide(activeEntry.id, stage, event, wallClock())
             effects = transition.effects
             val next = transition.stage
@@ -892,6 +902,8 @@ class DownloadQueue(
             val updated = next.toEntry(current.item, previous = current, failure = errorText)
             setEntries(sort(_entries.value.map { if (it === current) updated else it }))
         }
+        // Row 6 (#1432): claimed while it started, so the row it wrote still has the mark.
+        if (claimed) downloadSources.claimForUser(activeEntry.id, log)
         // CE (#1002): the pending row goes only once the downloader has written (or resumed) a
         // source row; a start that waits for the network saves it again. If the process dies
         // between the two writes, restoreAll() skips any pending row whose item already has an
@@ -915,17 +927,6 @@ class DownloadQueue(
 
     /** Waiting, not being started, and past its retry time: the rule of `domain`. */
     private fun Entry.mayStart(now: Long): Boolean = stage.mayStart(now)
-
-    /**
-     * Whether the `pending_downloads` row of a download with this entry is kept: while it is
-     * queued, and while it failed waiting for the server (#1002, row 10).
-     */
-    private fun Entry.needsPendingRow(): Boolean =
-        when (val current = stage) {
-            is DownloadStage.Queued -> true
-            is DownloadStage.Failed -> current.resumesWhenServerReturns
-            else -> false
-        }
 
     /**
      * Reconciles the pending row for [id] with the current queue entry. [pendingRowMutex] prevents

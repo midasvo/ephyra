@@ -313,6 +313,33 @@ class DownloadQueueCharacterisationTest {
         assertEquals(1, downloader.starts.size)
     }
 
+    // #1432: a season or show download skips what is downloaded or on its way, and claims it.
+    @Test
+    fun `row 3a, a claim takes the mark off and queues nothing`() = runTest {
+        val queue = queue(maxConcurrent = 1)
+        queue.enqueue(first, smartQueued = true)
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+        downloader.progressOf[running.downloadId!!] = SUCCEEDED
+        awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
+        connectivity.online = false
+        queue.enqueue(second, smartQueued = true)
+        val waiting = awaitEntry(queue, second) { it.waitingForNetwork }
+        val saved = downloader.savedPending.size
+
+        queue.claim(listOf(first.id, second.id, third.id))
+
+        assertEquals(setOf(first.id, second.id), queue.entries.value.map { it.id }.toSet())
+        assertIs<DownloadStage.Finished>(entry(queue, first).stage)
+        assertFalse(entry(queue, first).smartQueued)
+        assertEquals(waiting.withFacts { it.copy(smartQueued = false) }, entry(queue, second))
+        // The third has only rows, as after a restart.
+        for (item in listOf(first, second, third)) {
+            assertEquals(listOf("clearSmartQueued"), database.cleared(item.id))
+        }
+        assertEquals(saved, downloader.savedPending.size)
+        assertEquals(1, downloader.starts.size)
+    }
+
     // Row 4: any other enqueue of a live download changes nothing.
 
     @Test

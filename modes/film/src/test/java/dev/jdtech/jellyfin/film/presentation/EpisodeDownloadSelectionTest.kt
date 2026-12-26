@@ -34,6 +34,8 @@ class EpisodeDownloadSelectionTest {
 
         assertEquals(new, selection.toQueue)
         assertEquals(2, selection.skipped)
+        // #1432: asked for too, so they are the user's.
+        assertEquals(listOf(downloaded.id, inFlight.id), selection.toClaim)
     }
 
     @Test
@@ -65,16 +67,19 @@ class EpisodeDownloadSelectionTest {
         val unwatched = episode(canDownload = true)
         val halfWatched = episode(canDownload = true, positionTicks = 6_000_000_000L)
         val downloadedWatched = episode(canDownload = true, downloaded = true, played = true)
+        val downloaded = episode(canDownload = true, downloaded = true)
 
         val selection =
             selectEpisodesToDownload(
-                listOf(watched, unwatched, halfWatched, downloadedWatched),
+                listOf(watched, unwatched, halfWatched, downloadedWatched, downloaded),
                 emptySet(),
                 unwatchedOnly = true,
             )
 
         assertEquals(listOf(unwatched, halfWatched), selection.toQueue)
-        assertEquals(1, selection.skipped)
+        assertEquals(2, selection.skipped)
+        // #1432: the watched one the user left out stays Smart Downloads'.
+        assertEquals(listOf(downloaded.id), selection.toClaim)
     }
 
     @Test

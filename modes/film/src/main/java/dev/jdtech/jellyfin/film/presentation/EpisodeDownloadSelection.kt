@@ -14,8 +14,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What a season or show download adds to the queue, and how many it skipped. */
-internal data class EpisodeDownloadSelection(val toQueue: List<Episode>, val skipped: Int)
+/**
+ * What a season or show download adds to the queue, and how many it skipped. [toClaim] are the
+ * skipped ones the user asked for (#1432): Smart Downloads may have fetched them.
+ */
+internal data class EpisodeDownloadSelection(
+    val toQueue: List<Episode>,
+    val skipped: Int,
+    val toClaim: List<ItemId>,
+)
 
 /**
  * CE (#636): the question a season or show download asks when some of its episodes are watched:
@@ -30,7 +37,8 @@ data class EpisodeDownloadChoice(val allCount: Int, val unwatchedCount: Int)
  *
  * CE (#636): with [unwatchedOnly], watched episodes are left out too. They do not count as skipped,
  * because the user chose to leave them out. An episode watched halfway is not `played`, so it is
- * unwatched and still queued.
+ * unwatched and still queued. A watched one that is downloaded counts as skipped as before, but it
+ * is not claimed.
  */
 internal fun selectEpisodesToDownload(
     episodes: List<Episode>,
@@ -38,15 +46,20 @@ internal fun selectEpisodesToDownload(
     unwatchedOnly: Boolean = false,
 ): EpisodeDownloadSelection {
     val toQueue = mutableListOf<Episode>()
+    val toClaim = mutableListOf<ItemId>()
     var skipped = 0
     for (episode in episodes) {
+        val leftOut = unwatchedOnly && episode.played
         when {
-            episode.isDownloaded() || episode.id in inFlightIds -> skipped++
-            unwatchedOnly && episode.played -> Unit
+            episode.isDownloaded() || episode.id in inFlightIds -> {
+                skipped++
+                if (!leftOut) toClaim.add(episode.id)
+            }
+            leftOut -> Unit
             episode.canDownload -> toQueue.add(episode)
         }
     }
-    return EpisodeDownloadSelection(toQueue, skipped)
+    return EpisodeDownloadSelection(toQueue, skipped, toClaim)
 }
 
 /**

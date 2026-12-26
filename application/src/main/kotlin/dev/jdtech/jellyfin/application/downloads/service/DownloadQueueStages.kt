@@ -3,10 +3,12 @@ package dev.jdtech.jellyfin.application.downloads.service
 import dev.jdtech.jellyfin.application.downloads.port.DownloadEntry
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
 import dev.jdtech.jellyfin.domain.downloads.model.TransferProgress
 import dev.jdtech.jellyfin.domain.downloads.model.view
+import dev.jdtech.jellyfin.domain.downloads.rule.on
 
 /*
  * #970, ADR 0003: the queue decides through the download state machine of `domain` (step 3), and
@@ -95,3 +97,18 @@ internal fun DownloadQueue.Entry.toDownloadEntry(): DownloadEntry =
         isTranscode = isTranscode,
         bytesPerSecond = bytesPerSecond,
     )
+
+/**
+ * Whether the `pending_downloads` row of a download with this entry is kept: while it is queued,
+ * and while it failed waiting for the server (#1002, row 10).
+ */
+internal fun DownloadQueue.Entry.needsPendingRow(): Boolean =
+    when (val current = stage) {
+        is DownloadStage.Queued -> true
+        is DownloadStage.Failed -> current.resumesWhenServerReturns
+        else -> false
+    }
+
+/** Row 3a: the user asked for this download. Of the entry only the Smart Downloads mark changes. */
+internal fun DownloadQueue.Entry.claimed(): DownloadQueue.Entry =
+    copy(stage = checkNotNull(stage.on(DownloadEvent.Claim, now = 0L).stage))

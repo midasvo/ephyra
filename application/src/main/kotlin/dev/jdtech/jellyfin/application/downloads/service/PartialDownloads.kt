@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueLog
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
@@ -80,5 +81,23 @@ suspend fun DownloadSources.claimForUser(itemId: ItemId, log: DownloadQueueLog) 
         clearSmartQueued(itemId)
     } catch (e: Exception) {
         log.error(e, "Failed to mark download ${itemId.asString()} as user-started")
+    }
+}
+
+/**
+ * The partials [active] found at process start, with the claims of their [pending] rows (#1432). A
+ * start keeps its pending row until it is done, and a claim during the start marks that row only.
+ * When the app stopped before the start was done, the source row still has the mark.
+ */
+suspend fun DownloadSources.withClaims(
+    active: List<Downloader.ActiveDownload>,
+    pending: List<Downloader.PendingDownload>,
+    log: DownloadQueueLog,
+): List<Downloader.ActiveDownload> {
+    val ofUser = pending.filter { !it.smartQueued }.map { it.item.id }.toSet()
+    return active.map {
+        if (!it.smartQueued || it.item.id !in ofUser) return@map it
+        claimForUser(it.item.id, log)
+        it.copy(smartQueued = false)
     }
 }

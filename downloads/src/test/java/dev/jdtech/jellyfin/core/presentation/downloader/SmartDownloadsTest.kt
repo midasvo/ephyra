@@ -61,6 +61,10 @@ class SmartDownloadsTest {
 
     private var episodes: List<Episode> = emptyList()
     private var stored: Map<ItemId, List<StoredSource>> = emptyMap()
+
+    /** The reads of an episode's rows so far, and what the user claims after the first. */
+    private val reads = mutableMapOf<ItemId, Int>()
+    private var claimedMeanwhile: ItemId? = null
     private val catalogCalls = mutableListOf<String>()
 
     private val roles =
@@ -76,7 +80,13 @@ class SmartDownloadsTest {
                 "getEpisodes" -> episodes
                 "getUserId" -> userId
                 "hasUserDataToBeSynced" -> false
-                "sourcesOfServer" -> stored[(args!![0] as String).toItemId()].orEmpty()
+                "sourcesOfServer" -> {
+                    val id = (args!![0] as String).toItemId()
+                    val read = reads.merge(id, 1, Int::plus)!!
+                    stored[id].orEmpty().map {
+                        if (id == claimedMeanwhile && read > 1) it.copy(smartQueued = false) else it
+                    }
+                }
                 "itemSource" -> (args!![0] as StoredSource).asItemSource()
                 else -> {
                     catalogCalls += method.kotlinName
@@ -173,6 +183,18 @@ class SmartDownloadsTest {
         smart.check(seriesId, finishedRecently = true)
 
         assertEquals(emptyList(), downloader.deleted.toList())
+    }
+
+    // #1432: the user asks for the season after the pass has made its plan.
+    @Test
+    fun `a watched episode the user claims during the pass is not removed`(): Unit = runBlocking {
+        episodes = listOf(watched(1), watched(2))
+        stored = episodes.associate { it.id to listOf(download(it, "360p", null)) }
+        claimedMeanwhile = episodes[1].id
+
+        smart.check(seriesId, finishedRecently = true)
+
+        assertEquals(listOf(episodes[0].id), downloader.deleted.toList())
     }
 
     @Test
