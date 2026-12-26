@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
+import dev.jdtech.jellyfin.application.profiles.service.ProfileLock
 import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.database.RoomServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
@@ -18,16 +20,27 @@ import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.server.port.ResolvedServer
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.setup.presentation.users.UsersAction
+import dev.jdtech.jellyfin.setup.presentation.users.UsersEvent
+import dev.jdtech.jellyfin.setup.presentation.users.UsersViewModel
 import java.util.Collections
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -43,6 +56,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
  */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class CopiedServerLoginTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val room =
@@ -71,6 +85,7 @@ class CopiedServerLoginTest {
             preferences,
             active,
             Provider { ServerDownloads.None },
+            LastReports(),
         )
 
     private fun serverAt(address: String): ServerId = if (address == ADDRESS_A) A else B
@@ -145,7 +160,7 @@ class CopiedServerLoginTest {
             // The client is on A already; the preference still names B.
             repository.setCurrentServer(A)
 
-            repository.setCurrentUser(USER)
+            assertFalse(repository.setCurrentUser(USER))
 
             assertEquals(A, active.value.serverId)
             assertNull(active.value.accessToken)
@@ -157,11 +172,44 @@ class CopiedServerLoginTest {
         repository.setCurrentServer(A)
         preferences.setCurrentServerId(A)
 
-        repository.setCurrentUser(USER)
+        assertFalse(repository.setCurrentUser(USER))
 
         assertNull(active.value.accessToken)
         assertNull(repository.getCurrentUser())
         assertStillSignedInOnB()
+    }
+
+    /** #1437: the Users screen of [A] still lists the user when their row moves to the copy. */
+    @Test
+    fun `choosing a user whose login moved to the copy opens nothing`() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            repository.setCurrentServer(A)
+            preferences.setCurrentServerId(A)
+            signIn()
+            val viewModel = UsersViewModel(repository, ProfileLock(store, store, active))
+            val events = mutableListOf<UsersEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.events.toList(events)
+            }
+            viewModel.loadUsers()
+            assertEquals(
+                listOf(USER),
+                viewModel.state.first { it.users.isNotEmpty() }.users.map { it.id },
+            )
+            store.insertUser(
+                checkNotNull(store.user(USER)).copy(serverId = B, accessToken = tokenOf(B)),
+            )
+
+            viewModel.onAction(UsersAction.OnUserClick(USER))
+
+            // The list is read again, without the user.
+            viewModel.state.first { it.users.isEmpty() }
+            assertEquals(emptyList(), events)
+            assertEquals(tokenOf(A), active.value.accessToken)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

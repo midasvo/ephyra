@@ -6,6 +6,9 @@ import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -42,6 +45,19 @@ class CastCustomDataTest {
             defaultAudioStreamIndex = 1,
             playSessionId = "session",
         )
+
+    /** #1437: read back in a new process, after a switch, it says whose playback it is. */
+    @Test
+    fun `it names the server and the user it was loaded for, if they are known`() {
+        val account = AccountKey("a".toServerId(), "u".toUserId())
+        val tracks = castTracks(source, null, null)
+
+        assertEquals(
+            account,
+            CastCustomData.decode(CastCustomData.of(source, tracks, account).encode())!!.account,
+        )
+        assertNull(CastCustomData.decode(CastCustomData.of(source, tracks).encode())!!.account)
+    }
 
     @Test
     fun `read back, it gives the tracks castTracks gave`() {

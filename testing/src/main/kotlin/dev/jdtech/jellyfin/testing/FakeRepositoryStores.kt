@@ -45,6 +45,9 @@ class FakeDownloadUserData : DownloadUserData {
     /** #1418: runs once a change is written and marked, before the server is asked. */
     var afterMark: () -> Unit = {}
 
+    /** #1437: the account of each write, in order: the one a row would be marked for. */
+    val writtenFor = mutableListOf<AccountKey>()
+
     fun put(
         userId: UserId,
         itemId: ItemId,
@@ -75,6 +78,7 @@ class FakeDownloadUserData : DownloadUserData {
         part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
+        writtenFor += account
         updatePlayState(account.userId, itemId, change)
         val row =
             rows[account.userId to itemId] ?: return MarkedUserData(marked = false, written = null)

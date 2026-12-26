@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.catalog.port.StoredLibraryNames
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.server.port.KnownServerState
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
@@ -35,6 +36,9 @@ object RepositoryModule {
     @Provides
     fun providePlaybackEvents(dataChanges: DataChangeEvents): PlaybackEvents =
         PlaybackEvents(dataChanges)
+
+    /** CE (#1437): what the player still has to report before a login is ended, one for the app. */
+    @Singleton @Provides fun provideLastReports(): LastReports = LastReports()
 
     /**
      * CE (#769): what the server in use can do, for code without a repository (settings), over the

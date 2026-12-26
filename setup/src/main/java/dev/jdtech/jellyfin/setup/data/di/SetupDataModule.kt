@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.server.port.AddressSelection
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
@@ -30,6 +31,7 @@ object SetupDataModule {
         appPreferences: AppPreferences,
         active: ActiveServerHolder,
         serverDownloads: Provider<ServerDownloads>,
+        lastReports: LastReports,
     ): SetupRepository {
         return SetupRepositoryImpl(
             connectors = connectors,
@@ -39,6 +41,7 @@ object SetupDataModule {
             appPreferences = appPreferences,
             active = active,
             serverDownloads = serverDownloads,
+            lastReports = lastReports,
         )
     }
 

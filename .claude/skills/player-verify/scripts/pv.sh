@@ -10,8 +10,8 @@
 #                                             open PlayerActivity on an item (needs adb root)
 #   pv.sh mark      <serial>                  start the log at now, as `play` does: before a
 #                                             start by hand (the item page, Home, the TV app)
-#   pv.sh status    <serial>                  states, reports and errors since `play`, the media
-#                                             session, the refresh rate vote, player closes
+#   pv.sh status    <serial>                  states, reports and errors since `play`, progress
+#                                             after the last stop, the media session, the refresh rate vote, player closes
 #   pv.sh pos       <serial>                  the media session's state and position now
 #   pv.sh vote      <serial>                  the player surface's refresh rate vote only
 #   pv.sh pause|resume|back <serial>          media keys PAUSE and PLAY, the BACK key
@@ -159,6 +159,10 @@ status)
   echo "== log since play (app pid ${pid:-none})"
   applog | grep -E "Changed player state|Sending (start|playback stop)|No playback (start|stop)|fps, display|Video stream: tunneling|mpv END_FILE|SegmentInfo.*Skipping|Using fake media segments|[EF]/(PlayerViewModel|MPVPlayer|ExoPlayerImpl|AndroidRuntime)" |
     grep -v "$(printf '\t')" | cut -c1-220 | tail -40 || true
+  # Only counted: they come every few seconds and would push the rest out of the list.
+  echo "== progress reports after the last stop: $(applog | awk '
+    /Sending playback stop/ {stop=1; n=0} /Posting progress of/ {n++}
+    END {if (stop) print n + 0; else print "no stop yet (" n + 0 " so far)"}')"
   echo "== media session"
   a shell dumpsys media_session | awk -v pkg="package=$PKG" '
     index($0, pkg) {f=1} f && /state=|description=|queueTitle/ {sub(/^ */, ""); print} f && /queueTitle/ {exit}'

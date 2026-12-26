@@ -7,6 +7,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ReportedStream
@@ -15,6 +16,9 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,12 +63,14 @@ class PlaylistSwapTest {
             playSessionId: String?,
             transcodes: Boolean,
             mediaSourceId: MediaSourceId?,
+            account: AccountKey?,
         ) = Unit
 
         override suspend fun postPlaybackStart(
             itemId: ItemId,
             positionTicks: Long?,
             transcoded: Boolean,
+            playedOn: ActiveServer?,
         ) {
             calls += "start ${itemId.asString()} $transcoded"
         }
@@ -74,6 +80,7 @@ class PlaylistSwapTest {
             positionTicks: Long,
             isPaused: Boolean,
             transcoded: Boolean,
+            playedOn: ActiveServer?,
         ) {
             calls += "progress ${itemId.asString()}"
         }
@@ -82,6 +89,7 @@ class PlaylistSwapTest {
             itemId: ItemId,
             positionTicks: Long,
             playedPercentage: Int?,
+            playedOn: ActiveServer?,
         ) {
             calls += "stop ${itemId.asString()}"
         }
@@ -98,6 +106,8 @@ class PlaylistSwapTest {
                 CoroutineScope(SupervisorJob() + dispatcher),
                 dispatcher,
                 AppLog.NONE,
+                ActiveServerHolder(),
+                LastReports(),
             )
         val swap = PlaylistSwap()
         var transitions = 0

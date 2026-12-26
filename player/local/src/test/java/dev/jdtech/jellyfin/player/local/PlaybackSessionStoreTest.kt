@@ -73,4 +73,17 @@ class PlaybackSessionStoreTest {
 
         assertFalse(store.isUiStarted)
     }
+
+    /** #1437: a player screen closes itself and clears the session when it is destroyed. */
+    @Test
+    fun `a session without a screen is cleared at a switch, one with a screen is left to it`() {
+        store.onSessionCreated()
+        store.onUiAttached()
+        store.clearWithoutUi()
+        assertTrue(store.hasSession)
+
+        store.onUiDetached(isPlaying = true)
+        store.clearWithoutUi()
+        assertFalse(store.hasSession)
+    }
 }

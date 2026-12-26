@@ -10,6 +10,8 @@ import dev.jdtech.jellyfin.domain.catalog.model.Segment
 import dev.jdtech.jellyfin.domain.catalog.model.SegmentType.INTRO
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.player.cast.models.CastAvailability
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.cast.models.CastMediaItem
@@ -89,6 +91,7 @@ class CastPlayerControllerSeekTest {
                     },
                 appPreferences = appPreferences,
                 castAudio = CastAudioChoice { null },
+                activeServer = ActiveServerHolder(ActiveServer(baseUrl = "http://a")),
             )
         controller.seekSender = { options, onResult ->
             sentSeeks += options.position

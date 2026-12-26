@@ -4,14 +4,21 @@ import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.application.playback.service.LastReports
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.server.ServerConnectors
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
@@ -50,8 +57,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -93,6 +107,9 @@ class SetupRepositoryConnectorTest {
      */
     private var afterServerRead: (() -> Unit)? = null
 
+    /** #1437: another removal deleted the server's row. */
+    private var serverRowGone = false
+
     private val database =
         FakeRoles(StoredServers::class, ServerAddresses::class, StoredUsers::class) {
             _,
@@ -112,11 +129,13 @@ class SetupRepositoryConnectorTest {
                 "address" -> addresses.single { it.id == args[0].asServerAddressId() }
                 "serverWithAddresses" -> ServerWithAddresses(server, addresses.toList(), null)
                 "serverWithAddressAndUser" ->
-                    ServerWithAddressAndUser(
-                        server,
-                        addresses.single { it.id == server.currentServerAddressId },
-                        server.currentUserId?.let { users[it] },
-                    )
+                    if (serverRowGone) null
+                    else
+                        ServerWithAddressAndUser(
+                            server,
+                            addresses.single { it.id == server.currentServerAddressId },
+                            server.currentUserId?.let { users[it] },
+                        )
                 "insertUser" -> {
                     val user = args[0] as User
                     users[user.id] = user
@@ -189,6 +208,9 @@ class SetupRepositoryConnectorTest {
         }
     }
 
+    /** #1437: the last reports of the player, which a sign-out lets go first. */
+    private val lastReports = LastReports()
+
     private val repository by lazy {
         SetupRepositoryImpl(
             ServerConnectors(mapOf(ServerType.JELLYFIN to connector)),
@@ -198,6 +220,7 @@ class SetupRepositoryConnectorTest {
             preferences,
             session.active,
             Provider { downloads },
+            lastReports,
         )
     }
 
@@ -407,7 +430,7 @@ class SetupRepositoryConnectorTest {
 
         assertEquals(listOf("endSession" to inRoom.address), connector.calls.toList())
         assertEquals(
-            listOf("endSession token-a", "clearServerCurrentUser a", "deleteUser"),
+            listOf("clearServerCurrentUser a", "deleteUser", "endSession token-a"),
             writes.toList(),
         )
         assertEquals(
@@ -429,6 +452,143 @@ class SetupRepositoryConnectorTest {
             listOf("deleteDownloads a", "endSession token-a", "deleteServer a"),
             writes.toList(),
         )
+    }
+
+    /** #1437: a movie plays on the account in use, as `PlayerViewModel` plays it. */
+    private suspend fun TestScope.play(onStop: suspend () -> Unit) {
+        val reports =
+            object : PlaybackReports {
+                override suspend fun postPlaybackStart(
+                    itemId: ItemId,
+                    positionTicks: Long?,
+                    transcoded: Boolean,
+                    playedOn: ActiveServer?,
+                ) = Unit
+
+                override suspend fun postPlaybackProgress(
+                    itemId: ItemId,
+                    positionTicks: Long,
+                    isPaused: Boolean,
+                    transcoded: Boolean,
+                    playedOn: ActiveServer?,
+                ) = Unit
+
+                override suspend fun postPlaybackStop(
+                    itemId: ItemId,
+                    positionTicks: Long,
+                    playedPercentage: Int?,
+                    playedOn: ActiveServer?,
+                ) {
+                    onStop()
+                    writes += "stop ${playedOn?.accessToken}"
+                }
+            }
+        val io = StandardTestDispatcher(testScheduler)
+        val reporter =
+            PlaybackReporter(
+                reports,
+                PlaybackEvents(),
+                backgroundScope,
+                io,
+                AppLog.NONE,
+                session.active,
+                lastReports,
+            )
+        reporter.onItemTransition("movie".toItemId())
+        reporter.updatePosition(positionMs = 60_000L, durationMs = 600_000L)
+        backgroundScope.launch { reporter.stopWhenAccountLeft { writes += "player stops" } }
+        runCurrent()
+        connector.onEndSession = { token ->
+            writes += "endSession $token"
+            true
+        }
+    }
+
+    @Test
+    fun `removing the user in use sends the stop of its video before the token is ended`() =
+        runTest {
+            play(onStop = { delay(500) })
+
+            repository.deleteUser(alice.id)
+
+            assertEquals(
+                listOf(
+                    "clearServerCurrentUser a",
+                    "deleteUser",
+                    "player stops",
+                    "stop token-a",
+                    "endSession token-a",
+                ),
+                writes.toList(),
+            )
+        }
+
+    @Test
+    fun `removing the server in use sends the stop of its video before the token is ended`() =
+        runTest {
+            play(onStop = { delay(500) })
+
+            repository.deleteServer("a".toServerId())
+
+            assertEquals(
+                listOf("stop token-a", "endSession token-a", "deleteServer a"),
+                writes.filterNot { it == "player stops" || it.startsWith("deleteDownloads") },
+            )
+        }
+
+    @Test
+    fun `a stop the server does not answer holds a sign-out up for two seconds at most`() =
+        runTest {
+            play(onStop = { awaitCancellation() })
+
+            repository.deleteUser(alice.id)
+
+            assertEquals("endSession token-a", writes.last())
+            assertEquals(2_000L, testScheduler.currentTime)
+        }
+
+    @Test
+    fun `the token is ended also when the server is removed while the last stop goes out`() =
+        runTest {
+            play(onStop = { delay(500) })
+            val removal = launch { repository.deleteUser(alice.id) }
+            advanceTimeBy(100)
+            serverRowGone = true
+            removal.join()
+
+            assertEquals("endSession token-a", writes.last())
+            assertEquals(listOf("endSession" to inRoom.address), connector.calls.toList())
+        }
+
+    @Test
+    fun `a user cannot be chosen while the removal waits for the server`() = runTest {
+        play(onStop = { delay(500) })
+        val removal = launch { repository.deleteUser(alice.id) }
+        advanceTimeBy(100)
+
+        assertFalse(repository.setCurrentUser(alice.id))
+
+        assertNull(session.active.value.userId)
+        assertNull(server.currentUserId)
+        removal.join()
+    }
+
+    @Test
+    fun `removing another user does not wait for the video of the one in use`() = runTest {
+        val bob =
+            User(
+                UUID.randomUUID().toString().toUserId(),
+                "bob",
+                serverId = "a".toServerId(),
+                accessToken = "token-b",
+            )
+        users[bob.id] = bob
+        play(onStop = {})
+
+        repository.deleteUser(bob.id)
+
+        assertEquals(listOf("deleteUser", "endSession token-b"), writes.toList())
+        assertEquals(0L, testScheduler.currentTime)
     }
 
     @Test

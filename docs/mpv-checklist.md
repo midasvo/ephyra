@@ -20,6 +20,10 @@ The `player-verify` skill (`.claude/skills/player-verify/SKILL.md`, plain Markdo
 - [ ] **Next and previous** buttons on an episode, and the outro's "Up next" card into the next episode (fake segments in a debug build: `files/fake_segments.txt`, see `DebugSegments.kt`).
 - [ ] **Autoplay at the end** of an episode with a next one: the next episode starts, once. **The end of the last item:** `STATE_ENDED` once in the log, and the player closed once, not twice (`adb logcat -b events | grep wm_finish_activity` has one `PlayerActivity` line).
 
+### When the PR touches the reports, picture-in-picture or background audio
+
+- [ ] **Switch server and user** with the video in picture-in-picture, and once more with background audio after Home: playback stops and the window or notification goes away, one `Sending playback stop` at the last position, no `Posting progress` after it, and the other user has no resume position (#1437).
+
 ### When the PR touches loading, the profile or the quality switch
 
 - [ ] **Quality switch** to a cap below the file's bitrate: reloads at the same position, keeps playing, the play/pause button shows Pause, the media session says `PLAYING`.

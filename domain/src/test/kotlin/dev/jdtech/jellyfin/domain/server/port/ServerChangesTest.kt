@@ -89,4 +89,20 @@ class ServerChangesTest {
 
         assertEquals(false, starting.accountTurn.value.atStart)
     }
+
+    @Test
+    fun `#1437 an account that was left keeps the last value it had`() {
+        val onA = a.copy(userId = "u".toUserId(), accessToken = "t")
+        val holder = ActiveServerHolder(onA)
+        holder.onSameServer { it.copy(baseUrl = "http://lan", accessToken = "t2") }
+        holder.onSameServer { it.copy(userId = null, accessToken = null) }
+        val refused = b.copy(userId = "u".toUserId())
+        assertEquals(false, holder.switchTo(refused, expected = onA))
+
+        assertEquals(
+            onA.copy(baseUrl = "http://lan", accessToken = "t2"),
+            holder.lastOf(onA.account!!),
+        )
+        assertEquals(null, holder.lastOf(refused.account!!))
+    }
 }

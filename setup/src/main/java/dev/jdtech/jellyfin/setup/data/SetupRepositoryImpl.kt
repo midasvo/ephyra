@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.data
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -10,6 +11,7 @@ import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.DiscoveredServer
 import dev.jdtech.jellyfin.domain.server.model.QuickConnectState
 import dev.jdtech.jellyfin.domain.server.model.Server
@@ -73,6 +75,7 @@ class SetupRepositoryImpl(
     // CE (#1359): a Provider, as the download queue behind it needs `ServerAvailability`, whose
     // implementation switches addresses through this repository.
     private val serverDownloads: Provider<ServerDownloads>,
+    private val lastReports: LastReports,
 ) : SetupRepository {
     /** The login screens' server; none for a type this build has no adapter for. */
     override val capabilities: ServerCapabilities
@@ -124,11 +127,13 @@ class SetupRepositoryImpl(
                 failed = storedServers.server(serverId)
                 stopUsing(serverId)
                 serverDownloads.get().deleteAll(serverId)
+                // CE (#1437): a video of it stopped at [stopUsing]; its stop needs the token.
+                lastReports.awaitSent { it.serverId == serverId }
                 // CE (#334): the saved logins go with the server, so sign them out there too.
                 coroutineScope {
                     storedUsers
                         .users(serverId)
-                        .map { user -> async { endSessionOnServer(user) } }
+                        .map { user -> async { sessionOnServer(user)?.end() } }
                         .awaitAll()
                 }
                 storedServers.deleteServer(serverId)
@@ -146,16 +151,27 @@ class SetupRepositoryImpl(
     }
 
     /**
-     * CE (#334): ends [user]'s session on their server and revokes the token. Removing a login used
+     * CE (#334): a user's session on their server: [end] revokes the token. Removing a login used
      * to leave both behind: the token stayed valid and the server kept listing the session.
      */
-    private suspend fun endSessionOnServer(user: User) {
-        val token = user.accessToken ?: return
-        val saved = storedServers.serverWithAddressAndUser(user.serverId) ?: return
-        val address = saved.address ?: return
+    private class SessionOnServer(
+        private val connector: ServerConnector,
+        private val address: String,
+        private val token: String,
+    ) {
+        suspend fun end() {
+            connector.endSession(baseUrl = address, accessToken = token)
+        }
+    }
+
+    /** What ending [user]'s session takes; `null` when there is nothing to end or ask. */
+    private suspend fun sessionOnServer(user: User): SessionOnServer? {
+        val token = user.accessToken ?: return null
+        val saved = storedServers.serverWithAddressAndUser(user.serverId) ?: return null
+        val address = saved.address ?: return null
         // CE (#770): a server of a type this build cannot talk to is still removed, without this.
-        val connector = connectors.ofStoredTypeOrNull(saved.server.type) ?: return
-        connector.endSession(baseUrl = address.address, accessToken = token)
+        val connector = connectors.ofStoredTypeOrNull(saved.server.type) ?: return null
+        return SessionOnServer(connector, address.address, token)
     }
 
     /**
@@ -563,44 +579,61 @@ class SetupRepositoryImpl(
         return storedUsers.currentUser(currentServer.id)
     }
 
-    override suspend fun deleteUser(userId: UserId) {
-        // Let the user delete the current active user for now
-        /*val currentUser = getCurrentUser() ?: return
-        if (userId == currentUser.id) {
-            Timber.e("You cannot delete the current user")
-            return
-        }*/
-        val user = storedUsers.user(userId) ?: return
-        endSessionOnServer(user)
-        // CE (#334): its token no longer works, so it cannot stay the current user.
-        val server = storedServers.server(user.serverId)
-        if (server?.currentUserId == userId) {
-            storedUsers.clearCurrentUser(server.id)
-            active.onSameServer {
-                if (it.userId == userId) it.copy(accessToken = null, userId = null) else it
-            }
+    /**
+     * The user may be the one in use. CE (#1437): the login leaves the app first, which stops a
+     * video that still plays, and its token is ended only after that video's last report, or when
+     * that takes too long. Leaving the screen does not cut it off.
+     */
+    override suspend fun deleteUser(userId: UserId) =
+        withContext(NonCancellable) {
+            // Under the lock, so [setCurrentUser] does not put on a user who is half removed.
+            val (user, session) =
+                selection.withLock {
+                    val user = storedUsers.user(userId) ?: return@withContext
+                    // CE (#334): its token will not work any more, so it cannot stay the current
+                    // user.
+                    val server = storedServers.server(user.serverId)
+                    if (server?.currentUserId == userId) {
+                        storedUsers.clearCurrentUser(server.id)
+                        active.onSameServer {
+                            // CE (#1427): a copy of the server can have the same user on.
+                            if (it.serverId == server.id && it.userId == userId) {
+                                it.copy(accessToken = null, userId = null)
+                            } else {
+                                it
+                            }
+                        }
+                    }
+                    // Read before the wait too: the server itself can be removed meanwhile.
+                    val session = sessionOnServer(user)
+                    // Before the wait: a login of the same user meanwhile saves a row that stays.
+                    storedUsers.deleteUser(userId)
+                    user to session
+                }
+            lastReports.awaitSent { it == AccountKey(user.serverId, userId) }
+            session?.end()
         }
-        storedUsers.deleteUser(userId)
-    }
 
-    override suspend fun setCurrentUser(userId: UserId) = selection.withLock {
+    override suspend fun setCurrentUser(userId: UserId): Boolean = selection.withLock {
         // CE (#1364): as a login does, so one that is still out does not replace this user.
         withContext(NonCancellable) {
-            val server = getCurrentServer() ?: return@withContext
+            val server = getCurrentServer() ?: return@withContext false
             // CE (#1427): not a user of another server, whose token would go to this one.
-            val user = savedUser(userId, server.id) ?: return@withContext
+            val user = savedUser(userId, server.id) ?: return@withContext false
+            // Halfway a server switch the client is on the next server already.
+            if (active.value.serverId != server.id) return@withContext false
             // #988: only the user column, not the row as read above.
             storedUsers.setCurrentUser(server.id, user.id)
 
-            // Halfway a server switch the client is on the next server already.
+            // Compared again in the write: adding a server does not take this lock.
+            var putOn = false
             active.onSameServer {
-                if (it.serverId == server.id) {
-                    it.copy(accessToken = user.accessToken, userId = user.id)
-                } else {
-                    it
-                }
+                putOn = it.serverId == server.id
+                if (putOn) it.copy(accessToken = user.accessToken, userId = user.id) else it
             }
+            if (!putOn) return@withContext false
             signIns++
+            true
         }
     }
 

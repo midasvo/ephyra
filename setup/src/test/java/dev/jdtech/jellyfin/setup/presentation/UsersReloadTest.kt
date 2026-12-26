@@ -12,6 +12,8 @@ import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
+import dev.jdtech.jellyfin.setup.presentation.users.UsersAction
+import dev.jdtech.jellyfin.setup.presentation.users.UsersEvent
 import dev.jdtech.jellyfin.setup.presentation.users.UsersViewModel
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.fakeProxy
@@ -21,6 +23,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -127,6 +131,57 @@ class UsersReloadTest {
         assertEquals(mapOf<UserId, String?>(savedA.id to "new"), repository.imageTags)
     }
 
+    /** #1437: the server is asked to end the session, which can take seconds. */
+    @Test
+    fun `a user being removed leaves the list at once and cannot be chosen`() = runTest {
+        val publicUsers = CompletableDeferred<Unit>()
+        val removal = CompletableDeferred<Unit>()
+        repository.beforePublicUsers = { withContext(NonCancellable) { publicUsers.await() } }
+        repository.whileDeleting = { removal.await() }
+        val viewModel = UsersViewModel(repository, lock)
+        val events = mutableListOf<UsersEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.toList(events)
+        }
+        viewModel.loadUsers()
+        assertEquals(listOf(savedA), viewModel.state.value.users)
+
+        viewModel.onAction(UsersAction.OnDeleteUser(savedA.id))
+        assertEquals(emptyList(), viewModel.state.value.users)
+
+        // Neither the load that was out nor a new one brings them back.
+        viewModel.loadUsers()
+        publicUsers.complete(Unit)
+        assertEquals(emptyList(), viewModel.state.value.users)
+        assertEquals(listOf(publicA), viewModel.state.value.publicUsers)
+
+        viewModel.onAction(UsersAction.OnUserClick(savedA.id))
+        assertEquals(emptyList(), repository.chosen)
+
+        removal.complete(Unit)
+        assertEquals(emptyList(), viewModel.state.value.users)
+        assertEquals(emptyList(), events)
+    }
+
+    /** #1437: the phone's profile sheet and Users screen each have a list of their own. */
+    @Test
+    fun `choosing a user who was removed elsewhere loads the list again and opens nothing`() =
+        runTest {
+            val viewModel = UsersViewModel(repository, lock)
+            val events = mutableListOf<UsersEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.events.toList(events)
+            }
+            viewModel.loadUsers()
+            repository.deleteUser(savedA.id)
+
+            viewModel.onAction(UsersAction.OnUserClick(savedA.id))
+
+            assertEquals(listOf(savedA.id), repository.chosen)
+            assertEquals(emptyList(), viewModel.state.value.users)
+            assertEquals(emptyList(), events)
+        }
+
     private fun assertShowsServerB(viewModel: UsersViewModel) {
         val state = viewModel.state.value
         assertEquals("Server B", state.serverName)
@@ -143,6 +198,19 @@ class UsersReloadTest {
         var beforeUsers: suspend (ServerId) -> Unit = {}
         var beforePublicUsers: suspend (ServerId) -> Unit = {}
         val imageTags = mutableMapOf<UserId, String?>()
+        var whileDeleting: suspend () -> Unit = {}
+        val chosen = mutableListOf<UserId>()
+        private val removed = mutableSetOf<UserId>()
+
+        override suspend fun deleteUser(userId: UserId) {
+            removed += userId
+            whileDeleting()
+        }
+
+        override suspend fun setCurrentUser(userId: UserId): Boolean {
+            chosen += userId
+            return userId !in removed
+        }
 
         override val capabilities: ServerCapabilities = ServerCapabilities.ALL
 
@@ -150,7 +218,8 @@ class UsersReloadTest {
 
         override suspend fun getUsers(serverId: ServerId): List<User> {
             beforeUsers(serverId)
-            return if (serverId == serverA.id) listOf(savedA) else listOf(savedB)
+            val saved = if (serverId == serverA.id) savedA else savedB
+            return listOf(saved).filterNot { it.id in removed }
         }
 
         override suspend fun getPublicUsers(serverId: ServerId): List<User> {
@@ -188,9 +257,10 @@ class UsersReloadTest {
         }
             as SetupRepository
 
-    /** The lock's stores: this test has no profile with a PIN and never asks them. */
+    /** The lock's stores: no profile here has a PIN. */
     private fun fakeStore() =
         FakeRoles(StoredUsers::class, UserLocks::class) { _, method, _ ->
-            throw UnsupportedOperationException(method.kotlinName)
+            if (method.kotlinName == "user") savedA
+            else throw UnsupportedOperationException(method.kotlinName)
         }
 }

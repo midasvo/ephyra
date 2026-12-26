@@ -9,6 +9,9 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,6 +77,7 @@ class PlaybackReporterTest {
                     playSessionId: String?,
                     transcodes: Boolean,
                     mediaSourceId: MediaSourceId?,
+                    account: AccountKey?,
                 ) {
                     record("session $itemId $playSessionId $transcodes")
                 }
@@ -82,6 +86,7 @@ class PlaybackReporterTest {
                     itemId: ItemId,
                     positionTicks: Long?,
                     transcoded: Boolean,
+                    playedOn: ActiveServer?,
                 ) {
                     delay(startDelayMs)
                     if (failStart) throw IOException("no server")
@@ -94,6 +99,7 @@ class PlaybackReporterTest {
                     positionTicks: Long,
                     isPaused: Boolean,
                     transcoded: Boolean,
+                    playedOn: ActiveServer?,
                 ) {
                     delay(progressDelayMs)
                     record("progress $itemId $positionTicks paused=$isPaused $transcoded")
@@ -103,6 +109,7 @@ class PlaybackReporterTest {
                     itemId: ItemId,
                     positionTicks: Long,
                     playedPercentage: Int?,
+                    playedOn: ActiveServer?,
                 ) {
                     delay(stopDelayMs)
                     record("stop $itemId $positionTicks $playedPercentage")
@@ -137,7 +144,15 @@ class PlaybackReporterTest {
         val dataChanges = DataChangeEvents()
         val events = PlaybackEvents(dataChanges)
         val reporter =
-            PlaybackReporter(fake.repository, events, reportScope, dispatcher, AppLog.NONE)
+            PlaybackReporter(
+                fake.repository,
+                events,
+                reportScope,
+                dispatcher,
+                AppLog.NONE,
+                ActiveServerHolder(),
+                LastReports(),
+            )
 
         /** The calls the repository got, without the play sessions. */
         val reports
@@ -979,10 +994,26 @@ class PlaybackReporterTest {
 
     @Test
     fun `a decided start, progress and stop go out as they are, at once (step 14)`() = test { s ->
-        s.reporter.sendDecidedStart(itemId, transcoded = true)
-        s.reporter.sendDecidedProgress(itemId, 4_000L, isPaused = true, transcoded = true)
-        s.reporter.sendDecidedStop(itemId, 130_000L, playedPercentage = 100)
-        s.reporter.sendDecidedStop(nextId, 30_000L, playedPercentage = null)
+        s.reporter.sendDecidedStart(itemId, transcoded = true, playedOn = ActiveServer.NONE)
+        s.reporter.sendDecidedProgress(
+            itemId,
+            4_000L,
+            isPaused = true,
+            transcoded = true,
+            playedOn = ActiveServer.NONE,
+        )
+        s.reporter.sendDecidedStop(
+            itemId,
+            130_000L,
+            playedPercentage = 100,
+            playedOn = ActiveServer.NONE,
+        )
+        s.reporter.sendDecidedStop(
+            nextId,
+            30_000L,
+            playedPercentage = null,
+            playedOn = ActiveServer.NONE,
+        )
 
         assertEquals(
             listOf(
@@ -1006,7 +1037,12 @@ class PlaybackReporterTest {
             s.loaded()
             advanceUntilIdle()
 
-            s.reporter.sendDecidedStop(nextId, 1_000L, playedPercentage = 1)
+            s.reporter.sendDecidedStop(
+                nextId,
+                1_000L,
+                playedPercentage = 1,
+                playedOn = ActiveServer.NONE,
+            )
             advanceUntilIdle()
 
             assertEquals(emptyList(), stopped)
@@ -1017,7 +1053,9 @@ class PlaybackReporterTest {
     @Test
     fun `a decided report that fails throws to its caller`() = test { s ->
         s.fake.failStart = true
-        val failure = runCatching { s.reporter.sendDecidedStart(itemId, transcoded = false) }
+        val failure = runCatching {
+            s.reporter.sendDecidedStart(itemId, transcoded = false, playedOn = ActiveServer.NONE)
+        }
         assertTrue(failure.exceptionOrNull() is IOException)
         assertEquals(emptyList(), s.reports)
     }

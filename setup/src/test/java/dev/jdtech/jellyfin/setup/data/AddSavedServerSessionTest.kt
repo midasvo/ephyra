@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.setup.data
 import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -124,6 +125,7 @@ class AddSavedServerSessionTest {
             AppPreferences(context.getSharedPreferences("test", Context.MODE_PRIVATE)),
             session.active,
             Provider { ServerDownloads.None },
+            LastReports(),
         )
     }
 
