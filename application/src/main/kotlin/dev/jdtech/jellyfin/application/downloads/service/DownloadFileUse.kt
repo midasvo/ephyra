@@ -2,7 +2,9 @@ package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 
@@ -30,16 +32,52 @@ suspend fun DownloadSources.partialForStart(
 }
 
 /**
- * Whether a start of version [id] to the file [path] has to be refused, as another download has
- * that file, finished or not. [partials] are the partials of the item that the start left alone:
- * the same version is not started again next to one, because its row would be replaced.
+ * The rows of an item right before a start writes its own: [goes] make way for it, [stays] do not.
+ * Nothing is removed before every check that can refuse the start (#1412), so a start that fails on
+ * the server costs no bytes.
+ */
+class RowsAtStart(val goes: List<StoredSource>, val stays: List<StoredSource>) {
+    /**
+     * The transfers to stop: those of [goes], and any other to one of their files. The row of such
+     * another one stays, so its entry of the queue starts it again, to a file of its own.
+     */
+    val transfersToStop: List<Long>
+        get() {
+            val paths = goes.map { it.path }.toSet()
+            return (goes + stays).filter { it.path in paths }.mapNotNull { it.downloadId }
+        }
+}
+
+/**
+ * [RowsAtStart] of item [itemId] on [serverId], when [replace] ([PartialForStart]) make way. Read
+ * again here: one that finished while the start asked the server stays.
+ */
+suspend fun DownloadSources.rowsAtStart(
+    itemId: ItemId,
+    serverId: ServerId,
+    replace: List<StoredSource>,
+): RowsAtStart {
+    val ids = replace.map { it.downloadId }.toSet()
+    val (goes, stays) =
+        sourcesOfServer(itemId, serverId).partition {
+            it.downloadId in ids && DownloadFiles.isPartial(it.path)
+        }
+    return RowsAtStart(goes, stays)
+}
+
+/**
+ * Whether a start of version [id] to the file [path] has to be refused: another download has that
+ * file, finished or not, or this version has a row that stays ([rows]), which the start would
+ * replace. That row is a partial of another entry, or a finished download that still plays.
  */
 suspend fun DownloadSources.isFileInUse(
     path: String,
     id: MediaSourceId,
-    partials: List<StoredSource>,
+    rows: RowsAtStart,
 ): Boolean =
-    partials.any { it.id == id } ||
+    rows.stays.any {
+        it.id == id && (it.downloadId != null || !DownloadFiles.isPartial(it.path))
+    } ||
         (activeDownloadSources() + completedDownloadSources()).any {
             it.id != id && it.sharesFile(path)
         }

@@ -33,9 +33,12 @@ import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.io.IOException
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -78,6 +81,8 @@ class TwoVersionsTest {
     private val engines = mutableListOf<MediaDownloadEngine>()
 
     /** The versions the server has of the movie, the default one first. */
+    @Volatile private var serverAway = false
+
     @Volatile private var offered = listOf(large, small)
 
     @BeforeEach
@@ -102,6 +107,10 @@ class TwoVersionsTest {
             MediaDownloadEngine(
                 OkHttpClient.Builder()
                     .addInterceptor { chain ->
+                        while (HANGS in chain.request().url.pathSegments) {
+                            if (chain.call().isCanceled()) throw IOException("cancelled")
+                            Thread.sleep(5)
+                        }
                         Response.Builder()
                             .request(chain.request())
                             .protocol(Protocol.HTTP_1_1)
@@ -120,7 +129,18 @@ class TwoVersionsTest {
                 method,
                 _ ->
                 when (method.kotlinName) {
-                    "getMediaSources" -> offered.map(::version)
+                    "getMediaSources" ->
+                        if (serverAway) {
+                            throw IOException("away")
+                        } else {
+                            // As the repository answers: the server's, then the rows.
+                            offered.map(::version) +
+                                runBlocking { store.sources(movieId) }
+                                    .map {
+                                        version(it.id)
+                                            .copy(type = ItemSourceType.LOCAL, path = it.path)
+                                    }
+                        }
                     "getServerSegments" -> emptyList<Any>()
                     "getUserId" -> userId
                     else -> throw IllegalStateException(method.kotlinName)
@@ -272,6 +292,127 @@ class TwoVersionsTest {
         }
 
     @Test
+    fun `a start that fails on the server keeps the partial, and the finished version`(): Unit =
+        runBlocking {
+            sharedPath()
+            val downloader = newDownloader()
+            val item = downloader.getActiveDownloads().single().item
+            serverAway = true
+
+            val failed = downloader.downloadItem(item, resumeDownloadId = 2L)
+
+            val reason = assertIs<DownloadStart.Failed>(failed).reason
+            assertIs<DownloadFailure.StartError>(reason)
+            // It is still there for the next start, also one of a new process.
+            assertEquals(listOf(2L), newDownloader().getActiveDownloads().map { it.downloadId })
+
+            serverAway = false
+            val start = downloader.downloadItem(item, resumeDownloadId = 2L)
+            downloader.awaitEnd(assertIs<DownloadStart.Started>(start).downloadId)
+            assertTrue(downloader.finalizeDownload(start.downloadId))
+
+            assertEquals("360p", File(row(small).path).readText())
+            assertEquals(oldFile.absolutePath, row(large).path)
+            assertEquals("720p", oldFile.readText())
+        }
+
+    @Test
+    fun `a new request that fails on the server keeps the partial it would replace`(): Unit =
+        runBlocking {
+            val movie = movie()
+            oldFile.parentFile!!.mkdirs()
+            storeAtOldPath(small, 2L, partial = true)
+            val partial = File(row(small).path).apply { writeText("36") }
+            serverAway = true
+
+            val start = newDownloader().downloadItem(movie, sourceId = large)
+
+            assertIs<DownloadStart.Failed>(start)
+            assertEquals(2L, row(small).downloadId)
+            assertEquals("36", partial.readText())
+        }
+
+    @Test
+    fun `a start whose row the sweep took does not replace a finished version`(): Unit =
+        runBlocking {
+            sharedPath()
+            val downloader = newDownloader()
+            val item = downloader.getActiveDownloads().single().item
+            serverAway = true
+            assertIs<DownloadStart.Failed>(downloader.downloadItem(item, resumeDownloadId = 2L))
+            downloader.sweepOrphans()
+            assertEquals(listOf(large), store.sources(movieId).map { it.id })
+            val finished = row(large)
+            serverAway = false
+
+            // Nobody picked a version, and the default is the finished one.
+            val start = downloader.downloadItem(item, resumeDownloadId = 2L)
+
+            assertEquals(DownloadFailure.FileInUse, assertIs<DownloadStart.Failed>(start).reason)
+            assertEquals(finished, row(large))
+            assertEquals("720p", oldFile.readText())
+        }
+
+    @Test
+    fun `a version that is gone takes its partial along, not the finished file`(): Unit =
+        runBlocking {
+            sharedPath()
+            val downloader = newDownloader()
+            val item = downloader.getActiveDownloads().single().item
+            offered = listOf(large)
+
+            val start = downloader.downloadItem(item, resumeDownloadId = 2L)
+
+            assertEquals(DownloadFailure.VersionGone, assertIs<DownloadStart.Failed>(start).reason)
+            assertEquals(listOf(large), store.sources(movieId).map { it.id })
+            assertEquals("720p", oldFile.readText())
+        }
+
+    @Test
+    fun `two partials next to a finished version each start afresh in a file of their own`(): Unit =
+        runBlocking {
+            sharedPath()
+            val third = "1080p".toMediaSourceId()
+            offered = offered + third
+            storeAtOldPath(third, 3L, partial = true)
+            val shared = File(row(third).path).apply { writeText("??") }
+            val downloader = newDownloader()
+            val entries = downloader.getActiveDownloads()
+            assertEquals(setOf(2L, 3L), entries.map { it.downloadId }.toSet())
+            // The transfer of the one writes to the file that goes with the other.
+            val engine = engines.last()
+            engine.start(
+                MediaDownloadEngine.Request(
+                    id = 3L,
+                    url = "http://server.invalid/$HANGS/x",
+                    destFile = shared,
+                    allowMetered = true,
+                    allowRoaming = true,
+                    resumable = true,
+                ),
+            )
+
+            val first = downloader.downloadItem(entries.first().item, resumeDownloadId = 2L)
+
+            assertIs<DownloadStart.Started>(first)
+            assertFalse(shared.exists())
+            assertNull(engine.snapshot(3L))
+            // The other is not gone: its entry finds its row, and starts from zero.
+            assertEquals(3L, row(third).downloadId)
+            val second = downloader.downloadItem(entries.first().item, resumeDownloadId = 3L)
+            assertIs<DownloadStart.Started>(second)
+            for (start in listOf(first, second)) {
+                downloader.awaitEnd(start.downloadId)
+                assertTrue(downloader.finalizeDownload(start.downloadId))
+            }
+
+            assertEquals("720p", File(row(large).path).readText())
+            assertEquals("360p", File(row(small).path).readText())
+            assertEquals("1080p", File(row(third).path).readText())
+            assertEquals(3, store.sources(movieId).map { it.path }.toSet().size)
+        }
+
+    @Test
     fun `a new request replaces every partial in one old file`(): Unit = runBlocking {
         val downloader = newDownloader()
         // The version of the second row under a cap, and a version neither row has.
@@ -318,5 +459,6 @@ class TwoVersionsTest {
 
     private companion object {
         const val TIMEOUT_MS = 20_000L
+        const val HANGS = "hangs"
     }
 }
