@@ -52,4 +52,5 @@
     <string name="ce_subtitle_load_from_device">Carica dal dispositivo</string>
     <string name="ce_subtitle_file_unreadable">Impossibile leggere questo file</string>
     <string name="ce_subtitle_file_not_subtitle">Questo non è un file di sottotitoli (SRT, ASS, SSA o VTT)</string>
+    <string name="ce_player_controls_unlock">Sblocca il player</string>
 </resources>

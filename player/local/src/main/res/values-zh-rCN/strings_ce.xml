@@ -48,4 +48,5 @@
     <string name="ce_subtitle_load_from_device">从设备加载</string>
     <string name="ce_subtitle_file_unreadable">无法读取此文件</string>
     <string name="ce_subtitle_file_not_subtitle">这不是字幕文件（SRT、ASS、SSA 或 VTT）</string>
+    <string name="ce_player_controls_unlock">解锁播放器</string>
 </resources>

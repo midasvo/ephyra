@@ -50,4 +50,5 @@
     <string name="ce_subtitle_load_from_device">Laden van apparaat</string>
     <string name="ce_subtitle_file_unreadable">Dit bestand kon niet worden gelezen</string>
     <string name="ce_subtitle_file_not_subtitle">Dit is geen ondertitelbestand (SRT, ASS, SSA of VTT)</string>
+    <string name="ce_player_controls_unlock">Ontgrendelt de speler</string>
 </resources>
