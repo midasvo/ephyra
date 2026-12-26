@@ -140,8 +140,7 @@ constructor(
                 ),
             ) +
                 // Show the Permissions category only if at least one permission applies on this
-                // Android
-                // version.
+                // Android version.
                 (if (PermissionDefinitions.all.any { Build.VERSION.SDK_INT >= it.minSdk }) {
                     listOf(
                         PreferenceGroup(
