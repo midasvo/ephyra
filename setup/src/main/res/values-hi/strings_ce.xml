@@ -74,6 +74,7 @@
         <item quantity="one">इस सर्वर का %1$d डाउनलोड (%2$s) भी इस डिवाइस से हटा दिया जाएगा।</item>
         <item quantity="other">इस सर्वर के %1$d डाउनलोड (%2$s) भी इस डिवाइस से हटा दिए जाएँगे।</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s को हटाया नहीं जा सका। फिर से कोशिश करें?</string>
     <string name="ce_address_move_up">ऊपर ले जाएँ</string>
     <string name="ce_address_move_down">नीचे ले जाएँ</string>
 </resources>

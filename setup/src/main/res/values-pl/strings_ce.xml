@@ -76,6 +76,7 @@
         <item quantity="many">Z tego urządzenia zostanie też usuniętych %1$d pobranych elementów z tego serwera (%2$s).</item>
         <item quantity="other">Z tego urządzenia zostanie też usunięte %1$d pobranego elementu z tego serwera (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Nie udało się usunąć serwera %1$s. Spróbować ponownie?</string>
     <string name="ce_address_move_up">Przesuń w górę</string>
     <string name="ce_address_move_down">Przesuń w dół</string>
 </resources>

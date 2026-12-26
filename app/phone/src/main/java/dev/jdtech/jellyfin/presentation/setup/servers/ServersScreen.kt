@@ -188,6 +188,26 @@ private fun ServersScreenLayout(
         )
     }
 
+    state.failedRemoval?.let { server ->
+        AlertDialog(
+            title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
+            text = {
+                Text(text = stringResource(SetupR.string.ce_remove_server_failed, server.name))
+            },
+            onDismissRequest = { onAction(ServersAction.DismissFailedRemoval) },
+            confirmButton = {
+                TextButton(onClick = { onAction(ServersAction.DeleteServer(server.id)) }) {
+                    Text(text = stringResource(SetupR.string.confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onAction(ServersAction.DismissFailedRemoval) }) {
+                    Text(text = stringResource(SetupR.string.cancel))
+                }
+            },
+        )
+    }
+
     if (showBottomSheet && selectedServer != null) {
         ServerBottomSheet(
             name = selectedServer!!.server.name,

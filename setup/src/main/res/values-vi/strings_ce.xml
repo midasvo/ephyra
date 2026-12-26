@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">%1$d bản tải xuống từ máy chủ này (%2$s) cũng sẽ bị xóa khỏi thiết bị này.</item>
     </plurals>
+    <string name="ce_remove_server_failed">Không thể xoá %1$s. Thử lại?</string>
     <string name="ce_address_move_up">Chuyển lên</string>
     <string name="ce_address_move_down">Chuyển xuống</string>
 </resources>

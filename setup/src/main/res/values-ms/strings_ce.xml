@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">%1$d muat turun daripada pelayan ini (%2$s) juga akan dipadamkan daripada peranti ini.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s tidak dapat dialih keluar. Cuba lagi?</string>
     <string name="ce_address_move_up">Alih ke atas</string>
     <string name="ce_address_move_down">Alih ke bawah</string>
 </resources>

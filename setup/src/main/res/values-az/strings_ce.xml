@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">Bu serverdən %1$d endirmə (%2$s) də bu cihazdan silinəcək.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s silinə bilmədi. Yenidən cəhd edilsin?</string>
     <string name="ce_address_move_up">Yuxarı köçür</string>
     <string name="ce_address_move_down">Aşağı köçür</string>
 </resources>

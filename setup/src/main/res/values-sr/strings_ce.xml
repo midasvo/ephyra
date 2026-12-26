@@ -75,6 +75,7 @@
         <item quantity="few">Са овог уређаја биће обрисане и %1$d преузете ставке са овог сервера (%2$s).</item>
         <item quantity="other">Са овог уређаја биће обрисано и %1$d преузетих ставки са овог сервера (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Није могуће уклонити %1$s. Покушати поново?</string>
     <string name="ce_address_move_up">Помери нагоре</string>
     <string name="ce_address_move_down">Помери надоле</string>
 </resources>

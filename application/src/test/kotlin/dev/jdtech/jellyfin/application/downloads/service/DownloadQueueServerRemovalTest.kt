@@ -123,6 +123,50 @@ class DownloadQueueServerRemovalTest {
         assertEquals(emptyList(), queue.entries.value)
     }
 
+    @Test
+    fun `an item asked for again on another server is that server's`() = runTest {
+        val alone = episode()
+        val inSeries = episode()
+        val queue = queue()
+        queue.enqueueAll(listOf(alone, inSeries))
+
+        currentServer.id = serverB
+        queue.enqueue(alone)
+        queue.enqueueAll(listOf(inSeries))
+        serverDownloads(queue).deleteAll(serverA)
+
+        assertEquals(setOf(alone.id, inSeries.id), queue.entries.value.map { it.id }.toSet())
+        serverDownloads(queue).deleteAll(serverB)
+        assertEquals(emptyList(), queue.entries.value)
+    }
+
+    @Test
+    fun `an item another server took over after it was listed stays in the queue`() = runTest {
+        val item = episode()
+        val queue = queue()
+        queue.enqueue(item)
+        val listed = queue.entries.value.single()
+        currentServer.id = serverB
+        queue.enqueue(item)
+
+        queue.removeAndWait(item.id, listed)
+
+        assertEquals(serverB, queue.entries.value.single().serverId)
+        assertTrue(downloader.persistedPending.containsKey(item.id))
+    }
+
+    @Test
+    fun `without a server in use nothing is queued`() = runTest {
+        currentServer.id = null
+        val queue = queue()
+
+        queue.enqueue(episode())
+        queue.enqueueAll(listOf(episode()))
+
+        assertEquals(emptyList(), queue.entries.value)
+        assertTrue(downloader.persistedPending.isEmpty())
+    }
+
     private fun episode() =
         Episode(
             id = UUID.randomUUID().toString().toItemId(),

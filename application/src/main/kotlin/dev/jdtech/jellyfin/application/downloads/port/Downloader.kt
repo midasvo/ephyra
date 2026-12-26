@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFacts
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
@@ -56,9 +57,10 @@ interface Downloader : DownloadDeleter {
 
     /**
      * CE (#1359): deletes the stored copy of [item] whole, as [deleteItem] does for one source: all
-     * its sources, whose transfers are cancelled, or its rows alone when it has none.
+     * its sources, whose transfers are cancelled, then its rows. Nothing when the copy is no longer
+     * [serverId]'s: another server's download of the same id can replace it (#718).
      */
-    suspend fun deleteStoredItem(item: StoredItemRow)
+    suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId)
 
     /** Snapshot from the OkHttp download engine for a single download id. */
     data class Progress(

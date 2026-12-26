@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.application.server.port.CurrentServerSelection
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
+import dev.jdtech.jellyfin.setup.domain.ServerRemovals
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
 import dev.jdtech.jellyfin.setup.presentation.servers.ServerRemoval
 import dev.jdtech.jellyfin.setup.presentation.servers.ServersAction
@@ -15,6 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -30,6 +33,9 @@ class ServersRemovalTest {
     private val without = Server("b".toServerId(), "Server B", null, null)
     private val servers = mutableListOf(withDownloads, without)
 
+    private val removals = MutableStateFlow(ServerRemovals())
+    private var fails = false
+
     private val repository =
         fakeRole<SetupRepository> { _, method, args ->
             when (method.kotlinName) {
@@ -37,9 +43,12 @@ class ServersRemovalTest {
                 "downloadsOfServer" ->
                     if (args[0].toString() == "a") DownloadsOfServer(2, 46_000_000L)
                     else DownloadsOfServer()
+                "getRemovals" -> removals
+                "dismissFailedRemoval" -> removals.update { it.copy(failed = null) }
                 "deleteServer" -> {
-                    servers.removeAll { it.id.toString() == args[0].toString() }
-                    Unit
+                    val server = servers.single { it.id.toString() == args[0].toString() }
+                    if (!fails) servers.remove(server)
+                    removals.value = ServerRemovals(failed = server.takeIf { fails })
                 }
                 else -> throw UnsupportedOperationException(method.kotlinName)
             }
@@ -83,5 +92,28 @@ class ServersRemovalTest {
 
         assertNull(viewModel.state.value.removal)
         assertEquals(listOf(withDownloads), viewModel.state.value.servers.map { it.server })
+    }
+
+    @Test
+    fun `a removal that fails is said, and a second try works`() = runTest {
+        fails = true
+        viewModel.onAction(ServersAction.DeleteServer(without.id))
+
+        assertEquals(without, viewModel.state.value.failedRemoval)
+        assertEquals(2, viewModel.state.value.servers.size)
+
+        fails = false
+        viewModel.onAction(ServersAction.DeleteServer(without.id))
+        assertNull(viewModel.state.value.failedRemoval)
+        assertEquals(listOf(withDownloads), viewModel.state.value.servers.map { it.server })
+    }
+
+    @Test
+    fun `a failure of a screen that is gone is shown until the user has seen it`() = runTest {
+        removals.value = ServerRemovals(failed = without)
+        assertEquals(without, viewModel.state.value.failedRemoval)
+
+        viewModel.onAction(ServersAction.DismissFailedRemoval)
+        assertNull(viewModel.state.value.failedRemoval)
     }
 }

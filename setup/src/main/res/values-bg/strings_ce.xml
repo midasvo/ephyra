@@ -74,6 +74,7 @@
         <item quantity="one">%1$d изтегляне от този сървър (%2$s) също ще бъде изтрито от това устройство.</item>
         <item quantity="other">%1$d изтегляния от този сървър (%2$s) също ще бъдат изтрити от това устройство.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s не можа да бъде премахнат. Нов опит?</string>
     <string name="ce_address_move_up">Премести нагоре</string>
     <string name="ce_address_move_down">Премести надолу</string>
 </resources>

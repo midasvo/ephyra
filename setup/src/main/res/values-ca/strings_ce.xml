@@ -74,6 +74,7 @@
         <item quantity="one">També se suprimirà d\'aquest dispositiu %1$d baixada d\'aquest servidor (%2$s).</item>
         <item quantity="other">També se suprimiran d\'aquest dispositiu %1$d baixades d\'aquest servidor (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">No s\'ha pogut eliminar %1$s. Voleu tornar-ho a provar?</string>
     <string name="ce_address_move_up">Mou amunt</string>
     <string name="ce_address_move_down">Mou avall</string>
 </resources>

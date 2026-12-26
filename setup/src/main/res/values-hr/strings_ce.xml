@@ -75,6 +75,7 @@
         <item quantity="few">S ovog će se uređaja izbrisati i %1$d preuzimanja s ovog poslužitelja (%2$s).</item>
         <item quantity="other">S ovog će se uređaja izbrisati i %1$d preuzimanja s ovog poslužitelja (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s nije moguće ukloniti. Pokušati ponovno?</string>
     <string name="ce_address_move_up">Pomakni gore</string>
     <string name="ce_address_move_down">Pomakni dolje</string>
 </resources>

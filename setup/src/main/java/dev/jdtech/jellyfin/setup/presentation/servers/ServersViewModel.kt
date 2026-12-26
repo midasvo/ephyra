@@ -28,6 +28,16 @@ constructor(
     private val eventsChannel = Channel<ServersEvent>()
     val events = eventsChannel.receiveAsFlow()
 
+    init {
+        // CE (#1359): also a removal that was started on a screen that is gone.
+        viewModelScope.launch {
+            repository.removals.collect { removals ->
+                _state.update { it.copy(failedRemoval = removals.failed) }
+                loadServers()
+            }
+        }
+    }
+
     fun loadServers() {
         viewModelScope.launch {
             val servers = repository.getServers()
@@ -37,7 +47,7 @@ constructor(
 
     private fun setCurrentServer(serverId: ServerId) {
         viewModelScope.launch {
-            repository.setCurrentServer(serverId)
+            if (!repository.setCurrentServer(serverId)) return@launch
 
             currentServer.select(serverId)
 
@@ -82,6 +92,9 @@ constructor(
             }
             is ServersAction.DismissDeleteServer -> {
                 _state.update { it.copy(removal = null) }
+            }
+            is ServersAction.DismissFailedRemoval -> {
+                repository.dismissFailedRemoval()
             }
             is ServersAction.DeleteServer -> {
                 deleteServer(action.serverId)

@@ -75,6 +75,7 @@
         <item quantity="one">No šīs ierīces tiks dzēsta arī %1$d lejupielāde no šī servera (%2$s).</item>
         <item quantity="other">No šīs ierīces tiks dzēstas arī %1$d lejupielādes no šī servera (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Neizdevās noņemt %1$s. Vai mēģināt vēlreiz?</string>
     <string name="ce_address_move_up">Pārvietot uz augšu</string>
     <string name="ce_address_move_down">Pārvietot uz leju</string>
 </resources>

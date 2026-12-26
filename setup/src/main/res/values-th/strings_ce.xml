@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">รายการที่ดาวน์โหลดจากเซิร์ฟเวอร์นี้ %1$d รายการ (%2$s) จะถูกลบออกจากอุปกรณ์นี้ด้วย</item>
     </plurals>
+    <string name="ce_remove_server_failed">นำ %1$s ออกไม่ได้ ลองอีกครั้งไหม</string>
     <string name="ce_address_move_up">เลื่อนขึ้น</string>
     <string name="ce_address_move_down">เลื่อนลง</string>
 </resources>

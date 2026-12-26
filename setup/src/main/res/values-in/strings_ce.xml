@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">%1$d unduhan dari server ini (%2$s) juga akan dihapus dari perangkat ini.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s tidak dapat dihapus. Coba lagi?</string>
     <string name="ce_address_move_up">Pindahkan ke atas</string>
     <string name="ce_address_move_down">Pindahkan ke bawah</string>
 </resources>

@@ -21,6 +21,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.domain.server.model.User
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.AuthenticatedUser
 import dev.jdtech.jellyfin.domain.server.port.PublicUser
 import dev.jdtech.jellyfin.domain.server.port.ServerConnectException
@@ -32,6 +33,7 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.AddressRejected
+import dev.jdtech.jellyfin.setup.domain.ServerRemovals
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asServerAddressId
 import dev.jdtech.jellyfin.testing.asServerId
@@ -42,6 +44,8 @@ import java.util.UUID
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -132,7 +136,9 @@ class SetupRepositoryConnectorTest {
                     writes += "updateServerCurrentAddress ${args[0]}"
                     Unit
                 }
-                "users" -> users.values.toList()
+                "serversWithAddresses" ->
+                    listOf(ServerWithAddresses(server, addresses.toList(), null))
+                "users" -> users.values.filter { it.serverId == args[0].asServerId() }
                 "deleteServer" -> {
                     writes += "deleteServer ${args[0]}"
                     Unit
@@ -322,14 +328,56 @@ class SetupRepositoryConnectorTest {
     }
 
     @Test
-    fun `a server whose downloads cannot be deleted stays`() {
-        onDeleteDownloads = { throw IllegalStateException("database") }
+    fun `a server whose downloads cannot be deleted stays, and a second try removes it`() =
+        runBlocking {
+            connector.onEndSession = { true }
+            onDeleteDownloads = { throw IllegalStateException("database") }
 
-        assertFailsWith<IllegalStateException> {
-            runBlocking { repository.deleteServer("a".toServerId()) }
+            repository.deleteServer("a".toServerId())
+
+            assertEquals(emptyList(), writes.toList())
+            assertEquals(ServerRemovals(failed = server), repository.removals.value)
+            assertEquals(listOf(server), repository.getServers().map { it.server })
+
+            onDeleteDownloads = {}
+            repository.deleteServer("a".toServerId())
+
+            assertEquals(ServerRemovals(), repository.removals.value)
+            assertEquals("deleteServer a", writes.last())
         }
 
-        assertEquals(emptyList(), writes.toList())
+    @Test
+    fun `a server being removed is no longer in use and cannot be chosen`() = runBlocking {
+        connector.onEndSession = { true }
+        val deleting = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        onDeleteDownloads = {
+            deleting.complete(Unit)
+            release.await()
+        }
+        val removal = launch { repository.deleteServer("a".toServerId()) }
+        withTimeout(5_000) { deleting.await() }
+
+        assertEquals(ActiveServer.NONE, session.active.value)
+        assertNull(preferences.currentServerId())
+        assertEquals(emptyList(), repository.getServers())
+        assertFalse(repository.setCurrentServer("a".toServerId()))
+        assertEquals(ActiveServer.NONE, session.active.value)
+
+        release.complete(Unit)
+        removal.join()
+        assertEquals(ActiveServer.NONE, session.active.value)
+        assertNull(preferences.currentServerId())
+    }
+
+    @Test
+    fun `removing another server leaves the one in use`() = runBlocking {
+        val before = session.active.value
+
+        repository.deleteServer("b".toServerId())
+
+        assertEquals(before, session.active.value)
+        assertEquals("a", preferences.currentServerId()?.asString())
     }
 
     @Test

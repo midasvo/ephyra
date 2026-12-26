@@ -74,6 +74,7 @@
         <item quantity="one">גם הורדה %1$d מהשרת הזה (%2$s) תימחק מהמכשיר הזה.</item>
         <item quantity="other">גם %1$d הורדות מהשרת הזה (%2$s) יימחקו מהמכשיר הזה.</item>
     </plurals>
+    <string name="ce_remove_server_failed">לא ניתן היה להסיר את %1$s. לנסות שוב?</string>
     <string name="ce_address_move_up">הזזה למעלה</string>
     <string name="ce_address_move_down">הזזה למטה</string>
 </resources>

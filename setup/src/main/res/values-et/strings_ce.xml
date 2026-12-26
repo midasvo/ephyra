@@ -74,6 +74,7 @@
         <item quantity="one">Sellest seadmest kustutatakse ka %1$d allalaadimine sellest serverist (%2$s).</item>
         <item quantity="other">Sellest seadmest kustutatakse ka %1$d allalaadimist sellest serverist (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Serverit %1$s ei õnnestunud eemaldada. Kas proovida uuesti?</string>
     <string name="ce_address_move_up">Liiguta üles</string>
     <string name="ce_address_move_down">Liiguta alla</string>
 </resources>

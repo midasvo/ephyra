@@ -15,6 +15,8 @@ sealed interface ServersAction {
 
     data object DismissDeleteServer : ServersAction
 
+    data object DismissFailedRemoval : ServersAction
+
     data class DeleteServer(val serverId: ServerId) : ServersAction
 
     data object OnAddClick : ServersAction

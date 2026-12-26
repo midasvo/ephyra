@@ -123,6 +123,8 @@
         <item quantity="one">%1$d download from this server (%2$s) will also be deleted from this device.</item>
         <item quantity="other">%1$d downloads from this server (%2$s) will also be deleted from this device.</item>
     </plurals>
+    <!-- CE (#1359): shown when removing a server failed, with the buttons "Confirm" and "Cancel". %1$s is the server's name -->
+    <string name="ce_remove_server_failed">%1$s could not be removed. Try again?</string>
     <string name="ce_address_move_up">Move up</string>
     <string name="ce_address_move_down">Move down</string>
 </resources>

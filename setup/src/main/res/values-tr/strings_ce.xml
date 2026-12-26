@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">Bu sunucudan %1$d indirme (%2$s) de bu cihazdan silinecek.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s kaldırılamadı. Tekrar denensin mi?</string>
     <string name="ce_address_move_up">Yukarı taşı</string>
     <string name="ce_address_move_down">Aşağı taşı</string>
 </resources>

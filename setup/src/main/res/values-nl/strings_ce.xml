@@ -74,6 +74,7 @@
         <item quantity="one">%1$d download van deze server (%2$s) wordt ook van dit apparaat verwijderd.</item>
         <item quantity="other">%1$d downloads van deze server (%2$s) worden ook van dit apparaat verwijderd.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s kon niet worden verwijderd. Opnieuw proberen?</string>
     <string name="ce_address_move_up">Omhoog</string>
     <string name="ce_address_move_down">Omlaag</string>
 </resources>

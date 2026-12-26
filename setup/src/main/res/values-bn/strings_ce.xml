@@ -74,6 +74,7 @@
         <item quantity="one">এই সার্ভারের %1$dটি ডাউনলোডও (%2$s) এই ডিভাইস থেকে মুছে ফেলা হবে।</item>
         <item quantity="other">এই সার্ভারের %1$dটি ডাউনলোডও (%2$s) এই ডিভাইস থেকে মুছে ফেলা হবে।</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s সরানো যায়নি। আবার চেষ্টা করবেন?</string>
     <string name="ce_address_move_up">ওপরে সরান</string>
     <string name="ce_address_move_down">নিচে সরান</string>
 </resources>

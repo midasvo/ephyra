@@ -76,6 +76,7 @@
         <item quantity="many">Iš šio įrenginio taip pat bus ištrinta %1$d atsisiuntimo iš šio serverio (%2$s).</item>
         <item quantity="other">Iš šio įrenginio taip pat bus ištrinta %1$d atsisiuntimų iš šio serverio (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Nepavyko pašalinti %1$s. Bandyti dar kartą?</string>
     <string name="ce_address_move_up">Perkelti aukštyn</string>
     <string name="ce_address_move_down">Perkelti žemyn</string>
 </resources>

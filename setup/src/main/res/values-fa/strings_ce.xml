@@ -74,6 +74,7 @@
         <item quantity="one">%1$d دانلود از این سرور (%2$s) نیز از این دستگاه حذف خواهد شد.</item>
         <item quantity="other">%1$d دانلود از این سرور (%2$s) نیز از این دستگاه حذف خواهند شد.</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s حذف نشد. دوباره امتحان می‌کنید؟</string>
     <string name="ce_address_move_up">انتقال به بالا</string>
     <string name="ce_address_move_down">انتقال به پایین</string>
 </resources>

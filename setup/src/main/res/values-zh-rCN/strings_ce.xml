@@ -73,6 +73,7 @@
     <plurals name="ce_remove_server_downloads">
         <item quantity="other">此服务器的 %1$d 个下载（%2$s）也将从此设备中删除。</item>
     </plurals>
+    <string name="ce_remove_server_failed">无法删除 %1$s。要重试吗？</string>
     <string name="ce_address_move_up">上移</string>
     <string name="ce_address_move_down">下移</string>
 </resources>

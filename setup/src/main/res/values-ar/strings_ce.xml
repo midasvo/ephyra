@@ -78,6 +78,7 @@
         <item quantity="many">سيتم أيضًا حذف %1$d تنزيلاً من هذا الخادم (%2$s) من هذا الجهاز.</item>
         <item quantity="other">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
     </plurals>
+    <string name="ce_remove_server_failed">تعذّر حذف %1$s. هل تريد المحاولة مرة أخرى؟</string>
     <string name="ce_address_move_up">نقل لأعلى</string>
     <string name="ce_address_move_down">نقل لأسفل</string>
 </resources>

@@ -86,6 +86,7 @@ class SmartDownloadsTest {
         }
 
     // Offline for the queue, so that what Smart Downloads queued stays queued and can be read.
+    private val currentServer = TestCurrentServerId(serverId)
     private val queueNetwork = Network(online = false)
 
     private val queue =
@@ -97,6 +98,7 @@ class SmartDownloadsTest {
             failureNotice = DownloadFailureNotice {},
             texts = DownloadQueueTexts { DownloadText.Dynamic("") },
             connectivity = queueNetwork,
+            currentServerId = currentServer,
         )
 
     private val smart =
@@ -104,7 +106,7 @@ class SmartDownloadsTest {
             queue,
             downloader,
             settings,
-            TestCurrentServerId(serverId),
+            currentServer,
             roles.role(),
             roles.role(),
             roles.role(),
@@ -148,6 +150,19 @@ class SmartDownloadsTest {
         assertEquals(EarlierVersion("720p", 720, 4_000_000), facts.like)
         assertEquals(null, facts.maxBitrate)
     }
+
+    @Test
+    fun `without a server in use there is nothing to check and nothing is queued`(): Unit =
+        runBlocking {
+            episodes = listOf(episode(1, played = true), episode(2))
+            currentServer.id = null
+
+            // The fake has no answer for the list of series, so asking for it fails.
+            smart.checkAll()
+            smart.check(seriesId, finishedRecently = true)
+
+            assertEquals(emptyList(), queue.entries.value)
+        }
 
     @Test
     fun `with no download of the series nothing goes with a queued episode`(): Unit = runBlocking {

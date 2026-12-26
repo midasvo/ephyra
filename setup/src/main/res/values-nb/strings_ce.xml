@@ -74,6 +74,7 @@
         <item quantity="one">%1$d nedlasting fra denne serveren (%2$s) blir også slettet fra denne enheten.</item>
         <item quantity="other">%1$d nedlastinger fra denne serveren (%2$s) blir også slettet fra denne enheten.</item>
     </plurals>
+    <string name="ce_remove_server_failed">Kunne ikke fjerne %1$s. Vil du prøve igjen?</string>
     <string name="ce_address_move_up">Flytt opp</string>
     <string name="ce_address_move_down">Flytt ned</string>
 </resources>

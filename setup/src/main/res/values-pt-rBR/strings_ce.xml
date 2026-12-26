@@ -74,6 +74,7 @@
         <item quantity="one">%1$d download deste servidor (%2$s) também será excluído deste dispositivo.</item>
         <item quantity="other">%1$d downloads deste servidor (%2$s) também serão excluídos deste dispositivo.</item>
     </plurals>
+    <string name="ce_remove_server_failed">Não foi possível excluir %1$s. Tentar novamente?</string>
     <string name="ce_address_move_up">Mover para cima</string>
     <string name="ce_address_move_down">Mover para baixo</string>
 </resources>

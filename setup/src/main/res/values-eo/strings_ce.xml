@@ -74,6 +74,7 @@
         <item quantity="one">Ankaŭ %1$d elŝuto de ĉi tiu servilo (%2$s) estos forigita de ĉi tiu aparato.</item>
         <item quantity="other">Ankaŭ %1$d elŝutoj de ĉi tiu servilo (%2$s) estos forigitaj de ĉi tiu aparato.</item>
     </plurals>
+    <string name="ce_remove_server_failed">Ne eblis forigi %1$s. Ĉu reprovi?</string>
     <string name="ce_address_move_up">Movi supren</string>
     <string name="ce_address_move_down">Movi malsupren</string>
 </resources>

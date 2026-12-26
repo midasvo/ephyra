@@ -42,11 +42,11 @@ class ServerDownloadsService(
         withContext(io) {
             // From the end of the queue: a running one that goes first frees a slot, and the queue
             // would start the next of this server in it.
-            val queued = queued(serverId, itemRows.itemsOfServer(serverId)).map { it.id }.distinct()
-            for (id in queued.asReversed()) queue.removeAndWait(id, otherPartials = false)
+            val queued = queued(serverId, itemRows.itemsOfServer(serverId))
+            for (entry in queued.asReversed()) queue.removeAndWait(entry.id, listed = entry)
             // Read again: a cancelled download took its rows with it.
             val items = itemRows.itemsOfServer(serverId)
-            for (item in items) downloader.deleteStoredItem(item)
+            for (item in items) downloader.deleteStoredItem(item, serverId)
             if (queued.isNotEmpty() || items.isNotEmpty()) dataChanges.onChanged()
         }
 

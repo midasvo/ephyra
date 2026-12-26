@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -123,7 +124,7 @@ open class FakeDownloader : Downloader {
         deleted.add(item.id to source.id)
     }
 
-    override suspend fun deleteStoredItem(item: StoredItemRow) {
+    override suspend fun deleteStoredItem(item: StoredItemRow, serverId: ServerId) {
         deletedStored.add(item.id)
     }
 

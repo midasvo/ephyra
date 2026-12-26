@@ -74,6 +74,7 @@
         <item quantity="one">%1$d nedlasting frå denne tenaren (%2$s) blir òg sletta frå denne eininga.</item>
         <item quantity="other">%1$d nedlastingar frå denne tenaren (%2$s) blir òg sletta frå denne eininga.</item>
     </plurals>
+    <string name="ce_remove_server_failed">Kunne ikkje fjerne %1$s. Vil du prøve igjen?</string>
     <string name="ce_address_move_up">Flytt opp</string>
     <string name="ce_address_move_down">Flytt ned</string>
 </resources>

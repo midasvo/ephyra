@@ -100,8 +100,8 @@ class DownloadQueue(
     private val connectivity: NetworkConnectivity = AlwaysOnline,
     // CE (#912): a download that failed for want of the server goes on when the server is back.
     private val serverAvailability: ServerAvailability = ServerAvailability.NONE,
-    // CE (#1359): kept with each new entry, so the downloads of a removed server can be told.
-    private val currentServerId: CurrentServerId = CurrentServerId { null },
+    // CE (#1359): kept with each entry, to tell a removed server's; with none nothing is queued.
+    private val currentServerId: CurrentServerId,
     // #970, step 4: injected, so the tests run in virtual time; `DownloaderModule` passes the real
     // ones. Wall time for what is stored or compared with stored times (`addedAt`, `retryAt`); a
     // monotonic clock (ns) for the #912 guard, where only the order counts.
@@ -211,6 +211,7 @@ class DownloadQueue(
     ) {
         var effects = emptyList<DownloadEffect>()
         mutex.withLock {
+            val serverId = currentServerId.get() ?: return
             // A live entry of the item first: a restore can also have kept an ended one.
             val existing =
                 _entries.value.firstOrNull { it.id == item.id && it.isDownloadWork() }
@@ -219,19 +220,15 @@ class DownloadQueue(
             val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued, sourceId, like)
             val transition = decide(item.id, stage, event, wallClock())
             effects = transition.effects
-            val next = transition.stage
-            if (next == null || next == stage) return@withLock
-            if (existing != null && DownloadEffect.ClearSmartQueued in effects) {
-                // Row 3: the user takes over a download Smart Downloads queued.
-                setEntries(
-                    _entries.value.map {
-                        if (it === existing) next.toEntry(item, previous = existing) else it
-                    },
-                )
-            } else {
+            val next = transition.stage?.takeIf { it != stage }
+            if (existing != null && (next == null || DownloadEffect.ClearSmartQueued in effects)) {
+                // Row 3: the user takes over a download Smart Downloads queued. CE (#1359): asked
+                // for again, it is for the server it is asked on now (#718).
+                val kept = (next?.toEntry(item, existing) ?: existing).copy(serverId = serverId)
+                setEntries(_entries.value.map { if (it === existing) kept else it })
+            } else if (next != null) {
                 // Rows 1 and 2: a new entry, which replaces a failed or finished one.
-                val entry =
-                    next.toEntry(item, previous = null).copy(serverId = currentServerId.get())
+                val entry = next.toEntry(item, previous = null).copy(serverId = serverId)
                 setEntries(sort(_entries.value.filter { it.id != item.id } + entry))
             }
         }
@@ -345,7 +342,7 @@ class DownloadQueue(
             val before = _entries.value
             val byId = before.groupBy { it.id }
             val base = wallClock()
-            val serverId = currentServerId.get()
+            val serverId = currentServerId.get() ?: return
             val claimed = IdentityHashMap<Entry, Entry>()
             val newEntries = mutableListOf<Entry>()
             // Each item is decided against every entry of it before the call (rows 1 to 4): a
@@ -366,8 +363,9 @@ class DownloadQueue(
                 }
                 for (entry in live) {
                     val transition = decide(item.id, entry.stage, event, base)
-                    if (DownloadEffect.ClearSmartQueued !in transition.effects) continue
-                    claimed[entry] = transition.stage!!.toEntry(entry.item, previous = entry)
+                    val claims = DownloadEffect.ClearSmartQueued in transition.effects
+                    val next = if (claims) transition.stage!!.toEntry(entry.item, entry) else entry
+                    claimed[entry] = next.copy(serverId = serverId)
                 }
                 // The claim is the item's: its ended entries lose the mark too, as its rows do.
                 if (entries.none { it.stage.facts.smartQueued }) continue
@@ -404,14 +402,16 @@ class DownloadQueue(
     }
 
     /**
-     * As [remove], and returns when it is done. CE (#1359): without [otherPartials] only the
-     * entry's own transfer is cancelled; a partial file it left can be another server's (#718).
+     * As [remove], and returns when it is done. CE (#1359): with [listed], the entry the caller
+     * saw, nothing goes when the item is another server's by now, and only its own transfer is
+     * cancelled: a partial file it left can be another server's (#718).
      */
-    suspend fun removeAndWait(id: ItemId, otherPartials: Boolean = true) {
+    suspend fun removeAndWait(id: ItemId, listed: Entry? = null) {
         var target: Entry? = null
         var effects = emptyList<DownloadEffect>()
         mutex.withLock {
             target = _entries.value.firstOrNull { it.id == id }
+            if (listed != null && target?.serverId != listed.serverId) return
             // Rows 26 to 28: the pending row goes in any case.
             effects = decide(id, target?.stage, DownloadEvent.Remove, wallClock()).effects
             if (target != null) setEntries(_entries.value.filter { it.id != id })
@@ -421,7 +421,7 @@ class DownloadQueue(
         val cancel = effects.filterIsInstance<DownloadEffect.CancelUnfinished>().firstOrNull()
         if (removed != null && cancel != null) {
             val own = listOfNotNull(cancel.downloadId)
-            for (dlId in if (otherPartials) unfinishedDownloadIds(removed, own) else own) {
+            for (dlId in if (listed == null) unfinishedDownloadIds(removed, own) else own) {
                 try {
                     downloader.cancelDownload(removed.item, dlId)
                 } catch (e: Exception) {

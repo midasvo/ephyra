@@ -76,6 +76,7 @@
         <item quantity="many">З цього пристрою також буде видалено %1$d завантажень із цього сервера (%2$s).</item>
         <item quantity="other">З цього пристрою також буде видалено %1$d завантаження із цього сервера (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Не вдалося видалити %1$s. Спробувати ще раз?</string>
     <string name="ce_address_move_up">Перемістити вгору</string>
     <string name="ce_address_move_down">Перемістити вниз</string>
 </resources>

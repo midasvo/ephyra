@@ -74,6 +74,7 @@
         <item quantity="one">También se eliminará de este dispositivo %1$d descarga de este servidor (%2$s).</item>
         <item quantity="other">También se eliminarán de este dispositivo %1$d descargas de este servidor (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">No se ha podido quitar %1$s. ¿Quieres intentarlo de nuevo?</string>
     <string name="ce_address_move_up">Subir</string>
     <string name="ce_address_move_down">Bajar</string>
 </resources>

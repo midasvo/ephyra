@@ -74,6 +74,7 @@
         <item quantity="one">Ide-delete din sa device na ito ang %1$d download mula sa server na ito (%2$s).</item>
         <item quantity="other">Ide-delete din sa device na ito ang %1$d download mula sa server na ito (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">Hindi naalis ang %1$s. Subukan ulit?</string>
     <string name="ce_address_move_up">Ilipat pataas</string>
     <string name="ce_address_move_down">Ilipat pababa</string>
 </resources>

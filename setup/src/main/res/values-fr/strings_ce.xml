@@ -74,6 +74,7 @@
         <item quantity="one">%1$d téléchargement de ce serveur (%2$s) sera également supprimé de cet appareil.</item>
         <item quantity="other">%1$d téléchargements de ce serveur (%2$s) seront également supprimés de cet appareil.</item>
     </plurals>
+    <string name="ce_remove_server_failed">Impossible de supprimer %1$s. Réessayer ?</string>
     <string name="ce_address_move_up">Monter</string>
     <string name="ce_address_move_down">Descendre</string>
 </resources>

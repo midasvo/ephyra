@@ -75,6 +75,7 @@
         <item quantity="few">De pe acest dispozitiv se vor șterge și %1$d descărcări de pe acest server (%2$s).</item>
         <item quantity="other">De pe acest dispozitiv se vor șterge și %1$d de descărcări de pe acest server (%2$s).</item>
     </plurals>
+    <string name="ce_remove_server_failed">%1$s nu a putut fi eliminat. Încercați din nou?</string>
     <string name="ce_address_move_up">Mută în sus</string>
     <string name="ce_address_move_down">Mută în jos</string>
 </resources>
