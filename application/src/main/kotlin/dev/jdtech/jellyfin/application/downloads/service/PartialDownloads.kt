@@ -57,7 +57,8 @@ fun List<StoredSource>.partialFor(
 
 /**
  * What the queue is told when a screen hands it download [downloadId] (row 33). What was asked for
- * stays so (#1340): a picked version, the cap and what it is like, from its source row.
+ * stays so (#1340): a picked version, the cap and what it is like, from its source row. So does the
+ * Smart Downloads mark (#1429): only a tap on Download makes the download the user's own.
  */
 suspend fun DownloadSources.reattached(itemId: ItemId, downloadId: Long): DownloadEvent.Reattached {
     val row = sourceByDownloadId(downloadId)
@@ -67,5 +68,6 @@ suspend fun DownloadSources.reattached(itemId: ItemId, downloadId: Long): Downlo
         row?.pickedId,
         row?.downloadMaxBitrate,
         row?.like,
+        row?.smartQueued ?: false,
     )
 }

@@ -124,8 +124,8 @@ sealed interface DownloadEvent {
 
     /**
      * A detail screen found [downloadId] still downloading and hands it to the queue (row 33). The
-     * version picked for it, its cap and what it is like come from its source row, as for
-     * [RestoredPartial] (#1340).
+     * version picked for it, its cap, what it is like and whether Smart Downloads queued it come
+     * from its source row, as for [RestoredPartial] (#1340, #1429).
      */
     data class Reattached(
         val itemId: ItemId,
@@ -133,5 +133,6 @@ sealed interface DownloadEvent {
         val sourceId: MediaSourceId? = null,
         val maxBitrate: Int? = null,
         val like: EarlierVersion? = null,
+        val smartQueued: Boolean = false,
     ) : DownloadEvent
 }

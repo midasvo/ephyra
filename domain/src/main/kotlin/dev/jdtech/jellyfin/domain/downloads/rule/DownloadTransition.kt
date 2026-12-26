@@ -377,7 +377,7 @@ private fun DownloadStage?.reattached(event: DownloadEvent.Reattached, now: Long
                 DownloadFacts(
                     event.itemId,
                     event.maxBitrate,
-                    smartQueued = false,
+                    event.smartQueued,
                     addedAt = now,
                     sourceId = event.sourceId,
                     like = event.like,

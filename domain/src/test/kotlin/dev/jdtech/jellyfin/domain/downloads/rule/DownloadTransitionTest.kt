@@ -583,6 +583,14 @@ class DownloadTransitionTest {
     }
 
     @Test
+    fun `row 33, a reattached download is still the one Smart Downloads queued`() {
+        for (smart in listOf(true, false)) {
+            val event = Reattached(item, 9L, smartQueued = smart)
+            assertEquals(smart, null.on(event, NOW).stage?.facts?.smartQueued)
+        }
+    }
+
+    @Test
     fun `row 30, a restored pending row is queued with the time it was added`() {
         assertEquals(
             Transition(Queued(DownloadFacts(item, 2_000_000, smartQueued = true, 1_234L))),

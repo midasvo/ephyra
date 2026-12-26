@@ -594,7 +594,7 @@ is `FINISHED`. The machine does not change `DownloadState` or the rows that make
 | 30 | (process start) | Restored from a pending row whose item resolves | Queued (`addedAt` from the row) | none | `DownloadQueueCharacterisationTest` |
 | 31 | (process start) | a pending row whose item does not resolve | not in the queue | the row stays for 30 days from its last write; a kind other than movie or episode is dropped at once | `PendingDownloadRestoreTest` |
 | 32 | (process start) | a partial row whose file was renamed before the stop (#848) | not in the queue | the downloader finishes the finalize inside the restore; when that fails the row stays for the next start and is never resumed (the partial file is gone) | `DownloadFinalizeFailureTest` |
-| 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task, with the cap of its source row and what it is like, and naming its version when that was picked (#1340); the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
+| 33 | (none), or Failed or Finished | `restore(item, downloadId)` from a detail screen of an item still downloading | Running with that id and no engine task, with the cap of its source row, what it is like and its Smart Downloads mark (#1429), and naming its version when that was picked (#1340); the next poll goes on by row 15 | none | `DownloadQueueCharacterisationTest` |
 
 Every other pair is not legal: the state stays as it is, there are no effects, and the queue logs
 it. Row 22 is not such a case: today it re-applies a confirmation that arrived while the poll was

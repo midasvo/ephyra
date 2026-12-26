@@ -400,6 +400,38 @@ class DownloadQueueCharacterisationTest {
         assertEquals(like, facts.like)
     }
 
+    // #1429: opening the item page does not make a Smart Download the user's own.
+    @Test
+    fun `row 33, a restored smart download is still one when it starts again`() = runTest {
+        database.stored = smartRow
+        val queue = queue()
+        queue.restore(first, RESTORED_ID)
+        assertTrue(entry(queue, first).smartQueued)
+
+        // The engine has no task for it, so the first retry starts it again.
+        runQueueUntil({ "Never started again: ${queue.entries.value}" }, 60_000L, 100L) {
+            downloader.starts.isNotEmpty()
+        }
+
+        assertTrue(downloader.savedPending.single().smartQueued)
+        assertTrue(downloader.starts.single().smartQueued)
+        assertEquals(emptyList(), database.cleared(first.id))
+    }
+
+    @Test
+    fun `rows 3 and 33, a user enqueue of a restored smart download makes it the user's`() =
+        runTest {
+            database.stored = smartRow
+            downloader.startedIds.add(RESTORED_ID)
+            val queue = queue()
+            queue.restore(first, RESTORED_ID)
+
+            queue.enqueue(first)
+
+            assertFalse(entry(queue, first).smartQueued)
+            assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+        }
+
     // Row 18: a failed finalize ends with the failure notice.
 
     @Test
@@ -704,6 +736,18 @@ class DownloadQueueCharacterisationTest {
             queue.entries.value.map { it.id },
         )
     }
+
+    /** The source row of a download of [first] that Smart Downloads queued. */
+    private val smartRow =
+        StoredSource(
+            id = "360p".toMediaSourceId(),
+            itemId = first.id,
+            name = "360p",
+            type = ItemSourceType.LOCAL,
+            path = "/downloads/e1.mkv.download",
+            downloadId = RESTORED_ID,
+            smartQueued = true,
+        )
 
     /** A download failed in its last transfer, with the words [failure]. */
     private fun usedUp(item: Item, failure: DownloadText?) =
