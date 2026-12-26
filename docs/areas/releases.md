@@ -34,7 +34,7 @@ flowchart TD
 
 `beta.yml` runs on a push to `main` and on `workflow_dispatch`. Three things decide whether a push publishes a beta.
 
-**Paths.** A push that touches only these publishes nothing, because none of them is in an APK: `docs/**`, `site/**`, `devsite/**`, `**.md`, `images/**`, `fastlane/**`, `.claude/**`, `.github/ISSUE_TEMPLATE/**`, `.github/FUNDING.yml` and `LICENSE`. `build.yaml` has the same list, with `.claude/skills/translate-strings/**` put back because it runs that skill's check. A change to a workflow file is not on the list: it does publish a beta, unless the merge commit says otherwise.
+**Paths.** A push that touches only these publishes nothing, because none of them is in an APK: `docs/**`, `site/**`, `devsite/**`, `**.md`, `images/**`, `fastlane/**`, `src/libre/fastlane/**`, `.claude/**`, `.github/ISSUE_TEMPLATE/**`, `.github/FUNDING.yml` and `LICENSE`. `build.yaml` has the same list, with `.claude/skills/translate-strings/**` put back because it runs that skill's check. A change to a workflow file is not on the list: it does publish a beta, unless the merge commit says otherwise.
 
 **The merge commit's message.** The `prepare` job is skipped, and with it every other job, when the head commit's message contains one of:
 
@@ -113,7 +113,7 @@ The flavours change neither the application ID nor the key, so `libre` and `prop
 
 **APK names.** For `release` and `staging` the build files set the name: `ephyra-v<versionName>-<flavour>-<abi>.apk` for the phone and `ephyra-v<versionName>-libre-tv-<abi>.apk` for TV. The ABI splits are `armeabi-v7a`, `arm64-v8a`, `x86` and `x86_64`, so a release has twelve APKs: four each of `-libre-`, `-proprietary-` and `-libre-tv-`. The R8 mappings are attached as `ephyra-<tag>-mapping.txt`, `-proprietary-mapping.txt` and `-tv-mapping.txt`. Debug builds keep the Android Gradle Plugin's default names. A bundle has no ABI splits: the build files turn them off when a task name contains "bundle".
 
-The store listing (title, descriptions, images, a changelog per version code) is `fastlane/metadata/android/en-US/`. Google Play gets it through fastlane; F-Droid reads it from the tagged commit. How the screenshots are made is in [`screenshots.md`](../screenshots.md).
+The store listing (title, descriptions, images, a changelog per version code) is `fastlane/metadata/android/en-US/`. Google Play gets it through fastlane; F-Droid reads it from the tagged commit. F-Droid's build is the phone app without Cast, so `src/libre/fastlane/metadata/android/en-US/` has a short and a full description of its own, which fdroidserver uses for the `libre` flavour in place of the shared ones ([#1396](https://github.com/midasvo/ephyra/issues/1396)). A change to one description usually belongs in the other too. Ephyra's own F-Droid repository copies the shared listing. How the screenshots are made is in [`screenshots.md`](../screenshots.md).
 
 ## Signing
 

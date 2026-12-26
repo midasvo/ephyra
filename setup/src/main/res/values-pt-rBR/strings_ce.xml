@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">Não foi possível excluir %1$s. Tentar novamente?</string>
     <string name="ce_address_move_up">Mover para cima</string>
     <string name="ce_address_move_down">Mover para baixo</string>
+    <string name="ce_password_show">Mostrar senha</string>
+    <string name="ce_password_hide">Ocultar senha</string>
 </resources>

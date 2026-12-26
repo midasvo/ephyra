@@ -77,4 +77,6 @@
     <string name="ce_remove_server_failed">Không thể xoá %1$s. Thử lại?</string>
     <string name="ce_address_move_up">Chuyển lên</string>
     <string name="ce_address_move_down">Chuyển xuống</string>
+    <string name="ce_password_show">Hiện mật khẩu</string>
+    <string name="ce_password_hide">Ẩn mật khẩu</string>
 </resources>

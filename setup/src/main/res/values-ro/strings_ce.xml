@@ -79,4 +79,6 @@
     <string name="ce_remove_server_failed">%1$s nu a putut fi eliminat. Încercați din nou?</string>
     <string name="ce_address_move_up">Mută în sus</string>
     <string name="ce_address_move_down">Mută în jos</string>
+    <string name="ce_password_show">Afișează parola</string>
+    <string name="ce_password_hide">Ascunde parola</string>
 </resources>

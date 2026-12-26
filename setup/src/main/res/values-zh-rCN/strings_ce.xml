@@ -77,4 +77,6 @@
     <string name="ce_remove_server_failed">无法删除 %1$s。要重试吗？</string>
     <string name="ce_address_move_up">上移</string>
     <string name="ce_address_move_down">下移</string>
+    <string name="ce_password_show">显示密码</string>
+    <string name="ce_password_hide">隐藏密码</string>
 </resources>

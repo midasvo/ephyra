@@ -97,7 +97,7 @@ fun AddServerScreen(
 }
 
 @Composable
-private fun AddServerScreenLayout(
+internal fun AddServerScreenLayout(
     state: AddServerState,
     onAction: (AddServerAction) -> Unit,
     onAllowLocalNetworkClick: () -> Unit = {},
@@ -214,7 +214,10 @@ private fun AddServerScreenLayout(
             onClick = { onAction(AddServerAction.OnBackClick) },
             modifier = Modifier.padding(start = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_arrow_left), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_arrow_left),
+                contentDescription = stringResource(CoreR.string.navigate_back),
+            )
         }
     }
 }

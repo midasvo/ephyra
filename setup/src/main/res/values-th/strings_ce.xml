@@ -77,4 +77,6 @@
     <string name="ce_remove_server_failed">นำ %1$s ออกไม่ได้ ลองอีกครั้งไหม</string>
     <string name="ce_address_move_up">เลื่อนขึ้น</string>
     <string name="ce_address_move_down">เลื่อนลง</string>
+    <string name="ce_password_show">แสดงรหัสผ่าน</string>
+    <string name="ce_password_hide">ซ่อนรหัสผ่าน</string>
 </resources>

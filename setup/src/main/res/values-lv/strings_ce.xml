@@ -79,4 +79,6 @@
     <string name="ce_remove_server_failed">Neizdevās noņemt %1$s. Vai mēģināt vēlreiz?</string>
     <string name="ce_address_move_up">Pārvietot uz augšu</string>
     <string name="ce_address_move_down">Pārvietot uz leju</string>
+    <string name="ce_password_show">Rādīt paroli</string>
+    <string name="ce_password_hide">Slēpt paroli</string>
 </resources>

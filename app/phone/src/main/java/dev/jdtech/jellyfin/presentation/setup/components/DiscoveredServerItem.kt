@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,7 +31,7 @@ fun DiscoveredServerItem(name: String, modifier: Modifier = Modifier, onClick: (
             Box(modifier = Modifier.fillMaxSize()) {
                 Icon(
                     painter = painterResource(CoreR.drawable.ic_server),
-                    contentDescription = null,
+                    contentDescription = name,
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
@@ -42,7 +43,8 @@ fun DiscoveredServerItem(name: String, modifier: Modifier = Modifier, onClick: (
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            // The card already says the name; a screen reader would read it twice.
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
         )
     }
 }

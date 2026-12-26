@@ -88,7 +88,7 @@ fun ProfilePinScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfilePinLayout(
+internal fun ProfilePinLayout(
     state: ProfilePinSettingsState,
     onAction: (ProfilePinSettingsAction) -> Unit,
 ) {
@@ -102,7 +102,7 @@ private fun ProfilePinLayout(
                     IconButton(onClick = { onAction(ProfilePinSettingsAction.OnBackClick) }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_arrow_left),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.navigate_back),
                         )
                     }
                 },

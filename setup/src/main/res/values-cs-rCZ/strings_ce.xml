@@ -79,4 +79,6 @@
     <string name="ce_remove_server_failed">Server %1$s se nepodařilo odstranit. Zkusit to znovu?</string>
     <string name="ce_address_move_up">Posunout nahoru</string>
     <string name="ce_address_move_down">Posunout dolů</string>
+    <string name="ce_password_show">Zobrazit heslo</string>
+    <string name="ce_password_hide">Skrýt heslo</string>
 </resources>

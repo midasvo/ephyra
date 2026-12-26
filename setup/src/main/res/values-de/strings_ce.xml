@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s konnte nicht entfernt werden. Erneut versuchen?</string>
     <string name="ce_address_move_up">Nach oben</string>
     <string name="ce_address_move_down">Nach unten</string>
+    <string name="ce_password_show">Passwort anzeigen</string>
+    <string name="ce_password_hide">Passwort verbergen</string>
 </resources>

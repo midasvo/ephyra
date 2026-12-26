@@ -95,7 +95,7 @@ fun LoginScreen(
 }
 
 @Composable
-private fun LoginScreenLayout(
+internal fun LoginScreenLayout(
     state: LoginState,
     onAction: (LoginAction) -> Unit,
     prefilledUsername: String? = null,
@@ -165,7 +165,11 @@ private fun LoginScreenLayout(
                             painter =
                                 if (passwordVisible) painterResource(CoreR.drawable.ic_eye_off)
                                 else painterResource(CoreR.drawable.ic_eye),
-                            contentDescription = null,
+                            contentDescription =
+                                stringResource(
+                                    if (passwordVisible) SetupR.string.ce_password_hide
+                                    else SetupR.string.ce_password_show,
+                                ),
                         )
                     }
                 },
@@ -249,13 +253,19 @@ private fun LoginScreenLayout(
             onClick = { onAction(LoginAction.OnBackClick) },
             modifier = Modifier.padding(start = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_arrow_left), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_arrow_left),
+                contentDescription = stringResource(CoreR.string.navigate_back),
+            )
         }
         IconButton(
             onClick = { onAction(LoginAction.OnChangeServerClick) },
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_server), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_server),
+                contentDescription = stringResource(SetupR.string.ce_users_switch_server),
+            )
         }
     }
 }

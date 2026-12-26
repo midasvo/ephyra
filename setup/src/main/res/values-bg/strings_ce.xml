@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s не можа да бъде премахнат. Нов опит?</string>
     <string name="ce_address_move_up">Премести нагоре</string>
     <string name="ce_address_move_down">Премести надолу</string>
+    <string name="ce_password_show">Показване на паролата</string>
+    <string name="ce_password_hide">Скриване на паролата</string>
 </resources>

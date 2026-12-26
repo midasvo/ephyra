@@ -82,4 +82,6 @@
     <string name="ce_remove_server_failed">تعذّر حذف %1$s. هل تريد المحاولة مرة أخرى؟</string>
     <string name="ce_address_move_up">نقل لأعلى</string>
     <string name="ce_address_move_down">نقل لأسفل</string>
+    <string name="ce_password_show">إظهار كلمة المرور</string>
+    <string name="ce_password_hide">إخفاء كلمة المرور</string>
 </resources>

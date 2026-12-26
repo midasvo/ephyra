@@ -78,4 +78,6 @@
     <string name="ce_remove_server_failed">%1$s को हटाया नहीं जा सका। फिर से कोशिश करें?</string>
     <string name="ce_address_move_up">ऊपर ले जाएँ</string>
     <string name="ce_address_move_down">नीचे ले जाएँ</string>
+    <string name="ce_password_show">पासवर्ड दिखाएँ</string>
+    <string name="ce_password_hide">पासवर्ड छिपाएँ</string>
 </resources>

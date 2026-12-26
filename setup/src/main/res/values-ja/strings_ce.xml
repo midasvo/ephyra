@@ -77,4 +77,6 @@
     <string name="ce_remove_server_failed">%1$s を削除できませんでした。もう一度試しますか？</string>
     <string name="ce_address_move_up">上に移動</string>
     <string name="ce_address_move_down">下に移動</string>
+    <string name="ce_password_show">パスワードを表示</string>
+    <string name="ce_password_hide">パスワードを非表示</string>
 </resources>

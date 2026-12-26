@@ -77,4 +77,6 @@
     <string name="ce_remove_server_failed">%1$s 서버를 제거하지 못했습니다. 다시 시도할까요?</string>
     <string name="ce_address_move_up">위로 이동</string>
     <string name="ce_address_move_down">아래로 이동</string>
+    <string name="ce_password_show">비밀번호 표시</string>
+    <string name="ce_password_hide">비밀번호 숨기기</string>
 </resources>
