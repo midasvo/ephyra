@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.testing
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -63,6 +64,7 @@ open class FakeDownloader : Downloader {
 
     val cancelled = CopyOnWriteArrayList<Pair<ItemId, Long>>()
     val deleted = CopyOnWriteArrayList<Pair<ItemId, MediaSourceId>>()
+    val deletedStored = CopyOnWriteArrayList<ItemId>()
     val mediaStreamRetries = CopyOnWriteArrayList<ItemId>()
 
     /** Runs before a pending row is recorded. */
@@ -119,6 +121,10 @@ open class FakeDownloader : Downloader {
 
     override suspend fun deleteItem(item: Item, source: ItemSource) {
         deleted.add(item.id to source.id)
+    }
+
+    override suspend fun deleteStoredItem(item: StoredItemRow) {
+        deletedStored.add(item.id)
     }
 
     override suspend fun getProgress(downloadId: Long?): Downloader.Progress =

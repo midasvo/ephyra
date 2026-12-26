@@ -70,6 +70,9 @@
     <string name="ce_quick_connect_approve_refused">Pelayan menolak kod itu. Quick Connect mungkin dimatikan atau pengguna ini tidak dibenarkan meluluskan kod.</string>
     <string name="ce_address_auto_switch">Tukar alamat secara automatik</string>
     <string name="ce_address_auto_switch_summary">Apabila alamat semasa tidak lagi memberi respons, apl mencuba alamat lain bermula dari atas senarai. Selepas pertukaran rangkaian, apl kembali ke alamat yang lebih tinggi jika alamat itu memberi respons.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">%1$d muat turun daripada pelayan ini (%2$s) juga akan dipadamkan daripada peranti ini.</item>
+    </plurals>
     <string name="ce_address_move_up">Alih ke atas</string>
     <string name="ce_address_move_down">Alih ke bawah</string>
 </resources>

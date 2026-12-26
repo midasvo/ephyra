@@ -10,6 +10,11 @@ sealed interface ServersAction {
 
     data class NavigateToAddresses(val serverId: ServerId) : ServersAction
 
+    /** CE (#1359): opens the dialog that asks whether to remove the server. */
+    data class AskDeleteServer(val serverId: ServerId) : ServersAction
+
+    data object DismissDeleteServer : ServersAction
+
     data class DeleteServer(val serverId: ServerId) : ServersAction
 
     data object OnAddClick : ServersAction

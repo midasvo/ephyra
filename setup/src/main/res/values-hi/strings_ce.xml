@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">सर्वर ने कोड अस्वीकार कर दिया। हो सकता है Quick Connect बंद हो, या यह उपयोगकर्ता कोड मंज़ूर न कर सकता हो।</string>
     <string name="ce_address_auto_switch">पते अपने-आप बदलें</string>
     <string name="ce_address_auto_switch_summary">जब इस्तेमाल में चल रहा पता जवाब देना बंद कर दे, तो ऐप ऊपर से बाकी पते आज़माता है। नेटवर्क बदलने के बाद यह जवाब देने वाले ऊपर के पते पर लौट आता है।</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">इस सर्वर का %1$d डाउनलोड (%2$s) भी इस डिवाइस से हटा दिया जाएगा।</item>
+        <item quantity="other">इस सर्वर के %1$d डाउनलोड (%2$s) भी इस डिवाइस से हटा दिए जाएँगे।</item>
+    </plurals>
     <string name="ce_address_move_up">ऊपर ले जाएँ</string>
     <string name="ce_address_move_down">नीचे ले जाएँ</string>
 </resources>

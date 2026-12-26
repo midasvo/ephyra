@@ -70,6 +70,9 @@
     <string name="ce_quick_connect_approve_refused">伺服器拒絕咗呢個代碼。可能已經關咗 Quick Connect，或者呢個用戶唔可以批准代碼。</string>
     <string name="ce_address_auto_switch">自動轉地址</string>
     <string name="ce_address_auto_switch_summary">用緊嘅地址冇回應嗰陣，個 app 會由上面開始試其他地址。轉咗網絡之後，佢會返去上面一個有回應嘅地址。</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="other">呢個伺服器嘅 %1$d 個下載（%2$s）亦會喺呢部裝置刪除。</item>
+    </plurals>
     <string name="ce_address_move_up">移上</string>
     <string name="ce_address_move_down">移落</string>
 </resources>

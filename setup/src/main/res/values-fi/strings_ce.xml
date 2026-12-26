@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">Palvelin hylkäsi koodin. Quick Connect voi olla poistettu käytöstä, tai tämä käyttäjä ei saa hyväksyä koodeja.</string>
     <string name="ce_address_auto_switch">Vaihda osoitetta automaattisesti</string>
     <string name="ce_address_auto_switch_summary">Kun käytössä oleva osoite lakkaa vastaamasta, sovellus kokeilee muita ylhäältä alkaen. Verkon vaihduttua se palaa ylempään osoitteeseen, joka vastaa.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Myös %1$d lataus tältä palvelimelta (%2$s) poistetaan tästä laitteesta.</item>
+        <item quantity="other">Myös %1$d latausta tältä palvelimelta (%2$s) poistetaan tästä laitteesta.</item>
+    </plurals>
     <string name="ce_address_move_up">Siirrä ylös</string>
     <string name="ce_address_move_down">Siirrä alas</string>
 </resources>

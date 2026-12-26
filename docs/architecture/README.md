@@ -87,7 +87,7 @@ app/phone, app/tv   (composition root, screens)
   with it, but gets the media's address and opens that with its own network code, so a problem
   with an mpv video stream is not in this client. It is a module of its own because no port may
   name a library type (R19).
-- `downloads`: the download engine and queue, out of `core` and only linked by `app/phone` (`core` and `modes/film` use `DownloadQueuePort`, `DownloadDeleter`, and `SmartDownloadChecker` in `application`; `app/tv` binds no-ops, #1048).
+- `downloads`: the download engine and queue, out of `core` and only linked by `app/phone` (`core` and `modes/film` use `DownloadQueuePort`, `DownloadDeleter`, and `SmartDownloadChecker` in `application`, `setup` uses `ServerDownloads`; `app/tv` binds no-ops, #1048).
 - `player/local`: ExoPlayer and mpv behind `PlayerEngine`; playback logic in
   `player/local/.../domain/` (`PlaylistManager`, …). The playback reports are a service of
   `application` since step 13 of #970 (`PlaybackReporter`), and `ResolvePlayback` a use case

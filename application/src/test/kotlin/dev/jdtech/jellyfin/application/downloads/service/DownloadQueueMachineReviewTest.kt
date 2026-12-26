@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
@@ -336,6 +337,8 @@ class DownloadQueueMachineReviewTest {
         }
 
         override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) = Unit
+
+        override suspend fun deleteStoredItem(item: StoredItemRow) = Unit
 
         override suspend fun deleteItem(item: Item, source: ItemSource) = Unit
 

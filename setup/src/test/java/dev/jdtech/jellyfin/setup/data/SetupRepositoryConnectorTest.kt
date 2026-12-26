@@ -2,12 +2,15 @@ package dev.jdtech.jellyfin.setup.data
 
 import android.app.Application
 import android.content.Context
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.server.ServerConnectors
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
@@ -36,10 +39,14 @@ import dev.jdtech.jellyfin.testing.asUserId
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.Collections
 import java.util.UUID
+import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
@@ -125,6 +132,11 @@ class SetupRepositoryConnectorTest {
                     writes += "updateServerCurrentAddress ${args[0]}"
                     Unit
                 }
+                "users" -> users.values.toList()
+                "deleteServer" -> {
+                    writes += "deleteServer ${args[0]}"
+                    Unit
+                }
                 "deleteUser" -> {
                     users.remove(args[0].asUserId())
                     writes += "deleteUser"
@@ -141,6 +153,18 @@ class SetupRepositoryConnectorTest {
         }
 
     private val connector = FakeServerConnector()
+
+    /** CE (#1359): two downloads of any server; the test may hold up their deletion. */
+    private var onDeleteDownloads: suspend () -> Unit = {}
+    private val downloads =
+        object : ServerDownloads {
+            override suspend fun of(serverId: ServerId) = DownloadsOfServer(2, 46_000_000L)
+
+            override suspend fun deleteAll(serverId: ServerId) {
+                onDeleteDownloads()
+                writes += "deleteDownloads ${serverId.asString()}"
+            }
+        }
 
     /** Points at another address than Room's current one, as after re-adding the server. */
     private val session =
@@ -165,6 +189,7 @@ class SetupRepositoryConnectorTest {
             database.role(),
             preferences,
             session.active,
+            Provider { downloads },
         )
     }
 
@@ -279,6 +304,51 @@ class SetupRepositoryConnectorTest {
             listOf(RecordingServerSession.Use(other.address, null, null)),
             session.uses.toList(),
         )
+    }
+
+    @Test
+    fun `removing a server deletes its downloads first and its row last`() = runBlocking {
+        connector.onEndSession = { token ->
+            writes += "endSession $token"
+            true
+        }
+
+        repository.deleteServer("a".toServerId())
+
+        assertEquals(
+            listOf("deleteDownloads a", "endSession token-a", "deleteServer a"),
+            writes.toList(),
+        )
+    }
+
+    @Test
+    fun `a server whose downloads cannot be deleted stays`() {
+        onDeleteDownloads = { throw IllegalStateException("database") }
+
+        assertFailsWith<IllegalStateException> {
+            runBlocking { repository.deleteServer("a".toServerId()) }
+        }
+
+        assertEquals(emptyList(), writes.toList())
+    }
+
+    @Test
+    fun `leaving the screen does not cut the removal of a server off`() = runBlocking {
+        val deleting = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        connector.onEndSession = { true }
+        onDeleteDownloads = {
+            deleting.complete(Unit)
+            release.await()
+        }
+        val removal = launch { repository.deleteServer("a".toServerId()) }
+        withTimeout(5_000) { deleting.await() }
+
+        removal.cancel()
+        release.complete(Unit)
+        removal.join()
+
+        assertEquals("deleteServer a", writes.last())
     }
 
     @Test

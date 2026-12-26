@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">Сървърът отказа кода. Бързото свързване може да е изключено или този потребител да няма право да одобрява кодове.</string>
     <string name="ce_address_auto_switch">Автоматично превключване на адресите</string>
     <string name="ce_address_auto_switch_summary">Когато използваният адрес спре да отговаря, приложението пробва останалите отгоре надолу. След смяна на мрежата се връща към по-горен адрес, който отговаря.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d изтегляне от този сървър (%2$s) също ще бъде изтрито от това устройство.</item>
+        <item quantity="other">%1$d изтегляния от този сървър (%2$s) също ще бъдат изтрити от това устройство.</item>
+    </plurals>
     <string name="ce_address_move_up">Премести нагоре</string>
     <string name="ce_address_move_down">Премести надолу</string>
 </resources>

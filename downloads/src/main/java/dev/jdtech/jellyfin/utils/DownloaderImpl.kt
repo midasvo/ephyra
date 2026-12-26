@@ -20,6 +20,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadedItemRows
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
 import dev.jdtech.jellyfin.application.downloads.port.QueuedDownloads
+import dev.jdtech.jellyfin.application.downloads.port.StoredItemRow
 import dev.jdtech.jellyfin.application.downloads.port.StoredMediaStream
 import dev.jdtech.jellyfin.application.downloads.port.StoredPendingDownload
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
@@ -428,8 +429,17 @@ class DownloaderImpl(
             }
 
     override suspend fun deleteItem(item: Item, source: ItemSource) {
-        deleteItemRows(item, source)
+        deleteItemRows(StoredItemRow(item), source)
         dataChanges.onChanged()
+    }
+
+    override suspend fun deleteStoredItem(item: StoredItemRow) {
+        val sources = downloadSources.sources(item.id)
+        for (source in sources) {
+            source.downloadId?.let { engine.cancel(it) }
+            deleteItemRows(item, downloadSources.itemSource(source))
+        }
+        if (sources.isEmpty()) deleteItemRows(item, source = null)
     }
 
     /**
@@ -443,59 +453,26 @@ class DownloaderImpl(
     internal suspend fun releaseOtherServersCopy(item: Item, serverId: ServerId?) {
         if (!isStoredForAnotherServer(item, serverId)) return
         Timber.i("Replacing the copy of ${item.id.asString()} stored for another server")
-        val sources = downloadSources.sources(item.id)
-        for (source in sources) {
-            source.downloadId?.let { engine.cancel(it) }
-            deleteItemRows(item, downloadSources.itemSource(source))
-        }
-        if (sources.isEmpty()) deleteItemRows(item, source = null)
+        deleteStoredItem(StoredItemRow(item))
         dataChanges.onChanged()
     }
 
     /** CE (#718): whether Room holds [item] for a server other than [serverId]. */
     private suspend fun isStoredForAnotherServer(item: Item, serverId: ServerId?): Boolean {
         if (serverId == null) return false
-        // A row from before rows carried a server ("") belongs to no server: another one.
-        val storedFor =
+        val stored =
             when (item) {
-                is Movie ->
-                    downloadList.storedServerOfMovie(item.id)?.let {
-                        it.serverId?.asString().orEmpty()
-                    }
-                is Episode ->
-                    downloadList.storedServerOfEpisode(item.id)?.let {
-                        it.serverId?.asString().orEmpty()
-                    }
+                is Movie -> downloadList.storedServerOfMovie(item.id)
+                is Episode -> downloadList.storedServerOfEpisode(item.id)
                 else -> null
-            }
-        return storedFor != null && storedFor != serverId.asString()
+            } ?: return false
+        // A row from before rows carried a server ("" or null) belongs to no server: another one.
+        return stored.serverId != serverId
     }
 
-    private suspend fun deleteItemRows(item: Item, source: ItemSource?) {
-        when (item) {
-            is Movie -> {
-                itemRows.deleteMovie(item.id)
-            }
-            is Episode -> {
-                itemRows.deleteEpisode(item.id)
-                val remainingEpisodes = itemRows.episodeIdsOfSeason(item.seasonId)
-                if (remainingEpisodes.isEmpty()) {
-                    itemRows.deleteSeasonAndUserData(item.seasonId)
-                    File(context.filesDir, "trickplay/${item.seasonId.asString()}")
-                        .deleteRecursively()
-                    File(context.filesDir, "images/${item.seasonId.asString()}").deleteRecursively()
-                    val remainingSeasons = itemRows.seasonIdsOfShow(item.seriesId)
-                    if (remainingSeasons.isEmpty()) {
-                        itemRows.deleteShowAndUserData(item.seriesId)
-                        File(context.filesDir, "trickplay/${item.seriesId.asString()}")
-                            .deleteRecursively()
-                        File(context.filesDir, "images/${item.seriesId.asString()}")
-                            .deleteRecursively()
-                    }
-                }
-            }
-        }
-
+    private suspend fun deleteItemRows(item: StoredItemRow, source: ItemSource?) {
+        // CE (#1359): the files and their rows first. A deletion that is cut off here leaves the
+        // item's row, which still names its server, so removing the server again finds the item.
         if (source != null) {
             downloadSources.deleteSource(source.id)
             val sourceFile = File(source.path)
@@ -512,13 +489,33 @@ class DownloaderImpl(
             downloadStreams.deleteMediaStreamsOfSource(source.id)
         }
 
+        val seasonId = item.seasonId
+        val seriesId = item.seriesId
+        if (seasonId == null || seriesId == null) {
+            itemRows.deleteMovie(item.id)
+        } else {
+            itemRows.deleteEpisode(item.id)
+            if (itemRows.episodeIdsOfSeason(seasonId).isEmpty()) {
+                itemRows.deleteSeasonAndUserData(seasonId)
+                deleteArtwork(seasonId)
+                if (itemRows.seasonIdsOfShow(seriesId).isEmpty()) {
+                    itemRows.deleteShowAndUserData(seriesId)
+                    deleteArtwork(seriesId)
+                }
+            }
+        }
+
         // Progress watched offline that has not reached the server yet outlives the download:
         // the sync sends it and then removes the row (#281).
         downloadUserData.deleteSyncedUserData(item.id)
         segmentsAndTrickplay.deleteSegments(item.id)
 
-        File(context.filesDir, "trickplay/${item.id.asString()}").deleteRecursively()
-        File(context.filesDir, "images/${item.id.asString()}").deleteRecursively()
+        deleteArtwork(item.id)
+    }
+
+    private fun deleteArtwork(id: ItemId) {
+        File(context.filesDir, "trickplay/${id.asString()}").deleteRecursively()
+        File(context.filesDir, "images/${id.asString()}").deleteRecursively()
     }
 
     /**

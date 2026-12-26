@@ -12,6 +12,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -30,7 +31,7 @@ constructor(
     fun loadServers() {
         viewModelScope.launch {
             val servers = repository.getServers()
-            _state.emit(ServersState(servers = servers))
+            _state.update { it.copy(servers = servers) }
         }
     }
 
@@ -52,7 +53,16 @@ constructor(
         }
     }
 
+    private fun askDeleteServer(serverId: ServerId) {
+        val server = _state.value.servers.firstOrNull { it.server.id == serverId } ?: return
+        viewModelScope.launch {
+            val downloads = repository.downloadsOfServer(serverId)
+            _state.update { it.copy(removal = ServerRemoval(server.server, downloads)) }
+        }
+    }
+
     private fun deleteServer(serverId: ServerId) {
+        _state.update { it.copy(removal = null) }
         viewModelScope.launch {
             repository.deleteServer(serverId)
             loadServers()
@@ -66,6 +76,12 @@ constructor(
             }
             is ServersAction.OnAddressClick -> {
                 setCurrentAddress(action.addressId)
+            }
+            is ServersAction.AskDeleteServer -> {
+                askDeleteServer(action.serverId)
+            }
+            is ServersAction.DismissDeleteServer -> {
+                _state.update { it.copy(removal = null) }
             }
             is ServersAction.DeleteServer -> {
                 deleteServer(action.serverId)

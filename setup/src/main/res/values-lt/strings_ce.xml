@@ -70,6 +70,12 @@
     <string name="ce_quick_connect_approve_refused">Serveris atmetė kodą. Galbūt Quick Connect išjungtas arba šiam naudotojui neleidžiama tvirtinti kodų.</string>
     <string name="ce_address_auto_switch">Automatiškai keisti adresą</string>
     <string name="ce_address_auto_switch_summary">Jei naudojamas adresas nebeatsako, programa bando kitus adresus nuo sąrašo pradžios. Pasikeitus tinklui grįžtama prie pirmo atsakančio adreso.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Iš šio įrenginio taip pat bus ištrintas %1$d atsisiuntimas iš šio serverio (%2$s).</item>
+        <item quantity="few">Iš šio įrenginio taip pat bus ištrinti %1$d atsisiuntimai iš šio serverio (%2$s).</item>
+        <item quantity="many">Iš šio įrenginio taip pat bus ištrinta %1$d atsisiuntimo iš šio serverio (%2$s).</item>
+        <item quantity="other">Iš šio įrenginio taip pat bus ištrinta %1$d atsisiuntimų iš šio serverio (%2$s).</item>
+    </plurals>
     <string name="ce_address_move_up">Perkelti aukštyn</string>
     <string name="ce_address_move_down">Perkelti žemyn</string>
 </resources>

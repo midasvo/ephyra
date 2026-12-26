@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">Serveren afviste koden. Quick Connect er måske slået fra, eller denne bruger må ikke godkende koder.</string>
     <string name="ce_address_auto_switch">Skift adresse automatisk</string>
     <string name="ce_address_auto_switch_summary">Når adressen i brug holder op med at svare, prøver appen de andre fra toppen. Efter et netværksskift går den tilbage til en højere adresse, der svarer.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d download fra denne server (%2$s) slettes også fra denne enhed.</item>
+        <item quantity="other">%1$d downloads fra denne server (%2$s) slettes også fra denne enhed.</item>
+    </plurals>
     <string name="ce_address_move_up">Flyt op</string>
     <string name="ce_address_move_down">Flyt ned</string>
 </resources>

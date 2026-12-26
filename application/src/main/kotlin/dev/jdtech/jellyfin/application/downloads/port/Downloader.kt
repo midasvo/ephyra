@@ -54,6 +54,12 @@ interface Downloader : DownloadDeleter {
 
     override suspend fun deleteItem(item: Item, source: ItemSource)
 
+    /**
+     * CE (#1359): deletes the stored copy of [item] whole, as [deleteItem] does for one source: all
+     * its sources, whose transfers are cancelled, or its rows alone when it has none.
+     */
+    suspend fun deleteStoredItem(item: StoredItemRow)
+
     /** Snapshot from the OkHttp download engine for a single download id. */
     data class Progress(
         /** What the engine does with the download. */

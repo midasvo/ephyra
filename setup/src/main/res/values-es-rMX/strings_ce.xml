@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">El servidor rechazó el código. Puede que Conexión rápida esté desactivada o que este usuario no pueda aprobar códigos.</string>
     <string name="ce_address_auto_switch">Cambiar de dirección automáticamente</string>
     <string name="ce_address_auto_switch_summary">Cuando la dirección en uso deja de responder, la app prueba las demás desde arriba. Tras un cambio de red vuelve a una más arriba que responda.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">También se eliminará de este dispositivo %1$d descarga de este servidor (%2$s).</item>
+        <item quantity="other">También se eliminarán de este dispositivo %1$d descargas de este servidor (%2$s).</item>
+    </plurals>
     <string name="ce_address_move_up">Subir</string>
     <string name="ce_address_move_down">Bajar</string>
 </resources>

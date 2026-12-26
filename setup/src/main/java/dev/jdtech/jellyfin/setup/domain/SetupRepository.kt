@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.setup.domain
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
 import dev.jdtech.jellyfin.domain.common.model.ServerAddressId
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
@@ -24,6 +25,10 @@ interface SetupRepository {
 
     suspend fun getCurrentServer(): Server?
 
+    /** CE (#1359): the downloads [deleteServer] deletes with the server. */
+    suspend fun downloadsOfServer(serverId: ServerId): DownloadsOfServer
+
+    /** Removes the server with its downloads, addresses and users. */
     suspend fun deleteServer(serverId: ServerId)
 
     suspend fun getIsQuickConnectEnabled(): Boolean

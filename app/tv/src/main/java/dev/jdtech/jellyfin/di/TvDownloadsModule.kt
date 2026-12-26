@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.downloads.port.SmartDownloadChecker
 import javax.inject.Singleton
 
@@ -19,6 +20,9 @@ object TvDownloadsModule {
     @Provides @Singleton fun provideDownloadDeleter(): DownloadDeleter = DownloadDeleter.None
 
     @Provides @Singleton fun provideDownloadQueuePort(): DownloadQueuePort = DownloadQueuePort.None
+
+    /** CE (#1359): so removing a server deletes no downloads and its dialog names none. */
+    @Provides @Singleton fun provideServerDownloads(): ServerDownloads = ServerDownloads.None
 
     @Provides
     @Singleton

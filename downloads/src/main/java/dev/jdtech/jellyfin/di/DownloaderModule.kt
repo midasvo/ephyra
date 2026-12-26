@@ -22,8 +22,10 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadUserData
 import dev.jdtech.jellyfin.application.downloads.port.DownloadedItemRows
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.QueuedDownloads
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.downloads.port.SmartDownloadChecker
 import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.application.downloads.service.ServerDownloadsService
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
@@ -102,6 +104,7 @@ object DownloaderModule {
         dataChanges: DataChangeEvents,
         connectivity: NetworkConnectivity,
         serverAvailability: ServerAvailability,
+        currentServerId: CurrentServerId,
     ): DownloadQueue =
         DownloadQueue(
             downloader = downloader,
@@ -114,6 +117,7 @@ object DownloaderModule {
             dataChanges = dataChanges,
             connectivity = connectivity,
             serverAvailability = serverAvailability,
+            currentServerId = currentServerId,
             wallClock = System::currentTimeMillis,
             monotonicClock = System::nanoTime,
             io = Dispatchers.IO,
@@ -123,6 +127,17 @@ object DownloaderModule {
     @Provides fun provideDownloadDeleter(downloader: Downloader): DownloadDeleter = downloader
 
     @Provides fun provideDownloadQueuePort(queue: DownloadQueue): DownloadQueuePort = queue
+
+    /** CE (#1359): what removing a server deletes. */
+    @Provides
+    fun provideServerDownloads(
+        queue: DownloadQueue,
+        downloader: Downloader,
+        itemRows: DownloadedItemRows,
+        downloadSources: DownloadSources,
+        dataChanges: DataChangeEvents,
+    ): ServerDownloads =
+        ServerDownloadsService(queue, downloader, itemRows, downloadSources, dataChanges)
 
     @Provides
     fun provideSmartDownloadChecker(smartDownloads: SmartDownloads): SmartDownloadChecker =

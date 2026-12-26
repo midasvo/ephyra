@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.setup.presentation
 
 import android.app.Application
 import android.content.Context
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -28,6 +29,7 @@ import dev.jdtech.jellyfin.testing.asServerId
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
@@ -172,6 +174,7 @@ class ServerAddressSelectTest {
                 database.role(),
                 preferences,
                 active,
+                Provider { ServerDownloads.None },
             )
         viewModel = ServerAddressesViewModel(repository, FakeLocalNetworkAccess())
     }

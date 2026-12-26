@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.setup.data
 
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
+import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -31,6 +33,7 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.setup.R as SetupR
 import dev.jdtech.jellyfin.setup.domain.AddressRejected
 import dev.jdtech.jellyfin.setup.domain.SetupRepository
+import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -60,6 +63,9 @@ class SetupRepositoryImpl(
     private val storedUsers: StoredUsers,
     private val appPreferences: AppPreferences,
     private val active: ActiveServerHolder,
+    // CE (#1359): a Provider, as the download queue behind it needs `ServerAvailability`, whose
+    // implementation switches addresses through this repository.
+    private val serverDownloads: Provider<ServerDownloads>,
 ) : SetupRepository {
     /** The login screens' server; none for a type this build has no adapter for. */
     override val capabilities: ServerCapabilities
@@ -86,16 +92,26 @@ class SetupRepositoryImpl(
         return appPreferences.currentServerId()?.let { id -> storedServers.server(id) }
     }
 
-    override suspend fun deleteServer(serverId: ServerId) {
-        // CE (#334): the saved logins go with the server, so sign them out there too.
-        coroutineScope {
-            storedUsers
-                .users(serverId)
-                .map { user -> async { endSessionOnServer(user) } }
-                .awaitAll()
+    override suspend fun downloadsOfServer(serverId: ServerId): DownloadsOfServer =
+        serverDownloads.get().of(serverId)
+
+    /**
+     * CE (#1359): the downloads go first and the server's row last. Only the server's row leads a
+     * user to them, so when the app is killed in between, the server is still listed and removing
+     * it again deletes the rest. Leaving the screen does not cut it off.
+     */
+    override suspend fun deleteServer(serverId: ServerId) =
+        withContext(NonCancellable) {
+            serverDownloads.get().deleteAll(serverId)
+            // CE (#334): the saved logins go with the server, so sign them out there too.
+            coroutineScope {
+                storedUsers
+                    .users(serverId)
+                    .map { user -> async { endSessionOnServer(user) } }
+                    .awaitAll()
+            }
+            storedServers.deleteServer(serverId)
         }
-        storedServers.deleteServer(serverId)
-    }
 
     /**
      * CE (#334): ends [user]'s session on their server and revokes the token. Removing a login used

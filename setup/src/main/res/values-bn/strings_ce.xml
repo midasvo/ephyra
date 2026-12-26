@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">সার্ভার কোডটি প্রত্যাখ্যান করেছে। Quick Connect বন্ধ থাকতে পারে, অথবা এই ব্যবহারকারীর কোড অনুমোদনের অনুমতি নেই।</string>
     <string name="ce_address_auto_switch">স্বয়ংক্রিয়ভাবে ঠিকানা বদলান</string>
     <string name="ce_address_auto_switch_summary">বর্তমান ঠিকানা সাড়া দেওয়া বন্ধ করলে অ্যাপ তালিকার ওপর থেকে অন্য ঠিকানায় চেষ্টা করে। নেটওয়ার্ক বদলালে তালিকার ওপরের দিকে যে ঠিকানাটি সাড়া দেয়, সেটিতে ফিরে যায়।</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">এই সার্ভারের %1$dটি ডাউনলোডও (%2$s) এই ডিভাইস থেকে মুছে ফেলা হবে।</item>
+        <item quantity="other">এই সার্ভারের %1$dটি ডাউনলোডও (%2$s) এই ডিভাইস থেকে মুছে ফেলা হবে।</item>
+    </plurals>
     <string name="ce_address_move_up">ওপরে সরান</string>
     <string name="ce_address_move_down">নিচে সরান</string>
 </resources>

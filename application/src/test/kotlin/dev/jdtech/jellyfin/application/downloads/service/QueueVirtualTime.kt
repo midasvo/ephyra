@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.StoredSource
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -58,6 +59,7 @@ internal fun TestScope.queueInVirtualTime(
     connectivity: NetworkConnectivity? = null,
     serverAvailability: ServerAvailability = ServerAvailability.NONE,
     failureNotice: DownloadFailureNotice = DownloadFailureNotice {},
+    currentServerId: CurrentServerId = CurrentServerId { null },
 ): DownloadQueue {
     val test = this
     return DownloadQueue(
@@ -70,6 +72,7 @@ internal fun TestScope.queueInVirtualTime(
         dataChanges = DataChangeEvents(),
         connectivity = connectivity ?: AlwaysOnline,
         serverAvailability = serverAvailability,
+        currentServerId = currentServerId,
         wallClock = { test.wallClock() },
         monotonicClock = { test.monotonicClock() },
         io = StandardTestDispatcher(testScheduler),

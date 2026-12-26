@@ -70,6 +70,12 @@
     <string name="ce_quick_connect_approve_refused">Сервер отклонил код. Возможно, быстрое подключение отключено или этот пользователь не может подтверждать коды.</string>
     <string name="ce_address_auto_switch">Переключать адреса автоматически</string>
     <string name="ce_address_auto_switch_summary">Когда используемый адрес перестаёт отвечать, приложение пробует остальные сверху вниз. После смены сети оно возвращается к более высокому адресу, который отвечает.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">С этого устройства также будет удалена %1$d загрузка с этого сервера (%2$s).</item>
+        <item quantity="few">С этого устройства также будут удалены %1$d загрузки с этого сервера (%2$s).</item>
+        <item quantity="many">С этого устройства также будет удалено %1$d загрузок с этого сервера (%2$s).</item>
+        <item quantity="other">С этого устройства также будет удалено %1$d загрузки с этого сервера (%2$s).</item>
+    </plurals>
     <string name="ce_address_move_up">Переместить вверх</string>
     <string name="ce_address_move_down">Переместить вниз</string>
 </resources>

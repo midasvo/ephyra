@@ -49,6 +49,24 @@ class NextDownloadsTest {
     }
 
     @Test
+    fun `the queue lists transfers, then waiting, failed and finished downloads`() {
+        val finished = DownloadStage.Finished(facts("finished"), TRANSFER)
+        val failed = DownloadStage.Failed(facts("failed"), null, resumesWhenServerReturns = false)
+        val paused = DownloadStage.Paused(facts("paused"), TRANSFER)
+        val running =
+            DownloadStage.Running(
+                facts("running"),
+                TRANSFER.copy(startedAt = TRANSFER.startedAt + 1),
+            )
+        val waiting = queued("waiting")
+
+        assertEquals(
+            listOf(paused, running, waiting, failed, finished),
+            listOf(finished, failed, waiting, running, paused).sortedWith(queueOrder),
+        )
+    }
+
+    @Test
     fun `the free slots go to the downloads that may start, in the queue's order`() {
         val queue =
             listOf(

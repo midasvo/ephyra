@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.presentation.setup.servers
 
+import android.text.format.Formatter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,7 @@ import dev.jdtech.jellyfin.presentation.setup.components.ServerBottomSheet
 import dev.jdtech.jellyfin.presentation.setup.components.ServerItem
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.setup.R as SetupR
+import dev.jdtech.jellyfin.setup.presentation.servers.ServerRemoval
 import dev.jdtech.jellyfin.setup.presentation.servers.ServersAction
 import dev.jdtech.jellyfin.setup.presentation.servers.ServersEvent
 import dev.jdtech.jellyfin.setup.presentation.servers.ServersState
@@ -97,7 +101,6 @@ private fun ServersScreenLayout(
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState()
-    var openDeleteDialog by remember { mutableStateOf(false) }
     var showBottomSheet by remember { mutableStateOf(false) }
     var selectedServer by remember { mutableStateOf<ServerWithAddresses?>(null) }
 
@@ -168,41 +171,20 @@ private fun ServersScreenLayout(
         )
     }
 
-    if (openDeleteDialog && selectedServer != null) {
-        AlertDialog(
-            title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
-            text = {
-                Text(
-                    text =
-                        stringResource(
-                            SetupR.string.remove_server_dialog_text,
-                            selectedServer!!.server.name,
-                        ),
-                )
+    state.removal?.let { removal ->
+        RemoveServerDialog(
+            removal = removal,
+            onConfirm = {
+                scope
+                    .launch { sheetState.hide() }
+                    .invokeOnCompletion {
+                        if (!sheetState.isVisible) {
+                            showBottomSheet = false
+                        }
+                    }
+                onAction(ServersAction.DeleteServer(removal.server.id))
             },
-            onDismissRequest = { openDeleteDialog = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        openDeleteDialog = false
-                        scope
-                            .launch { sheetState.hide() }
-                            .invokeOnCompletion {
-                                if (!sheetState.isVisible) {
-                                    showBottomSheet = false
-                                }
-                            }
-                        onAction(ServersAction.DeleteServer(selectedServer!!.server.id))
-                    },
-                ) {
-                    Text(text = stringResource(SetupR.string.confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { openDeleteDialog = false }) {
-                    Text(text = stringResource(SetupR.string.cancel))
-                }
-            },
+            onDismiss = { onAction(ServersAction.DismissDeleteServer) },
         )
     }
 
@@ -214,11 +196,56 @@ private fun ServersScreenLayout(
                 showBottomSheet = false
                 onAction(ServersAction.NavigateToAddresses(selectedServer!!.server.id))
             },
-            onRemoveServer = { openDeleteDialog = true },
+            onRemoveServer = {
+                onAction(ServersAction.AskDeleteServer(selectedServer!!.server.id))
+            },
             onDismissRequest = { showBottomSheet = false },
             sheetState = sheetState,
         )
     }
+}
+
+/** CE (#1359): also says how many downloads go with the server, and their size, if it has any. */
+@Composable
+private fun RemoveServerDialog(
+    removal: ServerRemoval,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text =
+                        stringResource(
+                            SetupR.string.remove_server_dialog_text,
+                            removal.server.name,
+                        ),
+                )
+                val downloads = removal.downloads
+                if (downloads.count > 0) {
+                    Text(
+                        text =
+                            pluralStringResource(
+                                SetupR.plurals.ce_remove_server_downloads,
+                                downloads.count,
+                                downloads.count,
+                                Formatter.formatShortFileSize(context, downloads.bytes),
+                            ),
+                    )
+                }
+            }
+        },
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(text = stringResource(SetupR.string.confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = stringResource(SetupR.string.cancel)) }
+        },
+    )
 }
 
 @PreviewScreenSizes

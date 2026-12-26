@@ -14,11 +14,13 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.Playable
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
@@ -32,6 +34,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.domain.downloads.rule.mayStart
 import dev.jdtech.jellyfin.domain.downloads.rule.nextDownloads
 import dev.jdtech.jellyfin.domain.downloads.rule.on
+import dev.jdtech.jellyfin.domain.downloads.rule.queueOrder
 import dev.jdtech.jellyfin.domain.downloads.rule.retryBackoffMs
 import dev.jdtech.jellyfin.domain.downloads.rule.withFacts
 import java.util.IdentityHashMap
@@ -97,6 +100,8 @@ class DownloadQueue(
     private val connectivity: NetworkConnectivity = AlwaysOnline,
     // CE (#912): a download that failed for want of the server goes on when the server is back.
     private val serverAvailability: ServerAvailability = ServerAvailability.NONE,
+    // CE (#1359): kept with each new entry, so the downloads of a removed server can be told.
+    private val currentServerId: CurrentServerId = CurrentServerId { null },
     // #970, step 4: injected, so the tests run in virtual time; `DownloaderModule` passes the real
     // ones. Wall time for what is stored or compared with stored times (`addedAt`, `retryAt`); a
     // monotonic clock (ns) for the #912 guard, where only the order counts.
@@ -136,6 +141,8 @@ class DownloadQueue(
         val isTranscode: Boolean = false,
         /** Moving-average bytes/sec, or 0 if not computed yet. */
         val bytesPerSecond: Long = 0L,
+        /** CE (#1359): the server it was queued on; null for a partial, whose rows name it. */
+        val serverId: ServerId? = null,
     ) {
         val id: ItemId
             get() = stage.facts.itemId
@@ -223,7 +230,8 @@ class DownloadQueue(
                 )
             } else {
                 // Rows 1 and 2: a new entry, which replaces a failed or finished one.
-                val entry = next.toEntry(item, previous = null)
+                val entry =
+                    next.toEntry(item, previous = null).copy(serverId = currentServerId.get())
                 setEntries(sort(_entries.value.filter { it.id != item.id } + entry))
             }
         }
@@ -320,6 +328,7 @@ class DownloadQueue(
                     .stage
                     ?.takeIf { it != stage }
                     ?.toEntry(item, previous = null)
+                    ?.copy(serverId = currentServerId.get())
             }
             val added = addedActive + addedPending
             if (added.isEmpty()) return@withLock
@@ -336,6 +345,7 @@ class DownloadQueue(
             val before = _entries.value
             val byId = before.groupBy { it.id }
             val base = wallClock()
+            val serverId = currentServerId.get()
             val claimed = IdentityHashMap<Entry, Entry>()
             val newEntries = mutableListOf<Entry>()
             // Each item is decided against every entry of it before the call (rows 1 to 4): a
@@ -349,7 +359,9 @@ class DownloadQueue(
                 if (live.isEmpty()) {
                     val stage = entries.lastOrNull()?.stage
                     val next = decide(item.id, stage, event, base + newEntries.size).stage
-                    if (next != null && next != stage) newEntries.add(next.toEntry(item, null))
+                    if (next != null && next != stage) {
+                        newEntries.add(next.toEntry(item, null).copy(serverId = serverId))
+                    }
                     continue
                 }
                 for (entry in live) {
@@ -388,38 +400,45 @@ class DownloadQueue(
      * completed entry.
      */
     override fun remove(id: ItemId) {
-        scope.launch(io) {
-            var target: Entry? = null
-            var effects = emptyList<DownloadEffect>()
-            mutex.withLock {
-                target = _entries.value.firstOrNull { it.id == id }
-                // Rows 26 to 28: the pending row goes in any case.
-                effects = decide(id, target?.stage, DownloadEvent.Remove, wallClock()).effects
-                if (target != null) setEntries(_entries.value.filter { it.id != id })
-            }
-            if (DownloadEffect.DeletePendingRow in effects) syncPendingRow(id)
-            val removed = target
-            val cancel = effects.filterIsInstance<DownloadEffect.CancelUnfinished>().firstOrNull()
-            if (removed != null && cancel != null) {
-                for (dlId in unfinishedDownloadIds(removed, cancel.downloadId)) {
-                    try {
-                        downloader.cancelDownload(removed.item, dlId)
-                    } catch (e: Exception) {
-                        log.error(e, "Failed to cancel download for ${removed.item.name}")
-                    }
-                }
-            }
-            ensurePump()
-        }
+        scope.launch(io) { removeAndWait(id) }
     }
 
     /**
-     * The downloads to cancel for [entry]: [downloadId], and the others it left. Not only a running
-     * or paused one: a download waiting for its auto-retry, a failed one and one restored at start
+     * As [remove], and returns when it is done. CE (#1359): without [otherPartials] only the
+     * entry's own transfer is cancelled; a partial file it left can be another server's (#718).
+     */
+    suspend fun removeAndWait(id: ItemId, otherPartials: Boolean = true) {
+        var target: Entry? = null
+        var effects = emptyList<DownloadEffect>()
+        mutex.withLock {
+            target = _entries.value.firstOrNull { it.id == id }
+            // Rows 26 to 28: the pending row goes in any case.
+            effects = decide(id, target?.stage, DownloadEvent.Remove, wallClock()).effects
+            if (target != null) setEntries(_entries.value.filter { it.id != id })
+        }
+        if (DownloadEffect.DeletePendingRow in effects) syncPendingRow(id)
+        val removed = target
+        val cancel = effects.filterIsInstance<DownloadEffect.CancelUnfinished>().firstOrNull()
+        if (removed != null && cancel != null) {
+            val own = listOfNotNull(cancel.downloadId)
+            for (dlId in if (otherPartials) unfinishedDownloadIds(removed, own) else own) {
+                try {
+                    downloader.cancelDownload(removed.item, dlId)
+                } catch (e: Exception) {
+                    log.error(e, "Failed to cancel download for ${removed.item.name}")
+                }
+            }
+        }
+        ensurePump()
+    }
+
+    /**
+     * The downloads to cancel for [entry]: its [own], and the others it left. Not only a running or
+     * paused one: a download waiting for its auto-retry, a failed one and one restored at start
      * have no download id of their own but keep their source row and partial file, which would
      * bring them back at the next start (#426). Their ids are on the source rows.
      */
-    private suspend fun unfinishedDownloadIds(entry: Entry, downloadId: Long?): List<Long> {
+    private suspend fun unfinishedDownloadIds(entry: Entry, own: List<Long>): List<Long> {
         val fromRows =
             try {
                 downloadSources
@@ -430,7 +449,7 @@ class DownloadQueue(
                 log.error(e, "Failed to read the source rows of ${entry.item.name}")
                 emptyList()
             }
-        return (listOfNotNull(downloadId) + fromRows).distinct()
+        return (own + fromRows).distinct()
     }
 
     /** Re-queues a failed entry. */
@@ -505,25 +524,8 @@ class DownloadQueue(
             source.mediaStreams.any { it.videoDoViTitle != null }
         } == true
 
-    private fun sort(entries: List<Entry>): List<Entry> {
-        fun priority(stage: DownloadStage): Int =
-            when (stage) {
-                is DownloadStage.Running -> 0
-                is DownloadStage.Paused -> 0
-                // Never stored: the poll stores what the finalize came to.
-                is DownloadStage.Finalizing -> 0
-                is DownloadStage.Queued -> 1
-                is DownloadStage.Failed -> 2
-                is DownloadStage.Finished -> 3
-            }
-        return entries.sortedWith(
-            compareBy(
-                { priority(it.stage) },
-                { it.stage.transferOrNull?.startedAt ?: it.stage.facts.addedAt },
-                { it.stage.facts.addedAt },
-            ),
-        )
-    }
+    private fun sort(entries: List<Entry>): List<Entry> =
+        entries.sortedWith(compareBy(queueOrder) { it.stage })
 
     private suspend fun ensurePump() {
         mutex.withLock {

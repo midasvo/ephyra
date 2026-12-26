@@ -7,7 +7,14 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadFailureNotice
+import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
+import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueTexts
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
+import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.application.downloads.port.DownloadsOfServer
+import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
+import dev.jdtech.jellyfin.application.downloads.service.ServerDownloadsService
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.database.RoomDownloadStore
@@ -335,6 +342,75 @@ class OtherServersCopyTest {
         assertIs<DownloadStart.Failed>(start)
         assertMovieKept(file)
     }
+
+    /** CE (#1359): what removing a server deletes, over the real store and files. */
+    private fun serverDownloads(): ServerDownloadsService {
+        val store = RoomDownloadStore(database)
+        val queue =
+            DownloadQueue(
+                downloader = downloader,
+                settings = TestDownloadSettings(),
+                downloadSources = store,
+                pump = DownloadPump {},
+                failureNotice = DownloadFailureNotice {},
+                texts = DownloadQueueTexts { DownloadText.Dynamic("") },
+            )
+        return ServerDownloadsService(queue, downloader, store, store)
+    }
+
+    @Test
+    fun `the downloads of a removed server go, another server's stay`(): Unit = runBlocking {
+        val movie = storeMovie(SERVER_A)
+        val episode = storeEpisode(SERVER_A, episodeId, index = 1)
+        // The same show and season, downloaded from the other server.
+        val kept = storeEpisode(SERVER_B, otherEpisodeId, index = 2)
+        userData(userA, movieId, toBeSynced = false)
+        userData(userB, otherEpisodeId, toBeSynced = false)
+        val downloads = serverDownloads()
+
+        assertEquals(DownloadsOfServer(2, 10L), downloads.of(SERVER_A.toServerId()))
+        downloads.deleteAll(SERVER_A.toServerId())
+
+        assertFalse(movie.exists(), "A's movie file")
+        assertFalse(episode.exists(), "A's episode file")
+        assertNull(database.getMovieOrNull(movieId))
+        assertNull(database.getEpisodeOrNull(episodeId))
+        assertEquals(emptyList(), database.getSources(movieId))
+        assertEquals(emptyList(), database.getSources(episodeId))
+        assertNull(database.getUserData(movieId, userA))
+        assertEquals(DownloadsOfServer(), downloads.of(SERVER_A.toServerId()))
+
+        assertTrue(kept.exists(), "B's episode file")
+        assertEquals(SERVER_B, database.getEpisodeOrNull(otherEpisodeId)?.serverId?.asString())
+        assertEquals(1, database.getSources(otherEpisodeId).size)
+        assertEquals(listOf(seasonId), database.getSeasonsByShowId(showId).map { it.id })
+        assertNotNull(database.getUserData(otherEpisodeId, userB))
+        assertEquals(DownloadsOfServer(1, 5L), downloads.of(SERVER_B.toServerId()))
+    }
+
+    @Test
+    fun `removing a server leaves an item with an id of its own that another server stored`():
+        Unit = runBlocking {
+        val file = storeMovie(SERVER_B)
+        userData(userA, movieId, toBeSynced = true)
+
+        serverDownloads().deleteAll(SERVER_A.toServerId())
+
+        assertEquals(SERVER_B, database.getMovieOrNull(movieId)?.serverId?.asString())
+        assertEquals(1, database.getSources(movieId).size)
+        assertTrue(file.exists(), "B's file")
+    }
+
+    @Test
+    fun `an item left without its source by a cut-off removal goes with the next one`(): Unit =
+        runBlocking {
+            storeEpisode(SERVER_A, episodeId, index = 1)
+            database.deleteSource("source-${episodeId.asString()}".toMediaSourceId())
+
+            serverDownloads().deleteAll(SERVER_A.toServerId())
+
+            assertEquals(emptyList(), database.getAllItemIds())
+        }
 
     private object Online : NetworkConnectivity {
         override fun isOnline() = true

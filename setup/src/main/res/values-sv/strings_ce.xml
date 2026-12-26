@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">Servern avvisade koden. Snabbanslutning kan vara avstängd, eller så får den här användaren inte godkänna koder.</string>
     <string name="ce_address_auto_switch">Byt adress automatiskt</string>
     <string name="ce_address_auto_switch_summary">När adressen som används slutar svara provar appen de andra uppifrån. Efter ett nätverksbyte går den tillbaka till en högre adress som svarar.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">%1$d nedladdning från den här servern (%2$s) tas också bort från den här enheten.</item>
+        <item quantity="other">%1$d nedladdningar från den här servern (%2$s) tas också bort från den här enheten.</item>
+    </plurals>
     <string name="ce_address_move_up">Flytta upp</string>
     <string name="ce_address_move_down">Flytta ned</string>
 </resources>

@@ -70,6 +70,14 @@
     <string name="ce_quick_connect_approve_refused">رفض الخادم الرمز. قد يكون الاتصال السريع متوقفًا، أو قد لا يُسمح لهذا المستخدم بالموافقة على الرموز.</string>
     <string name="ce_address_auto_switch">التبديل بين العناوين تلقائيًا</string>
     <string name="ce_address_auto_switch_summary">عندما يتوقف العنوان المستخدم عن الاستجابة، يجرّب التطبيق العناوين الأخرى من الأعلى. وبعد تغيّر الشبكة يعود إلى عنوان أعلى يستجيب.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="zero">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="one">سيتم أيضًا حذف تنزيل %1$d من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="two">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="few">سيتم أيضًا حذف %1$d تنزيلات من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="many">سيتم أيضًا حذف %1$d تنزيلاً من هذا الخادم (%2$s) من هذا الجهاز.</item>
+        <item quantity="other">سيتم أيضًا حذف %1$d تنزيل من هذا الخادم (%2$s) من هذا الجهاز.</item>
+    </plurals>
     <string name="ce_address_move_up">نقل لأعلى</string>
     <string name="ce_address_move_down">نقل لأسفل</string>
 </resources>

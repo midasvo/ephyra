@@ -70,6 +70,10 @@
     <string name="ce_quick_connect_approve_refused">La servilo rifuzis la kodon. Eble Quick Connect estas malŝaltita, aŭ ĉi tiu uzanto ne rajtas aprobi kodojn.</string>
     <string name="ce_address_auto_switch">Aŭtomate ŝanĝi la adreson</string>
     <string name="ce_address_auto_switch_summary">Kiam la uzata adreso ĉesas respondi, la aplikaĵo provas la aliajn de supre. Post ŝanĝo de reto ĝi revenas al pli supra adreso, kiu respondas.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Ankaŭ %1$d elŝuto de ĉi tiu servilo (%2$s) estos forigita de ĉi tiu aparato.</item>
+        <item quantity="other">Ankaŭ %1$d elŝutoj de ĉi tiu servilo (%2$s) estos forigitaj de ĉi tiu aparato.</item>
+    </plurals>
     <string name="ce_address_move_up">Movi supren</string>
     <string name="ce_address_move_down">Movi malsupren</string>
 </resources>

@@ -26,6 +26,37 @@ val DownloadStage.holdsSlot: Boolean
             this is DownloadStage.Finalizing
 
 /**
+ * The order of the queue: what is transferred, then what waits, what failed and what is finished;
+ * within each by when its transfer started, or else when it was queued.
+ */
+val queueOrder: Comparator<DownloadStage> =
+    compareBy(
+        { stage ->
+            when (stage) {
+                is DownloadStage.Running,
+                is DownloadStage.Paused,
+                is DownloadStage.Finalizing -> 0
+                is DownloadStage.Queued -> 1
+                is DownloadStage.Failed -> 2
+                is DownloadStage.Finished -> 3
+            }
+        },
+        { stage -> stage.startedAt ?: stage.facts.addedAt },
+        { stage -> stage.facts.addedAt },
+    )
+
+private val DownloadStage.startedAt: Long?
+    get() =
+        when (this) {
+            is DownloadStage.Queued -> null
+            is DownloadStage.Running -> transfer.startedAt
+            is DownloadStage.Paused -> transfer.startedAt
+            is DownloadStage.Finalizing -> transfer.startedAt
+            is DownloadStage.Finished -> transfer.startedAt
+            is DownloadStage.Failed -> transfer?.startedAt
+        }
+
+/**
  * The downloads of [queue], in its order, that start now: none without a network ([online], #530),
  * else as many of those that [mayStart] as there are free slots of [maxConcurrent]. [stageOf] gives
  * the stage of each.

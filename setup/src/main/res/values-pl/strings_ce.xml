@@ -70,6 +70,12 @@
     <string name="ce_quick_connect_approve_refused">Serwer odrzucił kod. Szybkie połączenie może być wyłączone albo ten użytkownik nie może zatwierdzać kodów.</string>
     <string name="ce_address_auto_switch">Przełączaj adresy automatycznie</string>
     <string name="ce_address_auto_switch_summary">Gdy używany adres przestaje odpowiadać, aplikacja próbuje pozostałych od góry. Po zmianie sieci wraca do wyższego adresu, który odpowiada.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="one">Z tego urządzenia zostanie też usunięty %1$d pobrany element z tego serwera (%2$s).</item>
+        <item quantity="few">Z tego urządzenia zostaną też usunięte %1$d pobrane elementy z tego serwera (%2$s).</item>
+        <item quantity="many">Z tego urządzenia zostanie też usuniętych %1$d pobranych elementów z tego serwera (%2$s).</item>
+        <item quantity="other">Z tego urządzenia zostanie też usunięte %1$d pobranego elementu z tego serwera (%2$s).</item>
+    </plurals>
     <string name="ce_address_move_up">Przesuń w górę</string>
     <string name="ce_address_move_down">Przesuń w dół</string>
 </resources>

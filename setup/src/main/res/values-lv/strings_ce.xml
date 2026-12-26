@@ -70,6 +70,11 @@
     <string name="ce_quick_connect_approve_refused">Serveris noraidīja kodu. Iespējams, Quick Connect ir izslēgts vai šim lietotājam nav atļauts apstiprināt kodus.</string>
     <string name="ce_address_auto_switch">Automātiski pārslēgt adreses</string>
     <string name="ce_address_auto_switch_summary">Ja pašreizējā adrese neatbild, lietotne mēģina pārējās adreses no saraksta sākuma. Pēc tīkla maiņas tā atgriežas pie pirmās adreses, kas atbild.</string>
+    <plurals name="ce_remove_server_downloads">
+        <item quantity="zero">No šīs ierīces tiks dzēstas arī %1$d lejupielādes no šī servera (%2$s).</item>
+        <item quantity="one">No šīs ierīces tiks dzēsta arī %1$d lejupielāde no šī servera (%2$s).</item>
+        <item quantity="other">No šīs ierīces tiks dzēstas arī %1$d lejupielādes no šī servera (%2$s).</item>
+    </plurals>
     <string name="ce_address_move_up">Pārvietot uz augšu</string>
     <string name="ce_address_move_down">Pārvietot uz leju</string>
 </resources>
