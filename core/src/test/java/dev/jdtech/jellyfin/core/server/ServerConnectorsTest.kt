@@ -208,6 +208,8 @@ class ServerConnectorsTest {
             code: String,
         ): QuickConnectApproval = unused()
 
+        override suspend fun isTokenValid(address: String, accessToken: String): Boolean = unused()
+
         override suspend fun endSession(baseUrl: String, accessToken: String): Boolean = unused()
 
         private fun unused(): Nothing = throw NotImplementedError()

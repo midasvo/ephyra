@@ -35,7 +35,7 @@ class LoginUsernameTrimTest {
             when (method.kotlinName) {
                 "login" -> {
                     logins.add(args[0] as String to args[1] as String)
-                    Unit
+                    true
                 }
                 "toString" -> "FakeSetupRepository"
                 else -> throw UnsupportedOperationException(method.kotlinName)

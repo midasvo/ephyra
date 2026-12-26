@@ -174,6 +174,15 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
             if (e.status == HTTP_NOT_FOUND) QuickConnectApproval.UNKNOWN_CODE else throw e
         }
 
+    /** #1364: `/Users/Me`, as [JellyfinServerSession.isTokenValid]: only a 401 says it is gone. */
+    override suspend fun isTokenValid(address: String, accessToken: String): Boolean =
+        try {
+            call({ clientFor(address, accessToken) }) { it.userApi.getCurrentUser() }
+            true
+        } catch (e: ServerException.HttpStatus) {
+            if (e.status == HTTP_UNAUTHORIZED) false else throw e
+        }
+
     override suspend fun endSession(baseUrl: String, accessToken: String): Boolean =
         api.endSession(baseUrl = baseUrl, accessToken = accessToken)
 
@@ -230,6 +239,7 @@ class JellyfinServerConnector(private val api: JellyfinApi) : ServerConnector {
     }
 
     private companion object {
+        const val HTTP_UNAUTHORIZED = 401
         const val HTTP_NOT_FOUND = 404
     }
 }

@@ -44,9 +44,14 @@ interface SetupRepository {
 
     suspend fun loadDisclaimer(): String?
 
-    suspend fun login(username: String, password: String)
+    /**
+     * Signs in and makes that user the current one. CE (#1364): false when another login finished
+     * first, or another user or server was put on meanwhile; that one stays.
+     */
+    suspend fun login(username: String, password: String): Boolean
 
-    suspend fun loginWithSecret(secret: String)
+    /** As [login], with the secret of an approved Quick Connect code. */
+    suspend fun loginWithSecret(secret: String): Boolean
 
     suspend fun getUsers(serverId: ServerId): List<User>
 

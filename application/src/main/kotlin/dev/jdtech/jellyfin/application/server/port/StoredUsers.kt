@@ -39,6 +39,9 @@ interface StoredUsers {
     /** Saves [user], replacing a saved user with its id (and with that its PIN). */
     suspend fun insertUser(user: User)
 
+    /** Replaces the token of a saved user and nothing else, so its PIN stays (#1364). */
+    suspend fun setUserToken(id: UserId, token: String)
+
     suspend fun deleteUser(id: UserId)
 
     suspend fun setUserImageTag(id: UserId, tag: String?)

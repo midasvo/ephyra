@@ -67,7 +67,7 @@ class LoginQuickConnectErrorTest {
             when (method.kotlinName) {
                 "initiateQuickConnect",
                 "getQuickConnectState" -> result()
-                "loginWithSecret" -> Unit
+                "loginWithSecret" -> true
                 "getIsQuickConnectEnabled" -> true
                 "toString" -> "FakeSetupRepository"
                 "hashCode" -> 0

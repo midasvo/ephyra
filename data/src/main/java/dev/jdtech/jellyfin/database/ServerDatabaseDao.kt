@@ -171,6 +171,9 @@ interface ServerDatabaseDao {
 
     @Query("DELETE FROM users WHERE id = :id") suspend fun deleteUser(id: UserId)
 
+    @Query("UPDATE users SET accessToken = :token WHERE id = :id")
+    suspend fun updateUserToken(id: UserId, token: String)
+
     @Query("UPDATE users SET primaryImageTag = :tag WHERE id = :id")
     suspend fun updateUserPrimaryImageTag(id: UserId, tag: String?)
 

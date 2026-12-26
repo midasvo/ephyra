@@ -158,6 +158,36 @@ class RoomServerStoreTest {
     }
 
     @Test
+    fun `a new token keeps the lock of a profile`() = runBlocking {
+        save()
+        store.setUserPinOnStart(user.id, false)
+
+        store.setUserPattern(user.id, "hash-pattern", "salt-pattern")
+        store.setUserToken(user.id, "token-b")
+        val pattern =
+            user.copy(
+                accessToken = "token-b",
+                pinHash = "hash-pattern",
+                pinSalt = "salt-pattern",
+                pinOnStart = false,
+                lockType = ProfileLockType.PATTERN.value,
+            )
+        assertEquals(pattern, store.user(user.id))
+
+        store.setUserPin(user.id, "hash-pin", "salt-pin")
+        store.setUserToken(user.id, "token-c")
+        assertEquals(
+            pattern.copy(
+                accessToken = "token-c",
+                pinHash = "hash-pin",
+                pinSalt = "salt-pin",
+                lockType = ProfileLockType.PIN.value,
+            ),
+            store.user(user.id),
+        )
+    }
+
+    @Test
     fun `a column write to a server that is not saved does nothing`() = runBlocking {
         save()
         val missing = "server-2".toServerId()

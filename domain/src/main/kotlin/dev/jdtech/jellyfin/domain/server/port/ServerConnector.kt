@@ -126,6 +126,13 @@ interface ServerConnector {
         code: String,
     ): QuickConnectApproval
 
+    /**
+     * #1364: false when the server at [address] says [accessToken] is not valid. For any token, not
+     * only the one in use ([ServerSession.isTokenValid]). Throws a
+     * [dev.jdtech.jellyfin.domain.server.model.ServerException] when the server cannot say.
+     */
+    suspend fun isTokenValid(address: String, accessToken: String): Boolean
+
     /** Signs [accessToken] out. Best effort; false when the server could not be reached in time. */
     suspend fun endSession(baseUrl: String, accessToken: String): Boolean
 }

@@ -64,6 +64,22 @@ abstract class ServerConnectorContract {
     }
 
     @Test
+    fun `a token is valid until its session is ended`() = runTest {
+        val connector = connector()
+        val user = connector.login(address, library.userName, library.password)
+
+        assertTrue(connector.isTokenValid(address, user.accessToken))
+        assertTrue(connector.endSession(address, user.accessToken))
+        assertFalse(connector.isTokenValid(address, user.accessToken))
+    }
+
+    @Test
+    fun `whether a token is valid cannot be told by a server that fails`() = runTest {
+        assertFailsWith<ServerException> { connector().isTokenValid(failingAddress, "a-token") }
+        assertFailsWith<ServerException> { connector().isTokenValid(unreachableAddress, "a-token") }
+    }
+
+    @Test
     fun `a wrong password is HTTP 401`() = runTest {
         val error =
             assertFailsWith<ServerException> {
