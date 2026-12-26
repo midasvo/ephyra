@@ -340,7 +340,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         userId: UserId,
         itemId: ItemId,
         part: UnsentPart,
-    ): Boolean = database.markUserDataToBeSynced(userId, itemId, part) > 0
+    ): Boolean = database.markOrAddToBeSynced(userId, itemId, part) > 0
 
     override suspend fun clearToBeSynced(
         userId: UserId,

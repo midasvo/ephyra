@@ -87,9 +87,9 @@ class FakeDownloadUserData : DownloadUserData {
         part: UnsentPart,
     ): Boolean {
         val row = rows[userId to itemId] ?: return false
-        if (row.toBeSynced) return false
-        rows[userId to itemId] = row.copy(toBeSynced = true, part = part)
-        return true
+        rows[userId to itemId] =
+            row.copy(toBeSynced = true, part = if (row.toBeSynced) row.part + part else part)
+        return !row.toBeSynced
     }
 
     override suspend fun clearToBeSynced(

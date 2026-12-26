@@ -20,6 +20,11 @@ import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -184,6 +189,55 @@ class UserDataReportTest {
 
         assertTrue(row().toBeSynced)
         assertEquals(UnsentPart.EVERYTHING, row().unsentPart)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `a cancelled report asks for a sync, and the cancellation goes through, 1355`() =
+        runBlocking {
+            storeMovie()
+            val asked = CompletableDeferred<Unit>()
+            var cancelled = false
+
+            val call = launch {
+                try {
+                    report(600_000_000L) {
+                        asked.complete(Unit)
+                        awaitCancellation()
+                    }
+                } catch (e: CancellationException) {
+                    cancelled = true
+                    throw e
+                }
+            }
+            asked.await()
+            call.cancelAndJoin()
+
+            assertTrue(cancelled, message = "the caller sees the cancellation")
+            assertTrue(row().toBeSynced, message = "the change waits for the sync")
+            assertEquals(1, syncRequests)
+        }
+
+    @Test
+    fun `a change that fails after another marked the row again is sent too, 1355`() = runBlocking {
+        storeMovie()
+
+        writeAndReport(
+            RoomDownloadStore(database),
+            syncRequester,
+            userId,
+            movieId,
+            change = { it.withFavorite(true) },
+            part = UnsentPart.FAVORITE,
+        ) {
+            // A sync takes the mark off, and a progress report puts one on for its own part.
+            database.setUserDataToBeSynced(userId, movieId, false)
+            database.writeAndMarkToBeSynced(userId, movieId, UnsentPart.PROGRESS) {}
+            throw IOException("no server")
+        }
+
+        assertTrue(row().toBeSynced)
+        assertEquals(UnsentPart.EVERYTHING, row().unsentPart, message = "both changes are sent")
         assertEquals(1, syncRequests)
     }
 

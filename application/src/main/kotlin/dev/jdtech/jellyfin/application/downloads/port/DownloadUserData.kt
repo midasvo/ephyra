@@ -54,7 +54,8 @@ interface DownloadUserData {
 
     /**
      * #966: marks the user data of [itemId] for [userId] to be sent; false without a row, or when
-     * it was marked already. [part] as in [writeAndMarkToBeSynced].
+     * it was marked already. [part] as in [writeAndMarkToBeSynced]; CE (#1355): on a row that was
+     * marked already it is added to what the row has to send, in one transaction.
      */
     suspend fun markToBeSynced(
         userId: UserId,

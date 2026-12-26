@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
  * When [report] reaches the server, the mark is taken off again, but only if this call set it (a
  * row marked before holds an earlier change [report] did not send) and only while the row still
  * holds what was written here (a later change keeps its mark, and a sync is asked for). When
- * [report] fails, the row stays marked and a sync is asked for, once for a run of failures. A
- * cancelled [report] leaves the mark for the sync.
+ * [report] fails or is cancelled, the row stays marked and a sync is asked for, once for a run of
+ * failures. The cancellation still reaches the caller.
  *
  * CE (#1356): the row of a show or a season is sent by no sync, so it never holds a change the
  * server did not get: nothing is written before [report], [change] is applied once [report] reached
@@ -60,16 +60,21 @@ suspend fun writeAndReport(
         }
         return true
     }
+    suspend fun leaveToSync() {
+        // Marked again, also when this call set the mark: a concurrent call or a sync may have
+        // taken it off, and another change may have marked the row since for its own part (#1355).
+        val markedAgain = userData.markToBeSynced(userId, itemId, part)
+        if (marked.marked || markedAgain) syncRequester.request()
+    }
     try {
         report()
     } catch (e: CancellationException) {
+        // CE (#1355): the page was left while the request was out. The change still has to be sent.
+        withContext(NonCancellable) { leaveToSync() }
         throw e
     } catch (e: Exception) {
         if (throwWithoutRow && marked.written == null) throw e
-        // Marked again in case a concurrent call that reached the server took the mark off.
-        if (marked.marked || userData.markToBeSynced(userId, itemId, part)) {
-            syncRequester.request()
-        }
+        leaveToSync()
         return false
     }
     val row = marked.written

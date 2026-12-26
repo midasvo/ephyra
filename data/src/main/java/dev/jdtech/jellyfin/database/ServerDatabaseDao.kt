@@ -648,7 +648,7 @@ interface ServerDatabaseDao {
     /**
      * Marks a row as still to be sent to the server. Returns 1 when this call marked it, 0 when it
      * was marked already or there is no row (the item is not stored). CE (#1355): [part] is what
-     * there is to send. A row that was marked already keeps its own, see [setUnsentPart].
+     * there is to send. A row that was marked already keeps its own, see [markOrAddToBeSynced].
      */
     @Query(
         "UPDATE userdata SET toBeSynced = 1, unsentPart = :part " +
@@ -668,6 +668,17 @@ interface ServerDatabaseDao {
     suspend fun setUnsentPart(userId: UserId, itemId: ItemId, part: UnsentPart)
 
     /**
+     * CE (#1355): marks a row as still to be sent, or adds [part] to what a row that was marked
+     * already has to send ([UnsentPart.plus]). Returns what [markUserDataToBeSynced] returns.
+     */
+    @Transaction
+    suspend fun markOrAddToBeSynced(userId: UserId, itemId: ItemId, part: UnsentPart): Int {
+        val row = getUserData(itemId, userId)
+        if (row?.toBeSynced == true) setUnsentPart(userId, itemId, row.unsentPart + part)
+        return markUserDataToBeSynced(userId, itemId, part)
+    }
+
+    /**
      * CE (#1356): whether [itemId] is a stored show or season. Their user data rows are sent by no
      * sync ([getAllUserDataToBeSynced]), so one is written only once the server has the change.
      */
@@ -684,7 +695,7 @@ interface ServerDatabaseDao {
      * Returns what [markUserDataToBeSynced] returns.
      *
      * CE (#1355): [part] is what [write] can change. On a row that was marked already it is added
-     * to what the row has to send ([UnsentPart.plus]).
+     * to what the row has to send ([markOrAddToBeSynced]).
      */
     @Transaction
     suspend fun writeAndMarkToBeSynced(
@@ -694,9 +705,7 @@ interface ServerDatabaseDao {
         write: suspend ServerDatabaseDao.() -> Unit,
     ): Int {
         write()
-        val row = getUserData(itemId, userId)
-        if (row?.toBeSynced == true) setUnsentPart(userId, itemId, row.unsentPart + part)
-        return markUserDataToBeSynced(userId, itemId, part)
+        return markOrAddToBeSynced(userId, itemId, part)
     }
 
     /**
