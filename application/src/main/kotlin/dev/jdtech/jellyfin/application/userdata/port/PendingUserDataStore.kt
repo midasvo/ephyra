@@ -25,7 +25,8 @@ interface PendingUserDataStore {
 
     /**
      * The rows of [account] that still have to reach the server: those of the downloaded movies and
-     * episodes of its server, and those of items whose download was deleted before the sync ran.
+     * episodes of its server, and those of items whose download was deleted before the sync ran. CE
+     * (#1418): not those marked for another server. A copy has the same user and item ids.
      */
     suspend fun pending(account: AccountKey): List<PendingUserData>
 
@@ -36,7 +37,10 @@ interface PendingUserDataStore {
      */
     suspend fun syncedItemIds(account: AccountKey): List<ItemId>
 
-    /** Whether any movie or episode row, stored or not, still has to reach the server. */
+    /**
+     * Whether any movie or episode row, stored or not, still has to reach the server. CE (#1418):
+     * not one for a server its user is not saved on now, which no sync can send.
+     */
     suspend fun hasUserDataToBeSynced(): Boolean
 
     /** Whether any download has user data the server may refresh, see [syncedItemIds]. */

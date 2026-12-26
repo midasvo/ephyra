@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.domain.server.port
 
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.port.UserDataPush
 import kotlinx.coroutines.flow.Flow
 
@@ -17,6 +18,12 @@ interface ServerSession {
 
     /** Null when nobody is signed in. */
     val userId: UserId?
+
+    /**
+     * CE (#1418): the server and the user in one read, null when nobody is signed in. A copy of a
+     * server has the same user ids, so [userId] alone does not say which server a change is for.
+     */
+    val account: AccountKey?
 
     /** #763: the current user's token, null when nobody is signed in. */
     val accessToken: String?

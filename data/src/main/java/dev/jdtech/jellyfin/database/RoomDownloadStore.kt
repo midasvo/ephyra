@@ -62,6 +62,7 @@ import dev.jdtech.jellyfin.models.toSegmentEntity
 import dev.jdtech.jellyfin.models.toShow
 import dev.jdtech.jellyfin.models.toShowEntity
 import dev.jdtech.jellyfin.models.toUserDataEntity
+import dev.jdtech.jellyfin.models.waitsForAnotherServer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -322,12 +323,13 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     }
 
     override suspend fun writeAndMarkToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
+        var takenOver = false
         if (database.isShowOrSeason(itemId)) {
             // CE (#1356): no sync sends this row: it is written once the server has the change.
             return MarkedUserData(marked = false, written = null, notSynced = true)
@@ -335,35 +337,47 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
-            database.writeAndMarkToBeSynced(userId, itemId, part) {
-                database.updatePlayState(userId, itemId, change)
-                written = database.getUserData(itemId, userId)?.toPlayState()
+            database.writeAndMarkToBeSynced(account.userId, itemId, part, account.serverId) {
+                takenOver =
+                    database
+                        .getUserData(itemId, account.userId)
+                        ?.waitsForAnotherServer(account.serverId) == true
+                database.updatePlayState(account.userId, itemId, change)
+                written = database.getUserData(itemId, account.userId)?.toPlayState()
             }
-        return MarkedUserData(marked = marked > 0, written = written)
+        return MarkedUserData(marked = marked > 0, written = written, takenOver = takenOver)
     }
 
     override suspend fun markToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         part: UnsentPart,
-    ): Boolean = database.markOrAddToBeSynced(userId, itemId, part) > 0
+    ): Boolean =
+        database.markOrAddToBeSynced(
+            account.userId,
+            itemId,
+            part,
+            account.serverId,
+            again = true,
+        ) > 0
 
     override suspend fun clearToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
         written: PlayState,
         part: UnsentPart,
     ): Boolean {
         database.clearUserDataToBeSynced(
-            userId = userId,
+            userId = account.userId,
             itemId = itemId,
             played = written.played,
             favorite = written.favorite,
             playbackPositionTicks = written.positionTicks,
             lastPlayedDate = written.lastPlayedMillis,
             part = part,
+            serverId = account.serverId,
         )
-        return hasUserDataToBeSynced(userId, itemId)
+        return hasUserDataToBeSynced(account.userId, itemId)
     }
 
     override suspend fun updatePlayState(

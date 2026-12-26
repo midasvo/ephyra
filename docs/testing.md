@@ -128,7 +128,7 @@ a fifth and more than 15 tests.
 |---|---:|---|---:|
 | `player/local` | 430 | `core` | 240 |
 | `domain` | 444 | `player/cast` | 180 |
-| `application` | 435 | `data` | 190 |
+| `application` | 435 | `data` | 206 |
 | `app/tv` | 320 | `setup` | 160 |
 | `app/phone` | 310 | `downloads` | 179 |
 | `server/jellyfin` | 290 | `testing` (mostly the suites) | 100 |

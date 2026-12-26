@@ -66,10 +66,11 @@ class RoomPendingUserDataStore(private val database: ServerDatabaseDao) : Pendin
             sentPlaybackPositionTicks = sent.state.positionTicks,
             sentLastPlayedDate = sent.state.lastPlayedMillis,
             sentPart = sent.part,
+            serverId = account.serverId,
         )
 
     override suspend fun dropToBeSynced(account: AccountKey, itemId: ItemId) {
-        database.setUserDataToBeSynced(account.userId, itemId, false)
+        database.setUserDataToBeSynced(account.userId, itemId, false, account.serverId)
     }
 
     override suspend fun deleteIfOrphaned(account: AccountKey, itemId: ItemId) {
