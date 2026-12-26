@@ -408,12 +408,14 @@ constructor(
     private suspend fun enqueue(answer: EpisodeDownloadPrompts.Answer) {
         // An episode already enqueued (pending/downloading/paused) is "in progress" from the
         // user's perspective, so it counts as skipped rather than being enqueued again.
-        val (toQueue, skipped) =
+        val (toQueue, skipped, toClaim) =
             selectEpisodesToDownload(
                 answer.episodes,
                 downloadQueue.inFlightIds(),
                 answer.unwatchedOnly,
             )
+        // CE (#1432): asked for too, so Smart Downloads must not remove them.
+        downloadQueue.claim(toClaim)
 
         if (toQueue.isEmpty()) {
             eventsChannel.send(SeasonEvent.DownloadResult(0, skipped, 0))

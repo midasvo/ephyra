@@ -115,4 +115,24 @@ class MainStateCurrentUserTest {
         waitFor { viewModel.state.value.currentUserId == kid.id }
         assertEquals(alice.id, session.userId)
     }
+
+    @Test
+    fun `a server whose user signed in on a copy of it has no current user`() {
+        // #1427: the setup screens show then, with the way to sign in.
+        val copy = "copy".toServerId()
+        runBlocking {
+            val dao = room.getServerDatabaseDao()
+            dao.insertServer(ServerEntity(serverId, "Server", null, currentUserId = alice.id))
+            dao.insertServer(ServerEntity(copy, "Copy", null, currentUserId = alice.id))
+            store.insertUser(alice)
+        }
+        preferences.setCurrentServerId(serverId)
+        waitFor { viewModel.state.value.hasCurrentUser }
+
+        runBlocking { store.insertUser(alice.copy(serverId = copy)) }
+        waitFor { !viewModel.state.value.hasCurrentUser }
+
+        preferences.setCurrentServerId(copy)
+        waitFor { viewModel.state.value.currentUserId == alice.id }
+    }
 }

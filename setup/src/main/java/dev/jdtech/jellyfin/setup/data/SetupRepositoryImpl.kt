@@ -596,8 +596,12 @@ class SetupRepositoryImpl(
                     if (server?.currentUserId == userId) {
                         storedUsers.clearCurrentUser(server.id)
                         active.onSameServer {
-                            if (it.userId == userId) it.copy(accessToken = null, userId = null)
-                            else it
+                            // CE (#1427): a copy of the server can have the same user on.
+                            if (it.serverId == server.id && it.userId == userId) {
+                                it.copy(accessToken = null, userId = null)
+                            } else {
+                                it
+                            }
                         }
                     }
                     // Read before the wait too: the server itself can be removed meanwhile.
@@ -614,11 +618,20 @@ class SetupRepositoryImpl(
         // CE (#1364): as a login does, so one that is still out does not replace this user.
         withContext(NonCancellable) {
             val server = getCurrentServer() ?: return@withContext false
-            val user = storedUsers.user(userId) ?: return@withContext false
+            // CE (#1427): not a user of another server, whose token would go to this one.
+            val user = savedUser(userId, server.id) ?: return@withContext false
+            // Halfway a server switch the client is on the next server already.
+            if (active.value.serverId != server.id) return@withContext false
             // #988: only the user column, not the row as read above.
             storedUsers.setCurrentUser(server.id, user.id)
 
-            active.onSameServer { it.copy(accessToken = user.accessToken, userId = user.id) }
+            // Compared again in the write: adding a server does not take this lock.
+            var putOn = false
+            active.onSameServer {
+                putOn = it.serverId == server.id
+                if (putOn) it.copy(accessToken = user.accessToken, userId = user.id) else it
+            }
+            if (!putOn) return@withContext false
             signIns++
             true
         }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -153,6 +154,37 @@ class RoomServerStoreTest {
             assertNull(dao.getUserData(itemId, bob.id))
             assertEquals(1L, dao.getUserData(itemId, carol.id)?.playbackPositionTicks)
             assertEquals(otherServer, store.server(otherServer.id))
+        }
+
+    @Test
+    fun `the user of a server who is saved for its copy is nobody's current user there`() =
+        runBlocking {
+            save()
+            val copy = server.copy(id = "server-2".toServerId(), currentServerAddressId = null)
+            store.insertServer(copy)
+            val onCopy = user.copy(serverId = copy.id, accessToken = "token-of-the-copy")
+
+            // #1427: the same user id, as two copies of one server have.
+            store.insertUser(onCopy)
+
+            assertNull(store.currentUser(serverId))
+            assertNull(store.observeCurrentUser(serverId).first())
+            assertNull(store.observeCurrentUserId(serverId).first())
+            assertNull(store.serverWithAddressAndUser(serverId)?.user)
+            assertNull(store.observeServerWithAddressAndUser(serverId).first()?.user)
+            assertNull(store.serverWithAddresses(serverId).user)
+            assertEquals(
+                mapOf(serverId to null, copy.id to onCopy),
+                store.serversWithAddresses().associate { it.server.id to it.user },
+            )
+            assertEquals(onCopy, store.currentUser(copy.id))
+            assertEquals(onCopy.id, store.observeCurrentUserId(copy.id).first())
+
+            // Signing in on the server again moves the row back.
+            store.insertUser(user)
+            assertEquals(user, store.currentUser(serverId))
+            assertEquals(user.id, store.observeCurrentUserId(serverId).first())
+            assertNull(store.currentUser(copy.id))
         }
 
     @Test

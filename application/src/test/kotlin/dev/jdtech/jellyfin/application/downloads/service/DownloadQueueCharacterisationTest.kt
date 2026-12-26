@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
@@ -82,6 +83,7 @@ class DownloadQueueCharacterisationTest {
     private val availability = FakeAvailability()
     private val database = FakeDatabase()
     private val notices = RecordedNotices()
+    private val pumpStarts = AtomicInteger()
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
     @AfterEach
@@ -311,6 +313,84 @@ class DownloadQueueCharacterisationTest {
         assertFalse(entry.smartQueued)
         assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
         assertEquals(1, downloader.starts.size)
+    }
+
+    // #1432: a season or show download skips what is downloaded or on its way, and claims it.
+    @Test
+    fun `row 3a, a claim takes the mark off and queues nothing`() = runTest {
+        val queue = queue(maxConcurrent = 1)
+        queue.enqueue(first, smartQueued = true)
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+        downloader.progressOf[running.downloadId!!] = SUCCEEDED
+        awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
+        connectivity.online = false
+        queue.enqueue(second, smartQueued = true)
+        val waiting = awaitEntry(queue, second) { it.waitingForNetwork }
+        val saved = downloader.savedPending.size
+
+        queue.claim(listOf(first.id, second.id, third.id))
+
+        assertEquals(setOf(first.id, second.id), queue.entries.value.map { it.id }.toSet())
+        assertIs<DownloadStage.Finished>(entry(queue, first).stage)
+        assertFalse(entry(queue, first).smartQueued)
+        assertEquals(waiting.withFacts { it.copy(smartQueued = false) }, entry(queue, second))
+        // The third has only rows, as after a restart.
+        for (item in listOf(first, second, third)) {
+            assertEquals(listOf("clearSmartQueued"), database.cleared(item.id))
+        }
+        assertEquals(saved, downloader.savedPending.size)
+        assertEquals(1, downloader.starts.size)
+    }
+
+    @Test
+    fun `row 3a, a claim during the finalize is not undone by the poll`() = runTest {
+        val queue = queue()
+        downloader.finalize = {
+            queue.claim(listOf(first.id))
+            false
+        }
+        queue.enqueue(first, smartQueued = true)
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+        downloader.progressOf[running.downloadId!!] = SUCCEEDED
+
+        assertFalse(awaitEntry(queue, first) { it.stage is DownloadStage.Failed }.smartQueued)
+    }
+
+    @Test
+    fun `row 3a, a claim waits for a pending row that is being saved with the mark`() = runTest {
+        connectivity.online = false
+        val saving = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        downloader.onSavePending = {
+            saving.complete(Unit)
+            release.await()
+        }
+        val queue = queue()
+        launch { queue.enqueue(first, smartQueued = true) }
+        awaitCondition("The pending row was never saved") { saving.isCompleted }
+
+        val claim = launch { queue.claim(listOf(first.id)) }
+        letQueueRun(SETTLE_MS)
+        val clearedMeanwhile = database.cleared(first.id)
+        // Before anything can fail: the save cannot be cancelled, so the test would wait for it.
+        release.complete(Unit)
+        awaitCondition("The claim never ended") { claim.isCompleted }
+
+        assertEquals(emptyList(), clearedMeanwhile)
+        assertTrue(downloader.savedPending.single().smartQueued)
+        assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+    }
+
+    @Test
+    fun `row 3a, a claim alone does not start the pump`() = runTest {
+        val queue = queue()
+
+        queue.claim(listOf(first.id))
+
+        assertEquals(0, pumpStarts.get())
+        assertFalse(queue.pumpActive.value)
+        queue.enqueue(first)
+        assertEquals(1, pumpStarts.get())
     }
 
     // Row 4: any other enqueue of a live download changes nothing.
@@ -944,6 +1024,7 @@ class DownloadQueueCharacterisationTest {
             connectivity = connectivity,
             serverAvailability = availability,
             failureNotice = notices,
+            pump = DownloadPump { pumpStarts.incrementAndGet() },
         )
 
     /** The download store: no source rows, and a record of the Smart Downloads marks cleared. */

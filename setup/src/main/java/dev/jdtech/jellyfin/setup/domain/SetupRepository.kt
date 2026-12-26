@@ -91,7 +91,10 @@ interface SetupRepository {
 
     suspend fun deleteUser(userId: UserId)
 
-    /** CE (#1437): false, and nothing changed, when that user was removed. */
+    /**
+     * CE (#1437): whether the user was put on. False when they were removed, or are saved for
+     * another server than the one in use (#1427).
+     */
     suspend fun setCurrentUser(userId: UserId): Boolean
 
     /** CE (#299): no profile is open on the current server; the app goes to the user selection. */

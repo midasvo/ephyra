@@ -14,6 +14,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueueTexts
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
+import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -84,6 +86,9 @@ class VersionAfterRestartTest {
     private val engines = mutableListOf<MediaDownloadEngine>()
 
     @Volatile private var serverAway = false
+
+    /** Runs once, when a start asks the server for the versions. */
+    @Volatile private var duringStart: (suspend () -> Unit)? = null
 
     /** The versions the server has of the movie, the default one first. */
     @Volatile private var offered = listOf(large, small)
@@ -129,8 +134,13 @@ class VersionAfterRestartTest {
                 method,
                 _ ->
                 when (method.kotlinName) {
-                    "getMediaSources" ->
+                    "getMediaSources" -> {
+                        duringStart?.let { action ->
+                            duringStart = null
+                            runBlocking { action() }
+                        }
                         if (serverAway) throw IOException("away") else offered.map(::version)
+                    }
                     "getMovie" -> runBlocking { movie() }
                     "getServerSegments" -> emptyList<Any>()
                     "getUserId" -> userId
@@ -314,6 +324,41 @@ class VersionAfterRestartTest {
 
             assertEquals(true to true, markAfterRestart())
         }
+
+    // #1432: the start wrote the row after the claim, with the mark it was started with.
+    @Test
+    fun `a claim while Smart Downloads' own start runs is not lost`(): Unit = runBlocking {
+        val movie = movie()
+        for (claim in
+            listOf<suspend (DownloadQueue) -> Unit>(
+                { it.enqueue(movie) },
+                { it.claim(listOf(movieId)) },
+            )) {
+            val queue = newQueue()
+            duringStart = { claim(queue) }
+            queue.enqueue(movie, smartQueued = true)
+
+            withTimeout(TIMEOUT_MS) {
+                queue.entries.first { it.single().stage is DownloadStage.Running }
+                while (store.sources(movieId).single().smartQueued) delay(5)
+            }
+            assertEquals(false, queue.entries.value.single().stage.facts.smartQueued)
+            queue.removeAndWait(movieId)
+            assertEquals(emptyList(), store.sources(movieId))
+        }
+    }
+
+    @Test
+    fun `a claim during a start the app did not survive is not lost`(): Unit = runBlocking {
+        // The row has the mark, and the pending row, which goes only after the start, the claim.
+        val downloader = newDownloader()
+        assertIs<DownloadStart.Started>(downloader.downloadItem(movie(), smartQueued = true))
+        downloader.savePendingDownload(
+            Downloader.PendingDownload(movie(), addedAt = 1L, maxBitrate = null, false),
+        )
+
+        assertEquals(false to false, markAfterRestart())
+    }
 
     /** A Smart Download with a partial row, in a queue where it failed as the server is away. */
     private suspend fun failedSmartDownload(): DownloadQueue {

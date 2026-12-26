@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.NotifyFailure
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.PublishDataChange
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.SavePendingRow
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.Claim
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.ClearFinished
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.EngineFailed
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.EngineLost
@@ -640,6 +641,18 @@ class DownloadTransitionTest {
     }
 
     @Test
+    fun `row 3a, a claim takes the mark off at any stage and changes nothing else`() {
+        val smart = facts.copy(smartQueued = true)
+        for (stage in listOf(queued, starting, running, paused, finalizing, finished, refused)) {
+            assertEquals(
+                Transition(stage.withFacts(facts), listOf(ClearSmartQueued)),
+                stage.withFacts(smart).on(Claim, NOW),
+            )
+        }
+        assertEquals(Transition(null, listOf(ClearSmartQueued)), null.on(Claim, NOW))
+    }
+
+    @Test
     fun `every pair the table does not name leaves the stage as it is, with no effects`() {
         val otherTask = Running(facts, transfer.copy(downloadId = DOWNLOAD_ID + 1))
         val stages: List<DownloadStage?> =
@@ -660,6 +673,7 @@ class DownloadTransitionTest {
             listOf(
                 Enqueue(item, null, smartQueued = false),
                 Enqueue(item, null, smartQueued = true),
+                Claim,
                 Start(ATTEMPT),
                 Started(ATTEMPT, DOWNLOAD_ID, isTranscode = false),
                 StartFailed(ATTEMPT, null, online = true),
@@ -709,6 +723,7 @@ class DownloadTransitionTest {
             (stage as? Running)?.transfer?.downloadId ?: (stage as? Paused)?.transfer?.downloadId
         return when (event) {
             is Enqueue,
+            Claim,
             is Started,
             Remove,
             is RestoredPartial,
