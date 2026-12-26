@@ -2,17 +2,25 @@ package dev.jdtech.jellyfin.work
 
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.work.Configuration
 import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.downloads.port.SmartDownloadChecker
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.server.service.AddressFallback
 import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.application.userdata.service.writeAndReport
+import dev.jdtech.jellyfin.core.reachability.ServerReachability
+import dev.jdtech.jellyfin.core.session.FakeServerSession
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.RoomPendingUserDataStore
 import dev.jdtech.jellyfin.database.ServerDatabase
@@ -38,6 +46,7 @@ import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.testing.FakeNetworkSignals
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +58,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 
@@ -169,16 +179,19 @@ class SyncWorkerRunTest {
     }
 
     /** #1355: a favourite made while the server is away, as the repository writes it. */
-    private suspend fun favoriteOffline() = offline(UnsentPart.FAVORITE) { it.withFavorite(true) }
+    private suspend fun favoriteOffline(
+        requester: UserDataSyncRequester = UserDataSyncRequester {},
+    ) = offline(UnsentPart.FAVORITE, requester) { it.withFavorite(true) }
 
     /** #1355: [change] as the repository writes it while the server is away. */
     private suspend fun offline(
         part: UnsentPart = UnsentPart.PROGRESS,
+        requester: UserDataSyncRequester = UserDataSyncRequester {},
         change: (PlayState) -> PlayState,
     ) {
         writeAndReport(
             RoomDownloadStore(database),
-            UserDataSyncRequester {},
+            requester,
             USER_ID,
             ITEM_ID,
             change,
@@ -217,33 +230,161 @@ class SyncWorkerRunTest {
             )
     }
 
-    private fun run(): ListenableWorker.Result = runBlocking {
+    /** Counts the Smart Downloads checks and runs [during] in each. */
+    private class CountingSmartDownloads(private val during: suspend () -> Unit = {}) :
+        SmartDownloadChecker {
+        @Volatile var checks = 0
+
+        override suspend fun checkAll() {
+            during()
+            checks++
+        }
+    }
+
+    private fun workerFactory(smartDownloads: SmartDownloadChecker): WorkerFactory {
         val ports = UserDataSyncPorts { baseUrl, accessToken, userId ->
             opened += Triple(baseUrl, accessToken, userId)
             port
         }
-        val worker =
-            TestListenableWorkerBuilder<SyncWorker>(context)
-                .setWorkerFactory(
-                    object : WorkerFactory() {
-                        override fun createWorker(
-                            appContext: Context,
-                            workerClassName: String,
-                            workerParameters: WorkerParameters,
-                        ) =
-                            SyncWorker(
-                                appContext,
-                                workerParameters,
-                                RoomPendingUserDataStore(database),
-                                mapOf(ServerType.JELLYFIN to ports),
-                                SmartDownloadChecker.None,
-                                playback,
-                                DataChangeEvents(),
-                            )
-                    },
+        return object : WorkerFactory() {
+            override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters,
+            ) =
+                SyncWorker(
+                    appContext,
+                    workerParameters,
+                    RoomPendingUserDataStore(database),
+                    mapOf(ServerType.JELLYFIN to ports),
+                    smartDownloads,
+                    playback,
+                    DataChangeEvents(),
                 )
-                .build()
-        worker.doWork()
+        }
+    }
+
+    private fun run(
+        smartDownloads: SmartDownloadChecker = SmartDownloadChecker.None,
+    ): ListenableWorker.Result = runBlocking {
+        TestListenableWorkerBuilder<SyncWorker>(context)
+            .setWorkerFactory(workerFactory(smartDownloads))
+            .build()
+            .doWork()
+    }
+
+    /** The app's own requester, over the WorkManager of the test. */
+    private fun userDataSync(): UserDataSync {
+        val session = FakeServerSession()
+        val fallback =
+            AddressFallback(
+                active = session.active,
+                serverWithAddresses = { error("not asked") },
+                selection = { _, _ -> false },
+                answersAs = { _, _ -> false },
+                checkTimeoutMs = { 60_000 },
+            )
+        return UserDataSync(
+            workManager = { WorkManager.getInstance(context) },
+            store = RoomPendingUserDataStore(database),
+            serverSession = session,
+            serverReachability =
+                ServerReachability(FakeNetworkSignals(), session, preferences, fallback),
+        )
+    }
+
+    private fun syncWork(): WorkInfo =
+        WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWork(UserDataSync.UNIQUE_WORK_NAME)
+            .get()
+            .single()
+
+    private fun waitFor(condition: () -> Boolean) {
+        val until = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < until) { "Timed out" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun `a change marked during the Smart Downloads check gets another run, 1419`() = runBlocking {
+        storeServer()
+        storeMovie()
+        storeSyncedRow()
+        onServer(lastPlayed = LOCAL_PLAYED)
+        val sync = userDataSync()
+        // The run is busy, so WorkManager drops this request (KEEP).
+        val smartDownloads = CountingSmartDownloads { favoriteOffline(sync) }
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder().setWorkerFactory(workerFactory(smartDownloads)).build(),
+        )
+
+        sync.request()
+        val first = syncWork()
+        assertNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+            .setAllConstraintsMet(first.id)
+        waitFor { smartDownloads.checks == 1 && syncWork().state != WorkInfo.State.RUNNING }
+
+        assertTrue(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+        val after = syncWork()
+        assertEquals(first.id, after.id)
+        assertEquals(WorkInfo.State.ENQUEUED, after.state)
+        assertEquals(1, after.runAttemptCount)
+
+        assertEquals(ListenableWorker.Result.success(), run())
+        assertEquals(listOf("setFavorite ${ITEM_ID.asString()} true"), port.writes)
+        WorkManagerTestInitHelper.closeWorkDatabase()
+    }
+
+    @Test
+    fun `a change of a user the run has left goes before the Smart Downloads check, 1419`() =
+        runBlocking {
+            storeServer()
+            storeMovie()
+            storeSyncedRow()
+            val second = "00000000-0000-0000-0000-000000000002".toUserId()
+            database.insertUser(UserEntity(second, "Second", SERVER.toServerId(), TOKEN))
+            database.insertUserData(
+                assertNotNull(database.getUserData(ITEM_ID, USER_ID))
+                    .copy(userId = second, toBeSynced = true),
+            )
+            port.whileWriting = { favoriteOffline() }
+            val smartDownloads = CountingSmartDownloads()
+
+            assertEquals(ListenableWorker.Result.retry(), run(smartDownloads))
+
+            assertEquals(listOf(USER_ID, second), opened.map { it.third })
+            assertEquals(0, smartDownloads.checks)
+        }
+
+    @Test
+    fun `a row the server refuses asks for no other run, 1419`() = runBlocking {
+        storeServer()
+        storeMovie()
+        storeMarkedRow()
+        port.failPut = ServerException.HttpStatus(403)
+        val smartDownloads = CountingSmartDownloads()
+
+        assertEquals(ListenableWorker.Result.success(), run(smartDownloads))
+
+        assertTrue(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+        assertEquals(1, smartDownloads.checks)
+    }
+
+    @Test
+    fun `a change for a server without an adapter asks for no other run, 1419`() = runBlocking {
+        storeServer(type = "emby")
+        storeMovie()
+        storeSyncedRow()
+        val smartDownloads = CountingSmartDownloads { favoriteOffline() }
+
+        assertEquals(ListenableWorker.Result.success(), run(smartDownloads))
+
+        assertTrue(assertNotNull(database.getUserData(ITEM_ID, USER_ID)).toBeSynced)
+        assertEquals(1, smartDownloads.checks)
     }
 
     @Test

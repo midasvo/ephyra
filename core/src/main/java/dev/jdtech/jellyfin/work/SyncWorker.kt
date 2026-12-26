@@ -53,6 +53,8 @@ constructor(
             val servers = store.servers()
             var hadFailures = false
             var changed = false
+            // CE (#1419): per user, the rows still marked when the run had finished with that user.
+            val leftMarked = mutableMapOf<AccountKey, List<PendingUserData>>()
 
             for (server in servers) {
                 val target = store.targetOf(server) ?: continue
@@ -74,7 +76,10 @@ constructor(
                             hasDownloads = store.syncedItemIds(account).isNotEmpty(),
                             playingHere = playbackEvents.playingItemId.value,
                         )
-                    if (pending.isEmpty() && !refresh) continue
+                    if (pending.isEmpty() && !refresh) {
+                        leftMarked[account] = pending
+                        continue
+                    }
 
                     val port = ports.forUser(target.address, user.accessToken, user.id)
                     var ok = true
@@ -91,6 +96,7 @@ constructor(
                     // asking for a sync during a run does nothing: run again for those. CE (#635):
                     // also for a row marked during a run that only refreshed.
                     val stillMarked = store.pending(account)
+                    leftMarked[account] = stillMarked
                     if (needsAnotherRun(sent = pending, stillMarked = stillMarked)) ok = false
                     if (!ok) hadFailures = true
                 }
@@ -101,7 +107,9 @@ constructor(
             // CE (#635): also when the server's progress replaced a row here.
             if (changed) dataChanges.onSynced()
 
-            if (hadFailures) {
+            // CE (#1419): the look before the check is for a row marked while other users were
+            // synced: Smart Downloads is then checked once, by the run that sends that row.
+            if (hadFailures || markedSince(leftMarked)) {
                 Result.retry()
             } else {
                 // Progress watched offline has reached the server, so what to remove can be told.
@@ -111,10 +119,22 @@ constructor(
                 } catch (e: Exception) {
                     Timber.e(e, "Smart Downloads check after sync failed")
                 }
-                Result.success()
+                // CE (#1419): the last step of the run, because the check can take long and a sync
+                // asked for meanwhile was dropped.
+                if (markedSince(leftMarked)) Result.retry() else Result.success()
             }
         }
     }
+
+    /**
+     * CE (#1419): whether a row was marked or changed since the run finished with its user
+     * ([leftMarked]). A row the server refused was in there already and asks for no other run. A
+     * server without an adapter has no entry, so neither do its rows.
+     */
+    private suspend fun markedSince(leftMarked: Map<AccountKey, List<PendingUserData>>): Boolean =
+        leftMarked.any { (account, rows) ->
+            needsAnotherRun(sent = rows, stillMarked = store.pending(account))
+        }
 
     /**
      * CE (#635): logs [message] with [e]'s stack trace, as a warning when [warn]. A refused login
