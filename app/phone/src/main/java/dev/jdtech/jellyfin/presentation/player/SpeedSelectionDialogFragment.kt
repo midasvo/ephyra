@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.presentation.player
 
 import android.app.Dialog
 import android.os.Bundle
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -10,27 +11,34 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.BasePlayerActivity
 import dev.jdtech.jellyfin.player.local.R
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
-import java.lang.IllegalStateException
 
 class SpeedSelectionDialogFragment : DialogFragment() {
     private val viewModel: PlayerViewModel
         get() = (requireActivity() as BasePlayerActivity).viewModel
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val speedTexts = listOf("0.5x", "0.75x", "1x", "1.25x", "1.5x", "1.75x", "2x")
-        val speedNumbers = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-
-        return activity?.let { activity ->
-            val builder = MaterialAlertDialogBuilder(activity)
-            builder.setTitle(getString(R.string.select_playback_speed)).setSingleChoiceItems(
-                speedTexts.toTypedArray(),
-                speedNumbers.indexOf(viewModel.playbackSpeed),
-            ) { dialog, which ->
-                viewModel.selectSpeed(speedNumbers[which])
-                dialog.dismiss()
+        val activity = requireActivity() as BasePlayerActivity
+        // CE (#1386): in the same Material dialog as the other choices, so it opens and looks
+        // alike.
+        val content =
+            ComposeView(activity).apply {
+                setContent {
+                    PlayerTheme(activity.dynamicColors) {
+                        PlayerSpeedPicker(
+                            initialSpeed = viewModel.playbackSpeed,
+                            onSpeedChanged = viewModel::selectSpeed,
+                            onPresetPicked = { speed ->
+                                viewModel.selectSpeed(speed)
+                                dismiss()
+                            },
+                        )
+                    }
+                }
             }
-            builder.create()
-        } ?: throw IllegalStateException("Activity cannot be null")
+        return MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.select_playback_speed)
+            .setView(content)
+            .create()
     }
 
     override fun onDestroy() {

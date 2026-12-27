@@ -49,4 +49,6 @@
     <string name="ce_subtitle_file_unreadable">このファイルを読み込めませんでした</string>
     <string name="ce_subtitle_file_not_subtitle">字幕ファイル（SRT、ASS、SSA、VTT）ではありません</string>
     <string name="ce_player_controls_unlock">プレーヤーのロックを解除</string>
+    <string name="ce_decrease_speed">速度を下げる</string>
+    <string name="ce_increase_speed">速度を上げる</string>
 </resources>

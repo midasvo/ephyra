@@ -50,4 +50,6 @@
     <string name="ce_subtitle_file_unreadable">Hindi mabasa ang file na ito</string>
     <string name="ce_subtitle_file_not_subtitle">Hindi subtitle file ang file na ito (SRT, ASS, SSA o VTT)</string>
     <string name="ce_player_controls_unlock">I-unlock ang player</string>
+    <string name="ce_decrease_speed">Bawasan ang bilis</string>
+    <string name="ce_increase_speed">Dagdagan ang bilis</string>
 </resources>

@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Този файл не може да бъде прочетен</string>
     <string name="ce_subtitle_file_not_subtitle">Това не е файл със субтитри (SRT, ASS, SSA или VTT)</string>
     <string name="ce_player_controls_unlock">Отключи контролите</string>
+    <string name="ce_decrease_speed">Намаляване на скоростта</string>
+    <string name="ce_increase_speed">Увеличаване на скоростта</string>
 </resources>

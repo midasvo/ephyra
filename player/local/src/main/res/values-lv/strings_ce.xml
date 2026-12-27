@@ -52,4 +52,6 @@
     <string name="ce_subtitle_file_unreadable">Šo failu nevarēja nolasīt</string>
     <string name="ce_subtitle_file_not_subtitle">Šis nav subtitru fails (SRT, ASS, SSA vai VTT)</string>
     <string name="ce_player_controls_unlock">Atbloķēt atskaņotāju</string>
+    <string name="ce_decrease_speed">Samazināt ātrumu</string>
+    <string name="ce_increase_speed">Palielināt ātrumu</string>
 </resources>

@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Bu dosya okunamadı</string>
     <string name="ce_subtitle_file_not_subtitle">Bu bir altyazı dosyası değil (SRT, ASS, SSA veya VTT)</string>
     <string name="ce_player_controls_unlock">Oynatıcının kilidini açar</string>
+    <string name="ce_decrease_speed">Hızı azalt</string>
+    <string name="ce_increase_speed">Hızı artır</string>
 </resources>

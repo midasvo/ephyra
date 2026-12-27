@@ -52,4 +52,6 @@
     <string name="ce_subtitle_file_unreadable">Датотека није могла да се прочита</string>
     <string name="ce_subtitle_file_not_subtitle">Ово није датотека с титлом (SRT, ASS, SSA или VTT)</string>
     <string name="ce_player_controls_unlock">Откључај плејер</string>
+    <string name="ce_decrease_speed">Смањи брзину</string>
+    <string name="ce_increase_speed">Повећај брзину</string>
 </resources>

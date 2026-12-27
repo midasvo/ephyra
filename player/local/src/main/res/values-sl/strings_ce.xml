@@ -55,4 +55,6 @@
     <string name="ce_subtitle_file_unreadable">Te datoteke ni bilo mogoče prebrati</string>
     <string name="ce_subtitle_file_not_subtitle">To ni datoteka s podnapisi (SRT, ASS, SSA ali VTT)</string>
     <string name="ce_player_controls_unlock">Odklene predvajalnik</string>
+    <string name="ce_decrease_speed">Zmanjšaj hitrost</string>
+    <string name="ce_increase_speed">Povečaj hitrost</string>
 </resources>

@@ -26,10 +26,12 @@ import coil3.request.transformations
 import coil3.transform.RoundedCornersTransformation
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.core.Constants
+import dev.jdtech.jellyfin.domain.playback.rule.PlaybackSpeeds
 import dev.jdtech.jellyfin.isControlsLocked
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -147,8 +149,11 @@ class PlayerGestureHelper(
         playerView.player?.let {
             if (it.isPlaying) {
                 lastPlaybackSpeed = it.playbackParameters.speed
-                it.setPlaybackSpeed(playbackSpeedIncrease)
-                activity.binding.gestureSpeedText.text = playbackSpeedIncrease.toString() + "x"
+                // CE (#1386): a speed above 2x can play now, and holding must not slow it down.
+                val speed = PlaybackSpeeds.whileHeld(lastPlaybackSpeed, playbackSpeedIncrease)
+                it.setPlaybackSpeed(speed)
+                activity.binding.gestureSpeedText.text =
+                    PlaybackSpeeds.label(speed, Locale.getDefault())
                 activity.binding.gestureSpeedLayout.visibility = View.VISIBLE
             }
         }

@@ -124,8 +124,6 @@ private enum class PlayerDialog {
     CHAPTERS,
 }
 
-private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-
 /**
  * CE (#126, ADR 0004): the TV player screen, on the shared [PlayerViewModel]. It replaces the
  * upstream `ui/PlayerScreen` (ADR 0001): seeking with the remote, media keys, and audio, subtitle
@@ -899,11 +897,9 @@ fun TvPlayerScreen(
                 )
             }
             PlayerDialog.SPEED ->
-                TvSelectionDialog(
-                    title = stringResource(PlayerR.string.select_playback_speed),
-                    options = SPEEDS.map { "${it}x".replace(".0x", "x") },
-                    selectedIndex = SPEEDS.indexOf(viewModel.playbackSpeed).coerceAtLeast(0),
-                    onSelect = { viewModel.selectSpeed(SPEEDS[it]) },
+                TvSpeedDialog(
+                    initialSpeed = viewModel.playbackSpeed,
+                    onSpeedChanged = viewModel::selectSpeed,
                     onDismiss = close,
                 )
             PlayerDialog.SLEEP_TIMER -> {

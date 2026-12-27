@@ -55,4 +55,6 @@
     <string name="ce_subtitle_file_unreadable">Tento soubor nelze přečíst</string>
     <string name="ce_subtitle_file_not_subtitle">Toto není soubor s titulky (SRT, ASS, SSA nebo VTT)</string>
     <string name="ce_player_controls_unlock">Odemkne přehrávač</string>
+    <string name="ce_decrease_speed">Snížit rychlost</string>
+    <string name="ce_increase_speed">Zvýšit rychlost</string>
 </resources>

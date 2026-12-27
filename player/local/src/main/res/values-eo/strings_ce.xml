@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Ne eblis legi ĉi tiun dosieron</string>
     <string name="ce_subtitle_file_not_subtitle">Ĉi tio ne estas subteksta dosiero (SRT, ASS, SSA aŭ VTT)</string>
     <string name="ce_player_controls_unlock">Malŝlosas la ludilon</string>
+    <string name="ce_decrease_speed">Malpliigi la rapidon</string>
+    <string name="ce_increase_speed">Pliigi la rapidon</string>
 </resources>

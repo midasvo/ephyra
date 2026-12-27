@@ -49,4 +49,6 @@
     <string name="ce_subtitle_file_unreadable">이 파일을 읽을 수 없습니다</string>
     <string name="ce_subtitle_file_not_subtitle">자막 파일(SRT, ASS, SSA, VTT)이 아닙니다</string>
     <string name="ce_player_controls_unlock">플레이어 잠금 해제</string>
+    <string name="ce_decrease_speed">속도 낮추기</string>
+    <string name="ce_increase_speed">속도 높이기</string>
 </resources>

@@ -21,6 +21,8 @@ the record of why, and where they differ from the code, the code is right.
 | [5-hexagonal-ddd.md](5-hexagonal-ddd.md) | 2026-11-22: what was not hexagonal yet, where DDD pays, the tasks T1 to T10 |
 | [adr/0002-hexagonal-ddd.md](adr/0002-hexagonal-ddd.md) | The decision on that, with the owner's answers (it replaces D1 and D2) |
 | [adr/0003-playback-and-download-use-cases.md](adr/0003-playback-and-download-use-cases.md) | 2026-11-25, built by 2026-12-03 (#970): which flows of playback and downloads become rules in `domain` or services in `application`, the download state machine, and the order of the PRs |
+| [adr/0004-download-version.md](adr/0004-download-version.md) | 2026-12-23 (#1294): a download names the version of an item it takes |
+| [adr/0005-custom-playback-speed.md](adr/0005-custom-playback-speed.md) | 2026-12-26 (#1386): any playback speed next to the presets, one rule for phone and TV |
 
 ## Why
 
