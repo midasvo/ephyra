@@ -49,4 +49,6 @@
     <string name="ce_subtitle_file_unreadable">無法讀取這個檔案</string>
     <string name="ce_subtitle_file_not_subtitle">這不是字幕檔案（SRT、ASS、SSA 或 VTT）</string>
     <string name="ce_player_controls_unlock">解鎖播放器</string>
+    <string name="ce_decrease_speed">降低速度</string>
+    <string name="ce_increase_speed">提高速度</string>
 </resources>

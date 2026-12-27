@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">A fájl nem olvasható</string>
     <string name="ce_subtitle_file_not_subtitle">Ez nem feliratfájl (SRT, ASS, SSA vagy VTT)</string>
     <string name="ce_player_controls_unlock">Feloldja a lejátszót</string>
+    <string name="ce_decrease_speed">Sebesség csökkentése</string>
+    <string name="ce_increase_speed">Sebesség növelése</string>
 </resources>

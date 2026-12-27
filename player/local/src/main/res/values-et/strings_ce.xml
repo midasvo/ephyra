@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Seda faili ei saanud lugeda</string>
     <string name="ce_subtitle_file_not_subtitle">See pole subtiitrifail (SRT, ASS, SSA või VTT)</string>
     <string name="ce_player_controls_unlock">Avab mängija lukustuse</string>
+    <string name="ce_decrease_speed">Vähenda kiirust</string>
+    <string name="ce_increase_speed">Suurenda kiirust</string>
 </resources>

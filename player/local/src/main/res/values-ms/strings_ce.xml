@@ -48,4 +48,6 @@
     <string name="ce_subtitle_file_unreadable">Fail ini tidak dapat dibaca</string>
     <string name="ce_subtitle_file_not_subtitle">Ini bukan fail sari kata (SRT, ASS, SSA atau VTT)</string>
     <string name="ce_player_controls_unlock">Buka kunci pemain</string>
+    <string name="ce_decrease_speed">Kurangkan kelajuan</string>
+    <string name="ce_increase_speed">Tambah kelajuan</string>
 </resources>

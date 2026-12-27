@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Det gick inte att läsa filen</string>
     <string name="ce_subtitle_file_not_subtitle">Det här är inte en undertextfil (SRT, ASS, SSA eller VTT)</string>
     <string name="ce_player_controls_unlock">Låser upp spelaren</string>
+    <string name="ce_decrease_speed">Minska hastigheten</string>
+    <string name="ce_increase_speed">Öka hastigheten</string>
 </resources>

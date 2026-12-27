@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Diese Datei konnte nicht gelesen werden</string>
     <string name="ce_subtitle_file_not_subtitle">Dies ist keine Untertiteldatei (SRT, ASS, SSA oder VTT)</string>
     <string name="ce_player_controls_unlock">Player entsperren</string>
+    <string name="ce_decrease_speed">Geschwindigkeit verringern</string>
+    <string name="ce_increase_speed">Geschwindigkeit erhöhen</string>
 </resources>

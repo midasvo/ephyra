@@ -53,4 +53,6 @@
     <string name="ce_subtitle_file_unreadable">Não foi possível ler este ficheiro</string>
     <string name="ce_subtitle_file_not_subtitle">Este não é um ficheiro de legendas (SRT, ASS, SSA ou VTT)</string>
     <string name="ce_player_controls_unlock">Desbloqueia o reprodutor</string>
+    <string name="ce_decrease_speed">Diminuir velocidade</string>
+    <string name="ce_increase_speed">Aumentar velocidade</string>
 </resources>

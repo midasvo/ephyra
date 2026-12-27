@@ -49,4 +49,6 @@
     <string name="ce_subtitle_file_unreadable">File ini tidak dapat dibaca</string>
     <string name="ce_subtitle_file_not_subtitle">Ini bukan file subtitle (SRT, ASS, SSA, atau VTT)</string>
     <string name="ce_player_controls_unlock">Buka kunci pemutar</string>
+    <string name="ce_decrease_speed">Kurangi kecepatan</string>
+    <string name="ce_increase_speed">Tambah kecepatan</string>
 </resources>

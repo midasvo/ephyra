@@ -51,4 +51,6 @@
     <string name="ce_subtitle_file_unreadable">Tiedostoa ei voitu lukea</string>
     <string name="ce_subtitle_file_not_subtitle">Tämä ei ole tekstitystiedosto (SRT, ASS, SSA tai VTT)</string>
     <string name="ce_player_controls_unlock">Avaa soittimen lukituksen</string>
+    <string name="ce_decrease_speed">Vähennä nopeutta</string>
+    <string name="ce_increase_speed">Lisää nopeutta</string>
 </resources>

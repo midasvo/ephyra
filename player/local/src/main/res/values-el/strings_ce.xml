@@ -50,4 +50,6 @@
     <string name="ce_subtitle_file_unreadable">Δεν ήταν δυνατή η ανάγνωση του αρχείου</string>
     <string name="ce_subtitle_file_not_subtitle">Το αρχείο δεν είναι αρχείο υποτίτλων (SRT, ASS, SSA ή VTT)</string>
     <string name="ce_player_controls_unlock">Ξεκλείδωμα αναπαραγωγής</string>
+    <string name="ce_decrease_speed">Μείωση ταχύτητας</string>
+    <string name="ce_increase_speed">Αύξηση ταχύτητας</string>
 </resources>

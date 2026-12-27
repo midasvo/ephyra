@@ -53,4 +53,6 @@
     <string name="ce_subtitle_file_unreadable">Fișierul nu a putut fi citit</string>
     <string name="ce_subtitle_file_not_subtitle">Acesta nu este un fișier de subtitrare (SRT, ASS, SSA sau VTT)</string>
     <string name="ce_player_controls_unlock">Deblochează playerul</string>
+    <string name="ce_decrease_speed">Redu viteza</string>
+    <string name="ce_increase_speed">Crește viteza</string>
 </resources>

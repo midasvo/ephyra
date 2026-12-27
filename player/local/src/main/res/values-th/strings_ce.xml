@@ -48,4 +48,6 @@
     <string name="ce_subtitle_file_unreadable">อ่านไฟล์นี้ไม่ได้</string>
     <string name="ce_subtitle_file_not_subtitle">ไฟล์นี้ไม่ใช่ไฟล์คำบรรยาย (SRT, ASS, SSA หรือ VTT)</string>
     <string name="ce_player_controls_unlock">ปลดล็อกตัวเล่น</string>
+    <string name="ce_decrease_speed">ลดความเร็ว</string>
+    <string name="ce_increase_speed">เพิ่มความเร็ว</string>
 </resources>

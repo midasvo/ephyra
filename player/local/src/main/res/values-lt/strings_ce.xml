@@ -54,4 +54,6 @@
     <string name="ce_subtitle_file_unreadable">Nepavyko perskaityti šio failo</string>
     <string name="ce_subtitle_file_not_subtitle">Tai ne subtitrų failas (SRT, ASS, SSA arba VTT)</string>
     <string name="ce_player_controls_unlock">Atrakinti grotuvą</string>
+    <string name="ce_decrease_speed">Sumažinti greitį</string>
+    <string name="ce_increase_speed">Padidinti greitį</string>
 </resources>

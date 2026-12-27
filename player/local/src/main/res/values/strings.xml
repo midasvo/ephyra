@@ -82,4 +82,7 @@
     <string name="ce_subtitle_file_not_subtitle">This is not a subtitle file (SRT, ASS, SSA or VTT)</string>
     <!-- CE (#1399): what a screen reader calls the button that unlocks the player, next to "Locks the player" -->
     <string name="ce_player_controls_unlock">Unlocks the player</string>
+    <!-- CE (#1386): what a screen reader calls the minus and plus buttons of the playback speed dialog. -->
+    <string name="ce_decrease_speed">Decrease speed</string>
+    <string name="ce_increase_speed">Increase speed</string>
 </resources>
