@@ -57,6 +57,18 @@ class PlayerSpeedPickerTest {
         }
 
     @Test
+    fun `the minus button stops at the slowest speed`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setContent { PlayerSpeedPicker(0.3f, applied::add, presets::add) }
+
+            onNodeWithContentDescription("Decrease speed").performClick()
+
+            onNodeWithContentDescription("Decrease speed").assertIsNotEnabled()
+            onNodeWithContentDescription("Increase speed").assertIsEnabled()
+            assertEquals(listOf(0.25f), applied)
+        }
+
+    @Test
     fun `the slider applies the nearest offered speed`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setContent { PlayerSpeedPicker(1f, applied::add, presets::add) }

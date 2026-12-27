@@ -97,5 +97,5 @@ On emulators, with the test server:
 - `MpvPlayerSpeedTest` fails without the fixes in `MPVPlayer`.
 
 Not checked: a real phone or TV, the sound by ear, a phone in portrait, a tablet, a language other
-than English on the screen, the hold gesture above 2x on a device (it has a unit test), and the
-checklist's https and slow-link items, which this change does not touch.
+than English on the screen, the hold gesture above 2x on a device (only its rule, `whileHeld`,
+has a unit test), and the checklist's https and slow-link items, which this change does not touch.
