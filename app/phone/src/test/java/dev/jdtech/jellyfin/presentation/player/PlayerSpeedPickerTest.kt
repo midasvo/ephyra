@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.presentation.player
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
@@ -67,6 +69,25 @@ class PlayerSpeedPickerTest {
 
             onNodeWithText("1.1x").assertExists()
             assertEquals(1.1f, applied.last())
+        }
+
+    @Test
+    fun `a drag of the slider applies its speed once, when it is let go`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setContent { PlayerSpeedPicker(1f, applied::add, presets::add) }
+            val slider = onNodeWithContentDescription("Select playback speed")
+
+            slider.performTouchInput {
+                down(center)
+                repeat(5) { moveBy(Offset(width / 20f, 0f)) }
+            }
+            waitForIdle()
+            assertEquals(emptyList(), applied)
+
+            slider.performTouchInput { up() }
+            waitForIdle()
+            assertEquals(1, applied.size)
+            assert(applied.single() > 1f) { "the drag went right, but applied ${applied.single()}" }
         }
 
     @Test
