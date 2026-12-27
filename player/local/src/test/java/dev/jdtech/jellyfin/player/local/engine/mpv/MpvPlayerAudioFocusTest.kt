@@ -404,11 +404,12 @@ class MpvPlayerAudioFocusTest {
     }
 }
 
-/** libmpv without its native part: remembers the flags it was told, and answers nothing. */
+/** libmpv without its native part: remembers what it was told, and answers nothing. */
 @Implements(MPVLib::class)
 class ShadowMpvLib {
     companion object {
         val properties = ConcurrentHashMap<String, Boolean>()
+        val doubles = ConcurrentHashMap<String, Double>()
 
         /** Without `System.loadLibrary`. */
         @JvmStatic
@@ -428,5 +429,10 @@ class ShadowMpvLib {
     @Implementation
     fun nativeSetPropertyBoolean(instance: Long, name: String, value: Boolean) {
         properties[name] = value
+    }
+
+    @Implementation
+    fun nativeSetPropertyDouble(instance: Long, name: String, value: Double) {
+        doubles[name] = value
     }
 }

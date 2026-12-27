@@ -1749,7 +1749,8 @@ class MPVPlayer(
     /**
      * Forgets what belongs to the previous file. Not the playback state or playWhenReady: callers
      * change those through [setPlayerStateAndNotifyIfChanged], so listeners hear about it. Clearing
-     * them here silently left playWhenReady false after every prepare (#305).
+     * them here silently left playWhenReady false after every prepare (#305). Not the speed either:
+     * mpv keeps it for the next file and sends no change for it (#1386).
      */
     private fun resetInternalState() {
         isPlayerReady = false
@@ -1758,7 +1759,6 @@ class MPVPlayer(
         currentPositionMs = null
         currentCacheDurationMs = null
         currentTracks = Tracks.EMPTY
-        playbackParameters = PlaybackParameters.DEFAULT
         subtitles.reset(emptyList(), preferredLanguage = null)
         fileStarted = false
         lastTrackList = null
@@ -1826,12 +1826,9 @@ class MPVPlayer(
         val positionMs = seekCompletion.retryPositionMs(currentPosition)
         val uri = "${internalMediaItems[index].localConfiguration?.uri}"
         Timber.d("mpv: loading item $index again at $positionMs ms after the error")
-        // mpv keeps its speed for the new file; mpv sends no change for it, so keep it here too.
-        val parameters = playbackParameters
         // The same index, so this sends no playlist-play-index: it resets the file state and the
         // external subtitles, and sets BUFFERING.
         prepareMediaItem(index)
-        playbackParameters = parameters
         initialSeekTo = positionMs
         // #576: no start option at 0, as in prepare(): an item that never opened is loaded again
         // from its beginning, and mpv seeks for start=0 too.
