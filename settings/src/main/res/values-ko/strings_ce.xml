@@ -271,4 +271,6 @@
     <string name="ce_pref_poster_size">포스터 크기</string>
     <string name="ce_poster_size_small">작게</string>
     <string name="ce_poster_size_medium">보통</string>
+    <string name="ce_pref_hide_server_management">서버 관리 숨기기</string>
+    <string name="ce_pref_hide_server_management_summary">이 기기의 이 프로필에만 적용</string>
 </resources>

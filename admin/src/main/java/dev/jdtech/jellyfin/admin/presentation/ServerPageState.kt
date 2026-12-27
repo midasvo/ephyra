@@ -94,6 +94,6 @@ sealed interface ServerPageAction {
 sealed interface ServerPageEvent {
     data class ShowMessage(val text: UiText) : ServerPageEvent
 
-    /** The user is no administrator any more: the page closes. */
+    /** The user is no administrator any more, or hid the management: the page closes. */
     data object Close : ServerPageEvent
 }

@@ -18,6 +18,7 @@ import dev.jdtech.jellyfin.application.settings.port.InterfaceSettings
 import dev.jdtech.jellyfin.application.settings.port.LibrarySettings
 import dev.jdtech.jellyfin.application.settings.port.MediaSegmentSettings
 import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
+import dev.jdtech.jellyfin.application.settings.port.ServerManagementSettings
 import dev.jdtech.jellyfin.application.settings.port.SignedInUser
 import dev.jdtech.jellyfin.application.settings.port.StillWatchingSettings
 import dev.jdtech.jellyfin.application.userdata.port.ResumeThresholdsStore
@@ -28,6 +29,7 @@ import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.model.AutoPlayNextSetting
 import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
 import javax.inject.Inject
@@ -296,6 +298,18 @@ class AppPreferencesSignedInUser @Inject constructor(private val preferences: Ap
         preferences.observe(preferences.sessionUserId).map { it?.toUserId() }
 }
 
+/** #1379: [ServerManagementSettings] over the switch each account has of its own. */
+@Singleton
+class AppPreferencesServerManagementSettings
+@Inject
+constructor(private val preferences: AppPreferences) : ServerManagementSettings {
+    override fun isHidden(account: AccountKey): Boolean =
+        preferences.getValue(preferences.hideServerManagement(account))
+
+    override fun observeHidden(account: AccountKey): Flow<Boolean> =
+        preferences.observe(preferences.hideServerManagement(account))
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AppPreferencesPortsModule {
@@ -338,6 +352,11 @@ abstract class AppPreferencesPortsModule {
     @Binds abstract fun bindHomeSettings(impl: AppPreferencesHomeSettings): HomeSettings
 
     @Binds abstract fun bindLibrarySettings(impl: AppPreferencesLibrarySettings): LibrarySettings
+
+    @Binds
+    abstract fun bindServerManagementSettings(
+        impl: AppPreferencesServerManagementSettings,
+    ): ServerManagementSettings
 
     @Binds abstract fun bindSignedInUser(impl: AppPreferencesSignedInUser): SignedInUser
 

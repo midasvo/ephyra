@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Размер на плакатите</string>
     <string name="ce_poster_size_small">Малък</string>
     <string name="ce_poster_size_medium">Среден</string>
+    <string name="ce_pref_hide_server_management">Скриване на управлението на сървъра</string>
+    <string name="ce_pref_hide_server_management_summary">За този профил на това устройство</string>
 </resources>

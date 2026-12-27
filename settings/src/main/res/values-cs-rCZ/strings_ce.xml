@@ -277,4 +277,6 @@
     <string name="ce_pref_poster_size">Velikost plakátů</string>
     <string name="ce_poster_size_small">Malé</string>
     <string name="ce_poster_size_medium">Střední</string>
+    <string name="ce_pref_hide_server_management">Skrýt správu serveru</string>
+    <string name="ce_pref_hide_server_management_summary">Pro tento profil na tomto zařízení</string>
 </resources>

@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.admin.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.application.server.service.ServerManagement
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.StreamDelivery
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
@@ -21,7 +21,7 @@ import timber.log.Timber
 
 /** What the Server row in the settings shows. */
 data class ServerRowState(
-    /** Whether the row is there at all: only for an administrator. */
+    /** Whether the row is there at all: for an administrator who has not hidden it. */
     val visible: Boolean = false,
     /** Null until the server has answered. */
     val summary: ServerSummary? = null,
@@ -35,7 +35,7 @@ class ServerRowViewModel
 @Inject
 constructor(
     private val server: MediaServer,
-    private val permissions: AccountPermissions,
+    private val management: ServerManagement,
     private val active: ActiveServerHolder,
 ) : ViewModel() {
     private data class Held(val account: AccountKey?, val summary: ServerSummary)
@@ -44,25 +44,22 @@ constructor(
     private val held = MutableStateFlow<Held?>(null)
 
     val state: StateFlow<ServerRowState> =
-        combine(permissions.flow, held, active.flow) { permissions, held, active ->
+        combine(management.flow, held, active.flow) { offered, held, active ->
                 ServerRowState(
-                    visible = permissions.administrator,
-                    summary =
-                        held
-                            ?.takeIf { permissions.administrator && it.account == active.account }
-                            ?.summary,
+                    visible = offered,
+                    summary = held?.takeIf { offered && it.account == active.account }?.summary,
                 )
             }
             .stateIn(
                 viewModelScope,
                 SharingStarted.Eagerly,
-                ServerRowState(visible = permissions.value.administrator),
+                ServerRowState(visible = management.offered),
             )
 
     /** Keeps the summary up to date for as long as it runs: while the row is on screen. */
     suspend fun poll() {
         while (true) {
-            if (permissions.value.administrator) load()
+            if (management.offered) load()
             delay(POLL_INTERVAL)
         }
     }

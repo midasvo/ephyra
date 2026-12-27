@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Plakatstørrelse</string>
     <string name="ce_poster_size_small">Lille</string>
     <string name="ce_poster_size_medium">Mellem</string>
+    <string name="ce_pref_hide_server_management">Skjul serveradministration</string>
+    <string name="ce_pref_hide_server_management_summary">For denne profil på denne enhed</string>
 </resources>

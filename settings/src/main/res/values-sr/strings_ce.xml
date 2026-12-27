@@ -275,4 +275,6 @@
     <string name="ce_playback_log_empty">Ништа није репродуковано од покретања апликације</string>
     <string name="ce_playback_log_saved">Дневник репродукције је сачуван у %1$s</string>
     <string name="ce_playback_log_save_failed">Чување дневника репродукције није успело</string>
+    <string name="ce_pref_hide_server_management">Сакриј управљање сервером</string>
+    <string name="ce_pref_hide_server_management_summary">За овај профил на овом уређају</string>
 </resources>

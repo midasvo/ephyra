@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.ce.presentation.settings
 
 import android.content.Context
+import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppCaches
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.CastBuild
@@ -17,7 +20,15 @@ import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SubtitleStyleSettingsViewModel
+import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlinx.coroutines.Dispatchers
+
+/** The top page, for an account whose [permissions] the server has given if they were refreshed. */
+internal fun topPage(
+    tree: SettingsTree,
+    active: ActiveServerHolder = ActiveServerHolder(ActiveServer.NONE),
+    permissions: AccountPermissions = AccountPermissions(FakeMediaServer(), active),
+) = SettingsViewModel(tree, permissions, active)
 
 /** The view model the settings screens pick for [path], as `settingsPageViewModel` does there. */
 internal fun settingsPageViewModel(
@@ -28,7 +39,7 @@ internal fun settingsPageViewModel(
     appCaches: AppCaches = AppCaches.None,
 ): SettingsPageViewModel =
     when (SettingsPage.of(path)) {
-        SettingsPage.ROOT -> SettingsViewModel(tree)
+        SettingsPage.ROOT -> topPage(tree)
         SettingsPage.LANGUAGE -> LanguageSettingsViewModel(tree)
         SettingsPage.INTERFACE -> InterfaceSettingsViewModel(context, tree)
         SettingsPage.DETAIL_PAGES -> DetailPagesSettingsViewModel(tree)

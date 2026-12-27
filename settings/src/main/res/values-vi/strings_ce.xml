@@ -271,4 +271,6 @@
     <string name="ce_pref_poster_size">Kích thước poster</string>
     <string name="ce_poster_size_small">Nhỏ</string>
     <string name="ce_poster_size_medium">Vừa</string>
+    <string name="ce_pref_hide_server_management">Ẩn phần quản lý máy chủ</string>
+    <string name="ce_pref_hide_server_management_summary">Cho hồ sơ này trên thiết bị này</string>
 </resources>

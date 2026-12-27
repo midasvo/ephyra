@@ -271,4 +271,6 @@
     <string name="ce_pref_poster_size">海报大小</string>
     <string name="ce_poster_size_small">小</string>
     <string name="ce_poster_size_medium">中</string>
+    <string name="ce_pref_hide_server_management">隐藏服务器管理</string>
+    <string name="ce_pref_hide_server_management_summary">仅限此设备上的此个人资料</string>
 </resources>

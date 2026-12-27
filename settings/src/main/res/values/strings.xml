@@ -276,6 +276,8 @@
     <string name="pref_ask_user_on_start_summary">When this server has more than one user, the app opens on the user list instead of Home</string>
     <string name="ce_settings_profile_pin">Profile PIN</string>
     <string name="ce_settings_profile_pin_summary">Lock this profile on this device</string>
+    <string name="ce_pref_hide_server_management">Hide server management</string>
+    <string name="ce_pref_hide_server_management_summary">For this profile on this device</string>
     <string name="ce_settings_profile_lock">Profile lock</string>
     <!-- CE (#332): what the movie, show and episode pages show -->
     <string name="ce_settings_detail_pages">Detail pages</string>

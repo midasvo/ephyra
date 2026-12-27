@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Affischstorlek</string>
     <string name="ce_poster_size_small">Liten</string>
     <string name="ce_poster_size_medium">Medel</string>
+    <string name="ce_pref_hide_server_management">Dölj serverhantering</string>
+    <string name="ce_pref_hide_server_management_summary">För den här profilen på den här enheten</string>
 </resources>

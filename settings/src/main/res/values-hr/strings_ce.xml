@@ -275,4 +275,6 @@
     <string name="ce_playback_log_empty">Ništa nije reproducirano od pokretanja aplikacije</string>
     <string name="ce_playback_log_saved">Zapisnik reprodukcije spremljen je u %1$s</string>
     <string name="ce_playback_log_save_failed">Spremanje zapisnika reprodukcije nije uspjelo</string>
+    <string name="ce_pref_hide_server_management">Sakrij upravljanje poslužiteljem</string>
+    <string name="ce_pref_hide_server_management_summary">Za ovaj profil na ovom uređaju</string>
 </resources>

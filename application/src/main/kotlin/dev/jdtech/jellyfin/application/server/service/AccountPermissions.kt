@@ -36,6 +36,9 @@ class AccountPermissions(
     val value: UserPermissions
         get() = held.value.of(active.value.account)
 
+    /** The permissions of [account]: [UserPermissions.NONE] when what is known is of another. */
+    fun of(account: AccountKey): UserPermissions = held.value.of(account)
+
     private fun Held?.of(account: AccountKey?): UserPermissions =
         this?.takeIf { it.account == account }?.permissions ?: UserPermissions.NONE
 

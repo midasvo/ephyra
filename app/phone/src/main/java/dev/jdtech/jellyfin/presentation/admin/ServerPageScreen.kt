@@ -36,6 +36,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +60,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import dev.jdtech.jellyfin.admin.R as AdminR
 import dev.jdtech.jellyfin.admin.presentation.ServerPageAction
 import dev.jdtech.jellyfin.admin.presentation.ServerPageEvent
@@ -89,6 +91,7 @@ import dev.jdtech.jellyfin.setup.presentation.pin.ProfileLockCheckAction
 import dev.jdtech.jellyfin.setup.presentation.pin.ProfileLockCheckViewModel
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import java.text.NumberFormat
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
@@ -152,12 +155,14 @@ private fun ServerPage(
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.poll() }
     }
+    val scope = rememberCoroutineScope()
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is ServerPageEvent.ShowMessage ->
                 Toast.makeText(context, event.text.asString(context.resources), Toast.LENGTH_SHORT)
                     .show()
-            is ServerPageEvent.Close -> navigateBack()
+            // It comes once, and navigating back does nothing while the window is paused.
+            is ServerPageEvent.Close -> scope.launch { lifecycle.withResumed { navigateBack() } }
         }
     }
 

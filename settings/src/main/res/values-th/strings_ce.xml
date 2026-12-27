@@ -271,4 +271,6 @@
     <string name="ce_playback_log_empty">ยังไม่มีการเล่นตั้งแต่เปิดแอป</string>
     <string name="ce_playback_log_saved">บันทึกไฟล์บันทึกการเล่นไว้ที่ %1$s</string>
     <string name="ce_playback_log_save_failed">บันทึกไฟล์บันทึกการเล่นไม่สำเร็จ</string>
+    <string name="ce_pref_hide_server_management">ซ่อนการจัดการเซิร์ฟเวอร์</string>
+    <string name="ce_pref_hide_server_management_summary">สำหรับโปรไฟล์นี้บนอุปกรณ์นี้</string>
 </resources>

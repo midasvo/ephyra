@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">पोस्टर का आकार</string>
     <string name="ce_poster_size_small">छोटा</string>
     <string name="ce_poster_size_medium">मध्यम</string>
+    <string name="ce_pref_hide_server_management">सर्वर प्रबंधन छिपाएँ</string>
+    <string name="ce_pref_hide_server_management_summary">इस डिवाइस पर इस प्रोफ़ाइल के लिए</string>
 </resources>

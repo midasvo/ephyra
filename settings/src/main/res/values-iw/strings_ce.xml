@@ -275,4 +275,6 @@
     <string name="ce_pref_poster_size">גודל הפוסטר</string>
     <string name="ce_poster_size_small">קטן</string>
     <string name="ce_poster_size_medium">בינוני</string>
+    <string name="ce_pref_hide_server_management">הסתרת ניהול השרת</string>
+    <string name="ce_pref_hide_server_management_summary">עבור הפרופיל הזה במכשיר הזה</string>
 </resources>

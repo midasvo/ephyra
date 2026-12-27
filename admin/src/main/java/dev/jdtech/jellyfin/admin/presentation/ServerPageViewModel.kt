@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.admin.R
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
+import dev.jdtech.jellyfin.application.server.service.ServerManagement
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
@@ -30,6 +31,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,6 +49,7 @@ internal constructor(
     private val server: MediaServer,
     private val permissions: AccountPermissions,
     private val active: ActiveServerHolder,
+    management: ServerManagement,
     private val clock: TimeSource,
 ) : ViewModel() {
     @Inject
@@ -54,7 +57,8 @@ internal constructor(
         server: MediaServer,
         permissions: AccountPermissions,
         active: ActiveServerHolder,
-    ) : this(server, permissions, active, TimeSource.Monotonic)
+        management: ServerManagement,
+    ) : this(server, permissions, active, management, TimeSource.Monotonic)
 
     private val _state =
         MutableStateFlow(
@@ -80,6 +84,14 @@ internal constructor(
      */
     private var restartTaken: TimeMark? = null
     private var wasAway = false
+
+    init {
+        // Hidden in another window, while this one shows the page.
+        viewModelScope.launch {
+            management.hidden.first { it }
+            eventsChannel.send(ServerPageEvent.Close)
+        }
+    }
 
     /** Looks at the server until it is cancelled. */
     suspend fun poll(): Unit = coroutineScope {

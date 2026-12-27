@@ -273,4 +273,6 @@
     <string name="ce_pref_poster_size">Postergröße</string>
     <string name="ce_poster_size_small">Klein</string>
     <string name="ce_poster_size_medium">Mittel</string>
+    <string name="ce_pref_hide_server_management">Serververwaltung ausblenden</string>
+    <string name="ce_pref_hide_server_management_summary">Für dieses Profil auf diesem Gerät</string>
 </resources>
