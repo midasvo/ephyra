@@ -48,4 +48,5 @@
     <string name="ce_subtitle_load_from_device">Muat dari perangkat</string>
     <string name="ce_subtitle_file_unreadable">File ini tidak dapat dibaca</string>
     <string name="ce_subtitle_file_not_subtitle">Ini bukan file subtitle (SRT, ASS, SSA, atau VTT)</string>
+    <string name="ce_player_controls_unlock">Buka kunci pemutar</string>
 </resources>

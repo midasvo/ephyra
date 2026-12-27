@@ -28,13 +28,14 @@ import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.radioState
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 /**
  * CE (#126): a single-choice list for the TV player (audio, subtitles, speed). The selected option
- * has focus when it opens. Picking an option calls [onSelect] and closes the dialog; the caller
- * puts focus back on the button that opened it.
+ * has focus when it opens; with -1 none is selected and the first has it. Picking an option calls
+ * [onSelect] and closes the dialog; the caller puts focus back on the button that opened it.
  */
 @Composable
 fun TvSelectionDialog(
@@ -83,6 +84,7 @@ fun TvSelectionDialog(
                             },
                             modifier =
                                 Modifier.fillMaxWidth()
+                                    .radioState(index == selectedIndex)
                                     .then(
                                         if (index == initial)
                                             Modifier.focusRequester(focusRequester)

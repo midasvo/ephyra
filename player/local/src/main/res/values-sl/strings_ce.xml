@@ -54,4 +54,5 @@
     <string name="ce_subtitle_load_from_device">Naloži iz naprave</string>
     <string name="ce_subtitle_file_unreadable">Te datoteke ni bilo mogoče prebrati</string>
     <string name="ce_subtitle_file_not_subtitle">To ni datoteka s podnapisi (SRT, ASS, SSA ali VTT)</string>
+    <string name="ce_player_controls_unlock">Odklene predvajalnik</string>
 </resources>

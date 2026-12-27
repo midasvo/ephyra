@@ -54,4 +54,5 @@
     <string name="ce_subtitle_load_from_device">Načítať zo zariadenia</string>
     <string name="ce_subtitle_file_unreadable">Tento súbor sa nepodarilo prečítať</string>
     <string name="ce_subtitle_file_not_subtitle">Toto nie je súbor s titulkami (SRT, ASS, SSA alebo VTT)</string>
+    <string name="ce_player_controls_unlock">Odomkne prehrávač</string>
 </resources>

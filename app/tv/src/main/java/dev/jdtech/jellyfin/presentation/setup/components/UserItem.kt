@@ -25,6 +25,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,8 +50,10 @@ import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraMotion
 import dev.jdtech.jellyfin.core.presentation.ephyra.reducedMotion
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.model.hasPin
+import dev.jdtech.jellyfin.domain.server.model.profileLockType
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.setup.presentation.users.userBadges
 
 val UserItemAvatarSize = 144.dp
 
@@ -67,6 +74,7 @@ fun UserItem(
     onFocused: (User) -> Unit = {},
     focusRequester: FocusRequester? = null,
 ) {
+    val badges = userBadges(current, user.profileLockType).map { stringResource(it) }.joinToString()
     var focused by remember { mutableStateOf(false) }
     val focusedScale = EphyraFocusScale
     // The badge sits on the avatar's corner, which the circle-clipped Surface would cut off, so it
@@ -103,6 +111,11 @@ fun UserItem(
                     ),
                 modifier =
                     Modifier.size(UserItemAvatarSize)
+                        // The name and the caption are drawn under the face, outside it.
+                        .semantics {
+                            contentDescription = listOfNotNull(user.name, caption).joinToString()
+                            if (badges.isNotEmpty()) stateDescription = badges
+                        }
                         .then(
                             if (focusRequester != null) Modifier.focusRequester(focusRequester)
                             else Modifier,
@@ -179,6 +192,8 @@ fun UserItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            // The face already says it; a screen reader would read it twice.
+            modifier = Modifier.clearAndSetSemantics {},
         )
         if (caption != null) {
             Text(
@@ -187,6 +202,7 @@ fun UserItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
     }

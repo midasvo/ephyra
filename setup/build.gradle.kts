@@ -40,6 +40,7 @@ dependencies {
     testImplementation(libs.junit)
     // #899 (R9): the tests build the real stores over Room; the production code cannot see data.
     testImplementation(projects.data)
+    testImplementation(libs.androidx.room3.runtime)
     testImplementation(projects.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     // CE (#425): the repository and ViewModel tests need a Context for the preferences.

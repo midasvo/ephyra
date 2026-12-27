@@ -50,4 +50,5 @@
     <string name="ce_subtitle_load_from_device">डिवाइस से लोड करें</string>
     <string name="ce_subtitle_file_unreadable">यह फ़ाइल पढ़ी नहीं जा सकी</string>
     <string name="ce_subtitle_file_not_subtitle">यह सबटाइटल फ़ाइल नहीं है (SRT, ASS, SSA या VTT)</string>
+    <string name="ce_player_controls_unlock">प्लेयर अनलॉक करें</string>
 </resources>

@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.core.session
 
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.RequestWatcher
@@ -72,6 +73,9 @@ internal class FakeServerSession(
 
     override val userId: UserId?
         get() = active.value.userId
+
+    override val account: AccountKey?
+        get() = active.value.account
 
     var tokenCheck: suspend () -> Boolean = { true }
     @Volatile var tokenChecks = 0

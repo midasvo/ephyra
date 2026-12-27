@@ -16,5 +16,5 @@ fun ServerWithAddressesDto.toServerWithAddresses(): ServerWithAddresses =
     ServerWithAddresses(
         server.toServer(),
         addresses.map { it.toServerAddress() }.inOrder(),
-        user?.toUser(),
+        currentUserOf(server, user),
     )

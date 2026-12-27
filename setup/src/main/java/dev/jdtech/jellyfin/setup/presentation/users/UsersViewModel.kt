@@ -37,6 +37,12 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
     private var loadJob: Job? = null
 
     /**
+     * CE (#1437): the users being removed. That can take some seconds, for the server; they are off
+     * the list from the start and can no longer be chosen.
+     */
+    private val removing = mutableSetOf<UserId>()
+
+    /**
      * Loads the users of the current server. The screen calls it each time it is shown, and
      * since #1071 the same screen (and this ViewModel) is shown again after another server was
      * picked: a load of the previous server that is still waiting for its public users is
@@ -46,7 +52,7 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val server = repository.getCurrentServer() ?: return@launch
-            val users = repository.getUsers(server.id)
+            val users = repository.getUsers(server.id).filterNot { it.id in removing }
             val userIds = users.map { it.id }
 
             // A call that does not notice the cancellation still must not write.
@@ -79,7 +85,8 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
                 _state.emit(
                     _state.value.copy(
                         users = refreshed,
-                        publicUsers = publicUsers.filterNot { userIds.contains(it.id) },
+                        publicUsers =
+                            publicUsers.filterNot { it.id in userIds || it.id in removing },
                     ),
                 )
             } catch (e: CancellationException) {
@@ -96,8 +103,21 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
      * @param userId The id of the user
      */
     private fun deleteUser(userId: UserId) {
+        if (!removing.add(userId)) return
+        // A load in flight still has the user.
+        loadJob?.cancel()
+        _state.update { state ->
+            state.copy(
+                users = state.users.filterNot { it.id == userId },
+                pinPrompt = state.pinPrompt?.takeUnless { it.userId == userId },
+            )
+        }
         viewModelScope.launch {
-            repository.deleteUser(userId)
+            try {
+                repository.deleteUser(userId)
+            } finally {
+                removing -= userId
+            }
             loadUsers()
         }
     }
@@ -122,9 +142,11 @@ constructor(private val repository: SetupRepository, private val profileLock: Pr
     }
 
     private suspend fun switchTo(userId: UserId) {
+        if (userId in removing) return
         // Unlocked before it becomes current, so the start lock never shows for it.
         profileLock.unlock(userId)
-        repository.setCurrentUser(userId)
+        // CE (#1437): removed on another screen: the list is old, and Home would have no user.
+        if (!repository.setCurrentUser(userId)) return loadUsers()
 
         eventsChannel.send(UsersEvent.NavigateToHome)
     }

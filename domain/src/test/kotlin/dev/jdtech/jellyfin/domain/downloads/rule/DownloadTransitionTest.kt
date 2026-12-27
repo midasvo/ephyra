@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.NotifyFailure
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.PublishDataChange
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEffect.SavePendingRow
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.Claim
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.ClearFinished
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.EngineFailed
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadEvent.EngineLost
@@ -149,9 +150,14 @@ class DownloadTransitionTest {
             assertEquals(
                 Transition(
                     Queued(DownloadFacts(item, 3_000_000, smartQueued = false, addedAt = NOW)),
-                    listOf(SavePendingRow),
+                    listOf(SavePendingRow, ClearSmartQueued),
                 ),
                 stage.on(Enqueue(item, 3_000_000, smartQueued = false), NOW),
+            )
+            // Smart Downloads asking again takes no mark off (#1429).
+            assertEquals(
+                listOf(SavePendingRow),
+                stage.on(Enqueue(item, 3_000_000, smartQueued = true), NOW).effects,
             )
         }
     }
@@ -250,8 +256,14 @@ class DownloadTransitionTest {
 
     @Test
     fun `row 10a, a version that is gone waits for the user, not for the server`() {
-        // Also an item the server has no version of at all (#1304).
-        for (reason in listOf(DownloadFailure.VersionGone, DownloadFailure.NoSources)) {
+        // Also an item the server has no version of at all (#1304), and a file that is another
+        // download's (#1340).
+        for (reason in
+            listOf(
+                DownloadFailure.VersionGone,
+                DownloadFailure.NoSources,
+                DownloadFailure.FileInUse,
+            )) {
             val gone = starting.on(StartFailed(ATTEMPT, reason, online = true), NOW)
 
             assertEquals(
@@ -568,6 +580,23 @@ class DownloadTransitionTest {
     }
 
     @Test
+    fun `rows 29 and 33, a download found in the rows keeps the version picked for it`() {
+        val picked = "360p".toMediaSourceId()
+        val partial = RestoredPartial(item, null, smartQueued = false, NOW, sourceId = picked)
+        for (event in listOf(partial, Reattached(item, 9L, picked))) {
+            assertEquals(picked, null.on(event, NOW).stage?.facts?.sourceId)
+        }
+    }
+
+    @Test
+    fun `row 33, a reattached download is still the one Smart Downloads queued`() {
+        for (smart in listOf(true, false)) {
+            val event = Reattached(item, 9L, smartQueued = smart)
+            assertEquals(smart, null.on(event, NOW).stage?.facts?.smartQueued)
+        }
+    }
+
+    @Test
     fun `row 30, a restored pending row is queued with the time it was added`() {
         assertEquals(
             Transition(Queued(DownloadFacts(item, 2_000_000, smartQueued = true, 1_234L))),
@@ -612,6 +641,18 @@ class DownloadTransitionTest {
     }
 
     @Test
+    fun `row 3a, a claim takes the mark off at any stage and changes nothing else`() {
+        val smart = facts.copy(smartQueued = true)
+        for (stage in listOf(queued, starting, running, paused, finalizing, finished, refused)) {
+            assertEquals(
+                Transition(stage.withFacts(facts), listOf(ClearSmartQueued)),
+                stage.withFacts(smart).on(Claim, NOW),
+            )
+        }
+        assertEquals(Transition(null, listOf(ClearSmartQueued)), null.on(Claim, NOW))
+    }
+
+    @Test
     fun `every pair the table does not name leaves the stage as it is, with no effects`() {
         val otherTask = Running(facts, transfer.copy(downloadId = DOWNLOAD_ID + 1))
         val stages: List<DownloadStage?> =
@@ -632,6 +673,7 @@ class DownloadTransitionTest {
             listOf(
                 Enqueue(item, null, smartQueued = false),
                 Enqueue(item, null, smartQueued = true),
+                Claim,
                 Start(ATTEMPT),
                 Started(ATTEMPT, DOWNLOAD_ID, isTranscode = false),
                 StartFailed(ATTEMPT, null, online = true),
@@ -681,6 +723,7 @@ class DownloadTransitionTest {
             (stage as? Running)?.transfer?.downloadId ?: (stage as? Paused)?.transfer?.downloadId
         return when (event) {
             is Enqueue,
+            Claim,
             is Started,
             Remove,
             is RestoredPartial,

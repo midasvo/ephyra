@@ -93,6 +93,86 @@ class ServerDatabaseMigrationTest {
     // should be like.
     @Test fun `schema 27 migrates with its data`() = migratesWithData(27)
 
+    /** #1355: the last schema before a marked row says which part of it is to be sent. */
+    @Test fun `schema 28 migrates with its data`() = migratesWithData(28)
+
+    /** #1340: the last schema before a source row says whether its version was picked. */
+    @Test fun `schema 29 migrates with its data`() = migratesWithData(29)
+
+    /**
+     * CE (#1355): rows of schema 28 are kept as they are and a marked one is sent whole, because
+     * nothing says what changed in it. The new column is the only change.
+     */
+    @Test
+    fun `schema 28 user data migrates to be sent whole`() =
+        runBlocking<Unit> {
+            val before =
+                helper.createDatabase(28).run {
+                    insertRows(28)
+                    execSQL(
+                        "INSERT INTO userdata (userId, itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate) VALUES ('$USER', '$EPISODE', 1, 0, 0, 0, NULL)",
+                    )
+                    val described = describeSchema()
+                    close()
+                    described
+                }
+
+            helper.runMigrationsAndValidate(latest, MIGRATIONS).apply {
+                assertEquals(
+                    listOf(
+                        listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0"),
+                        listOf(EPISODE, "1", "0", "0", "0", null, "0"),
+                    ),
+                    rowsOf(
+                        "SELECT itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart FROM userdata ORDER BY itemId",
+                        (0..6).toList(),
+                    ),
+                )
+                assertEquals(
+                    before + UNSENT_PART_COLUMN + SOURCE_PICKED_COLUMN + MARKED_ON_COLUMN,
+                    describeSchema(),
+                )
+                close()
+            }
+        }
+
+    /** #1418: the last schema before a marked row says which server it is for. */
+    @Test fun `schema 30 migrates with its data`() = migratesWithData(30)
+
+    /**
+     * CE (#1418): rows of schema 30 are kept as they are, and a marked one names no server, because
+     * nothing says where it was marked. The new column is the only change.
+     */
+    @Test
+    fun `schema 30 user data migrates without a server`() =
+        runBlocking<Unit> {
+            val before =
+                helper.createDatabase(30).run {
+                    insertRows(30)
+                    execSQL(
+                        "INSERT INTO userdata (userId, itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart) VALUES ('$USER', '$EPISODE', 1, 0, 0, 1, NULL, 2)",
+                    )
+                    val described = describeSchema()
+                    close()
+                    described
+                }
+
+            helper.runMigrationsAndValidate(31, MIGRATIONS).apply {
+                assertEquals(
+                    listOf(
+                        listOf(MOVIE, "0", "1", "$POSITION", "1", "$LAST_PLAYED", "0", null),
+                        listOf(EPISODE, "1", "0", "0", "1", null, "2", null),
+                    ),
+                    rowsOf(
+                        "SELECT itemId, played, favorite, playbackPositionTicks, toBeSynced, lastPlayedDate, unsentPart, markedOn FROM userdata ORDER BY itemId",
+                        (0..7).toList(),
+                    ),
+                )
+                assertEquals(before + MARKED_ON_COLUMN, describeSchema())
+                close()
+            }
+        }
+
     @Test
     fun `an older build leaves a newer database intact`() = runBlocking {
         val file = context.getDatabasePath("servers")
@@ -180,7 +260,10 @@ class ServerDatabaseMigrationTest {
                         PENDING_LIKE_COLUMNS -
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
-                        ADDRESS_ORDER_COLUMNS,
+                        ADDRESS_ORDER_COLUMNS -
+                        UNSENT_PART_COLUMN -
+                        SOURCE_PICKED_COLUMN -
+                        MARKED_ON_COLUMN,
                     message = "the migration changed more than the servers table's new column",
                 )
                 assertTrue(SERVER_TYPE_COLUMN in after, message = "no type column: $after")
@@ -215,7 +298,10 @@ class ServerDatabaseMigrationTest {
                         PENDING_LIKE_COLUMNS -
                         SOURCE_VERSION_COLUMNS -
                         ORIGINAL_LANGUAGE_COLUMNS -
-                        ADDRESS_ORDER_COLUMNS,
+                        ADDRESS_ORDER_COLUMNS -
+                        UNSENT_PART_COLUMN -
+                        SOURCE_PICKED_COLUMN -
+                        MARKED_ON_COLUMN,
                     message = "the migration changed more than the movies table's new column",
                 )
                 assertTrue(MOVIE_KIND_COLUMN in after, message = "no kind column: $after")
@@ -979,6 +1065,13 @@ class ServerDatabaseMigrationTest {
             listOf("movies", "shows", "episodes").map {
                 "$it column originalLanguage TEXT 0 NULL 0"
             }
+
+        /** CE (#1355): which part of a marked row is to be sent. */
+        const val UNSENT_PART_COLUMN = "userdata column unsentPart INTEGER 1 0 0"
+        /** CE (#1340): whether somebody picked the version of a download. */
+        const val SOURCE_PICKED_COLUMN = "sources column picked INTEGER 1 0 0"
+        /** CE (#1418): the server a marked row is for. */
+        const val MARKED_ON_COLUMN = "userdata column markedOn TEXT 0 NULL 0"
         /** CE (#1167): the order of a server's addresses and its automatic switch. */
         val ADDRESS_ORDER_COLUMNS =
             listOf(

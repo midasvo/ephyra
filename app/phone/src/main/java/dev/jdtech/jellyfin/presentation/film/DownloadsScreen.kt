@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,6 +56,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
@@ -613,9 +618,18 @@ private fun LibraryRow(
             onPlayClick = onPlayClick,
             onClick = onClick,
             onLongClick = if (selected == null) onLongClick else null,
+            checked = selected,
             trailing =
                 selected?.let { isSelected ->
-                    { Checkbox(checked = isSelected, onCheckedChange = { onClick() }) }
+                    {
+                        // The row is the control; the minimum size keeps its text as wide as
+                        // before.
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = null,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        )
+                    }
                 },
         )
     }
@@ -678,6 +692,12 @@ private fun SortMenu(sortOrder: DownloadSortOrder, onSortOrderChange: (DownloadS
                         expanded = false
                         onSortOrderChange(order)
                     },
+                    // The check has no description: this says which order is in use.
+                    modifier =
+                        Modifier.semantics {
+                            role = Role.RadioButton
+                            selected = order == sortOrder
+                        },
                 )
             }
         }

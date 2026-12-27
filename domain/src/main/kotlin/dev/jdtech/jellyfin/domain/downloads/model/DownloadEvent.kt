@@ -24,6 +24,12 @@ sealed interface DownloadEvent {
     ) : DownloadEvent
 
     /**
+     * The user asked for it as part of a season or a show, and it is downloaded or on its way
+     * already: it is theirs, and nothing is queued again (row 3a, #1432).
+     */
+    data object Claim : DownloadEvent
+
+    /**
      * The queue picked it to start, as attempt [attemptId] (row 5). Whether the device is online
      * and a slot is free is the queue's choice, made before it sends this.
      */
@@ -105,6 +111,8 @@ sealed interface DownloadEvent {
         val maxBitrate: Int?,
         val smartQueued: Boolean,
         val addedAt: Long,
+        /** The version somebody picked for it, null when the downloader chose one (#1340). */
+        val sourceId: MediaSourceId? = null,
         /** What the partial was meant to be like, from its source row (#1326). */
         val like: EarlierVersion? = null,
     ) : DownloadEvent
@@ -120,6 +128,17 @@ sealed interface DownloadEvent {
         val like: EarlierVersion? = null,
     ) : DownloadEvent
 
-    /** A detail screen found [downloadId] still downloading and hands it to the queue (row 33). */
-    data class Reattached(val itemId: ItemId, val downloadId: Long) : DownloadEvent
+    /**
+     * A detail screen found [downloadId] still downloading and hands it to the queue (row 33). The
+     * version picked for it, its cap, what it is like and whether Smart Downloads queued it come
+     * from its source row, as for [RestoredPartial] (#1340, #1429).
+     */
+    data class Reattached(
+        val itemId: ItemId,
+        val downloadId: Long,
+        val sourceId: MediaSourceId? = null,
+        val maxBitrate: Int? = null,
+        val like: EarlierVersion? = null,
+        val smartQueued: Boolean = false,
+    ) : DownloadEvent
 }

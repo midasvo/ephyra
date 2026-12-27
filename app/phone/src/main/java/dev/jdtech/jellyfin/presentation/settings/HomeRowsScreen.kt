@@ -26,6 +26,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,7 +64,7 @@ fun HomeRowsScreen(navigateBack: () -> Unit, viewModel: HomeRowsViewModel = hilt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsAction) -> Unit) {
+internal fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsAction) -> Unit) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -127,8 +129,9 @@ private fun HomeRowItem(
     onAction: (HomeRowsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val title = entry.title.asString()
     ListItem(
-        headlineContent = { Text(entry.title.asString()) },
+        headlineContent = { Text(title) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
@@ -137,7 +140,8 @@ private fun HomeRowItem(
                 ) {
                     Icon(
                         painter = painterResource(CoreR.drawable.ic_chevron_up),
-                        contentDescription = stringResource(FilmR.string.home_rows_move_up),
+                        contentDescription =
+                            "${stringResource(FilmR.string.home_rows_move_up)}, $title",
                     )
                 }
                 IconButton(
@@ -146,12 +150,14 @@ private fun HomeRowItem(
                 ) {
                     Icon(
                         painter = painterResource(CoreR.drawable.ic_chevron_down),
-                        contentDescription = stringResource(FilmR.string.home_rows_move_down),
+                        contentDescription =
+                            "${stringResource(FilmR.string.home_rows_move_down)}, $title",
                     )
                 }
                 Switch(
                     checked = entry.row.visible,
                     onCheckedChange = { onAction(HomeRowsAction.OnVisibleChange(entry.key, it)) },
+                    modifier = Modifier.semantics { contentDescription = title },
                 )
             }
         },

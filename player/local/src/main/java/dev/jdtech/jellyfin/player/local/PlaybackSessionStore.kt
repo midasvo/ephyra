@@ -18,8 +18,9 @@ import timber.log.Timber
  * activity attaches to the same view model again when the notification brings it back.
  *
  * The session is released by [clear], which clears the view model: when the user closes the player,
- * when the activity goes away without anything left to play in the background, or when a session
- * has been paused with no player screen for [IDLE_RELEASE_MS].
+ * when the activity goes away without anything left to play in the background, when a session has
+ * been paused with no player screen for [IDLE_RELEASE_MS], or when another server or user is put on
+ * with no player screen (#1437).
  */
 @Singleton
 class PlaybackSessionStore @Inject constructor() : ViewModelStoreOwner {
@@ -84,6 +85,14 @@ class PlaybackSessionStore @Inject constructor() : ViewModelStoreOwner {
         if (hasSession && !isUiAttached && !isPlaying) {
             handler.postDelayed(idleRelease, IDLE_RELEASE_MS)
         }
+    }
+
+    /**
+     * CE (#1437): [clear], unless a player screen is attached: that one closes itself, and clears
+     * the session when it is destroyed.
+     */
+    fun clearWithoutUi() {
+        if (!isUiAttached) clear()
     }
 
     /** Releases the session: clears the view model, which releases the player and the service. */

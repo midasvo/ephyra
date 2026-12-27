@@ -39,6 +39,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.switchState
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.core.R as CoreR
@@ -69,7 +70,7 @@ fun HomeRowsScreen(viewModel: HomeRowsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsAction) -> Unit) {
+internal fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsAction) -> Unit) {
     val firstRow = remember { FocusRequester() }
     val retry = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -152,6 +153,7 @@ private fun HomeRowItem(
     toggleModifier: Modifier,
     modifier: Modifier = Modifier,
 ) {
+    val title = entry.title.asString()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
@@ -168,14 +170,14 @@ private fun HomeRowItem(
             border = ClickableSurfaceDefaults.border(focusedBorder = ephyraFocusedBorder()),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
             scale = ClickableSurfaceScale.None,
-            modifier = toggleModifier.weight(1f),
+            modifier = toggleModifier.weight(1f).switchState(entry.row.visible),
         ) {
             Row(
                 modifier = Modifier.padding(MaterialTheme.spacings.default),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = entry.title.asString(),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -184,13 +186,13 @@ private fun HomeRowItem(
         }
         MoveButton(
             icon = CoreR.drawable.ic_chevron_up,
-            description = FilmR.string.home_rows_move_up,
+            description = "${stringResource(FilmR.string.home_rows_move_up)}, $title",
             active = !isFirst,
             onClick = { onAction(HomeRowsAction.OnMoveUp(entry.key)) },
         )
         MoveButton(
             icon = CoreR.drawable.ic_chevron_down,
-            description = FilmR.string.home_rows_move_down,
+            description = "${stringResource(FilmR.string.home_rows_move_down)}, $title",
             active = !isLast,
             onClick = { onAction(HomeRowsAction.OnMoveDown(entry.key)) },
         )
@@ -199,9 +201,9 @@ private fun HomeRowItem(
 
 /** Never disabled, so it keeps focus when its row reaches the end. It's dimmed there instead. */
 @Composable
-private fun MoveButton(icon: Int, description: Int, active: Boolean, onClick: () -> Unit) {
+private fun MoveButton(icon: Int, description: String, active: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.alpha(if (active) 1f else 0.4f)) {
-        Icon(painter = painterResource(icon), contentDescription = stringResource(description))
+        Icon(painter = painterResource(icon), contentDescription = description)
     }
 }
 

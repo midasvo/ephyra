@@ -23,7 +23,7 @@ class DownloadFailureTextTest {
     }
 
     @Test
-    fun `each other reason has its own text`() {
+    fun `each other reason has its text`() {
         val expected =
             mapOf(
                 DownloadFailure.StorageUnavailable to TestDownloadTexts.STORAGE_UNAVAILABLE,
@@ -31,6 +31,8 @@ class DownloadFailureTextTest {
                 DownloadFailure.VersionGone to DownloadsR.string.ce_download_error_version_gone,
                 DownloadFailure.StartError(IOException("x")) to TestDownloadTexts.START_ERROR,
                 DownloadFailure.DownloadingError to TestDownloadTexts.DOWNLOADING_ERROR,
+                // #1340: nothing the user can act on.
+                DownloadFailure.FileInUse to TestDownloadTexts.DOWNLOADING_ERROR,
             )
         for ((reason, resId) in expected) {
             assertEquals(resId, textOf(reason).resId, "$reason")

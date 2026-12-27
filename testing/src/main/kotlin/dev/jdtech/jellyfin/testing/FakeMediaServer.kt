@@ -26,6 +26,7 @@ import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemQuery
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.ServerStreamId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
@@ -33,6 +34,7 @@ import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.LibraryScan
 import dev.jdtech.jellyfin.domain.server.model.MediaCounts
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
@@ -647,6 +649,10 @@ class FakeMediaServer(
     inner class Session : ServerSession {
         @Volatile override var baseUrl: String? = library.address
         @Volatile override var userId: UserId? = library.userId
+        @Volatile var serverId: ServerId = library.server.id
+        override val account: AccountKey?
+            get() = userId?.let { AccountKey(serverId, it) }
+
         @Volatile override var accessToken: String? = TOKEN
         override val unauthorized: Flow<String> = unauthorizedTokens
         override val serverReturned = MutableSharedFlow<Unit>()

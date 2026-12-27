@@ -50,4 +50,5 @@
     <string name="ce_subtitle_load_from_device">Last inn frå eininga</string>
     <string name="ce_subtitle_file_unreadable">Klarte ikkje å lese denne fila</string>
     <string name="ce_subtitle_file_not_subtitle">Dette er ikkje ei undertekstfil (SRT, ASS, SSA eller VTT)</string>
+    <string name="ce_player_controls_unlock">Låser opp avspelaren</string>
 </resources>

@@ -498,7 +498,7 @@ class ProfilePinSwitchTest {
                 "getCurrentUser" -> server.currentUserId?.let { users[it] }
                 "setCurrentUser" -> {
                     putOn(args[0].asUserId())
-                    Unit
+                    true
                 }
                 "clearCurrentUser" -> {
                     putOn(null)

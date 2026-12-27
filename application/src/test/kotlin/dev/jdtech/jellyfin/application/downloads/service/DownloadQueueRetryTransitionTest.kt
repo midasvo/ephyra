@@ -277,7 +277,7 @@ class DownloadQueueRetryTransitionTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
-            downloadSources = unusedSources(),
+            downloadSources = queueSources(),
         )
 
     /** Every item gets its own download id; [progress] is what the engine reports for all. */

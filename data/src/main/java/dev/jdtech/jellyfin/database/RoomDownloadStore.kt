@@ -40,6 +40,7 @@ import dev.jdtech.jellyfin.domain.playback.rule.originalLanguageCode
 import dev.jdtech.jellyfin.domain.playback.rule.storedOriginalLanguage
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.MediaStreamEntity
 import dev.jdtech.jellyfin.models.PendingDownloadDto
@@ -61,6 +62,7 @@ import dev.jdtech.jellyfin.models.toSegmentEntity
 import dev.jdtech.jellyfin.models.toShow
 import dev.jdtech.jellyfin.models.toShowEntity
 import dev.jdtech.jellyfin.models.toUserDataEntity
+import dev.jdtech.jellyfin.models.waitsForAnotherServer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -113,6 +115,7 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         downloadMaxBitrate: Int?,
         smartQueued: Boolean,
         like: EarlierVersion?,
+        picked: Boolean,
     ) {
         database.insertSource(
             source
@@ -124,8 +127,13 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
                     likeName = like?.name,
                     likeHeight = like?.height,
                     likeBitrate = like?.bitrate,
+                    picked = picked,
                 ),
         )
+    }
+
+    override suspend fun setSourcePicked(id: MediaSourceId, picked: Boolean) {
+        database.setSourcePicked(id, picked)
     }
 
     override suspend fun setSourceDownloaded(id: MediaSourceId, path: String, downloadedAt: Long) {
@@ -315,11 +323,13 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
     }
 
     override suspend fun writeAndMarkToBeSynced(
-        userId: UserId,
+        account: AccountKey,
         itemId: ItemId,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): MarkedUserData {
         var written: PlayState? = null
+        var takenOver = false
         if (database.isShowOrSeason(itemId)) {
             // CE (#1356): no sync sends this row: it is written once the server has the change.
             return MarkedUserData(marked = false, written = null, notSynced = true)
@@ -327,25 +337,47 @@ class RoomDownloadStore(private val database: ServerDatabaseDao) :
         val marked =
             // The DAO the transaction runs on is [database]; named so, not this class's own
             // updatePlayState.
-            database.writeAndMarkToBeSynced(userId, itemId) {
-                database.updatePlayState(userId, itemId, change)
-                written = database.getUserData(itemId, userId)?.toPlayState()
+            database.writeAndMarkToBeSynced(account.userId, itemId, part, account.serverId) {
+                takenOver =
+                    database
+                        .getUserData(itemId, account.userId)
+                        ?.waitsForAnotherServer(account.serverId) == true
+                database.updatePlayState(account.userId, itemId, change)
+                written = database.getUserData(itemId, account.userId)?.toPlayState()
             }
-        return MarkedUserData(marked = marked > 0, written = written)
+        return MarkedUserData(marked = marked > 0, written = written, takenOver = takenOver)
     }
 
-    override suspend fun markToBeSynced(userId: UserId, itemId: ItemId): Boolean =
-        database.markUserDataToBeSynced(userId, itemId) > 0
+    override suspend fun markToBeSynced(
+        account: AccountKey,
+        itemId: ItemId,
+        part: UnsentPart,
+    ): Boolean =
+        database.markOrAddToBeSynced(
+            account.userId,
+            itemId,
+            part,
+            account.serverId,
+            again = true,
+        ) > 0
 
-    override suspend fun clearToBeSynced(userId: UserId, itemId: ItemId, written: PlayState) {
+    override suspend fun clearToBeSynced(
+        account: AccountKey,
+        itemId: ItemId,
+        written: PlayState,
+        part: UnsentPart,
+    ): Boolean {
         database.clearUserDataToBeSynced(
-            userId = userId,
+            userId = account.userId,
             itemId = itemId,
             played = written.played,
             favorite = written.favorite,
             playbackPositionTicks = written.positionTicks,
             lastPlayedDate = written.lastPlayedMillis,
+            part = part,
+            serverId = account.serverId,
         )
+        return hasUserDataToBeSynced(account.userId, itemId)
     }
 
     override suspend fun updatePlayState(
@@ -488,6 +520,7 @@ private fun ItemSourceEntity.toStoredSource() =
         bitrate = bitrate,
         transcoded = transcoded,
         like = likeName?.let { EarlierVersion(it, likeHeight, likeBitrate) },
+        picked = picked,
     )
 
 private fun StoredSource.toEntity() =
@@ -507,6 +540,7 @@ private fun StoredSource.toEntity() =
         likeName = like?.name,
         likeHeight = like?.height,
         likeBitrate = like?.bitrate,
+        picked = picked,
     )
 
 private fun MediaStreamEntity.toStoredMediaStream() =

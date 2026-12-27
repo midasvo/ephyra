@@ -49,4 +49,5 @@
     <string name="ce_subtitle_load_from_device">بارگیری از دستگاه</string>
     <string name="ce_subtitle_file_unreadable">خواندن این فایل ممکن نبود</string>
     <string name="ce_subtitle_file_not_subtitle">این فایل زیرنویس نیست (SRT، ASS، SSA یا VTT)</string>
+    <string name="ce_player_controls_unlock">باز کردن قفل پخش‌کننده</string>
 </resources>

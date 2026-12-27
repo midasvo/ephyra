@@ -49,4 +49,5 @@
     <string name="ce_subtitle_load_from_device">Mag-load mula sa device</string>
     <string name="ce_subtitle_file_unreadable">Hindi mabasa ang file na ito</string>
     <string name="ce_subtitle_file_not_subtitle">Hindi subtitle file ang file na ito (SRT, ASS, SSA o VTT)</string>
+    <string name="ce_player_controls_unlock">I-unlock ang player</string>
 </resources>

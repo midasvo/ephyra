@@ -27,11 +27,26 @@ class DownloadPathTest {
     }
 
     @Test
-    fun `the folder keeps the readable name, the file has no id`() {
+    fun `two versions of one item get their own file in the same folder`() {
+        val other = "0f0e0d0c0b0a09080706050403020101".toMediaSourceId()
+        val movie = movie("00000000000000000000000000000001", "Movie", year = 2024)
+        val episode = episode("00000000000000000000000000000011", seriesId = SERIES_A)
+
+        for (item in listOf(movie, episode)) {
+            val first = buildDownloadPath(item, source, "mkv")
+            val second = buildDownloadPath(item, other, "mkv")
+
+            assertNotEquals(first, second)
+            assertEquals(first.substringBeforeLast('/'), second.substringBeforeLast('/'))
+        }
+    }
+
+    @Test
+    fun `the folder keeps the readable name, the file adds the version`() {
         val item = movie("00000000000000000000000000000003", "Big: Movie?", year = 2024)
 
         assertEquals(
-            "Big Movie (2024) [${item.id.asString()}]/Big Movie (2024).mkv",
+            "Big Movie (2024) [${item.id.asString()}]/Big Movie (2024) [${source.asString()}].mkv",
             buildDownloadPath(item, source, "mkv"),
         )
     }
@@ -75,7 +90,7 @@ class DownloadPathTest {
         val item = episode("00000000000000000000000000000013", seriesId = SERIES_A)
 
         assertEquals(
-            "Bluey Show [$SERIES_A]/S01/S01E05 - Name [${item.id.asString()}].mkv",
+            "Bluey Show [$SERIES_A]/S01/S01E05 - Name [${item.id.asString()}] [${source.asString()}].mkv",
             buildDownloadPath(item, source, "mkv"),
         )
     }
@@ -95,7 +110,31 @@ class DownloadPathTest {
         assertTrue(series.toByteArray(Charsets.UTF_8).size <= 255, series)
         assertTrue("$file.download".toByteArray(Charsets.UTF_8).size <= 255, file)
         assertTrue(series.endsWith("[$SERIES_A]"))
-        assertTrue(file.endsWith("[${item.id.asString()}].mkv"), file)
+        assertTrue(file.endsWith(" [${item.id.asString()}] [${source.asString()}].mkv"), file)
+    }
+
+    @Test
+    fun `a long name with the longest ids and extension fits in 255 bytes`() {
+        // ADR 0001: an id of an adapter that adds the server's stays within 50 bytes.
+        val id = "a".repeat(50)
+        val long = "Ä".repeat(300)
+        for (item in
+            listOf(movie(id, long, year = 2024), episode(id, id, seriesName = long, name = long))) {
+            val path = buildDownloadPath(item, "b".repeat(50).toMediaSourceId(), "xspfx")
+            val names = "$path.download".split("/")
+
+            assertTrue(names.all { it.toByteArray(Charsets.UTF_8).size <= 255 }, path)
+            assertTrue(path.endsWith(" [${"b".repeat(50)}].xspfx"), path)
+        }
+    }
+
+    @Test
+    fun `a source id adds no folder to the path`() {
+        val item = movie("00000000000000000000000000000001", "Movie", year = 2024)
+
+        val path = buildDownloadPath(item, "server/12:3".toMediaSourceId(), "mkv")
+
+        assertEquals("Movie (2024) [server123].mkv", path.substringAfter('/'))
     }
 
     @Test

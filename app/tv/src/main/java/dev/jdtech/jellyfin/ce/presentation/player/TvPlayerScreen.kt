@@ -195,6 +195,10 @@ fun TvPlayerScreen(
         }
     }
 
+    // CE (#1437): the player stopped, as another server or user is in use.
+    val accountLeft by viewModel.accountLeft.collectAsStateWithLifecycle()
+    LaunchedEffect(accountLeft) { if (accountLeft) navigateBack() }
+
     val context = LocalContext.current
     val appPreferences = remember {
         EntryPointAccessors.fromApplication(
@@ -873,7 +877,8 @@ fun TvPlayerScreen(
                 TvSelectionDialog(
                     title = stringResource(PlayerR.string.select_audio_track),
                     options = choices.names,
-                    selectedIndex = choices.selected.coerceAtLeast(0),
+                    // -1 when no track is on: then none is marked.
+                    selectedIndex = choices.selected,
                     onSelect = { index -> viewModel.switchToTrack(C.TRACK_TYPE_AUDIO, index) },
                     onDismiss = close,
                 )

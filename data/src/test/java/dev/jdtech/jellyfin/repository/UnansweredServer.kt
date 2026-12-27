@@ -20,10 +20,13 @@ import dev.jdtech.jellyfin.domain.catalog.port.ItemPort
 import dev.jdtech.jellyfin.domain.catalog.port.ItemQuery
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackPort
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
@@ -52,6 +55,7 @@ import kotlinx.coroutines.flow.emptyFlow
  */
 internal class UnansweredServer(
     var userId: UserId?,
+    var serverId: ServerId = "server".toServerId(),
     var failure: () -> Exception = { ServerException.Unreachable() },
 ) : MediaServer {
     override val type = ServerType.JELLYFIN
@@ -66,6 +70,9 @@ internal class UnansweredServer(
             override val baseUrl: String? = null
             override val userId: UserId?
                 get() = this@UnansweredServer.userId
+
+            override val account: AccountKey?
+                get() = userId?.let { AccountKey(serverId, it) }
 
             override val accessToken: String? = null
             override val unauthorized: Flow<String> = emptyFlow()

@@ -8,6 +8,11 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.player.cast.models.CastAvailability
 import dev.jdtech.jellyfin.player.cast.models.CastConnectionState
 import dev.jdtech.jellyfin.player.cast.models.CastMediaItem
@@ -50,6 +55,12 @@ class CastReportSendingTest {
     private val itemB = "1b0e4e6f1c8a4d1f9a3b2c1d0e9f8a7b".toItemId()
 
     private val calls = mutableListOf<String>()
+
+    /** #1437: where each of the [calls] goes. */
+    private val servers = mutableListOf<ActiveServer?>()
+    private val onA =
+        ActiveServer("Jellyfin", "a".toServerId(), "http://a", "token-a", "u".toUserId())
+    private val active = ActiveServerHolder(onA)
     private var failing: String? = null
     private lateinit var controller: CastPlayerControllerImpl
 
@@ -60,6 +71,7 @@ class CastReportSendingTest {
                 playSessionId: String?,
                 transcodes: Boolean,
                 mediaSourceId: MediaSourceId?,
+                account: AccountKey?,
             ) {
                 calls += "session $itemId"
             }
@@ -68,25 +80,29 @@ class CastReportSendingTest {
                 itemId: ItemId,
                 positionTicks: Long?,
                 transcoded: Boolean,
-            ) = record("start $itemId $positionTicks $transcoded")
+                playedOn: ActiveServer?,
+            ) = record("start $itemId $positionTicks $transcoded", playedOn)
 
             override suspend fun postPlaybackProgress(
                 itemId: ItemId,
                 positionTicks: Long,
                 isPaused: Boolean,
                 transcoded: Boolean,
-            ) = record("progress $itemId $positionTicks paused=$isPaused $transcoded")
+                playedOn: ActiveServer?,
+            ) = record("progress $itemId $positionTicks paused=$isPaused $transcoded", playedOn)
 
             override suspend fun postPlaybackStop(
                 itemId: ItemId,
                 positionTicks: Long,
                 playedPercentage: Int?,
-            ) = record("stop $itemId $positionTicks $playedPercentage")
+                playedOn: ActiveServer?,
+            ) = record("stop $itemId $positionTicks $playedPercentage", playedOn)
         }
 
-    private fun record(call: String) {
+    private fun record(call: String, playedOn: ActiveServer?) {
         if (failing != null && call.startsWith(failing!!)) throw IOException("no server")
         calls += call
+        servers += playedOn
     }
 
     @BeforeEach
@@ -105,6 +121,7 @@ class CastReportSendingTest {
                 appPreferences =
                     AppPreferences(application.getSharedPreferences("cast-reports", 0)),
                 castAudio = CastAudioChoice { null },
+                activeServer = active,
             )
     }
 
@@ -200,6 +217,22 @@ class CastReportSendingTest {
         )
 
         assertEquals(listOf("stop $itemB 6000000000 50", "start $itemA null false"), calls)
+    }
+
+    /** #1437: the receiver plays on after a switch in the app. */
+    @Test
+    fun `after a switch the reports still go to the server the receiver plays from`() {
+        currentA(transcoded = true)
+        active.switchTo(onA.copy(serverId = "b".toServerId(), baseUrl = "http://b"))
+        controller.send(
+            listOf(
+                CastReport.Start(itemA),
+                CastReport.Progress(itemA, positionMs = 4_000L, isPaused = false),
+                CastReport.Stop(itemA, positionMs = 30_000L, playedPercentage = 5),
+            ),
+        )
+
+        assertEquals(listOf<ActiveServer?>(onA, onA, onA), servers)
     }
 
     @Test

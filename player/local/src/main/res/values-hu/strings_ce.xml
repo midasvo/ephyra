@@ -50,4 +50,5 @@
     <string name="ce_subtitle_load_from_device">Betöltés az eszközről</string>
     <string name="ce_subtitle_file_unreadable">A fájl nem olvasható</string>
     <string name="ce_subtitle_file_not_subtitle">Ez nem feliratfájl (SRT, ASS, SSA vagy VTT)</string>
+    <string name="ce_player_controls_unlock">Feloldja a lejátszót</string>
 </resources>

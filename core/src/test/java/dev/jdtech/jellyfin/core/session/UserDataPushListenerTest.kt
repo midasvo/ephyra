@@ -41,6 +41,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -48,6 +49,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -233,28 +237,30 @@ class UserDataPushListenerTest {
         assertEquals(0, session.keepAliveCalls.get())
     }
 
+    // #1417: in virtual time, so the round stands still while its waits are read.
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `every subscription is followed by a wait, counted from the last push`() = runBlocking {
+    fun `every subscription is followed by a wait, counted from the last push`() = runTest {
         // Two that fail, one that delivers a push and ends, one that fails again.
-        val waits = Collections.synchronizedList(mutableListOf<Int>())
+        val waits = mutableListOf<Int>()
         listener.retryDelayMillis = { emptyRounds ->
             waits += emptyRounds
             10L
         }
-        val calls = AtomicInteger()
+        var calls = 0
         session.userDataFlow = {
-            if (calls.getAndIncrement() == 2) flow { emit(push(USER_ID, MOVIE_A)) }
+            if (calls++ == 2) flow { emit(push(USER_ID, MOVIE_A)) }
             else flow { throw IllegalStateException("socket gone") }
         }
-        val round = launch(Dispatchers.Default) { listener.collectPushes() }
-        try {
-            withTimeout(2_000) { while (waits.size < 4) delay(5) }
-            assertEquals(listOf(0, 1, 0, 1), waits.take(4))
-            // One wait per subscription: none is taken without the wait before it.
-            assertTrue(calls.get() <= waits.size + 1, "${calls.get()} subscriptions, $waits")
-        } finally {
-            round.cancel()
-        }
+        backgroundScope.launch { listener.collectPushes() }
+
+        // Subscriptions at 0, 10, 20 and 30 ms; the fourth wait is still running.
+        advanceTimeBy(30)
+        runCurrent()
+
+        assertEquals(listOf(0, 1, 0, 1), waits)
+        // One wait per subscription: none is taken without the wait before it.
+        assertEquals(4, calls)
     }
 
     @Test

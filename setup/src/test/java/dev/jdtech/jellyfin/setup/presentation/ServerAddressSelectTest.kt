@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.setup.presentation
 import android.app.Application
 import android.content.Context
 import dev.jdtech.jellyfin.application.downloads.port.ServerDownloads
+import dev.jdtech.jellyfin.application.playback.service.LastReports
 import dev.jdtech.jellyfin.application.server.port.ServerAddresses
 import dev.jdtech.jellyfin.application.server.port.StoredServers
 import dev.jdtech.jellyfin.application.server.port.StoredUsers
@@ -175,6 +176,7 @@ class ServerAddressSelectTest {
                 preferences,
                 active,
                 Provider { ServerDownloads.None },
+                LastReports(),
             )
         viewModel = ServerAddressesViewModel(repository, FakeLocalNetworkAccess())
     }

@@ -47,4 +47,5 @@
     <string name="ce_subtitle_load_from_device">Muatkan daripada peranti</string>
     <string name="ce_subtitle_file_unreadable">Fail ini tidak dapat dibaca</string>
     <string name="ce_subtitle_file_not_subtitle">Ini bukan fail sari kata (SRT, ASS, SSA atau VTT)</string>
+    <string name="ce_player_controls_unlock">Buka kunci pemain</string>
 </resources>

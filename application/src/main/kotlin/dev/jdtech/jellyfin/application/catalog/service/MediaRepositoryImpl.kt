@@ -57,11 +57,14 @@ import dev.jdtech.jellyfin.domain.playback.port.PlaybackReport
 import dev.jdtech.jellyfin.domain.playback.port.PlaybackRequest
 import dev.jdtech.jellyfin.domain.playback.port.snapshot
 import dev.jdtech.jellyfin.domain.playback.rule.PlaySessions
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerInfo
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.domain.userdata.model.PlayStop
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -199,12 +202,12 @@ class MediaRepositoryImpl(
 
     /**
      * CE (#637): reads the server's resume settings once per app run, so stops here and offline
-     * follow them. A failure keeps the last ones read, or Jellyfin's defaults.
+     * follow them. A failure keeps the last ones read, or Jellyfin's defaults. CE (#1437): [server]
+     * is the one the item plays from, [serverId] its id.
      */
-    private suspend fun readResumeThresholds() {
+    private suspend fun readResumeThresholds(server: MediaServer, serverId: ServerId?) {
         // #769: a server without its own thresholds leaves the defaults.
-        if (!capabilities.serverResumeThresholds) return
-        val serverId = currentServerId() ?: return
+        if (serverId == null || !server.capabilities.serverResumeThresholds) return
         if (resumeThresholds.isFresh(serverId)) return
         try {
             server.playback.resumeThresholds()?.let { resumeThresholds.put(serverId, it) }
@@ -220,6 +223,14 @@ class MediaRepositoryImpl(
             server.session.userId
                 ?: throw IllegalStateException(
                     "No authenticated user. userId is null — session may have expired.",
+                )
+
+    /** CE (#1418): the server and the user in one read, for a change that may be sent later. */
+    private val currentAccount: AccountKey
+        get() =
+            server.session.account
+                ?: throw IllegalStateException(
+                    "No authenticated user. account is null: session may have expired.",
                 )
 
     override suspend fun getServerInfo(): ServerInfo = server.info.serverInfo()
@@ -789,15 +800,32 @@ class MediaRepositoryImpl(
         playSessionId: String?,
         transcodes: Boolean,
         mediaSourceId: MediaSourceId?,
-    ) = playSessions.onPlaybackInfo(itemId, playSessionId, transcodes, mediaSourceId)
+        account: AccountKey?,
+    ) {
+        val playedAs = account ?: server.session.account
+        playSessions.onPlaybackInfo(itemId, playSessionId, transcodes, mediaSourceId, playedAs)
+    }
+
+    /** CE (#1437): the account a playback report is for: the one in use without a [playedOn]. */
+    private fun accountOf(playedOn: ActiveServer?): AccountKey? =
+        if (playedOn != null) playedOn.account else server.session.account
+
+    /** CE (#1437): the server a playback report goes to, held to [playedOn]. */
+    private fun serverOf(playedOn: ActiveServer?): MediaServer =
+        if (playedOn != null) server.at(playedOn) else server
+
+    private fun serverIdOf(playedOn: ActiveServer?): ServerId? =
+        if (playedOn != null) playedOn.serverId else currentServerId()
 
     override suspend fun postPlaybackStart(
         itemId: ItemId,
         positionTicks: Long?,
         transcoded: Boolean,
+        playedOn: ActiveServer?,
     ) {
         // CE (#599): Transcode with the transcode's play session, see PlaySessions.playReport.
-        val report = playSessions.playReport(itemId, transcoded)
+        val report = playSessions.playReport(itemId, transcoded, accountOf(playedOn))
+        val target = serverOf(playedOn)
         log.debug(
             "Sending start ${itemId.asString()} at $positionTicks, transcoded: ${report.transcoded}",
         )
@@ -806,8 +834,8 @@ class MediaRepositoryImpl(
             // does not hold up the start. The player waits for this call before it reports the
             // stop (up to 5 s), so the stop of this item still has them.
             coroutineScope {
-                launch { readResumeThresholds() }
-                server.playback.reportStart(
+                launch { readResumeThresholds(target, serverIdOf(playedOn)) }
+                target.playback.reportStart(
                     PlaybackReport(
                         itemId = itemId,
                         positionTicks = positionTicks,
@@ -825,6 +853,7 @@ class MediaRepositoryImpl(
         itemId: ItemId,
         positionTicks: Long,
         playedPercentage: Int?,
+        playedOn: ActiveServer?,
     ) {
         log.debug("Sending stop ${itemId.asString()}")
         withContext(io) {
@@ -835,22 +864,24 @@ class MediaRepositoryImpl(
                     positionTicks,
                     playedPercentage,
                     runtimeTicks = storedItems.runtimeTicks(itemId),
-                    thresholds = resumeThresholds.get(currentServerId()),
+                    thresholds = resumeThresholds.get(serverIdOf(playedOn)),
                 )
             val stop = suspend {
                 // CE (#909): the session and the version of one stream, read once.
-                val stream = playSessions.streamOf(itemId)
-                server.playback.reportStopped(
-                    PlaybackReport(
-                        itemId = itemId,
-                        positionTicks = positionTicks,
-                        isPaused = false,
-                        transcoded = false,
-                        // With it the server ends the item's transcode now, not a minute later.
-                        playSessionId = stream?.playSessionId,
-                        mediaSourceId = stream?.mediaSourceId,
-                    ),
-                )
+                val stream = playSessions.streamOf(itemId, accountOf(playedOn))
+                serverOf(playedOn)
+                    .playback
+                    .reportStopped(
+                        PlaybackReport(
+                            itemId = itemId,
+                            positionTicks = positionTicks,
+                            isPaused = false,
+                            transcoded = false,
+                            // With it the server ends the item's transcode now, not a minute later.
+                            playSessionId = stream?.playSessionId,
+                            mediaSourceId = stream?.mediaSourceId,
+                        ),
+                    )
             }
             if (playStop == null) {
                 // Nothing local changes without user data, so there is nothing to sync later.
@@ -861,7 +892,9 @@ class MediaRepositoryImpl(
                 } catch (_: Exception) {}
                 return@withContext
             }
-            reportUserData(itemId, report = stop) { it.stopped(playStop, at = clock()) }
+            reportPlayback(itemId, playedOn, report = stop) {
+                it.stopped(playStop, at = clock())
+            }
         }
     }
 
@@ -870,28 +903,62 @@ class MediaRepositoryImpl(
         positionTicks: Long,
         isPaused: Boolean,
         transcoded: Boolean,
+        playedOn: ActiveServer?,
     ) {
         log.debug("Posting progress of ${itemId.asString()}, position: $positionTicks")
-        val report = playSessions.playReport(itemId, transcoded)
+        val report = playSessions.playReport(itemId, transcoded, accountOf(playedOn))
         withContext(io) {
-            reportUserData(
+            reportPlayback(
                 itemId,
+                playedOn,
                 report = {
-                    server.playback.reportProgress(
-                        PlaybackReport(
-                            itemId = itemId,
-                            positionTicks = positionTicks,
-                            isPaused = isPaused,
-                            transcoded = report.transcoded,
-                            playSessionId = report.playSessionId,
-                            mediaSourceId = report.mediaSourceId,
-                        ),
-                    )
+                    serverOf(playedOn)
+                        .playback
+                        .reportProgress(
+                            PlaybackReport(
+                                itemId = itemId,
+                                positionTicks = positionTicks,
+                                isPaused = isPaused,
+                                transcoded = report.transcoded,
+                                playSessionId = report.playSessionId,
+                                mediaSourceId = report.mediaSourceId,
+                            ),
+                        )
                 },
             ) {
                 it.progressed(positionTicks, at = clock())
             }
         }
+    }
+
+    /**
+     * CE (#1437): [reportUserData] for a progress or stop report of a playback on [playedOn], which
+     * [report] sends to that server. The row written and marked is that account's, so a report that
+     * fails after a switch waits for its own server. No check of the account in use: it may be
+     * another one by now.
+     */
+    private suspend fun reportPlayback(
+        itemId: ItemId,
+        playedOn: ActiveServer?,
+        report: suspend () -> Unit,
+        change: (PlayState) -> PlayState,
+    ) {
+        if (playedOn == null) {
+            reportUserData(itemId, report, part = UnsentPart.PROGRESS, change = change)
+            return
+        }
+        val account =
+            playedOn.account
+                ?: throw IllegalStateException("No user was signed in when this started playing.")
+        writeAndReport(
+            storedUserData,
+            syncRequester,
+            account,
+            itemId,
+            change,
+            part = UnsentPart.PROGRESS,
+            report = report,
+        )
     }
 
     override suspend fun markAsFavorite(itemId: ItemId) {
@@ -900,6 +967,7 @@ class MediaRepositoryImpl(
                 itemId,
                 report = { server.userData.setFavorite(itemId, true) },
                 throwWithoutRow = true,
+                part = UnsentPart.FAVORITE,
             ) {
                 it.withFavorite(true)
             }
@@ -912,6 +980,7 @@ class MediaRepositoryImpl(
                 itemId,
                 report = { server.userData.setFavorite(itemId, false) },
                 throwWithoutRow = true,
+                part = UnsentPart.FAVORITE,
             ) {
                 it.withFavorite(false)
             }
@@ -922,20 +991,21 @@ class MediaRepositoryImpl(
         withContext(io) {
             // CE (#1358): the mark has its own time for the sync; once the server has the mark,
             // the row gets the date back that the server kept (afterPlayedReport).
-            val userId = currentUserId
+            val account = currentAccount
             var before: PlayState? = null
             var marked: PlayState? = null
             val reached =
                 reportUserData(
                     itemId,
                     report = { server.userData.setPlayed(itemId, true) },
-                    userId = userId,
+                    account = account,
                     throwWithoutRow = true,
+                    part = UnsentPart.PROGRESS,
                 ) { state ->
                     before = state
                     state.markedPlayed(at = clock()).also { marked = it }
                 }
-            storedUserData.updatePlayState(userId, itemId) {
+            storedUserData.updatePlayState(account.userId, itemId) {
                 it.afterPlayedReport(reached, before, marked)
             }
         }
@@ -947,43 +1017,55 @@ class MediaRepositoryImpl(
             val markedAt = clock()
             // CE (#907): the user who marked it, read once: a profile switch while the request
             // waits must not clear the other user's date.
-            val userId = currentUserId
+            val account = currentAccount
             val reached =
                 reportUserData(
                     itemId,
                     report = { server.userData.setPlayed(itemId, false) },
-                    userId = userId,
+                    account = account,
                     throwWithoutRow = true,
+                    part = UnsentPart.PROGRESS,
                 ) {
                     it.markedUnplayed(markedAt)
                 }
-            storedUserData.updatePlayState(userId, itemId) { it.afterUnplayedReport(reached) }
+            storedUserData.updatePlayState(account.userId, itemId) {
+                it.afterUnplayedReport(reached)
+            }
         }
     }
 
     /**
      * See the top-level [writeAndReport]: the play state [change] computes is written and marked
      * before [report] (for a show or season: written once [report] got through, #1356). #898: the
-     * rules are in [PlayState]; this reads the row and writes the result. [userId] is the user the
-     * change is for, the current one unless the caller read it. The marks pass [throwWithoutRow],
-     * the playback reports do not (#1390).
+     * rules are in [PlayState]; this reads the row and writes the result. [account] is the user the
+     * change is for and the server that is asked (#1418), the current one unless the caller read
+     * it. The marks pass [throwWithoutRow], the playback reports do not (#1390). Each passes the
+     * [part] of the user data it changes (#1355).
+     *
+     * CE (#1418): [report] asks the server in use at that moment. After a switch since [account]
+     * was read nothing is sent: that counts as a failure, so a row waits for its own server. A
+     * switch between this check and the request itself is not seen.
      */
     private suspend fun reportUserData(
         itemId: ItemId,
         report: suspend () -> Unit,
-        userId: UserId = currentUserId,
+        account: AccountKey = currentAccount,
         throwWithoutRow: Boolean = false,
+        part: UnsentPart,
         change: (PlayState) -> PlayState,
     ): Boolean {
         return writeAndReport(
             storedUserData,
             syncRequester,
-            userId,
+            account,
             itemId,
             change,
             throwWithoutRow,
-            report,
-        )
+            part,
+        ) {
+            check(server.session.account == account) { "Another account is in use, not sent" }
+            report()
+        }
     }
 
     override fun chapterImageUrl(itemId: ItemId, chapterIndex: Int, tag: String) =

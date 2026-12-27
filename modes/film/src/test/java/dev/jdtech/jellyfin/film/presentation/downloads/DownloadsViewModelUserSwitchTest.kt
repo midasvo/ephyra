@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadList
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
+import dev.jdtech.jellyfin.application.downloads.port.StoredSource
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.di.AppPreferencesCurrentServerId
@@ -16,6 +17,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
@@ -161,6 +163,36 @@ class DownloadsViewModelUserSwitchTest {
         assertEquals(unknown, unknown.shownTo(bob))
     }
 
+    // #1412: an older build gave two versions of one item one path.
+    @Test
+    fun `a download in progress does not take the finished file of another version`() =
+        runTest(dispatcher) {
+            val file = File.createTempFile("movie", ".mkv").apply { writeText("720p") }
+            try {
+                val partial = stored("360p", "${file.path}.download")
+                activeSources = listOf(partial)
+                completedSources = listOf(stored("720p", file.path))
+                viewModel()
+                advanceUntilIdle()
+                assertEquals(emptyList(), setDownloaded)
+
+                // A finished file of its own is one the last stop left without its row.
+                completedSources = emptyList()
+                viewModel()
+                advanceUntilIdle()
+                assertEquals(listOf(partial.id), setDownloaded)
+            } finally {
+                file.delete()
+            }
+        }
+
+    private var activeSources = emptyList<StoredSource>()
+    private var completedSources = emptyList<StoredSource>()
+    private val setDownloaded = mutableListOf<MediaSourceId>()
+
+    private fun stored(id: String, path: String) =
+        StoredSource(id.toMediaSourceId(), aliceMovie.id, id, ItemSourceType.LOCAL, path, 1L)
+
     private fun items(state: DownloadsState): List<Item> = state.sections.flatMap { it.items }
 
     private fun viewModel(): DownloadsViewModel {
@@ -203,8 +235,13 @@ class DownloadsViewModelUserSwitchTest {
     private fun downloadStore(): FakeRoles =
         FakeRoles(DownloadList::class, DownloadSources::class) { _, method, args ->
             when (method.kotlinName) {
-                "activeDownloadSources",
-                "completedDownloadSources" -> emptyList<Any>()
+                "activeDownloadSources" -> activeSources
+                "completedDownloadSources" -> completedSources
+                "setSourceDownloaded" -> {
+                    // A value class arrives as the string it wraps.
+                    setDownloaded +=
+                        args!![0].let { it as? MediaSourceId ?: "$it".toMediaSourceId() }
+                }
                 // A finished download of every item asked for.
                 "localSourcesOfItems" ->
                     (args!![0] as Collection<*>).associate { id ->

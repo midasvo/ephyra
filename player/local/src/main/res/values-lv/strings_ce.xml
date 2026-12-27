@@ -51,4 +51,5 @@
     <string name="ce_subtitle_load_from_device">Ielādēt no ierīces</string>
     <string name="ce_subtitle_file_unreadable">Šo failu nevarēja nolasīt</string>
     <string name="ce_subtitle_file_not_subtitle">Šis nav subtitru fails (SRT, ASS, SSA vai VTT)</string>
+    <string name="ce_player_controls_unlock">Atbloķēt atskaņotāju</string>
 </resources>

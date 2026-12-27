@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.core.server
 
 import dev.jdtech.jellyfin.core.presentation.session.NoServerSession
 import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.model.ServerType
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
@@ -46,6 +47,9 @@ class CurrentServerSession(
 
     override val userId: UserId?
         get() = current().userId
+
+    override val account: AccountKey?
+        get() = current().account
 
     override val accessToken: String?
         get() = current().accessToken

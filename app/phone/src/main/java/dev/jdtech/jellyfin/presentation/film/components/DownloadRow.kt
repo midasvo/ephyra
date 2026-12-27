@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -85,7 +88,8 @@ fun downloadRowSize(context: Context, bytes: Long): String =
 /**
  * One row of the Downloads screen: 16:9 artwork, up to four lines of text and an optional trailing
  * control. Shared by in-progress downloads and the downloaded library. [metaMinLines] reserves room
- * for a [meta] that changes, so the row keeps its height as the text updates.
+ * for a [meta] that changes, so the row keeps its height as the text updates. With [checked] the
+ * row is a checkbox to a screen reader, and [trailing] only draws it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -106,6 +110,7 @@ fun DownloadRow(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    checked: Boolean? = null,
     footer: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -116,10 +121,16 @@ fun DownloadRow(
                     .then(
                         if (onClick != null || onLongClick != null) {
                             Modifier.combinedClickable(
+                                role = if (checked != null) Role.Checkbox else null,
                                 onClick = onClick ?: {},
                                 onLongClickLabel = onLongClickLabel,
                                 onLongClick = onLongClick,
                             )
+                        } else Modifier,
+                    )
+                    .then(
+                        if (checked != null) {
+                            Modifier.semantics { toggleableState = ToggleableState(checked) }
                         } else Modifier,
                     ),
         ) {

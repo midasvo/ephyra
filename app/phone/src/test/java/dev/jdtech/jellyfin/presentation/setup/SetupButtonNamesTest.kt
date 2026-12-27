@@ -74,7 +74,11 @@ class SetupButtonNamesTest {
             CoreR.string.navigate_back,
             SetupR.string.ce_users_switch_server,
             SetupR.string.users_btn_add_user,
-            SetupR.string.remove_user_dialog,
+            // #1399: the bin says which user it removes.
+            then = {
+                val remove = activity!!.getString(SetupR.string.remove_user_dialog)
+                onNodeWithContentDescription("$remove, ${dummyUser.name}").assertExists()
+            },
         ) {
             UsersScreenLayout(state = UsersState(users = listOf(dummyUser)), onAction = {})
         }

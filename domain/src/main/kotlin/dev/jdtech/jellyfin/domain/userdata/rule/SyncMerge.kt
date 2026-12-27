@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.domain.userdata.rule
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 
 /**
  * What the sync does with a row marked to be sent, given what the server has (CE #633, #635). See
@@ -9,19 +10,24 @@ import dev.jdtech.jellyfin.domain.userdata.model.PlayState
  */
 sealed interface SyncMerge {
     /**
-     * Another device played the item after this one did, so the server's progress wins: [stored]
-     * replaces the row (the server's played flag, position and date, the row's own favourite) and
-     * nothing of this device's progress is sent. A favourite changed here is still sent on its own:
-     * [favoriteToSend], null when the server has it already.
+     * Another device played the item after this one did, or only the favourite changed here
+     * (CE #1355), so the server's progress wins: [stored] replaces the row and nothing of this
+     * device's progress is sent. A favourite changed here is still sent on its own:
+     * [favoriteToSend], null when the server has it already or it did not change here.
      */
     data class TakeServer(val stored: PlayState, val favoriteToSend: Boolean?) : SyncMerge
 
     /**
-     * The row is sent as it is: [state]'s played flag, favourite and position, and its last-played
-     * date only when it is newer than the server's ([lastPlayedMillisToSend]; null leaves the
-     * server's date as it is). Once sent, the row counts as synced while it still holds [state].
+     * The row's progress is sent: [state]'s played flag and position, and its last-played date only
+     * when it is newer than the server's ([lastPlayedMillisToSend]; null leaves the server's date
+     * as it is). The favourite goes with it when [sendsFavorite]. Without it (CE #1355) [state]
+     * holds the server's favourite. Once sent, the row holds [state].
      */
-    data class SendLocal(val state: PlayState, val lastPlayedMillisToSend: Long?) : SyncMerge
+    data class SendLocal(
+        val state: PlayState,
+        val lastPlayedMillisToSend: Long?,
+        val sendsFavorite: Boolean = true,
+    ) : SyncMerge
 }
 
 /**
@@ -35,6 +41,11 @@ fun PlayState.playedAfter(server: Long?): Boolean =
 /**
  * The sync's decision for this row, marked to be sent, against [server], what the server has for
  * the item (null when it has nothing):
+ * - CE (#1355): only what changed here is sent, [part]. With the favourite alone it is
+ *   [SyncMerge.TakeServer] whatever the dates: this device has no progress to send, and the row's
+ *   old progress would undo what another device did since (an unplayed mark there clears the
+ *   server's date, which the comparison below reads as never played). With the progress alone the
+ *   dates decide as below, and the row takes the server's favourite.
  * - CE (#635): the server played it later ([server]'s date is newer than this one's; a row without
  *   a date always loses to a server with one): [SyncMerge.TakeServer].
  * - otherwise [SyncMerge.SendLocal]; CE (#633): the date only when newer, so a device that watched
@@ -44,21 +55,31 @@ fun PlayState.playedAfter(server: Long?): Boolean =
  *   watched and move its show up in Next Up. So is a play given up at its very start, which loses
  *   its date with it; that moves nothing in Continue Watching, where a row needs a position.
  */
-fun PlayState.mergeWithServer(server: PlayState?): SyncMerge =
-    if (server != null && server.playedAfter(lastPlayedMillis)) {
-        SyncMerge.TakeServer(
-            stored = server.copy(favorite = favorite),
-            favoriteToSend = favorite.takeIf { it != server.favorite },
-        )
-    } else {
-        SyncMerge.SendLocal(
-            state = this,
-            lastPlayedMillisToSend =
-                lastPlayedMillis?.takeIf {
-                    (played || hasResumePosition) && playedAfter(server?.lastPlayedMillis)
-                },
-        )
+fun PlayState.mergeWithServer(
+    server: PlayState?,
+    part: UnsentPart = UnsentPart.EVERYTHING,
+): SyncMerge {
+    val merged = if (part == UnsentPart.PROGRESS && server != null) server.favorite else favorite
+    return when {
+        part == UnsentPart.FAVORITE && server == null ->
+            // Most likely gone from the server. Its answer to the favourite tells the sync.
+            SyncMerge.TakeServer(stored = this, favoriteToSend = favorite)
+        server != null && (part == UnsentPart.FAVORITE || server.playedAfter(lastPlayedMillis)) ->
+            SyncMerge.TakeServer(
+                stored = server.copy(favorite = merged),
+                favoriteToSend = merged.takeIf { it != server.favorite },
+            )
+        else ->
+            SyncMerge.SendLocal(
+                state = copy(favorite = merged),
+                lastPlayedMillisToSend =
+                    lastPlayedMillis?.takeIf {
+                        (played || hasResumePosition) && playedAfter(server?.lastPlayedMillis)
+                    },
+                sendsFavorite = part != UnsentPart.PROGRESS,
+            )
     }
+}
 
 /**
  * CE (#635): the server's play states to store in the rows of downloads, in [onServer]'s order. The

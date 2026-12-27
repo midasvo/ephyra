@@ -36,7 +36,16 @@ data class StoredSource(
      * earlier download of the series; null when its version was named or was the rule's own pick.
      */
     val like: EarlierVersion? = null,
-)
+    /**
+     * #1340: somebody picked this version. False when the downloader chose it, and for a download
+     * from before this was kept.
+     */
+    val picked: Boolean = false,
+) {
+    /** The version a start of this download has to name, null when it may take another. */
+    val pickedId: MediaSourceId?
+        get() = id.takeIf { picked }
+}
 
 /** A stored media stream (an external subtitle) of a downloaded source. */
 data class StoredMediaStream(

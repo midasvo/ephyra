@@ -20,10 +20,15 @@ The `player-verify` skill (`.claude/skills/player-verify/SKILL.md`, plain Markdo
 - [ ] **Next and previous** buttons on an episode, and the outro's "Up next" card into the next episode (fake segments in a debug build: `files/fake_segments.txt`, see `DebugSegments.kt`).
 - [ ] **Autoplay at the end** of an episode with a next one: the next episode starts, once. **The end of the last item:** `STATE_ENDED` once in the log, and the player closed once, not twice (`adb logcat -b events | grep wm_finish_activity` has one `PlayerActivity` line).
 
+### When the PR touches the reports, picture-in-picture or background audio
+
+- [ ] **Switch server and user** with the video in picture-in-picture, and once more with background audio after Home: playback stops and the window or notification goes away, one `Sending playback stop` at the last position, no `Posting progress` after it, and the other user has no resume position (#1437).
+
 ### When the PR touches loading, the profile or the quality switch
 
 - [ ] **Quality switch** to a cap below the file's bitrate: reloads at the same position, keeps playing, the play/pause button shows Pause, the media session says `PLAYING`.
 - [ ] **Over https.** One start from 0 and one quality switch with the server added by its https address (`tools/test-server/setup.sh https`, see `docs/dev-environment.md`). mpv reads https through its own TLS library, so the http test server does not cover it. When the PR touches how mpv opens a stream or its network options, also one start through `tools/test-server/caddy-tls.sh`'s `verify_if_given` site (#960).
+  On an emulator ExoPlayer needs 8 to 20 seconds for the start from 0 of a file with its index at the end (Plain Movie), against about 5 over http. That is the emulator's slow network and not a finding (#1407): the request for the index shares one HTTP/2 connection with the cancelled first request and waits behind what was already sent. mpv does not have it.
 - [ ] **Slow link** (emulator at 3G): the state settles, no `BUFFERING` ↔ `READY` flapping for mpv.
 
 ### What not to do

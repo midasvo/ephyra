@@ -96,7 +96,7 @@ class DownloadQueueNetworkTest {
         queueInVirtualTime(
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = 1),
-            downloadSources = unusedSources(),
+            downloadSources = queueSources(),
             connectivity = connectivity,
         )
 

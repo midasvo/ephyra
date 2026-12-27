@@ -267,6 +267,23 @@ class ResumeOwnPartialTest {
     }
 
     @Test
+    fun `the last request for a partial says whether its version is picked`(): Unit = runBlocking {
+        val item = onePartial()
+        suspend fun restored() = downloader.getActiveDownloads().single().sourceId
+        assertNull(restored())
+
+        downloader.downloadItem(item, sourceId = firstSource)
+        // The engine's failed task says nothing about the row.
+        assertEquals(firstSource, restored())
+        // A recovery is no request: the row stays as it is.
+        downloader.downloadItem(item, resumeDownloadId = FIRST_ID)
+        assertEquals(firstSource, restored())
+
+        downloader.downloadItem(item)
+        assertNull(restored())
+    }
+
+    @Test
     fun `a request for another version, or another cap, does not go on with the partial`(): Unit =
         runBlocking {
             // #1304: the retry of a failed download asks again, and may ask for something else.
@@ -328,7 +345,7 @@ class ResumeOwnPartialTest {
 
     @Test
     fun `two partial rows that share one file both resume the first`(): Unit = runBlocking {
-        // The download path has no source id: two rows the app wrote for one item share a file,
+        // Before #1412 the path had no source id: two rows an older build wrote share a file,
         // and two transfers into it would overwrite each other.
         storeTwoPartials(sharedFile = true)
         val item = downloader.getActiveDownloads().first().item

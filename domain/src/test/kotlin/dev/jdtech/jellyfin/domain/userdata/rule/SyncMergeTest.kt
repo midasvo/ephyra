@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.domain.userdata.rule
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -122,6 +123,83 @@ class SyncMergeTest {
         assertEquals(
             SyncMerge.TakeServer(stored = server.copy(favorite = false), favoriteToSend = false),
             row.mergeWithServer(server),
+        )
+    }
+
+    @Test
+    fun `a row with only its favourite to send leaves the server's progress (#1355)`() {
+        // Half watched and synced here, then marked unplayed on another device, which cleared the
+        // server's position and date. Only the favourite changed here.
+        val row = at(1_000L).copy(favorite = true)
+        val cleared = PlayState(false, false, positionTicks = 0L, lastPlayedMillis = null)
+
+        assertEquals(
+            SyncMerge.TakeServer(
+                stored = cleared.copy(favorite = true),
+                favoriteToSend = true,
+            ),
+            row.mergeWithServer(cleared, part = UnsentPart.FAVORITE),
+        )
+        // Whatever the server's date is: this device has no progress to send.
+        for (date in listOf(500L, 1_000L, 2_000L)) {
+            val server = at(date).copy(positionTicks = 70L)
+            assertEquals(
+                SyncMerge.TakeServer(
+                    stored = server.copy(favorite = true),
+                    favoriteToSend = true,
+                ),
+                row.mergeWithServer(server, part = UnsentPart.FAVORITE),
+            )
+        }
+    }
+
+    @Test
+    fun `a favourite the server has already is not sent (#1355)`() {
+        val server = at(1_000L).copy(favorite = true)
+        assertEquals(
+            SyncMerge.TakeServer(stored = server, favoriteToSend = null),
+            at(1_000L).copy(favorite = true).mergeWithServer(server, part = UnsentPart.FAVORITE),
+        )
+    }
+
+    @Test
+    fun `a favourite of an item the server does not have is sent alone (#1355)`() {
+        val row = at(1_000L).copy(favorite = true)
+        assertEquals(
+            SyncMerge.TakeServer(stored = row, favoriteToSend = true),
+            row.mergeWithServer(null, part = UnsentPart.FAVORITE),
+        )
+    }
+
+    @Test
+    fun `offline progress is sent over a server that was cleared (#1355)`() {
+        // The same row and the same server as the favourite above; only the flag tells them apart.
+        val row = at(1_000L).copy(favorite = true)
+        val cleared = PlayState(false, false, positionTicks = 0L, lastPlayedMillis = null)
+        assertEquals(SyncMerge.SendLocal(row, 1_000L), row.mergeWithServer(cleared))
+    }
+
+    @Test
+    fun `progress alone is sent without the favourite, which the server decides (#1355)`() {
+        val row = at(2_000L)
+        val server = at(1_000L).copy(favorite = true, positionTicks = 70L)
+        assertEquals(
+            SyncMerge.SendLocal(row.copy(favorite = true), 2_000L, sendsFavorite = false),
+            row.mergeWithServer(server, part = UnsentPart.PROGRESS),
+        )
+        // Nothing on the server: the row's own favourite stays, and the progress is still sent.
+        assertEquals(
+            SyncMerge.SendLocal(row, 2_000L, sendsFavorite = false),
+            row.mergeWithServer(null, part = UnsentPart.PROGRESS),
+        )
+    }
+
+    @Test
+    fun `progress alone that loses to a later play sends nothing (#1355)`() {
+        val server = at(2_000L).copy(favorite = true, positionTicks = 70L)
+        assertEquals(
+            SyncMerge.TakeServer(stored = server, favoriteToSend = null),
+            at(1_000L).mergeWithServer(server, part = UnsentPart.PROGRESS),
         )
     }
 

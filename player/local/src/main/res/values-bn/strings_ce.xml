@@ -49,4 +49,5 @@
     <string name="ce_subtitle_load_from_device">ডিভাইস থেকে লোড করুন</string>
     <string name="ce_subtitle_file_unreadable">এই ফাইলটি পড়া যায়নি</string>
     <string name="ce_subtitle_file_not_subtitle">এটি সাবটাইটেল ফাইল নয় (SRT, ASS, SSA বা VTT)</string>
+    <string name="ce_player_controls_unlock">প্লেয়ারের নিয়ন্ত্রণ আনলক করুন</string>
 </resources>

@@ -53,6 +53,9 @@ class JellyfinServerSession(
     override val userId: UserId?
         get() = api.snapshot().userId
 
+    override val account: AccountKey?
+        get() = api.snapshot().account
+
     override val accessToken: String?
         get() = api.snapshot().accessToken
 

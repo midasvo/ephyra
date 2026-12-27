@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,8 +20,10 @@ import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.domain.server.model.hasPin
+import dev.jdtech.jellyfin.domain.server.model.profileLockType
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
+import dev.jdtech.jellyfin.setup.presentation.users.userBadges
 
 /**
  * A user's avatar in the phone theme. The picture comes from the server of [LocalServerSession],
@@ -51,6 +56,11 @@ fun UserAvatar(
                 lockContent = scheme.onSurfaceVariant,
             )
         }
+    // The badges are only drawn; a clickable around the avatar takes this over (#1425).
+    val badges =
+        userBadges(current, user.profileLockType.takeIf { showLock })
+            .map { stringResource(it) }
+            .joinToString()
     val session = LocalServerSession.current
     EphyraAvatar(
         name = user.name,
@@ -58,7 +68,8 @@ fun UserAvatar(
         seed = user.id,
         size = size,
         colors = colors,
-        modifier = modifier,
+        modifier =
+            if (badges.isEmpty()) modifier else modifier.semantics { stateDescription = badges },
         current = current,
         locked = showLock && user.hasPin,
     )

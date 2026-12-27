@@ -52,4 +52,5 @@
     <string name="ce_subtitle_load_from_device">טעינה מהמכשיר</string>
     <string name="ce_subtitle_file_unreadable">לא ניתן לקרוא את הקובץ</string>
     <string name="ce_subtitle_file_not_subtitle">זה לא קובץ כתוביות (SRT, ASS, SSA או VTT)</string>
+    <string name="ce_player_controls_unlock">מבטל את נעילת הנגן</string>
 </resources>

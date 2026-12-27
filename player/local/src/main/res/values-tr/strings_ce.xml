@@ -50,4 +50,5 @@
     <string name="ce_subtitle_load_from_device">Cihazdan yükle</string>
     <string name="ce_subtitle_file_unreadable">Bu dosya okunamadı</string>
     <string name="ce_subtitle_file_not_subtitle">Bu bir altyazı dosyası değil (SRT, ASS, SSA veya VTT)</string>
+    <string name="ce_player_controls_unlock">Oynatıcının kilidini açar</string>
 </resources>

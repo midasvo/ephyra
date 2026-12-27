@@ -7,12 +7,14 @@ import kotlin.math.abs
 
 /** A report the server is owed. */
 internal sealed interface CastReport {
-    data class Start(val itemId: ItemId) : CastReport
+    val itemId: ItemId
 
-    data class Progress(val itemId: ItemId, val positionMs: Long, val isPaused: Boolean) :
+    data class Start(override val itemId: ItemId) : CastReport
+
+    data class Progress(override val itemId: ItemId, val positionMs: Long, val isPaused: Boolean) :
         CastReport
 
-    data class Stop(val itemId: ItemId, val positionMs: Long, val playedPercentage: Int?) :
+    data class Stop(override val itemId: ItemId, val positionMs: Long, val playedPercentage: Int?) :
         CastReport
 }
 

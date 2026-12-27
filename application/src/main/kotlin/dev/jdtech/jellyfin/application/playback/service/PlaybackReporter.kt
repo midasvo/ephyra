@@ -10,9 +10,14 @@ import dev.jdtech.jellyfin.domain.playback.model.PlayingSnapshot
 import dev.jdtech.jellyfin.domain.playback.rule.PlaybackStartGate
 import dev.jdtech.jellyfin.domain.playback.rule.ReportedPause
 import dev.jdtech.jellyfin.domain.playback.rule.playbackStopReport
+import dev.jdtech.jellyfin.domain.server.port.ActiveServer
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,7 +68,41 @@ class PlaybackReporter(
     private val reportScope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
     private val log: AppLog,
+    active: ActiveServerHolder,
+    private val lastReports: LastReports,
 ) {
+    /**
+     * CE (#1437): the server and the user this player was opened with. Its reports go there and
+     * nowhere else, also a stop that is sent after a switch.
+     */
+    private val origin = PlaybackOrigin(active)
+
+    private val _accountLeft = MutableStateFlow(false)
+
+    /**
+     * CE (#1437): whether [stopWhenAccountLeft] ended the playback. It stays true when the first
+     * server and user come back.
+     */
+    val accountLeft: StateFlow<Boolean> = _accountLeft.asStateFlow()
+
+    /**
+     * CE (#1437): waits until another server or user is put on, lets [stopPlayer] stop the player,
+     * and sends the stop of what played to the account it played on. Until that stop is sent,
+     * [LastReports] holds the token it needs. Call it on the main thread.
+     */
+    suspend fun stopWhenAccountLeft(stopPlayer: () -> Unit) {
+        val left = Job()
+        lastReports.expect(left, origin)
+        try {
+            origin.awaitLeft()
+            stopPlayer()
+            takePlaying()?.let { reportStopped(it) }
+        } finally {
+            left.complete()
+        }
+        _accountLeft.value = true
+    }
+
     /**
      * What the reporter reads of the player while a progress report waits, and when a start is
      * sent. Main thread only.
@@ -109,7 +148,13 @@ class PlaybackReporter(
      * so this is where its play session becomes the one the reports name (#728).
      */
     fun onStreamQueued(item: ReportedStream) {
-        reports.setPlaySession(item.itemId, item.playSessionId, item.transcoded, item.mediaSourceId)
+        reports.setPlaySession(
+            item.itemId,
+            item.playSessionId,
+            item.transcoded,
+            item.mediaSourceId,
+            origin.server().account,
+        )
     }
 
     /** The player's position and duration on [playing]'s item, both known. */
@@ -305,7 +350,12 @@ class PlaybackReporter(
         val start =
             reportScope.launch(ioDispatcher) {
                 try {
-                    reports.postPlaybackStart(item.itemId, positionTicks, item.transcoded)
+                    reports.postPlaybackStart(
+                        item.itemId,
+                        positionTicks,
+                        item.transcoded,
+                        origin.server(),
+                    )
                 } catch (e: Exception) {
                     log.error(e)
                 }
@@ -369,14 +419,22 @@ class PlaybackReporter(
                                 if (finished) ", as finished" else "",
                         )
                     }
-                    reports.postPlaybackStop(itemId, report.positionTicks, report.playedPercentage)
+                    reports.postPlaybackStop(
+                        itemId,
+                        report.positionTicks,
+                        report.playedPercentage,
+                        origin.server(),
+                    )
                 } catch (e: Exception) {
                     log.error(e)
                 } finally {
                     playbackEvents.onStopped(itemId)
                 }
             }
-            .also { stopsInFlight += it }
+            .also {
+                stopsInFlight += it
+                lastReports.expect(it, origin)
+            }
     }
 
     /** CE (#674): one progress report at a time; see [newProgressReport]. */
@@ -450,6 +508,7 @@ class PlaybackReporter(
                         Ticks.fromMilliseconds(player.currentPositionMs()),
                         isPaused,
                         transcoded,
+                        origin.server(),
                     )
                     reportedPause.onReported(isPaused)
                 } catch (e: Exception) {
@@ -465,12 +524,13 @@ class PlaybackReporter(
      * load is pending, and takes the stop's position and percentage from the shared rule
      * ([playbackStopReport], with the percentage clamped). These send what it decided, at once and
      * in the caller's coroutine, and let a failure through to the caller. They read and change none
-     * of the state above, and send no [PlaybackEvents]: Cast sends none (ADR 0003, Q6).
+     * of the state above, and send no [PlaybackEvents]: Cast sends none (ADR 0003, Q6). CE (#1437):
+     * a receiver plays on after a switch of server or user, so the caller says where each goes.
      */
 
     /** Tell the server that [itemId] started playing, with no position (Cast's start, Q6). */
-    suspend fun sendDecidedStart(itemId: ItemId, transcoded: Boolean) {
-        reports.postPlaybackStart(itemId, positionTicks = null, transcoded = transcoded)
+    suspend fun sendDecidedStart(itemId: ItemId, transcoded: Boolean, playedOn: ActiveServer) {
+        reports.postPlaybackStart(itemId, null, transcoded, playedOn)
     }
 
     /** Tell the server where [itemId] is, and whether it is paused. */
@@ -479,12 +539,14 @@ class PlaybackReporter(
         positionMs: Long,
         isPaused: Boolean,
         transcoded: Boolean,
+        playedOn: ActiveServer,
     ) {
         reports.postPlaybackProgress(
             itemId,
             Ticks.fromMilliseconds(positionMs),
             isPaused,
             transcoded,
+            playedOn,
         )
     }
 
@@ -492,8 +554,18 @@ class PlaybackReporter(
      * Tell the server (and the local database) that [itemId] stopped at [positionMs], with the
      * [playedPercentage] the caller took from [playbackStopReport].
      */
-    suspend fun sendDecidedStop(itemId: ItemId, positionMs: Long, playedPercentage: Int?) {
-        reports.postPlaybackStop(itemId, Ticks.fromMilliseconds(positionMs), playedPercentage)
+    suspend fun sendDecidedStop(
+        itemId: ItemId,
+        positionMs: Long,
+        playedPercentage: Int?,
+        playedOn: ActiveServer,
+    ) {
+        reports.postPlaybackStop(
+            itemId,
+            Ticks.fromMilliseconds(positionMs),
+            playedPercentage,
+            playedOn,
+        )
     }
 }
 

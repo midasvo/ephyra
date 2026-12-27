@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.database
 
 import androidx.room3.ColumnTypeConverter
 import dev.jdtech.jellyfin.domain.catalog.model.Chapter
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.serialization.json.Json
@@ -16,6 +17,11 @@ class Converters {
     fun fromLongToDatetime(value: Long?): LocalDateTime? {
         return value?.let { LocalDateTime.ofEpochSecond(it, 0, ZoneOffset.UTC) }
     }
+
+    /** CE (#1355): by [UnsentPart.stored], not by name or order. */
+    @ColumnTypeConverter fun fromUnsentPartToInt(value: UnsentPart): Int = value.stored
+
+    @ColumnTypeConverter fun fromIntToUnsentPart(value: Int): UnsentPart = UnsentPart.of(value)
 
     @ColumnTypeConverter
     fun fromChaptersToString(value: List<Chapter>?): String? {

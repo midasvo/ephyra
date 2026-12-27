@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
+import dev.jdtech.jellyfin.domain.userdata.model.UnsentPart
 import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.ItemTrickplayInfoEntity
@@ -33,7 +34,9 @@ import dev.jdtech.jellyfin.models.ShowEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
 import dev.jdtech.jellyfin.models.UserEntity
 import dev.jdtech.jellyfin.models.toPlayState
+import dev.jdtech.jellyfin.models.waitsForAnotherServer
 import kotlinx.coroutines.flow.Flow
+import timber.log.Timber
 
 /*
  * CE (#718): which stored rows belong to the server `:serverId`. One row per item id, whichever
@@ -53,6 +56,16 @@ private const val SEASON_OF_SERVER =
         "AND episodes.serverId = :serverId) OR (NOT EXISTS (SELECT 1 FROM episodes " +
         "WHERE episodes.seasonId = seasons.id) AND EXISTS (SELECT 1 FROM shows " +
         "WHERE shows.id = seasons.seriesId AND shows.serverId = :serverId)))"
+
+/** CE (#1418): the user data that goes with a server: see `deleteUserDataOfServer`. */
+private const val USER_DATA_OF_SERVER =
+    "(markedOn = :serverId OR (userId IN (SELECT id FROM users WHERE serverId = :serverId) " +
+        "AND (markedOn IS NULL OR markedOn NOT IN (SELECT id FROM servers))))"
+
+/** CE (#1418): the item is a download of another server than the given one. */
+private const val DOWNLOAD_OF_ANOTHER_SERVER =
+    "(itemId IN (SELECT id FROM movies WHERE serverId != :serverId) " +
+        "OR itemId IN (SELECT id FROM episodes WHERE serverId != :serverId))"
 
 /** A source belongs to the server of its movie or episode. */
 private const val SOURCE_OF_SERVER =
@@ -164,13 +177,33 @@ interface ServerDatabaseDao {
     @Query("SELECT * FROM servers WHERE id = :id")
     fun observeServer(id: ServerId): Flow<ServerEntity?>
 
-    @Query("SELECT currentUserId FROM servers WHERE id = :id")
+    /** CE (#1427): see [getServerCurrentUser]. */
+    @Query(
+        "SELECT id FROM users WHERE serverId = :id AND " +
+            "id = (SELECT currentUserId FROM servers WHERE id = :id)",
+    )
     fun observeServerCurrentUserId(id: ServerId): Flow<UserId?>
 
     @Query("DELETE FROM servers WHERE id = :id") suspend fun deleteServer(id: ServerId)
 
+    /**
+     * CE (#1418): takes the mark off what [deleteUserDataOfServer] keeps: the row of an item that
+     * is a download of another server. Without its row that download would read as unplayed, and
+     * watching it offline could send that to the other server. A refresh puts the values right.
+     */
     @Query(
-        "DELETE FROM userdata WHERE userId IN (SELECT id FROM users WHERE serverId = :serverId)",
+        "UPDATE userdata SET toBeSynced = 0, unsentPart = 0, markedOn = NULL " +
+            "WHERE $USER_DATA_OF_SERVER AND $DOWNLOAD_OF_ANOTHER_SERVER",
+    )
+    suspend fun unmarkUserDataOfServer(serverId: ServerId)
+
+    /**
+     * CE (#1418): also what waits for [serverId] from a user who is saved on a copy of it now, and
+     * not what waits for a copy that stays saved. The row of another server's download stays, see
+     * [unmarkUserDataOfServer].
+     */
+    @Query(
+        "DELETE FROM userdata WHERE $USER_DATA_OF_SERVER AND NOT $DOWNLOAD_OF_ANOTHER_SERVER",
     )
     suspend fun deleteUserDataOfServer(serverId: ServerId)
 
@@ -180,6 +213,7 @@ interface ServerDatabaseDao {
      */
     @Transaction
     suspend fun deleteServerWithUserData(id: ServerId) {
+        unmarkUserDataOfServer(id)
         deleteUserDataOfServer(id)
         deleteServer(id)
     }
@@ -219,13 +253,21 @@ interface ServerDatabaseDao {
     @Query("UPDATE users SET pinOnStart = :pinOnStart WHERE id = :id")
     suspend fun updateUserPinOnStart(id: UserId, pinOnStart: Boolean)
 
+    /** CE (#1427): see [getServerCurrentUser]. */
     @Query(
-        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
+        "SELECT * FROM users WHERE serverId = :serverId AND " +
+            "id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )
     fun observeServerCurrentUser(serverId: ServerId): Flow<UserEntity?>
 
+    /**
+     * CE (#1427): only while the user is saved for this server. Copies of one server share their
+     * user ids, and a user id has one row: after a sign-in on the copy it is the copy's, and this
+     * server has no current user until someone signs in on it again.
+     */
     @Query(
-        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
+        "SELECT * FROM users WHERE serverId = :serverId AND " +
+            "id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )
     suspend fun getServerCurrentUser(serverId: ServerId): UserEntity?
 
@@ -324,6 +366,10 @@ interface ServerDatabaseDao {
 
     @Query("UPDATE sources SET path = :path, downloadedAt = :downloadedAt WHERE id = :id")
     suspend fun setSourceDownloaded(id: MediaSourceId, path: String, downloadedAt: Long)
+
+    /** CE (#1340): whether the last request for this download named its version. */
+    @Query("UPDATE sources SET picked = :picked WHERE id = :id")
+    suspend fun setSourcePicked(id: MediaSourceId, picked: Boolean)
 
     @Query("UPDATE sources SET smartQueued = 0 WHERE itemId = :itemId")
     suspend fun clearSourceSmartQueued(itemId: ItemId)
@@ -619,10 +665,12 @@ interface ServerDatabaseDao {
      * The user data rows of [userId] that still have to reach the server: those of the downloaded
      * movies and episodes of [serverId], which are the items the sync covers, and those of movies
      * and episodes whose download was deleted before the sync ran. CE (#718): or whose stored copy
-     * another server's download of the same id took over.
+     * another server's download of the same id took over. CE (#1418): never a row marked for
+     * another server.
      */
     @Query(
-        "SELECT * FROM userdata WHERE userId = :userId AND toBeSynced = 1 AND (" +
+        "SELECT * FROM userdata WHERE userId = :userId AND toBeSynced = 1 " +
+            "AND (markedOn IS NULL OR markedOn = :serverId) AND (" +
             "itemId IN (SELECT id FROM movies WHERE serverId = :serverId) OR " +
             "itemId IN (SELECT id FROM episodes WHERE serverId = :serverId) OR (" +
             "itemId NOT IN (SELECT id FROM movies WHERE serverId = :serverId) " +
@@ -631,27 +679,89 @@ interface ServerDatabaseDao {
     )
     suspend fun getAllUserDataToBeSynced(serverId: ServerId, userId: UserId): List<UserDataEntity>
 
+    /** CE (#1418): a row marked for another server than [serverId] is left alone. */
     @Query(
-        "UPDATE userdata SET toBeSynced = :toBeSynced WHERE itemId = :itemId AND userId = :userId",
+        "UPDATE userdata SET toBeSynced = :toBeSynced, unsentPart = 0, markedOn = NULL " +
+            "WHERE itemId = :itemId AND userId = :userId " +
+            "AND (markedOn IS NULL OR markedOn IS :serverId)",
     )
-    suspend fun setUserDataToBeSynced(userId: UserId, itemId: ItemId, toBeSynced: Boolean)
+    suspend fun setUserDataToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        toBeSynced: Boolean,
+        serverId: ServerId? = null,
+    )
 
-    /** Whether any movie or episode row, stored or not, still has to reach the server. */
+    /**
+     * Whether any movie or episode row, stored or not, still has to reach the server. CE (#1418):
+     * not one for a server its user is not saved on now, because no sync can send it.
+     */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM userdata WHERE toBeSynced = 1 " +
-            "AND itemId NOT IN (SELECT id FROM seasons) AND itemId NOT IN (SELECT id FROM shows))",
+            "AND itemId NOT IN (SELECT id FROM seasons) AND itemId NOT IN (SELECT id FROM shows) " +
+            "AND (markedOn IS NULL OR EXISTS(SELECT 1 FROM users " +
+            "WHERE users.id = userdata.userId AND users.serverId = userdata.markedOn)))",
     )
     suspend fun hasUserDataToBeSynced(): Boolean
 
     /**
      * Marks a row as still to be sent to the server. Returns 1 when this call marked it, 0 when it
-     * was marked already or there is no row (the item is not stored).
+     * was marked already or there is no row (the item is not stored). CE (#1355): [part] is what
+     * there is to send. A row that was marked already keeps its own, see [markOrAddToBeSynced]. CE
+     * (#1418): [serverId] is the server it is to be sent to.
      */
     @Query(
-        "UPDATE userdata SET toBeSynced = 1 " +
+        "UPDATE userdata SET toBeSynced = 1, unsentPart = :part, markedOn = :serverId " +
             "WHERE itemId = :itemId AND userId = :userId AND toBeSynced = 0",
     )
-    suspend fun markUserDataToBeSynced(userId: UserId, itemId: ItemId): Int
+    suspend fun markUserDataToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        part: UnsentPart = UnsentPart.EVERYTHING,
+        serverId: ServerId? = null,
+    ): Int
+
+    /** CE (#1355): what a marked row has to send from here on, and to which server (#1418). */
+    @Query(
+        "UPDATE userdata SET unsentPart = :part, markedOn = :serverId " +
+            "WHERE itemId = :itemId AND userId = :userId AND toBeSynced = 1",
+    )
+    suspend fun setUnsentPart(
+        userId: UserId,
+        itemId: ItemId,
+        part: UnsentPart,
+        serverId: ServerId?,
+    )
+
+    /**
+     * CE (#1355): marks a row as still to be sent, or adds [part] to what a row that was marked
+     * already has to send ([UnsentPart.plus]). Returns what [markUserDataToBeSynced] returns.
+     *
+     * CE (#1418): the row is for [serverId] from here on. A change that waited for a copy of that
+     * server is sent to [serverId] with it, and never reaches the copy: there is one row per user
+     * and item. With [again], the mark after a request that failed, a row marked for another server
+     * is left alone, and nothing is marked for a server that was removed meanwhile.
+     */
+    @Transaction
+    suspend fun markOrAddToBeSynced(
+        userId: UserId,
+        itemId: ItemId,
+        part: UnsentPart,
+        serverId: ServerId? = null,
+        again: Boolean = false,
+    ): Int {
+        if (again && serverId != null && getServer(serverId) == null) return 0
+        val row = getUserData(itemId, userId)
+        if (row?.toBeSynced != true) {
+            return markUserDataToBeSynced(userId, itemId, part, serverId)
+        }
+        if (row.waitsForAnotherServer(serverId)) {
+            if (again) return 0
+            Timber.w("A change that waited for another server is replaced by one made here")
+        }
+        setUnsentPart(userId, itemId, row.unsentPart + part, serverId)
+        return 0
+    }
 
     /**
      * CE (#1356): whether [itemId] is a stored show or season. Their user data rows are sent by no
@@ -668,15 +778,20 @@ interface ServerDatabaseDao {
      * The refresh from the server ([refreshUserDataFromServer]) only touches rows that are not
      * marked, so it cannot land between the write and the mark and replace what was just written.
      * Returns what [markUserDataToBeSynced] returns.
+     *
+     * CE (#1355): [part] is what [write] can change. On a row that was marked already it is added
+     * to what the row has to send ([markOrAddToBeSynced]).
      */
     @Transaction
     suspend fun writeAndMarkToBeSynced(
         userId: UserId,
         itemId: ItemId,
+        part: UnsentPart = UnsentPart.EVERYTHING,
+        serverId: ServerId? = null,
         write: suspend ServerDatabaseDao.() -> Unit,
     ): Int {
         write()
-        return markUserDataToBeSynced(userId, itemId)
+        return markOrAddToBeSynced(userId, itemId, part, serverId)
     }
 
     /**
@@ -733,40 +848,53 @@ interface ServerDatabaseDao {
     ): Int
 
     /**
-     * CE (#635): another device played the item after this one did, so its progress replaces the
-     * row's and the row counts as sent. Only while the row still holds what the sync read
-     * (`sent*`), as [clearUserDataToBeSynced] does: a write in between keeps the row marked. The
-     * row's favourite is kept; the sync sends it on its own. Returns 1 when the row was taken over.
+     * CE (#635): the server and the row agree on the given values, after the sync sent what it had
+     * to: they replace the row's and the row counts as sent. They are the server's progress when
+     * another device played the item later, and, CE (#1355), the server's values for whatever did
+     * not change here. Only while the row still holds what the sync read (`sent*`), as
+     * [clearUserDataToBeSynced] does: a write in between keeps the row marked. CE (#1418): and only
+     * while it is not marked for another server than [serverId]. Returns 1 when the row was
+     * written.
      */
     @Query(
-        "UPDATE userdata SET played = :played, playbackPositionTicks = :playbackPositionTicks, " +
-            "lastPlayedDate = :lastPlayedDate, toBeSynced = 0 " +
+        "UPDATE userdata SET played = :played, favorite = :favorite, " +
+            "playbackPositionTicks = :playbackPositionTicks, " +
+            "lastPlayedDate = :lastPlayedDate, toBeSynced = 0, unsentPart = 0, markedOn = NULL " +
             "WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 1 " +
+            "AND (markedOn IS NULL OR markedOn IS :serverId) " +
             "AND played = :sentPlayed " +
             "AND favorite = :sentFavorite AND playbackPositionTicks = :sentPlaybackPositionTicks " +
-            "AND lastPlayedDate IS :sentLastPlayedDate",
+            "AND lastPlayedDate IS :sentLastPlayedDate AND unsentPart = :sentPart",
     )
-    suspend fun takeServerProgress(
+    suspend fun storeSyncedUserData(
         userId: UserId,
         itemId: ItemId,
         played: Boolean,
+        favorite: Boolean,
         playbackPositionTicks: Long,
         lastPlayedDate: Long?,
         sentPlayed: Boolean,
         sentFavorite: Boolean,
         sentPlaybackPositionTicks: Long,
         sentLastPlayedDate: Long?,
+        sentPart: UnsentPart = UnsentPart.EVERYTHING,
+        serverId: ServerId? = null,
     ): Int
 
     /**
      * Marks a row as sent, but only while it still holds the values that were sent: a write that
-     * failed during the sync keeps the row marked.
+     * failed during the request keeps the row marked. CE (#1355): and while [part] is still all it
+     * has to send: another part changed meanwhile was not sent. CE (#1418): and while it is not
+     * marked for another server than [serverId].
      */
     @Query(
-        "UPDATE userdata SET toBeSynced = 0 WHERE itemId = :itemId AND userId = :userId " +
+        "UPDATE userdata SET toBeSynced = 0, unsentPart = 0, markedOn = NULL " +
+            "WHERE itemId = :itemId AND userId = :userId " +
+            "AND (markedOn IS NULL OR markedOn IS :serverId) " +
             "AND played = :played AND favorite = :favorite " +
             "AND playbackPositionTicks = :playbackPositionTicks " +
-            "AND lastPlayedDate IS :lastPlayedDate",
+            "AND lastPlayedDate IS :lastPlayedDate " +
+            "AND unsentPart = :part",
     )
     suspend fun clearUserDataToBeSynced(
         userId: UserId,
@@ -775,6 +903,8 @@ interface ServerDatabaseDao {
         favorite: Boolean,
         playbackPositionTicks: Long,
         lastPlayedDate: Long?,
+        part: UnsentPart = UnsentPart.EVERYTHING,
+        serverId: ServerId? = null,
     )
 
     // CE (#775): the lists Room answers while the server is away, see StoredLists. Only the rows of

@@ -1,18 +1,24 @@
 package dev.jdtech.jellyfin.application.downloads.service
 
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.downloads.port.DownloadPump
+import dev.jdtech.jellyfin.application.downloads.port.DownloadSources
 import dev.jdtech.jellyfin.application.downloads.port.DownloadStart
 import dev.jdtech.jellyfin.application.downloads.port.DownloadText
 import dev.jdtech.jellyfin.application.downloads.port.Downloader
 import dev.jdtech.jellyfin.application.downloads.port.EngineStatus
+import dev.jdtech.jellyfin.application.downloads.port.StoredSource
 import dev.jdtech.jellyfin.application.server.port.ServerAvailability
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStage
 import dev.jdtech.jellyfin.domain.downloads.model.Transfer
+import dev.jdtech.jellyfin.domain.downloads.rule.EarlierVersion
 import dev.jdtech.jellyfin.domain.downloads.rule.estimateCappedDownloadSize
 import dev.jdtech.jellyfin.testing.FakeDownloader
 import dev.jdtech.jellyfin.testing.FakeDownloader.SavedPending
@@ -27,6 +33,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -34,9 +41,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 
@@ -54,6 +63,7 @@ import org.junit.jupiter.api.Test
 class DownloadQueueCharacterisationTest {
     private val first = episode(1)
     private val second = episode(2)
+    private val third = episode(3)
     /**
      * Every start succeeds with [START_ID] unless the test says otherwise; the engine has a task
      * only for the ids a start returned. Its batched poll leaves out an id it has no task for, so
@@ -73,6 +83,7 @@ class DownloadQueueCharacterisationTest {
     private val availability = FakeAvailability()
     private val database = FakeDatabase()
     private val notices = RecordedNotices()
+    private val pumpStarts = AtomicInteger()
     private val observer = CoroutineScope(Dispatchers.Unconfined)
 
     @AfterEach
@@ -171,6 +182,104 @@ class DownloadQueueCharacterisationTest {
         )
     }
 
+    // #1429: the partial or finished row it left would still be Smart Downloads' to remove.
+    @Test
+    fun `row 2, a user enqueue of a failed smart download takes the mark off its rows`() = runTest {
+        for (enqueue in userEnqueues) {
+            val queue = queue()
+            downloader.onStart = { START_FAILED }
+            queue.enqueue(first, smartQueued = true)
+            awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+            val before = database.cleared(first.id).size
+
+            connectivity.online = false
+            enqueue(queue)
+
+            assertFalse(entry(queue, first).smartQueued)
+            assertEquals(before + 1, database.cleared(first.id).size)
+            connectivity.online = true
+            awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+        }
+    }
+
+    // #1429: leaving the item page cancels the request once the queue has taken it.
+    @Test
+    fun `a request cancelled during its writes still claims and is saved, the claims first`() =
+        runTest {
+            connectivity.online = false
+            val requests =
+                listOf<Pair<List<Item>, suspend (DownloadQueue) -> Unit>>(
+                    listOf(first) to { it.enqueue(first) },
+                    listOf(second, third) to { it.enqueueAll(listOf(second, third)) },
+                )
+            for ((items, request) in requests) {
+                val ids = items.map { it.id }
+                val queue = queue()
+                val job = launch(start = CoroutineStart.LAZY) { request(queue) }
+                val leavePage: suspend () -> Unit = {
+                    job.cancel()
+                    yield()
+                }
+                database.onClaim = leavePage
+                downloader.onSavePending = {
+                    leavePage()
+                    assertTrue(ids.all { database.cleared(it).isNotEmpty() })
+                }
+                job.join()
+
+                assertTrue(job.isCancelled)
+                assertEquals(ids, queue.entries.value.map { it.id })
+                assertTrue(ids.all { database.cleared(it) == listOf("clearSmartQueued") })
+                assertTrue(downloader.persistedPending.keys.containsAll(ids))
+            }
+        }
+
+    @Test
+    fun `row 2, a user enqueue of a finished smart download takes the mark off its rows`() =
+        runTest {
+            val queue = queue()
+            queue.enqueue(first, smartQueued = true)
+            val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+            downloader.progressOf[running.downloadId!!] = SUCCEEDED
+            awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
+            assertEquals(emptyList(), database.cleared(first.id))
+
+            connectivity.online = false
+            queue.enqueue(first)
+
+            assertFalse(entry(queue, first).smartQueued)
+            assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+        }
+
+    @Test
+    fun `row 1, a user enqueue takes the mark off the rows of a download not in the queue`() =
+        runTest {
+            connectivity.online = false
+            for ((index, enqueue) in userEnqueues.withIndex()) {
+                enqueue(queue())
+                assertEquals(index + 1, database.cleared(first.id).size)
+            }
+        }
+
+    @Test
+    fun `rows 2 and 23, Smart Downloads asking again and a Retry keep the mark`() = runTest {
+        downloader.onStart = { START_FAILED }
+        val queue = queue()
+        queue.enqueue(first, smartQueued = true)
+        awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+
+        connectivity.online = false
+        queue.retry(first.id)
+        assertTrue(awaitEntry(queue, first) { it.waitingForNetwork }.smartQueued)
+        connectivity.online = true
+        awaitEntry(queue, first) { it.stage is DownloadStage.Failed }
+
+        connectivity.online = false
+        queue.enqueue(first, smartQueued = true)
+        assertTrue(awaitEntry(queue, first) { it.waitingForNetwork }.smartQueued)
+        assertEquals(emptyList(), database.cleared(first.id))
+    }
+
     // Row 3: the user asking for a download Smart Downloads queued makes it theirs.
 
     @Test
@@ -206,6 +315,84 @@ class DownloadQueueCharacterisationTest {
         assertEquals(1, downloader.starts.size)
     }
 
+    // #1432: a season or show download skips what is downloaded or on its way, and claims it.
+    @Test
+    fun `row 3a, a claim takes the mark off and queues nothing`() = runTest {
+        val queue = queue(maxConcurrent = 1)
+        queue.enqueue(first, smartQueued = true)
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+        downloader.progressOf[running.downloadId!!] = SUCCEEDED
+        awaitEntry(queue, first) { it.stage is DownloadStage.Finished }
+        connectivity.online = false
+        queue.enqueue(second, smartQueued = true)
+        val waiting = awaitEntry(queue, second) { it.waitingForNetwork }
+        val saved = downloader.savedPending.size
+
+        queue.claim(listOf(first.id, second.id, third.id))
+
+        assertEquals(setOf(first.id, second.id), queue.entries.value.map { it.id }.toSet())
+        assertIs<DownloadStage.Finished>(entry(queue, first).stage)
+        assertFalse(entry(queue, first).smartQueued)
+        assertEquals(waiting.withFacts { it.copy(smartQueued = false) }, entry(queue, second))
+        // The third has only rows, as after a restart.
+        for (item in listOf(first, second, third)) {
+            assertEquals(listOf("clearSmartQueued"), database.cleared(item.id))
+        }
+        assertEquals(saved, downloader.savedPending.size)
+        assertEquals(1, downloader.starts.size)
+    }
+
+    @Test
+    fun `row 3a, a claim during the finalize is not undone by the poll`() = runTest {
+        val queue = queue()
+        downloader.finalize = {
+            queue.claim(listOf(first.id))
+            false
+        }
+        queue.enqueue(first, smartQueued = true)
+        val running = awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+        downloader.progressOf[running.downloadId!!] = SUCCEEDED
+
+        assertFalse(awaitEntry(queue, first) { it.stage is DownloadStage.Failed }.smartQueued)
+    }
+
+    @Test
+    fun `row 3a, a claim waits for a pending row that is being saved with the mark`() = runTest {
+        connectivity.online = false
+        val saving = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        downloader.onSavePending = {
+            saving.complete(Unit)
+            release.await()
+        }
+        val queue = queue()
+        launch { queue.enqueue(first, smartQueued = true) }
+        awaitCondition("The pending row was never saved") { saving.isCompleted }
+
+        val claim = launch { queue.claim(listOf(first.id)) }
+        letQueueRun(SETTLE_MS)
+        val clearedMeanwhile = database.cleared(first.id)
+        // Before anything can fail: the save cannot be cancelled, so the test would wait for it.
+        release.complete(Unit)
+        awaitCondition("The claim never ended") { claim.isCompleted }
+
+        assertEquals(emptyList(), clearedMeanwhile)
+        assertTrue(downloader.savedPending.single().smartQueued)
+        assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+    }
+
+    @Test
+    fun `row 3a, a claim alone does not start the pump`() = runTest {
+        val queue = queue()
+
+        queue.claim(listOf(first.id))
+
+        assertEquals(0, pumpStarts.get())
+        assertFalse(queue.pumpActive.value)
+        queue.enqueue(first)
+        assertEquals(1, pumpStarts.get())
+    }
+
     // Row 4: any other enqueue of a live download changes nothing.
 
     @Test
@@ -214,6 +401,7 @@ class DownloadQueueCharacterisationTest {
         val queue = queue()
         queue.enqueue(first, maxBitrate = 1_000_000)
         val before = awaitEntry(queue, first) { it.waitingForNetwork }
+        val cleared = database.cleared(first.id)
 
         queue.enqueue(first, maxBitrate = 2_000_000)
         queue.enqueue(first, maxBitrate = 3_000_000, smartQueued = true)
@@ -221,7 +409,7 @@ class DownloadQueueCharacterisationTest {
 
         assertEquals(listOf(before), queue.entries.value)
         assertEquals(1, downloader.savedPending.size)
-        assertEquals(emptyList(), database.cleared(first.id))
+        assertEquals(cleared, database.cleared(first.id))
     }
 
     // Row 7: a start that lands after the download was removed cancels its engine task.
@@ -351,6 +539,82 @@ class DownloadQueueCharacterisationTest {
         queue.restore(first, RESTORED_ID + 1)
         assertEquals(RESTORED_ID, entry(queue, first).downloadId)
     }
+
+    // #1340: the item page of a failed download hands it back to the queue.
+    @Test
+    fun `row 33, a restored download keeps the version picked for it`() = runTest {
+        val row =
+            StoredSource(
+                id = "360p".toMediaSourceId(),
+                itemId = first.id,
+                name = "360p",
+                type = ItemSourceType.LOCAL,
+                path = "/downloads/e1.mkv.download",
+                downloadId = RESTORED_ID,
+            )
+        for (picked in listOf(true, false)) {
+            database.stored = row.copy(picked = picked)
+            val queue = queue()
+            queue.restore(first, RESTORED_ID)
+
+            assertEquals(row.id.takeIf { picked }, entry(queue, first).stage.facts.sourceId)
+        }
+    }
+
+    // #1340: its Retry then keeps to the cap, and to what the series is like.
+    @Test
+    fun `row 33, a restored download keeps its cap and what it is like`() = runTest {
+        val like = EarlierVersion("360p", height = 360, bitrate = 1_900_000)
+        database.stored =
+            StoredSource(
+                id = "360p".toMediaSourceId(),
+                itemId = first.id,
+                name = "360p",
+                type = ItemSourceType.LOCAL,
+                path = "/downloads/e1.mkv.download",
+                downloadId = RESTORED_ID,
+                downloadMaxBitrate = 2_000_000,
+                like = like,
+            )
+        val queue = queue()
+        queue.restore(first, RESTORED_ID)
+
+        val facts = entry(queue, first).stage.facts
+        assertEquals(2_000_000, facts.maxBitrate)
+        assertEquals(like, facts.like)
+    }
+
+    // #1429: opening the item page does not make a Smart Download the user's own.
+    @Test
+    fun `row 33, a restored smart download is still one when it starts again`() = runTest {
+        database.stored = smartRow
+        val queue = queue()
+        queue.restore(first, RESTORED_ID)
+        assertTrue(entry(queue, first).smartQueued)
+
+        // The engine has no task for it, so the first retry starts it again.
+        runQueueUntil({ "Never started again: ${queue.entries.value}" }, 60_000L, 100L) {
+            downloader.starts.isNotEmpty()
+        }
+
+        assertTrue(downloader.savedPending.single().smartQueued)
+        assertTrue(downloader.starts.single().smartQueued)
+        assertEquals(emptyList(), database.cleared(first.id))
+    }
+
+    @Test
+    fun `rows 3 and 33, a user enqueue of a restored smart download makes it the user's`() =
+        runTest {
+            database.stored = smartRow
+            downloader.startedIds.add(RESTORED_ID)
+            val queue = queue()
+            queue.restore(first, RESTORED_ID)
+
+            queue.enqueue(first)
+
+            assertFalse(entry(queue, first).smartQueued)
+            assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+        }
 
     // Row 18: a failed finalize ends with the failure notice.
 
@@ -579,7 +843,6 @@ class DownloadQueueCharacterisationTest {
     fun `rows 29 and 30, a restored partial starts before older pending rows`() = runTest {
         connectivity.online = false
         val queued = wallClock() - 60_000L
-        val third = episode(3)
         downloader.pending =
             listOf(
                 Downloader.PendingDownload(third, queued + 1, maxBitrate = null, false),
@@ -611,7 +874,6 @@ class DownloadQueueCharacterisationTest {
 
     @Test
     fun `server recovery starts the earliest eligible episode`() = runTest {
-        val third = episode(3)
         val fourth = episode(4)
         val queued = wallClock() - 60_000L
         downloader.active = listOf(Downloader.ActiveDownload(first, OLD_ID, null, false))
@@ -656,6 +918,25 @@ class DownloadQueueCharacterisationTest {
             queue.entries.value.map { it.id },
         )
     }
+
+    /** The two ways the user asks for [first]: its own page, and a season or a show. */
+    private val userEnqueues =
+        listOf<suspend (DownloadQueue) -> Unit>(
+            { it.enqueue(first) },
+            { it.enqueueAll(listOf(first)) },
+        )
+
+    /** The source row of a download of [first] that Smart Downloads queued. */
+    private val smartRow =
+        StoredSource(
+            id = "360p".toMediaSourceId(),
+            itemId = first.id,
+            name = "360p",
+            type = ItemSourceType.LOCAL,
+            path = "/downloads/e1.mkv.download",
+            downloadId = RESTORED_ID,
+            smartQueued = true,
+        )
 
     /** A download failed in its last transfer, with the words [failure]. */
     private fun usedUp(item: Item, failure: DownloadText?) =
@@ -743,6 +1024,7 @@ class DownloadQueueCharacterisationTest {
             connectivity = connectivity,
             serverAvailability = availability,
             failureNotice = notices,
+            pump = DownloadPump { pumpStarts.incrementAndGet() },
         )
 
     /** The download store: no source rows, and a record of the Smart Downloads marks cleared. */
@@ -751,7 +1033,25 @@ class DownloadQueueCharacterisationTest {
 
         fun cleared(itemId: ItemId) = calls.filter { it.second == itemId }.map { it.first }
 
-        val sources = queueSources(onClearSmartQueued = { calls.add("clearSmartQueued" to it) })
+        /** The row of a download a screen hands to the queue. */
+        @Volatile var stored: StoredSource? = null
+
+        /** Runs before a claim is recorded. */
+        @Volatile var onClaim: suspend () -> Unit = {}
+
+        private val rows =
+            queueSources(
+                onClearSmartQueued = { calls.add("clearSmartQueued" to it) },
+                sourceByDownloadId = { id -> stored?.takeIf { it.downloadId == id } },
+            )
+
+        val sources =
+            object : DownloadSources by rows {
+                override suspend fun clearSmartQueued(itemId: ItemId) {
+                    onClaim()
+                    rows.clearSmartQueued(itemId)
+                }
+            }
     }
 
     private class FakeConnectivity : NetworkConnectivity {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -183,9 +184,13 @@ internal fun ProfilePinLayout(
                         Switch(checked = state.pinOnStart, onCheckedChange = null)
                     },
                     modifier =
-                        Modifier.clickable {
-                            onAction(ProfilePinSettingsAction.OnPinOnStartChange(!state.pinOnStart))
-                        },
+                        Modifier.toggleable(
+                            value = state.pinOnStart,
+                            role = Role.Switch,
+                            onValueChange = {
+                                onAction(ProfilePinSettingsAction.OnPinOnStartChange(it))
+                            },
+                        ),
                 )
                 PinActionItem(
                     if (lockType == ProfileLockType.PATTERN) SetupR.string.ce_profile_pattern_remove

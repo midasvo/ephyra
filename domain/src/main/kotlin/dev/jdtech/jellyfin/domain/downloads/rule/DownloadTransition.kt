@@ -58,6 +58,12 @@ fun isPermanentHttpFailure(httpStatus: Int): Boolean =
 fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
     when (event) {
         is DownloadEvent.Enqueue -> enqueue(event, now)
+        DownloadEvent.Claim ->
+            // Row 3a.
+            Transition(
+                this?.withFacts(facts.copy(smartQueued = false)),
+                listOf(ClearSmartQueued),
+            )
         is DownloadEvent.Start -> start(event, now)
         is DownloadEvent.Started -> started(event, now)
         is DownloadEvent.StartFailed -> startFailed(event)
@@ -91,6 +97,7 @@ fun DownloadStage?.on(event: DownloadEvent, now: Long): Transition =
                     event.maxBitrate,
                     event.smartQueued,
                     event.addedAt,
+                    sourceId = event.sourceId,
                     like = event.like,
                 ),
             )
@@ -129,7 +136,8 @@ fun DownloadStage.withFacts(facts: DownloadFacts): DownloadStage =
     }
 
 private fun DownloadStage?.enqueue(event: DownloadEvent.Enqueue, now: Long): Transition {
-    // Rows 1 and 2: new, or afresh after a failure or a finish.
+    // Rows 1 and 2: new, or afresh after a failure or a finish. Asked for by the user it is theirs,
+    // and so are the rows it left: the start can go on with a partial one (#1429).
     if (this == null || this is Failed || this is Finished) {
         return Transition(
             Queued(
@@ -142,7 +150,8 @@ private fun DownloadStage?.enqueue(event: DownloadEvent.Enqueue, now: Long): Tra
                     like = event.like,
                 ),
             ),
-            listOf(SavePendingRow),
+            if (event.smartQueued) listOf(SavePendingRow)
+            else listOf(SavePendingRow, ClearSmartQueued),
         )
     }
     // Row 3: the user takes over a download Smart Downloads queued.
@@ -184,9 +193,12 @@ private fun DownloadStage?.startFailed(event: DownloadEvent.StartFailed): Transi
                 listOf(SavePendingRow),
             )
         // Row 10a (#1294, #1304): the server answered, and no longer has the version that was
-        // named, or has no version of the item at all. Its return cures neither, so the download
-        // waits for the user, and no pending row brings it back.
-        event.reason == DownloadFailure.VersionGone || event.reason == DownloadFailure.NoSources ->
+        // named, or has no version of the item at all; or (#1340) another download has the file.
+        // Its return cures none of them, so the download waits for the user, and no pending row
+        // brings it back.
+        event.reason == DownloadFailure.VersionGone ||
+            event.reason == DownloadFailure.NoSources ||
+            event.reason == DownloadFailure.FileInUse ->
             Transition(
                 Failed(facts, event.reason, resumesWhenServerReturns = false),
                 listOf(DeletePendingRow),
@@ -370,7 +382,14 @@ private fun DownloadStage?.reattached(event: DownloadEvent.Reattached, now: Long
     } else {
         Transition(
             Running(
-                DownloadFacts(event.itemId, maxBitrate = null, smartQueued = false, addedAt = now),
+                DownloadFacts(
+                    event.itemId,
+                    event.maxBitrate,
+                    event.smartQueued,
+                    addedAt = now,
+                    sourceId = event.sourceId,
+                    like = event.like,
+                ),
                 Transfer(event.downloadId, startedAt = now, isTranscode = false),
             ),
         )
