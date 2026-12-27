@@ -87,12 +87,15 @@ The labels follow the language now: 1.25x is "1,25x" in Dutch.
 
 On emulators, with the test server:
 
-- **Phone (API 34), ExoPlayer and mpv:** the step buttons, the slider and the presets; the speed
-  stays after Next, and 1x picked there plays at 1x. On mpv, 22.2 s of film played in 20.05 s at
-  1.1x, and the hold gesture after Next came back to 1.5x. Pause, seek, back out, resume and the
-  refresh-rate vote still work on both.
-- **TV (1080p), ExoPlayer:** the focus, the step buttons, a preset, and "Ends at".
-- `MpvPlayerSpeedTest` fails without the fix in `MPVPlayer`.
+- **Phone (API 34), ExoPlayer and mpv:** the step buttons, the slider and the presets. The speed
+  stays after Next, Previous and a quality switch, and 1x picked after Next plays at 1x. On mpv,
+  22.2 s of film played in 20.05 s at 1.1x. `docs/mpv-checklist.md` passes on both: start, seek,
+  media session, refresh-rate vote, back out, resume, next and previous, segments, autoplay and
+  the end, and the quality switch. The report is on the pull request.
+- **TV (1080p), ExoPlayer and mpv:** the focus, the step buttons, a preset, Back, and "Ends at".
+  The seven presets still fit the row at a font scale of 1.3.
+- `MpvPlayerSpeedTest` fails without the fixes in `MPVPlayer`.
 
-Not checked: a real phone or TV, the sound by ear, TV on mpv, a phone in portrait, a tablet, a large
-font, a language other than English on the screen, and the rest of `docs/mpv-checklist.md`.
+Not checked: a real phone or TV, the sound by ear, a phone in portrait, a tablet, a language other
+than English on the screen, the hold gesture above 2x on a device (it has a unit test), and the
+checklist's https and slow-link items, which this change does not touch.
