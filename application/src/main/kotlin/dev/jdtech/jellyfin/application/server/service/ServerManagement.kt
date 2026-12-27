@@ -23,7 +23,8 @@ class ServerManagement(
     val offered: Boolean
         get() {
             val account = active.value.account ?: return false
-            return permissions.value.administrator && !settings.isHidden(account)
+            // One account for both: a switch may come in between.
+            return permissions.of(account).administrator && !settings.isHidden(account)
         }
 
     /**
