@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -41,6 +43,18 @@ class PlayerSpeedPickerTest {
         }
 
     @Test
+    fun `the buttons stop at the slowest and the fastest speed`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setContent { PlayerSpeedPicker(2.95f, applied::add, presets::add) }
+
+            onNodeWithContentDescription("Increase speed").performClick()
+
+            onNodeWithContentDescription("Increase speed").assertIsNotEnabled()
+            onNodeWithContentDescription("Decrease speed").assertIsEnabled()
+            assertEquals(listOf(3f), applied)
+        }
+
+    @Test
     fun `the slider applies the nearest offered speed`() =
         runAndroidComposeUiTest<ComponentActivity> {
             setContent { PlayerSpeedPicker(1f, applied::add, presets::add) }
@@ -62,8 +76,10 @@ class PlayerSpeedPickerTest {
             onNodeWithText("1.25x").assertIsNotSelected()
 
             onNodeWithContentDescription("Increase speed").performClick()
-            waitForIdle()
-            onNodeWithContentDescription("Decrease speed").performClick()
+            // The speed's own label reads the same as the chip now.
+            onNode(hasText("1.25x") and isSelectable()).assertIsSelected()
+            onNodeWithContentDescription("Increase speed").performClick()
+            onNodeWithText("1.25x").assertIsNotSelected()
             onNodeWithText("1.5x").performClick()
 
             assertEquals(listOf(1.5f), presets)

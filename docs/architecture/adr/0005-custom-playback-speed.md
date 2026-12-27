@@ -1,6 +1,6 @@
 # ADR 0005: Any playback speed, next to the presets
 
-**Status:** Proposed (2026-12-26, #1386). Built in the same change; "What was checked" says how far.
+**Status:** Accepted (2026-12-27, #1386). Built in the same change; "What was checked" says how far.
 
 ## Context
 
@@ -38,15 +38,15 @@ Findroid has an open pull request for this
 
 ## Decision
 
-Option 3, in six parts.
+Option 3, in seven parts.
 
 1. **One rule for the speeds, in `domain`.** `PlaybackSpeeds` (`domain.playback.rule`) has the
    presets, the range, the step, the neighbours of a speed and its label. Phone and TV both use
    it. It counts in hundredths, so 0.95 plus a step is exactly 1x and marks the preset.
 2. **0.25x to 3x, in steps of 0.05.** The step holds every preset and the 0.9x and 1.1x of the
    issue; a finer one is hard to hear and hard to hit on a slider. The scale is linear: the label
-   says the value, and the buttons do the fine work. mpv's audio filter is silent outside 0.25x to
-   4x by default, which sets the lower end; above 3x is skimming, which the seek bar does better.
+   says the value, and the buttons do the fine work. mpv's audio filter is silent below 0.25x by
+   default, which sets the lower end; above 3x is skimming, which the seek bar does better.
 3. **The phone keeps its Material dialog, with Compose inside.** Same title, motion and place as
    the sleep timer's. A preset is still one tap that also closes the dialog; the slider and the
    buttons leave it open, to tune by ear.
@@ -55,8 +55,13 @@ Option 3, in six parts.
 5. **TV gets the step buttons above a row of presets, and no slider.** A remote cannot drag. Focus
    starts on the preset that plays, or the closest one, so picking a preset takes as many presses
    as before and the step buttons are one press up. The presets in a list, as in the other TV
-   dialogs, filled the height of the screen and put the buttons three presses away.
-6. **`MPVPlayer` no longer resets its speed per file.** It follows mpv, which keeps it.
+   dialogs, filled the height of the screen and put the buttons three presses away. A speed set
+   with the buttons is kept with Back; Down from them goes to the closest preset.
+6. **`MPVPlayer` no longer resets its speed per file.** It follows mpv, which keeps it. It also
+   compares a request with the speed it last asked for, since mpv reports a change a moment later:
+   plus and then minus left the film at the plus.
+7. **The hold gesture never slows down.** It still plays at 2x, but at a speed above 2x it leaves
+   the speed as it is.
 
 The labels follow the language now: 1.25x is "1,25x" in Dutch.
 
@@ -64,7 +69,7 @@ The labels follow the language now: 1.25x is "1,25x" in Dutch.
 
 - **Remembering the speed**, for the app or per series. It is a separate wish with its own
   questions (a film at the 1.5x of yesterday's lecture surprises), so the speed still starts at 1x.
-- **The speed of the hold gesture** stays 2x.
+- **The speed of the hold gesture** stays 2x, with no setting for it.
 - **Cast** has no speed control today and gets none here.
 
 ## Consequences
@@ -74,6 +79,9 @@ The labels follow the language now: 1.25x is "1,25x" in Dutch.
 - With audio passthrough, ExoPlayer cannot change the speed of the sound it hands on. That is so
   for the presets today and stays so.
 - The next change to the speeds is one file and its test.
+- The view model's `playbackSpeed` is a copy that only `selectSpeed` writes, and the dialogs open
+  on it. That was so before; a new way to change the speed has to go through `selectSpeed`.
+- The label uses the language's own digits where it has them (Persian, Bengali), with a Latin "x".
 
 ## What was checked
 

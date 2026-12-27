@@ -542,6 +542,13 @@ class MPVPlayer(
     private var currentTracks: Tracks = Tracks.EMPTY
     private var playbackParameters: PlaybackParameters = PlaybackParameters.DEFAULT
 
+    /**
+     * CE (#1386): the speed mpv was last asked for. mpv reports a change a moment later, so a
+     * request is also compared with this: plus and then minus in the speed dialog left the film at
+     * the plus. Not with this alone: a speed from the user's mpv.conf is only in mpv's report.
+     */
+    private var requestedSpeed = PlaybackParameters.DEFAULT.speed
+
     // MPV Custom
     private var isPlayerReady: Boolean = false
     private val isSeekable: Boolean
@@ -2242,7 +2249,9 @@ class MPVPlayer(
      * @param playbackParameters The playback parameters.
      */
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
-        if (getPlaybackParameters().speed != playbackParameters.speed) {
+        val speed = playbackParameters.speed
+        if (requestedSpeed != speed || this.playbackParameters.speed != speed) {
+            requestedSpeed = playbackParameters.speed
             mpv.setPropertyDouble("speed", playbackParameters.speed.toDouble())
         }
     }

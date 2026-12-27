@@ -24,6 +24,18 @@ class PlaybackSpeedsTest {
     }
 
     @Test
+    fun `a step from a speed between two offered ones lands on an offered one`() {
+        assertEquals(1.15f, PlaybackSpeeds.faster(1.12f))
+        assertEquals(1.05f, PlaybackSpeeds.slower(1.12f))
+    }
+
+    @Test
+    fun `holding speeds up to the held speed and never slows down`() {
+        assertEquals(2f, PlaybackSpeeds.whileHeld(playing = 1.1f, held = 2f))
+        assertEquals(2.5f, PlaybackSpeeds.whileHeld(playing = 2.5f, held = 2f))
+    }
+
+    @Test
     fun `a value of the slider becomes the nearest offered speed`() {
         assertEquals(1.1f, PlaybackSpeeds.nearest(1.0999999f))
         assertEquals(1.1f, PlaybackSpeeds.nearest(1.12f))
@@ -46,5 +58,6 @@ class PlaybackSpeedsTest {
         assertEquals("1.1x", PlaybackSpeeds.label(1.1f, Locale.ENGLISH))
         assertEquals("1.25x", PlaybackSpeeds.label(1.25f, Locale.ENGLISH))
         assertEquals("1,25x", PlaybackSpeeds.label(1.25f, Locale.forLanguageTag("nl")))
+        assertEquals("۱٫۲۵x", PlaybackSpeeds.label(1.25f, Locale.forLanguageTag("fa")))
     }
 }

@@ -28,7 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
@@ -73,6 +75,8 @@ internal fun PlayerSpeedPicker(
             text = label,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
+            // A screen reader says the new speed after a press on a button.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -81,6 +85,7 @@ internal fun PlayerSpeedPicker(
             StepButton(
                 icon = CoreR.drawable.ic_minus_fat,
                 description = stringResource(PlayerR.string.ce_decrease_speed),
+                enabled = speed > PlaybackSpeeds.MIN,
                 onClick = { apply(PlaybackSpeeds.slower(speed)) },
             )
             Slider(
@@ -104,6 +109,7 @@ internal fun PlayerSpeedPicker(
             StepButton(
                 icon = CoreR.drawable.ic_plus,
                 description = stringResource(PlayerR.string.ce_increase_speed),
+                enabled = speed < PlaybackSpeeds.MAX,
                 onClick = { apply(PlaybackSpeeds.faster(speed)) },
             )
         }
@@ -122,8 +128,8 @@ internal fun PlayerSpeedPicker(
 }
 
 @Composable
-private fun StepButton(icon: Int, description: String, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+private fun StepButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(
             painter = painterResource(icon),
             contentDescription = description,

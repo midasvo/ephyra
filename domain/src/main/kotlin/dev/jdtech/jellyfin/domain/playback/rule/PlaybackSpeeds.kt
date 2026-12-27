@@ -30,11 +30,17 @@ object PlaybackSpeeds {
     fun nearest(speed: Float): Float =
         fromHundredths((speed * 100 / STEP_HUNDREDTHS).roundToInt() * STEP_HUNDREDTHS)
 
-    /** One step slower than [speed], or [MIN]. */
-    fun slower(speed: Float): Float = fromHundredths(hundredths(speed) - STEP_HUNDREDTHS)
+    /** The offered speed one step below the one closest to [speed], or [MIN]. */
+    fun slower(speed: Float): Float = fromHundredths(hundredths(nearest(speed)) - STEP_HUNDREDTHS)
 
-    /** One step faster than [speed], or [MAX]. */
-    fun faster(speed: Float): Float = fromHundredths(hundredths(speed) + STEP_HUNDREDTHS)
+    /** The offered speed one step above the one closest to [speed], or [MAX]. */
+    fun faster(speed: Float): Float = fromHundredths(hundredths(nearest(speed)) + STEP_HUNDREDTHS)
+
+    /**
+     * The speed while the hold gesture is held: [held], or [playing] when that is faster already,
+     * so holding never slows the film down.
+     */
+    fun whileHeld(playing: Float, held: Float): Float = maxOf(playing, held)
 
     /** The index in [PRESETS] of [speed], or -1 when it is a speed of the user's own. */
     fun presetIndex(speed: Float): Int = PRESETS.indexOfFirst {
@@ -45,7 +51,10 @@ object PlaybackSpeeds {
     fun nearestPresetIndex(speed: Float): Int =
         PRESETS.indices.minBy { abs(hundredths(PRESETS[it]) - hundredths(speed)) }
 
-    /** [speed] as the user reads it, with [locale]'s decimal separator: "1x", "1.1x", "1,25x". */
+    /**
+     * [speed] as the user reads it, in [locale]'s number format: "1x", "1.1x", "1,25x", and the
+     * language's own digits where it has them, as the rest of the player's numbers.
+     */
     fun label(speed: Float, locale: Locale): String {
         val format = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
         return format.format(hundredths(speed) / 100.0) + "x"

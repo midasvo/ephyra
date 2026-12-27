@@ -78,4 +78,44 @@ class MpvPlayerSpeedTest {
         assertEquals(1.0, mpvSpeed())
         assertEquals(1f, player.playbackParameters.speed)
     }
+
+    @Test
+    fun `a playlist set again keeps the speed, as a quality switch does`() {
+        pick(1.1f)
+
+        player.setMediaItems(mutableListOf(item("a"), item("b")), 0, 0L)
+        player.prepare()
+        fileIsReady()
+
+        assertEquals(1.1f, player.playbackParameters.speed)
+
+        pick(1f)
+
+        assertEquals(1.0, mpvSpeed())
+    }
+
+    @Test
+    fun `a speed mpv took from its own configuration can be changed back`() {
+        player.eventProperty("speed", 1.5)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        pick(1f)
+
+        assertEquals(1.0, mpvSpeed())
+        assertEquals(1f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `a step back before mpv reported the step is not dropped`() {
+        player.setPlaybackSpeed(1.05f)
+        player.setPlaybackSpeed(1f)
+
+        assertEquals(1.0, mpvSpeed())
+
+        player.eventProperty("speed", 1.05)
+        player.eventProperty("speed", 1.0)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1f, player.playbackParameters.speed)
+    }
 }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -61,6 +62,7 @@ fun TvSpeedDialog(initialSpeed: Float, onSpeedChanged: (Float) -> Unit, onDismis
         speed = newSpeed
         onSpeedChanged(newSpeed)
     }
+    val chips = remember { PlaybackSpeeds.PRESETS.map { FocusRequester() } }
     // The platform's own width (440 dp here) cuts off the last presets.
     Dialog(
         onDismissRequest = onDismiss,
@@ -91,22 +93,26 @@ fun TvSpeedDialog(initialSpeed: Float, onSpeedChanged: (Float) -> Unit, onDismis
                         modifier =
                             Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                    // Down goes to the preset closest to the speed, not to the one below the
+                    // button.
+                    val below = chips[PlaybackSpeeds.nearestPresetIndex(speed)]
                     StepButton(
                         icon = CoreR.drawable.ic_minus_fat,
                         description = stringResource(PlayerR.string.ce_decrease_speed),
+                        down = below,
                         onClick = { apply(PlaybackSpeeds.slower(speed)) },
                     )
                     StepButton(
                         icon = CoreR.drawable.ic_plus,
                         description = stringResource(PlayerR.string.ce_increase_speed),
+                        down = below,
                         onClick = { apply(PlaybackSpeeds.faster(speed)) },
                     )
                 }
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
 
                 val initial = remember { PlaybackSpeeds.nearestPresetIndex(initialSpeed) }
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                LaunchedEffect(Unit) { chips[initial].requestFocus() }
                 val selectedIndex = PlaybackSpeeds.presetIndex(speed)
 
                 Row(
@@ -122,11 +128,7 @@ fun TvSpeedDialog(initialSpeed: Float, onSpeedChanged: (Float) -> Unit, onDismis
                             },
                             modifier =
                                 Modifier.radioState(index == selectedIndex)
-                                    .then(
-                                        if (index == initial)
-                                            Modifier.focusRequester(focusRequester)
-                                        else Modifier,
-                                    ),
+                                    .focusRequester(chips[index]),
                         ) {
                             Text(text = PlaybackSpeeds.label(preset, locale), maxLines = 1)
                         }
@@ -138,8 +140,13 @@ fun TvSpeedDialog(initialSpeed: Float, onSpeedChanged: (Float) -> Unit, onDismis
 }
 
 @Composable
-private fun StepButton(icon: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
+private fun StepButton(
+    icon: Int,
+    description: String,
+    down: FocusRequester,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, modifier = Modifier.focusProperties { this.down = down }) {
         Icon(
             painter = painterResource(icon),
             contentDescription = description,
