@@ -33,7 +33,6 @@ import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
 import dev.jdtech.jellyfin.application.playback.service.TrackSelection
 import dev.jdtech.jellyfin.application.playback.service.TrackedItem
 import dev.jdtech.jellyfin.application.playback.service.TracksChoice
-import dev.jdtech.jellyfin.application.playback.service.trackSelections
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.application.settings.port.MediaSegmentSettings
 import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
@@ -104,6 +103,7 @@ import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
 import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItemReport
 import dev.jdtech.jellyfin.player.local.mapping.mediaMetadata
 import dev.jdtech.jellyfin.player.local.mapping.subtitleConfigurations
+import dev.jdtech.jellyfin.player.local.mapping.toTrackCandidate
 import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
 import dev.jdtech.jellyfin.player.local.mapping.trackType
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
@@ -354,6 +354,7 @@ constructor(
             viewModelScope,
             Dispatchers.IO,
             TimberAppLog("PlayerViewModel"),
+            { playerSettings.preferredSubtitleLanguage },
         )
 
     private val displayRefreshRateManager = DisplayRefreshRateManager(playerSettings)
@@ -1764,10 +1765,7 @@ constructor(
     }
 
     private fun playerCandidates(trackType: @C.TrackType Int): List<TrackCandidate> =
-        supportedGroups(trackType).map {
-            val format = it.mediaTrackGroup.getFormat(0)
-            TrackCandidate(format.language, format.label)
-        }
+        supportedGroups(trackType).map { it.mediaTrackGroup.getFormat(0).toTrackCandidate() }
 
     /** Remembers the track at [index] of [candidates], picked by hand: see [TrackPreferences]. */
     private fun rememberTrackChoice(
@@ -1819,7 +1817,7 @@ constructor(
             if (player.currentMediaItem?.mediaId != itemId) return@launch
 
             var applied = (if (ready) reset else player.trackSelectionParameters).buildUpon()
-            for (selection in trackSelections(picks) { playerCandidates(it.trackType) }) {
+            for (selection in choice.selections(picks) { playerCandidates(it.trackType) }) {
                 val trackType = selection.kind.trackType
                 applied =
                     when (selection) {

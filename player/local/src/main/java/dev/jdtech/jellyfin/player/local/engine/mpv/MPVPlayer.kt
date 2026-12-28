@@ -2960,7 +2960,13 @@ class MPVPlayer(
                     .setLabel(title)
                     .setLanguage(json.optNullableString("lang"))
                     .setSelectionFlags(
-                        (if (json.optBoolean("default")) C.SELECTION_FLAG_DEFAULT else 0) or
+                        // #1444: or a subtitle file added as default, as for forced below, so
+                        // the file's flags are the same before and after mpv loads it.
+                        (if (json.optBoolean("default") || subtitleFile?.default == true) {
+                            C.SELECTION_FLAG_DEFAULT
+                        } else {
+                            0
+                        }) or
                             // CE (#451): the track dialog marks forced subtitles, as on ExoPlayer.
                             // CE (#597): or a subtitle file added as forced, which mpv cannot
                             // be told.
@@ -3070,7 +3076,12 @@ class MPVPlayer(
                     .setId(id)
                     .setLabel(file.title.ifBlank { null })
                     .setLanguage(file.language.ifBlank { null })
-                    .setSelectionFlags(if (file.forced) C.SELECTION_FLAG_FORCED else 0)
+                    // #1444: also the default flag, which the choice of a full track reads
+                    // (fullSubtitleTrack) before mpv has the file.
+                    .setSelectionFlags(
+                        (if (file.forced) C.SELECTION_FLAG_FORCED else 0) or
+                            (if (file.default) C.SELECTION_FLAG_DEFAULT else 0),
+                    )
                     .setCodecs(codec)
                     .setSampleMimeType("text/$codec")
                     .build()

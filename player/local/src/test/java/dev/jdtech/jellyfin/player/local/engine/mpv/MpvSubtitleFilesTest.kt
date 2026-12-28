@@ -102,6 +102,15 @@ class MpvSubtitleFilesTest {
         assertNull(MpvSubtitleFiles.defaultSubtitleFile(listOf(srt), null), "none")
     }
 
+    @Test
+    fun `the full file of the preferred language is the default, not Signs and Songs`() {
+        val signs = srt.copy(url = "$server/signs", title = "Signs & Songs", default = true)
+        val full = srt.copy(url = "$server/full", title = "Full Subtitles")
+
+        assertEquals(1, MpvSubtitleFiles.defaultSubtitleFile(listOf(signs, full), "nl"), "#1444")
+        assertEquals(listOf(full.url), files(signs, full, language = "nl").toFetch(), "one file")
+    }
+
     // #1134. No parentheses in the name: Robolectric 4.19-beta-1's engine selects a Jupiter test by
     // its unique id, and a method name with "(" fails the discovery of the whole module.
     @Test

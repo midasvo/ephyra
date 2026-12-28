@@ -61,3 +61,18 @@ tones at different pitches, so check the audio dialog for those.
    and one at the bottom. On mpv the inline yellow stays.
 3. Pick SRT an8. Its first cue is at the top with the switch on and off.
 4. Repeat with mpv. mpv takes the switch while it plays; ExoPlayer on the next playback.
+
+## Checking the full subtitle track (#1444)
+
+The three Signs movies come with the test server (`tools/test-server/setup.sh`), not with the
+script above.
+
+1. Set Settings → Language → Preferred subtitle language to English. Play Signs Default Movie,
+   Signs First Movie and Signs Forced Movie: each starts on "Full Subtitles" ("Full line 1").
+2. In Signs Default Movie pick "Signs & Songs" by hand, then switch the quality: it stays on
+   "Signs & Songs". A pick goes before the rule.
+3. Set a quality cap of 1.5 Mbps, so the server transcodes and delivers the subtitles as files:
+   they start on "Full Subtitles" again.
+4. Clear the preferred subtitle language. Signs Default Movie starts on "Signs & Songs" (its
+   default flag): without a preferred language the engine chooses.
+5. Repeat with mpv (Settings → Player).

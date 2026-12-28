@@ -2,8 +2,17 @@ package dev.jdtech.jellyfin.domain.playback.rule
 
 import java.util.Locale
 
-/** A track as the matcher sees it: just what survives from one file to the next. */
-data class TrackCandidate(val language: String?, val title: String?)
+/**
+ * A track as the matcher sees it: just what survives from one file to the next. [forced] and
+ * [default] are the file's flags, which only the choice of a start subtitle reads
+ * ([fullSubtitleTrack]).
+ */
+data class TrackCandidate(
+    val language: String?,
+    val title: String?,
+    val forced: Boolean = false,
+    val default: Boolean = false,
+)
 
 /** The identifying part of a stored series track choice. */
 data class StoredChoice(val language: String?, val title: String?, val positionInLanguage: Int?)

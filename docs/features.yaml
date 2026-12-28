@@ -196,6 +196,13 @@ features:
     text: Per series and per user, for streams and for downloads.
     on: [phone, tablet, tv]
 
+  - id: full-subtitles-first
+    area: subtitles
+    title: Full subtitles before "Signs & Songs"
+    text: With a preferred subtitle language, a file's full subtitle track starts, not the one with only signs and songs or a commentary.
+    on: [phone, tablet, tv]
+    setting: Settings → Language → Preferred subtitle language
+
   - id: subtitle-file
     area: subtitles
     title: Load a subtitle file from the device
