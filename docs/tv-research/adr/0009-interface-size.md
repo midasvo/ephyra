@@ -1,6 +1,6 @@
 # ADR 0009: One interface size for the TV app, through the density
 
-**Status:** Proposed (2026-12-28, in #1449)
+**Status:** Accepted (2026-12-28, in #1449), not built yet
 
 ## Context
 
@@ -48,7 +48,7 @@ On a 1080p TV the TV app looks zoomed in: Home shows one row of about five poste
 ## Consequences
 
 - One new setting with its strings in 48 languages, a `Preference` on the TV Interface page, a value on `InterfaceSettings` and `MainState`.
-- Every existing TV install looks smaller after the update. That is the point, and it is the part of this decision to confirm before building.
+- Every existing TV install looks smaller after the update. That is the point, and the owner agreed to it in #1449.
 - At Compact the smallest labels (12 sp) are drawn as 9 sp was. If that reads badly from the sofa, Compact gets a floor for the smallest text styles, or goes.
 - A screen that works out pixels from `LocalConfiguration` is wrong under the override; it has to use the window size. A check on this belongs in the build.
 - To verify when building, on `ce_tv_1080p` and `ce_tv_4k` at each step: Home, a library, an item page, the settings, each dialog, the player overlay with subtitles on both backends (`docs/mpv-checklist.md`), and text against the edge of the safe area. On a real TV: whether Normal reads well from viewing distance.
