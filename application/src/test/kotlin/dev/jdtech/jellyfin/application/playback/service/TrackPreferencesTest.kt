@@ -744,5 +744,40 @@ class TrackPreferencesTest {
             )
         }
 
+    @Test
+    fun `a saved subtitle that is not in this file leaves the full track to start`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "nld", "Nederlands", 0)
+        val preferences = preferences("eng")
+
+        val choice = preferences.onTracks(episode.itemId.toString(), 3, episode)
+        advanceUntilIdle()
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(
+            listOf(TrackSelection.Select(TrackKind.SUBTITLE, 1)),
+            choice.selections(choice.picks()) { subtitles.getValue(it) },
+        )
+    }
+
+    @Test
+    fun `a subtitle picked while the series' choice is read is not replaced`() = runTest {
+        store.readGate = CompletableDeferred()
+        val preferences = preferences("eng")
+
+        val choice = preferences.onTracks(episode.itemId.toString(), 3, episode)
+        assertIs<TracksChoice.Apply>(choice)
+        assertFalse(choice.ready)
+        val picks = async { choice.picks() }
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(signs, full), -1)
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            emptyList(),
+            choice.selections(picks.await()) { subtitles.getValue(it) },
+            "subtitles were turned off by hand a moment ago",
+        )
+    }
+
     private fun id() = UUID.randomUUID().toString().toItemId()
 }

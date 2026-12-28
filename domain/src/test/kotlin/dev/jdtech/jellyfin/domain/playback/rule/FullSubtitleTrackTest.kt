@@ -86,6 +86,20 @@ class FullSubtitleTrackTest {
     }
 
     @Test
+    fun `a language media3 reports under its macrolanguage is the preferred one`() {
+        fun tracks(language: String) =
+            listOf(track(language, "Signs & Songs", default = true), track(language, "Full"))
+
+        assertEquals(1, fullSubtitleTrack(tracks("hbs-hrv"), "hrv"), "Croatian, on ExoPlayer")
+        assertEquals(1, fullSubtitleTrack(tracks("hrv"), "hbs-hrv"), "mpv's files")
+        assertEquals(1, fullSubtitleTrack(tracks("no-nob"), "nob"))
+        assertEquals(1, fullSubtitleTrack(tracks("ms-ind"), "ind"))
+        assertEquals(1, fullSubtitleTrack(tracks("pt-BR"), "por"), "a region is no language")
+        assertNull(fullSubtitleTrack(tracks("hbs-srp"), "hrv"), "Serbian is not Croatian")
+        assertNull(fullSubtitleTrack(tracks("pt-BR"), "bre"), "nor is Brazil Breton")
+    }
+
+    @Test
     fun `without a preferred language the engine chooses`() {
         val tracks = listOf(track("eng", "Signs & Songs"), track("eng", "Full"))
 
@@ -106,7 +120,6 @@ class FullSubtitleTrackTest {
                 "S&S",
                 "English S & S",
                 "Forced",
-                "Karaoke",
             )) {
             assertEquals(SubtitleContent.PARTIAL, content(title), title)
         }
@@ -127,6 +140,7 @@ class FullSubtitleTrackTest {
                 "Unforced",
                 "SDH",
                 "BS&S",
+                "English + Karaoke",
             )) {
             assertEquals(SubtitleContent.FULL, content(title), title.toString())
         }

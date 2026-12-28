@@ -45,8 +45,8 @@ audio is in the same language: it then prefers the forced track (`subs-fallback-
 the emulator showed and the reading had missed.
 
 What the player knows about a track: language, title, and the default and forced flags. Both
-engines put them in media3's `Format`, also for subtitle files (a transcode, a download, a
-sidecar file). There is no flag for commentary or for the hearing impaired on either engine
+engines put them in media3's `Format`. For the tracks a transcode delivers as files that holds
+too; a sidecar file and the subtitles of a download have a title but no flags. There is no flag for commentary or for the hearing impaired on either engine
 today: media3's Matroska extractor does not read those flags.
 
 ## Options
@@ -77,7 +77,7 @@ Option 3.
    track in the preferred language is one of three kinds:
    - **commentary**: the title has the word "commentary";
    - **partial**: the forced flag, or a title with one of the words "sign", "signs", "song",
-     "songs", "forced", "karaoke", "s&s", unless the title also has "full" or "dialogue" (also
+     "songs", "forced", "s&s", unless the title also has "full" or "dialogue" (also
      "dialog"): "Full Subtitles + Songs" is a full track. The flag counts whatever the title
      says;
    - **full**: every other track.
@@ -87,13 +87,16 @@ Option 3.
    both engines. When it has only partial and commentary tracks, it selects the partial one. When
    its tracks are all of one kind the engine chooses, so nothing changes for files without such
    tracks. The player does not look at what the engine started: at the first track list of an
-   item the selection can still be the one of the item before it.
+   item the selection can still be the one of the item before it. "Karaoke" is not in the list:
+   a full track with karaoke effects is often named after them. A language counts as the
+   preferred one also under the macrolanguage media3 reports it with ("hbs-hrv" for Croatian).
 2. **Words are matched as whole words, without case.** "Designs" is not "signs". The list is one
    constant with a test, so adding a word is a change of one line.
 3. **One place, in `domain`.** `fullSubtitleTrack` in `domain/.../playback/rule/`, in plain
    Kotlin, over language, title, default and forced (`TrackCandidate`). `TrackPreferences` adds
    its track to the selections of an item without a subtitle pick (`TracksChoice.Apply.selections`),
-   so it goes in with the first track selection and a saved choice always wins. `PlayerViewModel`
+   so it goes in with the first track selection and a saved choice always wins (one that is not
+   in the file selects nothing, and the rule then applies). `PlayerViewModel`
    only hands over the candidates, which `mapping` now makes with the flags (its size ceiling,
    R24, leaves no room for more). Both engines get the same result, and so do subtitle files:
    they are tracks in media3's list too.
@@ -109,6 +112,10 @@ still shows by itself, which is what "Signs & Songs" is for with the English aud
 
 ## Not in this decision
 
+- **The switch #1444 asks for.** The rule takes its place (decision 5).
+- **Commentary without a preferred subtitle language.** A commentary track flagged default
+  still starts then, as any default track does: without a preferred language the player has no
+  language to look for a better track in, and the engine chooses as before.
 - **Subtitles for the hearing impaired (SDH).** Whether a plain track goes before an SDH track is
   a preference, not a rule, and the engines give no flag for it. It stays as the file orders it.
 - **"No subtitles when the audio is in my language"** (mpv's `subs-with-matching-audio`). With

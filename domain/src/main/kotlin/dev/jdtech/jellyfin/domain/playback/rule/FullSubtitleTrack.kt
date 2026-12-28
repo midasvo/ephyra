@@ -17,7 +17,7 @@ internal enum class SubtitleContent {
 }
 
 /** The words in a title that say a track is partial. One line per word to add (ADR 0006). */
-private val PARTIAL_WORDS = setOf("sign", "signs", "song", "songs", "forced", "karaoke")
+private val PARTIAL_WORDS = setOf("sign", "signs", "song", "songs", "forced")
 
 /** The words that say a track is full after all: "Full Subtitles + Songs". */
 private val FULL_WORDS = setOf("full", "dialogue", "dialogues", "dialog", "dialogs")
@@ -44,6 +44,18 @@ internal fun subtitleContent(track: TrackCandidate): SubtitleContent {
 }
 
 /**
+ * The languages a code names: its language and, when it has one, the language after it ("hrv" of
+ * "hbs-hrv"). media3 reports some languages under their macrolanguage (Croatian as "hbs-hrv",
+ * Bokmål as "no-nob", Indonesian as "ms-ind"), while the setting and mpv's files have the plain
+ * code. A region or a script ("pt-BR", "zh-Hant") is not three letters and names no language.
+ */
+private fun languagesOf(code: String?): Set<String> {
+    val tags = code?.trim()?.split('-', '_').orEmpty()
+    val extended = tags.getOrNull(1)?.takeIf { it.length == 3 && it.all(Char::isLetter) }
+    return setOfNotNull(normalizeLanguage(tags.firstOrNull()), normalizeLanguage(extended))
+}
+
+/**
  * CE (#1444, ADR 0006): the subtitle track of [candidates] to start with [preferredLanguage] as the
  * preferred subtitle language, when the engine's own choice could be a lesser one: the full track
  * when the language also has a partial or a commentary track, or the partial one when it has
@@ -54,10 +66,13 @@ internal fun subtitleContent(track: TrackCandidate): SubtitleContent {
  * when its tracks are all of one kind.
  */
 fun fullSubtitleTrack(candidates: List<TrackCandidate>, preferredLanguage: String?): Int? {
-    val language = normalizeLanguage(preferredLanguage) ?: return null
+    val languages =
+        languagesOf(preferredLanguage).ifEmpty {
+            return null
+        }
     val byContent =
         candidates.indices
-            .filter { normalizeLanguage(candidates[it].language) == language }
+            .filter { index -> languagesOf(candidates[index].language).any { it in languages } }
             .groupBy { subtitleContent(candidates[it]) }
     if (byContent.size < 2) return null
     val best = byContent[SubtitleContent.FULL] ?: byContent.getValue(SubtitleContent.PARTIAL)

@@ -121,20 +121,28 @@ sealed interface TracksChoice {
         private val noAudioPickSince: () -> Boolean = { true },
         override val reset: List<TrackKind> = TrackKind.entries,
         private val subtitleLanguage: String? = null,
+        private val noSubtitlePickSince: () -> Boolean = { true },
     ) : TracksChoice {
         val ready: Boolean = series?.isCompleted ?: true
 
         /**
          * What [picks] select among the tracks [candidates] lists per kind ([trackSelections]). CE
-         * (#1444, ADR 0006): without a subtitle pick, also the full subtitle track in the preferred
-         * subtitle language, where the engine could start a partial one ([fullSubtitleTrack]).
+         * (#1444, ADR 0006): when they select no subtitle and turn none off, also the full subtitle
+         * track in the preferred subtitle language, where the engine could start a partial one
+         * ([fullSubtitleTrack]). So also when the series' saved subtitle is not in this file. Not
+         * when a subtitle was picked by hand (or turned off) while the series' choice was read:
+         * that pick is in place already.
          */
         fun selections(
             picks: List<TrackPick>,
             candidates: (TrackKind) -> List<TrackCandidate>,
         ): List<TrackSelection> {
             val selections = trackSelections(picks, candidates)
-            if (subtitleLanguage == null || picks.any { it.kind == TrackKind.SUBTITLE }) {
+            if (
+                subtitleLanguage == null ||
+                    !noSubtitlePickSince() ||
+                    selections.any { it.kind == TrackKind.SUBTITLE }
+            ) {
                 return selections
             }
             val full = fullSubtitleTrack(candidates(TrackKind.SUBTITLE), subtitleLanguage)
@@ -228,6 +236,9 @@ class TrackPreferences(
     /** CE (#1215): how many audio tracks were picked by hand, see [TracksChoice.Apply.picks]. */
     private var audioPicks = 0
 
+    /** CE (#1444): how many subtitles were picked by hand, see [TracksChoice.Apply.selections]. */
+    private var subtitlePicks = 0
+
     /**
      * CE (#1343): the item whose audio was picked by hand in a way that cannot be applied again: a
      * track with neither a language nor a title, or audio off. Until its streams are replaced
@@ -282,6 +293,7 @@ class TrackPreferences(
             return if (keepAudio) TracksChoice.ResetSubtitles else TracksChoice.Reset
         }
         val audioPicksNow = audioPicks
+        val subtitlePicksNow = subtitlePicks
         return TracksChoice.Apply(
             preferences,
             session,
@@ -289,6 +301,7 @@ class TrackPreferences(
             { audioPicks == audioPicksNow },
             reset,
             subtitleLanguage,
+            { subtitlePicks == subtitlePicksNow },
         )
     }
 
@@ -317,7 +330,7 @@ class TrackPreferences(
      */
     fun remember(item: TrackedItem, kind: TrackKind, candidates: List<TrackCandidate>, index: Int) {
         // CE (#1215): also audio turned off, which is not remembered but is still a pick.
-        if (kind == TrackKind.AUDIO) audioPicks++
+        if (kind == TrackKind.AUDIO) audioPicks++ else subtitlePicks++
         val choice = if (index == -1) null else seriesTrackChoice(candidates, index)
         // CE (#1343): an audio pick that is not remembered stays while the item's streams do.
         if (kind == TrackKind.AUDIO) audioKeptFor = item.itemId.takeIf { choice == null }
