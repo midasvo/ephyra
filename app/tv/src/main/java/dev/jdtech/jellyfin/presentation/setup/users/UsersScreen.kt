@@ -37,6 +37,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.pin.TvSwitchPinDialog
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
@@ -145,7 +146,8 @@ internal fun UsersScreenLayout(state: UsersState, onAction: (UsersAction) -> Uni
                             MaterialTheme.spacings.default,
                             Alignment.CenterHorizontally,
                         ),
-                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 32.dp),
+                    contentPadding =
+                        PaddingValues(horizontal = TvSafeArea.horizontal, vertical = 32.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(state.users, key = { it.id }) { user ->
