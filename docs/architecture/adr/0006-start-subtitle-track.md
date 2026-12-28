@@ -1,7 +1,7 @@
 # ADR 0006: A full subtitle track before "Signs & Songs"
 
-**Status:** Accepted (2026-12-28, #1444). Not built yet. The findings come from reading the
-code and the engines' sources; "Before building" says what to reproduce first.
+**Status:** Accepted (2026-12-28, #1444). Built in the change after it; "What was checked" says
+how far. "Context" describes the player before that change.
 
 ## Context
 
@@ -70,28 +70,31 @@ today: media3's Matroska extractor does not read those flags.
 
 Option 3.
 
-1. **The rule.** It applies when a subtitle language is preferred, nothing was picked for the
-   item (no saved choice of the series, no pick in this player, subtitles not turned off), and
-   the track the engine started is in the preferred language. Each track in that language is one
-   of three kinds:
+1. **The rule.** It applies when a subtitle language is preferred and nothing was picked for the
+   item (no saved choice of the series, no pick in this player, subtitles not turned off). Each
+   track in the preferred language is one of three kinds:
    - **commentary**: the title has the word "commentary";
    - **partial**: the forced flag, or a title with one of the words "sign", "signs", "song",
-     "songs", "forced", "karaoke", "s&s", unless it also has "full" or "dialogue" (also
-     "dialog"): "Full Subtitles + Songs" is a full track;
+     "songs", "forced", "karaoke", "s&s", unless the title also has "full" or "dialogue" (also
+     "dialog"): "Full Subtitles + Songs" is a full track. The flag counts whatever the title
+     says;
    - **full**: every other track.
 
-   If the started track is partial or commentary and there is a full track, the player selects
-   the full track: one flagged default first, else the first in the file. If the started track
-   is commentary and there is only a partial one, it selects that. In every other case the
-   engine's choice stays, so nothing changes for files without such tracks.
+   When the language has a full track next to a partial or a commentary one, the player selects
+   the full track: one flagged default first, else the first in the file, which is the order of
+   both engines. When it has only partial and commentary tracks, it selects the partial one. When
+   its tracks are all of one kind the engine chooses, so nothing changes for files without such
+   tracks. The player does not look at what the engine started: at the first track list of an
+   item the selection can still be the one of the item before it.
 2. **Words are matched as whole words, without case.** "Designs" is not "signs". The list is one
    constant with a test, so adding a word is a change of one line.
-3. **One place, in `domain`.** A rule in `domain/.../playback/rule/`, in plain Kotlin, over
-   language, title, default and forced. `TrackPreferences` applies it as a start pick for
-   subtitles, the way #1215 does for audio, so it goes in with the first track selection and a
-   saved choice always wins. `PlayerViewModel` only hands over the flags with the candidates it
-   already builds (its size ceiling, R24, leaves no room for more). Both engines get the same
-   result, and so do subtitle files: they are tracks in media3's list too.
+3. **One place, in `domain`.** `fullSubtitleTrack` in `domain/.../playback/rule/`, in plain
+   Kotlin, over language, title, default and forced (`TrackCandidate`). `TrackPreferences` adds
+   its track to the selections of an item without a subtitle pick (`TracksChoice.Apply.selections`),
+   so it goes in with the first track selection and a saved choice always wins. `PlayerViewModel`
+   only hands over the candidates, which `mapping` now makes with the flags (its size ceiling,
+   R24, leaves no room for more). Both engines get the same result, and so do subtitle files:
+   they are tracks in media3's list too.
 4. **mpv's file choice uses the same rule.** During a transcode mpv fetches a subtitle file only
    when it is wanted (`MpvSubtitleFiles.defaultSubtitleFile`). Without the rule there it would
    fetch the "Signs & Songs" file first and the full one a moment later.
@@ -124,8 +127,9 @@ still shows by itself, which is what "Signs & Songs" is for with the English aud
   The rule does not touch saved choices.
 - A user gets something new, so it is a `feat`, with an entry in `docs/features.yaml` and a line
   in the subtitles guide and the user guide.
-- The test server gets an item with a default "Signs & Songs" track, a full track and a
-  commentary track in one language, and `docs/track-test-series.md` a step list for it.
+- The test server has three movies with a "Signs & Songs" track, a full track and a commentary
+  track in English (Signs Default Movie, Signs First Movie, Signs Forced Movie), and
+  `docs/track-test-series.md` a step list for them.
 
 ## Before building
 

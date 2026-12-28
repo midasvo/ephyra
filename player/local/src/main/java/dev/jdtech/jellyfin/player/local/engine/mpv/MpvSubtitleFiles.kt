@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
+import dev.jdtech.jellyfin.domain.playback.rule.fullSubtitleTrack
 
 /**
  * CE (#711): the subtitle files of the item mpv plays, and which of them mpv has.
@@ -298,9 +300,15 @@ internal class MpvSubtitleFiles {
             }
             val preferred = preferredLanguage.normalized()
             val audio = audioLanguage.normalized()
-            return preferred?.let {
-                files.indexOfFirst { it.language.normalized() == preferred }.orNull()
+            // #1444 (ADR 0006): the full file of the language before a partial one, so the
+            // player does not fetch "Signs & Songs" first and the full file a moment later.
+            val candidates = files.map {
+                TrackCandidate(it.language, it.title, it.forced, it.default)
             }
+            return fullSubtitleTrack(candidates, preferredLanguage)
+                ?: preferred?.let {
+                    files.indexOfFirst { it.language.normalized() == preferred }.orNull()
+                }
                 ?: audio?.let {
                     files.indexOfFirst { it.forced && it.language.normalized() == audio }.orNull()
                 }

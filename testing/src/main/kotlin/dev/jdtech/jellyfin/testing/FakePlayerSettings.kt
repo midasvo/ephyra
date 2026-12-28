@@ -19,6 +19,7 @@ class FakePlayerSettings(
     override var directPlayDolbyVision: Boolean = true,
     override var preferredAudioLanguage: String? = null,
     override var preferOriginalAudioLanguage: Boolean = false,
+    override var preferredSubtitleLanguage: String? = null,
     val maxBitrates: MutableMap<QualityNetwork, Int> = mutableMapOf(),
 ) : PlayerSettings {
     override fun maxBitrate(network: QualityNetwork): Int = maxBitrates[network] ?: 0

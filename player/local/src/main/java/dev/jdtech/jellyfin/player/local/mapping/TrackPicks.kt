@@ -1,7 +1,9 @@
 package dev.jdtech.jellyfin.player.local.mapping
 
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import dev.jdtech.jellyfin.application.playback.service.TrackKind
+import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 
 /**
  * CE (#596): what a track dialog lists: the [names] of the tracks in order, and the position of the
@@ -24,3 +26,12 @@ fun trackKindOf(trackType: @C.TrackType Int): TrackKind? =
         C.TRACK_TYPE_TEXT -> TrackKind.SUBTITLE
         else -> null
     }
+
+/** A track as the track choice sees it: its language, its title and the file's flags (#1444). */
+fun Format.toTrackCandidate(): TrackCandidate =
+    TrackCandidate(
+        language = language,
+        title = label,
+        forced = selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+        default = selectionFlags and C.SELECTION_FLAG_DEFAULT != 0,
+    )

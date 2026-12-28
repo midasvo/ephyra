@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
+import dev.jdtech.jellyfin.domain.playback.rule.fullSubtitleTrack
 import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
 import dev.jdtech.jellyfin.domain.playback.rule.seriesTrackChoice
 import kotlinx.coroutines.CancellationException
@@ -119,8 +120,27 @@ sealed interface TracksChoice {
         private val start: List<TrackPick> = emptyList(),
         private val noAudioPickSince: () -> Boolean = { true },
         override val reset: List<TrackKind> = TrackKind.entries,
+        private val subtitleLanguage: String? = null,
     ) : TracksChoice {
         val ready: Boolean = series?.isCompleted ?: true
+
+        /**
+         * What [picks] select among the tracks [candidates] lists per kind ([trackSelections]). CE
+         * (#1444, ADR 0006): without a subtitle pick, also the full subtitle track in the preferred
+         * subtitle language, where the engine could start a partial one ([fullSubtitleTrack]).
+         */
+        fun selections(
+            picks: List<TrackPick>,
+            candidates: (TrackKind) -> List<TrackCandidate>,
+        ): List<TrackSelection> {
+            val selections = trackSelections(picks, candidates)
+            if (subtitleLanguage == null || picks.any { it.kind == TrackKind.SUBTITLE }) {
+                return selections
+            }
+            val full = fullSubtitleTrack(candidates(TrackKind.SUBTITLE), subtitleLanguage)
+            return selections +
+                listOfNotNull(full?.let { TrackSelection.Select(TrackKind.SUBTITLE, it) })
+        }
 
         /**
          * The series' saved choice, read back from the store, or the picks of this session; then
@@ -185,6 +205,8 @@ class TrackPreferences(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val log: AppLog,
+    /** CE (#1444): the preferred subtitle language as the settings have it now, or null. */
+    private val subtitleLanguage: () -> String? = { null },
 ) {
     /**
      * The item whose audio and subtitle choice was last applied, and how many audio and subtitle
@@ -252,7 +274,11 @@ class TrackPreferences(
             item?.audioLanguage?.let {
                 listOf(TrackPick(TrackKind.AUDIO, StoredChoice(it, null, null)))
             } ?: emptyList()
-        if (preferences == null && session.isEmpty() && start.isEmpty()) {
+        // CE (#1444): the full subtitle track of the preferred language, when nothing was picked.
+        val subtitleLanguage = subtitleLanguage()
+        if (
+            preferences == null && session.isEmpty() && start.isEmpty() && subtitleLanguage == null
+        ) {
             return if (keepAudio) TracksChoice.ResetSubtitles else TracksChoice.Reset
         }
         val audioPicksNow = audioPicks
@@ -262,6 +288,7 @@ class TrackPreferences(
             start,
             { audioPicks == audioPicksNow },
             reset,
+            subtitleLanguage,
         )
     }
 

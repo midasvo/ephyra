@@ -466,6 +466,40 @@ if [ ! -f "$ROOT/media/.generated-versions-show" ]; then
   touch "$ROOT/media/.generated-versions-show"
 fi
 
+# --- "Signs & Songs" next to a full subtitle track in one language (#1444, ADR 0006) -----------
+if [ ! -f "$ROOT/media/.generated-signs" ]; then
+  docker run --rm --entrypoint bash -v "$ROOT/media:/media" "$IMAGE" -c '
+    set -e
+    FF=/usr/lib/jellyfin-ffmpeg/ffmpeg
+    srt() { # srt <file> <label> <seconds>
+      : > "$1"; n=1
+      for s in $(seq 0 5 $(( $3 - 5 ))); do
+        printf "%d\n00:%02d:%02d,000 --> 00:%02d:%02d,000\n%s line %d\n\n" \
+          $n $((s/60)) $((s%60)) $(((s+4)/60)) $(((s+4)%60)) "$2" $n >> "$1"; n=$((n+1))
+      done
+    }
+    srt /tmp/signs.srt Signs 120; srt /tmp/full.srt Full 120; srt /tmp/commentary.srt Commentary 120
+    signs() { # signs <title (year)> <disposition of the Signs & Songs track>
+      d="/media/movies/$1"; mkdir -p "$d"
+      $FF -v error -y -f lavfi -i "testsrc2=size=640x360:rate=24:duration=120" \
+          -f lavfi -i "sine=frequency=440:duration=120" -f lavfi -i "sine=frequency=880:duration=120" \
+          -i /tmp/signs.srt -i /tmp/full.srt -i /tmp/commentary.srt \
+          -map 0:v -map 1:a -map 2:a -map 3 -map 4 -map 5 \
+          -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 48 -c:a aac -b:a 96k -c:s srt \
+          -metadata:s:a:0 language=eng -metadata:s:a:1 language=jpn \
+          -metadata:s:s:0 language=eng -metadata:s:s:0 title="Signs & Songs" \
+          -metadata:s:s:1 language=eng -metadata:s:s:1 title="Full Subtitles" \
+          -metadata:s:s:2 language=eng -metadata:s:s:2 title="Commentary" \
+          -disposition:s 0 -disposition:s:0 "$2" "$d/$1.mkv"
+    }
+    signs "Signs Default Movie (2028)" default
+    signs "Signs First Movie (2028)" 0
+    signs "Signs Forced Movie (2028)" forced
+    chmod -R a+rX /media
+  '
+  touch "$ROOT/media/.generated-signs"
+fi
+
 # --- container -----------------------------------------------------------------------------
 if ! docker ps -a --format '{{.Names}}' | grep -qx "$NAME"; then
   docker run -d --name "$NAME" --restart unless-stopped -p "$PORT:8096" \
