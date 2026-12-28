@@ -155,5 +155,8 @@ has the AVD script, the demo-mode commands and the crop.
 ## Closed test
 
 New personal developer accounts need a closed test with at least 12 opted-in testers for 14 days in
-a row before they can apply for production. Testers join with their Google account through a Google
-Group or an opt-in link.
+a row before they can apply for production. The phone and Android TV tracks both use
+`ephyra-play-alpha@googlegroups.com` and the same Play opt-in URL. Testers join the group and then
+opt in with the account they use in the Play Store on their device. The
+[install guide](https://midasvo.nl/ephyra/guide/install/#google-play-closed-test) explains how to
+select the TV from the web listing when it is missing from the phone's Play Store app.

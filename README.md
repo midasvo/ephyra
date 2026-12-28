@@ -29,7 +29,12 @@ been in the closed test for 14 days in a row. You need a Jellyfin server you can
 2. **[Become a tester](https://play.google.com/apps/testing/nl.midasvo.findroid.ce)** with the same
    account.
 3. **Install Ephyra** from the Play Store link on that page. It can take a few minutes to appear.
-   The Android TV app follows in the same test once Google has reviewed it.
+
+**Android TV and Google TV.** The same sign-up gives you access to the TV build. On a laptop or
+desktop, open the tester page with the Google account you use in the Play Store on your TV.
+Follow **Download it on Google Play**, choose **Install** or **Install on more devices**, then
+select your TV and confirm. Use the web listing if the Play Store app on your phone only shows
+your phone or tablet. [TV installation steps](https://midasvo.nl/ephyra/guide/install/#google-play-closed-test)
 
 Please stay in the test for the 14 days and use the app now and then. The
 [announcement](https://github.com/midasvo/ephyra/discussions/1184) says what testers get, what
