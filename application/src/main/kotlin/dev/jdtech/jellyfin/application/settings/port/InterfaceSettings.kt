@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.settings.port
 
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -27,4 +28,7 @@ interface InterfaceSettings {
 
     /** How large the posters on Home and in the library grids are (#1240). */
     val posterSize: Flow<PosterSize>
+
+    /** How large everything in the TV app is drawn (#1451). The phone app does not read it. */
+    val interfaceSize: Flow<InterfaceSize>
 }

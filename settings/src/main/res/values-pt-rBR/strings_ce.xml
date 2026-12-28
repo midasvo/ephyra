@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Tamanho dos cartazes</string>
     <string name="ce_poster_size_small">Pequeno</string>
     <string name="ce_poster_size_medium">Médio</string>
+    <string name="ce_pref_interface_size">Tamanho da interface</string>
+    <string name="ce_interface_size_large">Grande</string>
+    <string name="ce_interface_size_normal">Normal</string>
+    <string name="ce_interface_size_compact">Compacto</string>
     <string name="ce_pref_hide_server_management">Ocultar o gerenciamento do servidor</string>
     <string name="ce_pref_hide_server_management_summary">Para este perfil neste dispositivo</string>
 </resources>

@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ListItem
@@ -34,6 +33,7 @@ import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.components.radioState
 import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -49,7 +49,7 @@ fun TvSubtitleDialog(
     onDelayChanged: (delayMs: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    TvDialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.width(580.dp),
             shape = RoundedCornerShape(12.dp),

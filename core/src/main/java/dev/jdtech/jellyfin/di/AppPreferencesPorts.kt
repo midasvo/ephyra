@@ -24,6 +24,7 @@ import dev.jdtech.jellyfin.application.settings.port.StillWatchingSettings
 import dev.jdtech.jellyfin.application.userdata.port.ResumeThresholdsStore
 import dev.jdtech.jellyfin.core.settings.SharedPreferencesResumeThresholdsStore
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
@@ -231,6 +232,9 @@ class AppPreferencesInterfaceSettings @Inject constructor(private val preference
 
     override val posterSize: Flow<PosterSize>
         get() = preferences.observe(preferences.posterSize).map(PosterSize::fromStored)
+
+    override val interfaceSize: Flow<InterfaceSize>
+        get() = preferences.observe(preferences.interfaceSize).map(InterfaceSize::fromStored)
 }
 
 /** #969: [DetailPageSettings] from the detail page preferences, read on every call. */

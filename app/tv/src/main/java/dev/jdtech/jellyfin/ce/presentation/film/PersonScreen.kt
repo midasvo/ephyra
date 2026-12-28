@@ -167,7 +167,7 @@ internal fun PersonScreenLayout(
                         contentPadding =
                             PaddingValues(
                                 top = TvSafeArea.vertical,
-                                bottom = MaterialTheme.spacings.large,
+                                bottom = maxOf(MaterialTheme.spacings.large, TvSafeArea.vertical),
                             ),
                         // CE (#508): medium under the header, so the first row fits under it.
                         // The sections add the rest of large between them.

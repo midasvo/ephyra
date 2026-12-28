@@ -241,6 +241,10 @@
     <string name="ce_pref_poster_size">Μέγεθος αφίσας</string>
     <string name="ce_poster_size_small">Μικρό</string>
     <string name="ce_poster_size_medium">Μεσαίο</string>
+    <string name="ce_pref_interface_size">Μέγεθος περιβάλλοντος χρήστη</string>
+    <string name="ce_interface_size_large">Μεγάλο</string>
+    <string name="ce_interface_size_normal">Κανονικό</string>
+    <string name="ce_interface_size_compact">Συμπαγές</string>
     <string name="ce_pref_hide_spoilers">Απόκρυψη αποκαλύψεων πλοκής</string>
     <string name="ce_pref_hide_spoilers_summary">Θολώνει την εικόνα και κρύβει τον τίτλο και την περίληψη επεισοδίων που δεν έχετε δει. Πατήστε παρατεταμένα σε ένα επεισόδιο για να τα εμφανίσετε.</string>
     <string name="ce_pref_player_up_next_card">Εμφάνιση της κάρτας «Ακολουθεί»</string>

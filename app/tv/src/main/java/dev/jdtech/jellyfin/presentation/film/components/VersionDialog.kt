@@ -16,11 +16,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
@@ -34,7 +34,7 @@ fun VersionDialog(
 ) {
     val firstItemFocusRequester = remember { FocusRequester() }
 
-    Dialog(onDismissRequest = onDismiss) {
+    TvDialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
             shape = MaterialTheme.shapes.large,

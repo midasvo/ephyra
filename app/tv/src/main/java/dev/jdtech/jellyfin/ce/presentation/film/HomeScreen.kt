@@ -62,6 +62,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
 import coil3.request.transitionFactory
+import dev.jdtech.jellyfin.ce.ui.LocalInterfaceSize
 import dev.jdtech.jellyfin.ce.ui.TvHomeSizes
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
@@ -294,7 +295,10 @@ internal fun HomeScreenLayout(
         HomeHero(hero = hero, images = images, size = posterSize)
 
         Column(modifier = Modifier.fillMaxSize()) {
-            Spacer(modifier = Modifier.height(TvHomeSizes.heroHeight(posterSize)))
+            Spacer(
+                modifier =
+                    Modifier.height(TvHomeSizes.heroHeight(posterSize, LocalInterfaceSize.current)),
+            )
             // The focused row moves up to just below the hero. The rows inside keep the default.
             CompositionLocalProvider(LocalBringIntoViewSpec provides rowAtTop) {
                 // #423: the list ends at the safe area instead of padding its content, so the row
@@ -494,7 +498,7 @@ private fun HomeHero(hero: HeroFocus, images: HeroImages, size: PosterSize) {
         verticalArrangement = Arrangement.Bottom,
         modifier =
             Modifier.fillMaxWidth(HERO_TEXT_WIDTH)
-                .height(TvHomeSizes.heroHeight(size))
+                .height(TvHomeSizes.heroHeight(size, LocalInterfaceSize.current))
                 .padding(
                     start = TvSafeArea.horizontal,
                     top = TvSafeArea.vertical,

@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Mida del cartell</string>
     <string name="ce_poster_size_small">Petit</string>
     <string name="ce_poster_size_medium">Mitjà</string>
+    <string name="ce_pref_interface_size">Mida de la interfície</string>
+    <string name="ce_interface_size_large">Gran</string>
+    <string name="ce_interface_size_normal">Normal</string>
+    <string name="ce_interface_size_compact">Compacta</string>
     <string name="ce_pref_hide_server_management">Amaga l\'administració del servidor</string>
     <string name="ce_pref_hide_server_management_summary">Per a aquest perfil en aquest dispositiu</string>
 </resources>

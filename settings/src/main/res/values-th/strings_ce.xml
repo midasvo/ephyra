@@ -239,6 +239,10 @@
     <string name="ce_pref_poster_size">ขนาดโปสเตอร์</string>
     <string name="ce_poster_size_small">เล็ก</string>
     <string name="ce_poster_size_medium">กลาง</string>
+    <string name="ce_pref_interface_size">ขนาดอินเทอร์เฟซ</string>
+    <string name="ce_interface_size_large">ใหญ่</string>
+    <string name="ce_interface_size_normal">ปกติ</string>
+    <string name="ce_interface_size_compact">กะทัดรัด</string>
     <string name="ce_pref_hide_spoilers">ซ่อนสปอยล์</string>
     <string name="ce_pref_hide_spoilers_summary">เบลอภาพและซ่อนชื่อกับเรื่องย่อของตอนที่ยังไม่ได้ดู กดค้างที่ตอนเพื่อแสดงข้อมูล</string>
     <string name="ce_pref_player_up_next_card">แสดงการ์ด \"รายการถัดไป\"</string>

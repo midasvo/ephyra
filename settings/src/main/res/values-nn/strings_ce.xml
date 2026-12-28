@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Plakatstorleik</string>
     <string name="ce_poster_size_small">Liten</string>
     <string name="ce_poster_size_medium">Middels</string>
+    <string name="ce_pref_interface_size">Storleik på grensesnittet</string>
+    <string name="ce_interface_size_large">Stor</string>
+    <string name="ce_interface_size_normal">Normal</string>
+    <string name="ce_interface_size_compact">Kompakt</string>
     <string name="ce_pref_hide_server_management">Gøym tenaradministrasjon</string>
     <string name="ce_pref_hide_server_management_summary">For denne profilen på denne eininga</string>
 </resources>

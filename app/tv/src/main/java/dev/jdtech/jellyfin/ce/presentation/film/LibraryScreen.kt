@@ -61,6 +61,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.LocalInterfaceSize
 import dev.jdtech.jellyfin.ce.ui.TvPosterSizes
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvSortByDialog
@@ -164,7 +165,10 @@ internal fun LibraryScreenLayout(
     Box(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(TvPosterSizes.gridColumns(posterSize)),
+                columns =
+                    GridCells.Fixed(
+                        TvPosterSizes.gridColumns(posterSize, LocalInterfaceSize.current),
+                    ),
                 state = gridState,
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),

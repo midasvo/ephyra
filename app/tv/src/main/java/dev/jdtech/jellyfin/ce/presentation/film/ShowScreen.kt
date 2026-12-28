@@ -62,6 +62,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.jdtech.jellyfin.ce.thememusic.rememberThemeMusic
 import dev.jdtech.jellyfin.ce.ui.PersonCard
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
 import dev.jdtech.jellyfin.ce.ui.components.TvOverviewText
 import dev.jdtech.jellyfin.ce.ui.focus.NoBringIntoView
@@ -241,7 +242,10 @@ private fun ShowScreenContent(
                 LazyColumn(
                     state = listState,
                     contentPadding =
-                        PaddingValues(top = 112.dp, bottom = MaterialTheme.spacings.large),
+                        PaddingValues(
+                            top = 112.dp,
+                            bottom = maxOf(MaterialTheme.spacings.large, TvSafeArea.vertical),
+                        ),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
                     // CE (#514): no userScrollEnabled = false. Without user scrolling, Down from
                     // the buttons can't reach the seasons row while that row is below the screen.
@@ -250,8 +254,8 @@ private fun ShowScreenContent(
                         Column(
                             modifier =
                                 Modifier.padding(
-                                        start = MaterialTheme.spacings.default * 2,
-                                        end = MaterialTheme.spacings.default * 2,
+                                        start = TvSafeArea.horizontal,
+                                        end = TvSafeArea.horizontal,
                                     )
                                     .onFocusChanged { if (it.hasFocus) scrollToRow(ROW_BUTTONS) },
                         ) {
@@ -473,7 +477,7 @@ private fun ShowScreenContent(
                                         Arrangement.spacedBy(MaterialTheme.spacings.default),
                                     contentPadding =
                                         PaddingValues(
-                                            horizontal = MaterialTheme.spacings.default * 2,
+                                            horizontal = TvSafeArea.horizontal,
                                         ),
                                     // #1159: the baseline profile journey finds the seasons by
                                     // this tag.
@@ -516,7 +520,7 @@ private fun ShowScreenContent(
                                     style = MaterialTheme.typography.headlineMedium,
                                     modifier =
                                         Modifier.padding(
-                                            horizontal = MaterialTheme.spacings.default * 2,
+                                            horizontal = TvSafeArea.horizontal,
                                         ),
                                 )
                                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
@@ -526,7 +530,7 @@ private fun ShowScreenContent(
                                             Arrangement.spacedBy(MaterialTheme.spacings.default),
                                         contentPadding =
                                             PaddingValues(
-                                                horizontal = MaterialTheme.spacings.default * 2,
+                                                horizontal = TvSafeArea.horizontal,
                                             ),
                                         modifier =
                                             Modifier.focusRestorer().onFocusChanged {

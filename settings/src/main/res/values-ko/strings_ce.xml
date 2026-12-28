@@ -271,6 +271,10 @@
     <string name="ce_pref_poster_size">포스터 크기</string>
     <string name="ce_poster_size_small">작게</string>
     <string name="ce_poster_size_medium">보통</string>
+    <string name="ce_pref_interface_size">인터페이스 크기</string>
+    <string name="ce_interface_size_large">크게</string>
+    <string name="ce_interface_size_normal">보통</string>
+    <string name="ce_interface_size_compact">촘촘하게</string>
     <string name="ce_pref_hide_server_management">서버 관리 숨기기</string>
     <string name="ce_pref_hide_server_management_summary">이 기기의 이 프로필에만 적용</string>
 </resources>

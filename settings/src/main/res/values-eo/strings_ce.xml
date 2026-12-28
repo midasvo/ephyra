@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Grando de afiŝoj</string>
     <string name="ce_poster_size_small">Malgranda</string>
     <string name="ce_poster_size_medium">Meza</string>
+    <string name="ce_pref_interface_size">Grando de la interfaco</string>
+    <string name="ce_interface_size_large">Granda</string>
+    <string name="ce_interface_size_normal">Normala</string>
+    <string name="ce_interface_size_compact">Kompakta</string>
     <string name="ce_pref_hide_server_management">Kaŝi la administradon de la servilo</string>
     <string name="ce_pref_hide_server_management_summary">Por ĉi tiu profilo en ĉi tiu aparato</string>
 </resources>

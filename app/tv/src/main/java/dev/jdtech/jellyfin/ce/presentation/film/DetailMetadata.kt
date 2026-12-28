@@ -42,6 +42,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.focus.FocusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
 import dev.jdtech.jellyfin.core.R as CoreR
@@ -248,13 +249,13 @@ fun TvItemsRow(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = MaterialTheme.spacings.default * 2),
+            modifier = Modifier.padding(horizontal = TvSafeArea.horizontal),
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
         CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
-                contentPadding = PaddingValues(horizontal = MaterialTheme.spacings.default * 2),
+                contentPadding = PaddingValues(horizontal = TvSafeArea.horizontal),
                 modifier = Modifier.focusRestorer().onFocusChanged { if (it.hasFocus) onFocused() },
             ) {
                 itemsIndexed(items, key = { _, item -> item.id }) { index, item ->

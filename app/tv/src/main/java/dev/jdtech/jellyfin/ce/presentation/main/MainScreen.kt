@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -248,7 +249,8 @@ private const val ITEM_SETTINGS = "settings"
  * Where the pages beside the drawer start. Each page pads its own content by
  * [TvSafeArea.horizontal], so its content starts at 128 dp. The collapsed rail is wider
  * ([DrawerStartPadding] + the 56 dp item = 92 dp) and covers the first 12 dp of that padding, which
- * holds no content: the pages stay where they were before #539.
+ * holds no content: the pages stay where they were before #539. At a smaller interface size (#1451)
+ * the rail and the padding both grow with the safe area, so 36 dp stay free between them.
  */
 val ClosedDrawerWidth = 80.dp
 
@@ -259,7 +261,8 @@ val ClosedDrawerWidth = 80.dp
  * overflows that box by 4 dp on each side, so the avatar starts 12 dp in: at
  * [TvSafeArea.horizontal].
  */
-internal val DrawerStartPadding = TvSafeArea.horizontal - 12.dp
+internal val DrawerStartPadding: Dp
+    @Composable @ReadOnlyComposable get() = TvSafeArea.horizontal - 12.dp
 
 /**
  * The expanded drawer keeps 12 dp of surface after the pill. The collapsed rail ends at the pill:

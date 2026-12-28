@@ -271,6 +271,10 @@
     <string name="ce_pref_poster_size">Ukuran poster</string>
     <string name="ce_poster_size_small">Kecil</string>
     <string name="ce_poster_size_medium">Sedang</string>
+    <string name="ce_pref_interface_size">Ukuran antarmuka</string>
+    <string name="ce_interface_size_large">Besar</string>
+    <string name="ce_interface_size_normal">Normal</string>
+    <string name="ce_interface_size_compact">Ringkas</string>
     <string name="ce_pref_hide_server_management">Sembunyikan pengelolaan server</string>
     <string name="ce_pref_hide_server_management_summary">Untuk profil ini di perangkat ini</string>
 </resources>

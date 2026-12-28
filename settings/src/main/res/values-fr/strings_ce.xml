@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Taille des affiches</string>
     <string name="ce_poster_size_small">Petite</string>
     <string name="ce_poster_size_medium">Moyenne</string>
+    <string name="ce_pref_interface_size">Taille de l\'interface</string>
+    <string name="ce_interface_size_large">Grande</string>
+    <string name="ce_interface_size_normal">Normale</string>
+    <string name="ce_interface_size_compact">Compacte</string>
     <string name="ce_pref_hide_server_management">Masquer la gestion du serveur</string>
     <string name="ce_pref_hide_server_management_summary">Pour ce profil sur cet appareil</string>
 </resources>

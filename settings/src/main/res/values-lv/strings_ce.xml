@@ -243,6 +243,10 @@
     <string name="ce_pref_poster_size">Plakāta izmērs</string>
     <string name="ce_poster_size_small">Mazs</string>
     <string name="ce_poster_size_medium">Vidējs</string>
+    <string name="ce_pref_interface_size">Saskarnes izmērs</string>
+    <string name="ce_interface_size_large">Liels</string>
+    <string name="ce_interface_size_normal">Parasts</string>
+    <string name="ce_interface_size_compact">Kompakts</string>
     <string name="ce_pref_hide_spoilers">Slēpt sižeta atklājumus</string>
     <string name="ce_pref_hide_spoilers_summary">Aizmiglot neskatīto sēriju attēlus un paslēpt nosaukumus un aprakstus. Nospiediet un turiet, lai tos apskatītu</string>
     <string name="ce_pref_player_up_next_card">Rādīt kartīti „Nākamais“</string>

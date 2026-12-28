@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
@@ -49,7 +48,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun TvTextDialog(title: String, text: String, onDismiss: () -> Unit) {
-    Dialog(
+    TvDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -58,7 +57,7 @@ fun TvTextDialog(title: String, text: String, onDismiss: () -> Unit) {
             // enough to cover a focus ring on the page behind it (the person page's biography).
             modifier =
                 Modifier.width(800.dp)
-                    .heightIn(max = TvTextDialogMaxHeight)
+                    .heightIn(max = TvSafeArea.height)
                     .testTag(TV_TEXT_DIALOG_TAG),
             shape = RoundedCornerShape(12.dp),
             colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
@@ -111,9 +110,6 @@ fun TvTextDialog(title: String, text: String, onDismiss: () -> Unit) {
 
 internal const val TV_TEXT_DIALOG_TEXT_TAG = "ce_tv_text_dialog_text"
 internal const val TV_TEXT_DIALOG_TAG = "ce_tv_text_dialog"
-
-/** A 1080p TV's height (540 dp) without the safe area above and below. */
-private val TvTextDialogMaxHeight = 540.dp - TvSafeArea.vertical * 2
 
 @Preview(device = "id:tv_1080p")
 @Composable

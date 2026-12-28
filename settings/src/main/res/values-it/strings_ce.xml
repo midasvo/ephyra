@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Dimensione delle locandine</string>
     <string name="ce_poster_size_small">Piccola</string>
     <string name="ce_poster_size_medium">Media</string>
+    <string name="ce_pref_interface_size">Dimensione dell\'interfaccia</string>
+    <string name="ce_interface_size_large">Grande</string>
+    <string name="ce_interface_size_normal">Normale</string>
+    <string name="ce_interface_size_compact">Compatta</string>
     <string name="ce_pref_hide_server_management">Nascondi gestione del server</string>
     <string name="ce_pref_hide_server_management_summary">Per questo profilo su questo dispositivo</string>
 </resources>

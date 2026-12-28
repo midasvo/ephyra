@@ -241,6 +241,10 @@
     <string name="ce_pref_poster_size">Laki ng poster</string>
     <string name="ce_poster_size_small">Maliit</string>
     <string name="ce_poster_size_medium">Katamtaman</string>
+    <string name="ce_pref_interface_size">Laki ng interface</string>
+    <string name="ce_interface_size_large">Malaki</string>
+    <string name="ce_interface_size_normal">Normal</string>
+    <string name="ce_interface_size_compact">Siksik</string>
     <string name="ce_pref_hide_spoilers">Itago ang mga spoiler</string>
     <string name="ce_pref_hide_spoilers_summary">Palabuin ang larawan at itago ang pamagat at buod ng mga episode na hindi mo pa napanood. Pindutin nang matagal ang isang episode para makita ang mga ito</string>
     <string name="ce_pref_player_up_next_card">Ipakita ang card na \"Susunod\"</string>

@@ -21,10 +21,12 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import dev.jdtech.jellyfin.ce.ui.ProvideInterfaceSize
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyCollections
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.User
@@ -58,23 +60,26 @@ class DrawerSafeAreaTest {
     private fun ComposeUiTest.setUp(
         user: User = dummyUser,
         server: Server = dummyServer,
+        interfaceSize: InterfaceSize = InterfaceSize.LARGE,
         homeContent: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize().testTag("home_screen_content").focusable())
         },
     ) {
         setContent {
             FindroidTheme {
-                MainScreenLayout(
-                    user = user,
-                    server = server,
-                    libraries = dummyCollections,
-                    navigateToSettings = {},
-                    navigateToUsers = {},
-                    homeContent = homeContent,
-                    searchContent = {},
-                    favoritesContent = {},
-                    libraryContent = {},
-                )
+                ProvideInterfaceSize(interfaceSize) {
+                    MainScreenLayout(
+                        user = user,
+                        server = server,
+                        libraries = dummyCollections,
+                        navigateToSettings = {},
+                        navigateToUsers = {},
+                        homeContent = homeContent,
+                        searchContent = {},
+                        favoritesContent = {},
+                        libraryContent = {},
+                    )
+                }
             }
         }
         waitForIdle()
@@ -84,8 +89,9 @@ class DrawerSafeAreaTest {
         for (tag in iconTags) {
             val left = onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot().left
             assertTrue(
-                left >= TvSafeArea.horizontal,
-                message = "$state: $tag starts at $left, in the margin (${TvSafeArea.horizontal})",
+                left >= TvSafeArea.horizontal(InterfaceSize.LARGE),
+                message =
+                    "$state: $tag starts at $left, in the margin (${TvSafeArea.horizontal(InterfaceSize.LARGE)})",
             )
         }
     }
@@ -100,9 +106,27 @@ class DrawerSafeAreaTest {
         assertIconsInSafeArea("collapsed")
         // The avatar is the widest leading content: it sits on the edge.
         assertEquals(
-            TvSafeArea.horizontal,
+            TvSafeArea.horizontal(InterfaceSize.LARGE),
             onNodeWithTag("drawer_icon_profile", useUnmergedTree = true).getBoundsInRoot().left,
         )
+    }
+
+    /** #1451: in pixels, one per dp of the screen here, the edge stays at 48 at every size. */
+    @Test fun theDrawerStartsAtTheSafeAreaAtNormal() = assertAvatarOnTheEdge(InterfaceSize.NORMAL)
+
+    @Test fun theDrawerStartsAtTheSafeAreaAtCompact() = assertAvatarOnTheEdge(InterfaceSize.COMPACT)
+
+    private fun assertAvatarOnTheEdge(size: InterfaceSize) = runComposeUiTest {
+        setUp(interfaceSize = size)
+        onNodeWithTag("home_screen_content").requestFocus()
+        waitForIdle()
+
+        val avatar =
+            onNodeWithTag("drawer_icon_profile", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertEquals(48f, avatar.left, absoluteTolerance = 1f)
+        assertEquals(32f * size.factor, avatar.height, absoluteTolerance = 1f)
     }
 
     @Test
@@ -115,7 +139,10 @@ class DrawerSafeAreaTest {
         assertIconsInSafeArea("expanded")
         for (label in listOf(dummyUser.name, "Search", "Home", "Settings")) {
             val left = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot().left
-            assertTrue(left >= TvSafeArea.horizontal, message = "The label $label starts at $left")
+            assertTrue(
+                left >= TvSafeArea.horizontal(InterfaceSize.LARGE),
+                message = "The label $label starts at $left",
+            )
         }
     }
 
@@ -164,7 +191,10 @@ class DrawerSafeAreaTest {
         )
         assertEquals(DrawerProfileItemHeight, bounds("drawer_item_profile").height)
         // The avatar where it was: inside the safe area, 4 dp further in than collapsed.
-        assertEquals(TvSafeArea.horizontal + 4.dp, bounds("drawer_icon_profile").left)
+        assertEquals(
+            TvSafeArea.horizontal(InterfaceSize.LARGE) + 4.dp,
+            bounds("drawer_icon_profile").left,
+        )
     }
 
     @Test
@@ -186,7 +216,7 @@ class DrawerSafeAreaTest {
         waitForIdle()
 
         onNodeWithTag("drawer_profile_name", useUnmergedTree = true).assertDoesNotExist()
-        assertEquals(TvSafeArea.horizontal, bounds("drawer_icon_profile").left)
+        assertEquals(TvSafeArea.horizontal(InterfaceSize.LARGE), bounds("drawer_icon_profile").left)
     }
 
     /**
@@ -200,7 +230,10 @@ class DrawerSafeAreaTest {
             homeContent = {
                 Box(Modifier.fillMaxSize()) {
                     Box(
-                        Modifier.padding(start = TvSafeArea.horizontal, top = 120.dp)
+                        Modifier.padding(
+                                start = TvSafeArea.horizontal(InterfaceSize.LARGE),
+                                top = 120.dp,
+                            )
                             .size(150.dp, 225.dp)
                             .focusable()
                             .testTag("poster"),

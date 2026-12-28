@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.ce.ui.ProvideInterfaceSize
 import dev.jdtech.jellyfin.ce.ui.focus.DirectionKeyClock
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextLink
 import dev.jdtech.jellyfin.ce.watchnext.WatchNextSync
@@ -109,16 +110,19 @@ class MainActivity : ComponentActivity() {
                         LocalServerSession provides serverSession.get(),
                         LocalImagePort provides imagePort.get(),
                     ) {
-                        NavigationRoot(
-                            hasServers = state.hasServers,
-                            hasCurrentServer = state.hasCurrentServer,
-                            hasCurrentUser = state.hasCurrentUser,
-                            currentUserId = state.currentUserId,
-                            askUserOnStart = state.askUserOnStart,
-                            profileLocked = state.profileLocked,
-                            watchNextLink = watchNextLink,
-                            onWatchNextLinkHandled = { watchNextLink = null },
-                        )
+                        // CE (#1451): everything but the video and the subtitles, which are Views.
+                        ProvideInterfaceSize(state.interfaceSize) {
+                            NavigationRoot(
+                                hasServers = state.hasServers,
+                                hasCurrentServer = state.hasCurrentServer,
+                                hasCurrentUser = state.hasCurrentUser,
+                                currentUserId = state.currentUserId,
+                                askUserOnStart = state.askUserOnStart,
+                                profileLocked = state.profileLocked,
+                                watchNextLink = watchNextLink,
+                                onWatchNextLinkHandled = { watchNextLink = null },
+                            )
+                        }
                     }
                 }
             }

@@ -245,6 +245,10 @@
     <string name="ce_pref_poster_size">Plakato dydis</string>
     <string name="ce_poster_size_small">Mažas</string>
     <string name="ce_poster_size_medium">Vidutinis</string>
+    <string name="ce_pref_interface_size">Sąsajos dydis</string>
+    <string name="ce_interface_size_large">Didelis</string>
+    <string name="ce_interface_size_normal">Įprastas</string>
+    <string name="ce_interface_size_compact">Kompaktiškas</string>
     <string name="ce_pref_hide_spoilers">Slėpti siužeto detales</string>
     <string name="ce_pref_hide_spoilers_summary">Sulieti neperžiūrėtų serijų vaizdus ir slėpti jų pavadinimus bei aprašymus. Paspauskite ir palaikykite, kad juos pamatytumėte</string>
     <string name="ce_pref_player_up_next_card">Rodyti kortelę „Toliau“</string>
