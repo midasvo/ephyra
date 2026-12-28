@@ -13,6 +13,12 @@ The decisions from the plan, written as ADRs in [`adr/`](adr). All were **accept
 | [0007](adr/0007-no-offline-on-tv.md) | No downloads or offline mode on TV for now | 7. Offline on TV | G11 |
 | [0008](adr/0008-tv-flag-in-shared-modules.md) | Shared modules get an `AppVariant` (phone/TV) from DI for UI choices. `FEATURE_LEANBACK` stays for hardware questions | new | G11, seek settings |
 
+## Later decisions
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0009](adr/0009-interface-size.md) | An "Interface size" setting for the TV app, as a density override in one place, with a smaller default | Proposed in [#1449](https://github.com/midasvo/ephyra/issues/1449); research in [6-interface-size.md](6-interface-size.md) |
+
 ## Correction
 
 The plan and the inventory said that releases don't publish a TV APK. They do: `release.yml` builds everything with `assembleRelease` and uploads `app/**/…/release/*.apk`, so `v1.2.0-ce.4` contains `tv-libre-<abi>-release.apk`. Only the betas lack a TV APK. ADR 0006 is written with that in mind.

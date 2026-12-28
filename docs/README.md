@@ -28,7 +28,7 @@ Kept current, and checked against the tree on every pull request (`check-docs.py
 | [architecture/rules.md](architecture/rules.md) | The rules with the test that enforces each. Generated from the Konsist tests |
 | [architecture/adr/](architecture/adr) | The architecture decisions: ports and adapters, hexagonal with DDD, the use cases of playback and downloads, and a download that names its version |
 | [architecture/model/](architecture/model) | The LikeC4 model behind the [interactive view](https://midasvo.nl/ephyra/dev/architecture/model/) |
-| [tv-research/adr/](tv-research/adr) | The eight architecture decisions for the TV app |
+| [tv-research/adr/](tv-research/adr) | The architecture decisions for the TV app: the eight of #121, and the interface size (0009, proposed in #1449) |
 
 ## Design and product
 
