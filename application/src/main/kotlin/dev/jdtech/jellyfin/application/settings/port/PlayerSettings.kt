@@ -42,6 +42,9 @@ interface PlayerSettings {
     /** CE (#1215): whether each item starts in its original language ("Original language"). */
     val preferOriginalAudioLanguage: Boolean
 
+    /** CE (#1444): the subtitle language the user prefers, as the settings store it, or null. */
+    val preferredSubtitleLanguage: String?
+
     /** CE (#837): the streaming cap stored for [network], in bits per second. 0 is the original. */
     fun maxBitrate(network: QualityNetwork): Int
 

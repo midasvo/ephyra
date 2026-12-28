@@ -151,6 +151,9 @@ class AppPreferencesPlayerSettings @Inject constructor(private val preferences: 
             preferences.getValue(preferences.preferredAudioLanguage) ==
                 AppPreferences.ORIGINAL_LANGUAGE
 
+    override val preferredSubtitleLanguage: String?
+        get() = preferences.getValue(preferences.preferredSubtitleLanguage)
+
     override fun maxBitrate(network: QualityNetwork): Int =
         preferences.getValue(preferences.maxBitrate(network))
 

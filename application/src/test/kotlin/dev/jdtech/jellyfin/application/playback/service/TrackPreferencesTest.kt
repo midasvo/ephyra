@@ -47,7 +47,7 @@ class TrackPreferencesTest {
      * The player's scope as a scope of the test's scheduler, so [advanceUntilIdle] runs its saves
      * and reads; a read left waiting at the end does not fail the test.
      */
-    private fun TestScope.preferences(): TrackPreferences {
+    private fun TestScope.preferences(subtitleLanguage: String? = null): TrackPreferences {
         val dispatcher = StandardTestDispatcher(testScheduler)
         return TrackPreferences(
             store,
@@ -55,6 +55,7 @@ class TrackPreferencesTest {
             CoroutineScope(SupervisorJob() + dispatcher),
             dispatcher,
             AppLog.NONE,
+            { subtitleLanguage },
         )
     }
 
@@ -652,6 +653,129 @@ class TrackPreferencesTest {
                 TrackSelection.Select(TrackKind.AUDIO, 1),
             ),
             selections,
+        )
+    }
+
+    // #1444 (ADR 0006): the full subtitle track of the preferred language.
+
+    private val signs = TrackCandidate("eng", "Signs & Songs", default = true)
+    private val full = TrackCandidate("eng", "Full Subtitles")
+    private val subtitles =
+        mapOf(TrackKind.AUDIO to listOf(english), TrackKind.SUBTITLE to listOf(signs, full))
+
+    @Test
+    fun `with a subtitle language and no pick the full track is selected`() = runTest {
+        val choice = preferences("eng").onTracks(movie.itemId.toString(), 3, movie)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertTrue(choice.ready, "nothing to read: one selection with the reset")
+        assertEquals(
+            listOf(TrackSelection.Select(TrackKind.SUBTITLE, 1)),
+            choice.selections(choice.picks()) { subtitles.getValue(it) },
+        )
+    }
+
+    @Test
+    fun `tracks the engine can choose from itself get no selection`() = runTest {
+        val choice = preferences("eng").onTracks(movie.itemId.toString(), 3, movie)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(
+            emptyList(),
+            choice.selections(choice.picks()) { listOf(english, english) },
+        )
+    }
+
+    @Test
+    fun `a subtitle picked by hand goes before the full track`() = runTest {
+        val preferences = preferences("eng")
+        preferences.remember(movie, TrackKind.SUBTITLE, listOf(signs, full), 0)
+
+        val choice = preferences.onTracks(movie.itemId.toString(), 3, movie)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(
+            listOf(TrackSelection.Select(TrackKind.SUBTITLE, 0)),
+            choice.selections(choice.picks()) { subtitles.getValue(it) },
+        )
+    }
+
+    @Test
+    fun `subtitles turned off stay off`() = runTest {
+        val preferences = preferences("eng")
+        preferences.remember(movie, TrackKind.SUBTITLE, listOf(signs, full), -1)
+
+        val choice = preferences.onTracks(movie.itemId.toString(), 3, movie)
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(
+            listOf(TrackSelection.Off(TrackKind.SUBTITLE)),
+            choice.selections(choice.picks()) { subtitles.getValue(it) },
+        )
+    }
+
+    @Test
+    fun `the series' saved subtitle goes before the full track, a saved audio does not`() =
+        runTest {
+            store.rows += saved(TrackKind.SUBTITLE, "eng", "Signs & Songs", 0)
+            val preferences = preferences("eng")
+
+            val choice = preferences.onTracks(episode.itemId.toString(), 3, episode)
+            advanceUntilIdle()
+
+            assertIs<TracksChoice.Apply>(choice)
+            assertEquals(
+                listOf(TrackSelection.Select(TrackKind.SUBTITLE, 0)),
+                choice.selections(choice.picks()) { subtitles.getValue(it) },
+            )
+
+            store.rows.clear()
+            store.rows += saved(TrackKind.AUDIO, "eng", "English", 0)
+            val other = preferences("eng").onTracks(nextEpisode.itemId.toString(), 3, nextEpisode)
+            advanceUntilIdle()
+
+            assertIs<TracksChoice.Apply>(other)
+            assertEquals(
+                listOf(
+                    TrackSelection.Select(TrackKind.AUDIO, 0),
+                    TrackSelection.Select(TrackKind.SUBTITLE, 1),
+                ),
+                other.selections(other.picks()) { subtitles.getValue(it) },
+            )
+        }
+
+    @Test
+    fun `a saved subtitle that is not in this file leaves the full track to start`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "nld", "Nederlands", 0)
+        val preferences = preferences("eng")
+
+        val choice = preferences.onTracks(episode.itemId.toString(), 3, episode)
+        advanceUntilIdle()
+
+        assertIs<TracksChoice.Apply>(choice)
+        assertEquals(
+            listOf(TrackSelection.Select(TrackKind.SUBTITLE, 1)),
+            choice.selections(choice.picks()) { subtitles.getValue(it) },
+        )
+    }
+
+    @Test
+    fun `a subtitle picked while the series' choice is read is not replaced`() = runTest {
+        store.readGate = CompletableDeferred()
+        val preferences = preferences("eng")
+
+        val choice = preferences.onTracks(episode.itemId.toString(), 3, episode)
+        assertIs<TracksChoice.Apply>(choice)
+        assertFalse(choice.ready)
+        val picks = async { choice.picks() }
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(signs, full), -1)
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            emptyList(),
+            choice.selections(picks.await()) { subtitles.getValue(it) },
+            "subtitles were turned off by hand a moment ago",
         )
     }
 
