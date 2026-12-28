@@ -380,6 +380,12 @@ features:
     text: Downloads in two columns, grids that use the width, settings and forms at a readable width. Laid out for the window, so a split-screen half and a desktop window get what fits.
     on: [tablet]
 
+  - id: interface-size
+    area: device
+    title: Interface size
+    text: Large, Normal or Compact, for everything on the screen at once. Normal is the default and shows more than the app did before; Large is the size it had.
+    on: [tv]
+    setting: Settings → Interface → Interface size
   - id: tv-drawer
     area: device
     title: Side drawer
