@@ -9,13 +9,13 @@ The report: on a 1080p Android TV, Home at the default settings shows one row of
 - **The canvas.** A 1080p TV at 320 dpi gives the app 960×540 dp. Google maps 720p to tvdpi, 1080p to xhdpi and 4K to xxxhdpi, so a TV that follows this gets the same 960×540 dp at every resolution ([TV layouts](https://developer.android.com/training/tv/playback/compose/layouts)). Fire TV documents the same numbers ([display and layout](https://developer.amazon.com/docs/fire-tv/display-and-layout.html)). The size of the panel in inches plays no part: the layout takes the same share of the screen on a 32 inch TV as on a 65 inch one. From the same sofa the larger TV only looks less crowded.
 - **Fixed dp sizes.** `TvPosterSizes` and `TvHomeSizes` hold the card, hero and row title sizes. Of the 960 dp, the rail takes 80 dp and the safe area 48 dp on each side (`TvSafeArea`). A Medium poster is 150 dp wide, so a Home row shows about five. The library and collection grids have a fixed number of columns (`GridCells.Fixed`, 5 at Medium).
 - **The type scale.** `Typography` in `app/tv` runs from 56 sp (`displayLarge`) to 12 sp (`labelSmall`); body text is 18, 16 and 14 sp. The tv-material defaults are smaller: body 16, 14 and 12 sp ([TypeScaleTokens.kt](https://github.com/androidx/androidx/blob/androidx-main/tv/tv-material/src/main/java/androidx/tv/material3/tokens/TypeScaleTokens.kt)).
-- **Poster size (#1240, in v2.12.0).** Settings → Interface → Poster size, Small or Medium, default Medium. Small makes a poster 90 dp wide (about eight in a row), gives the grids 7 columns and lowers the Home hero from 200 to 120 dp. It changes Home, Favourites and the library and collection grids. The item pages, Search, the settings, the drawer and the type scale stay as they are, and between 150 and 90 dp there is no step.
+- **Poster size (#1240, in v2.12.0).** Settings → Interface → Poster size, Small or Medium, default Medium. Small makes a poster 90 dp wide (about eight in a row), gives the grids 7 columns and lowers the Home hero from 200 to 120 dp. The card titles and Home's row titles go one text style down. It changes Home, Favourites and the library and collection grids. The item pages, Search, the settings, the drawer and the rest of the text stay as they are, and between 150 and 90 dp there is no step.
 
 So the device in the report is not the cause. The emulator at 1920×1080 and 320 dpi shows the same Home as the photo:
 
 | Medium, the default | Small (#1240) |
 |---|---|
-| ![](screenshots/ce-26-home-medium.png) | ![](screenshots/ce-27-home-small.png) |
+| ![Home at Medium: a two-line hero title over one row of five posters that fills the screen](screenshots/ce-26-home-medium.png) | ![Home at Small: a lower hero, six narrow posters with room to spare, and the first card of the next row](screenshots/ce-27-home-small.png) |
 
 Not checked: the density the TV in the report itself reports (`adb shell wm size` and `adb shell wm density`). Its Home has the same proportions as the emulator's, which is what 320 dpi at 1080p gives.
 
@@ -74,7 +74,7 @@ A throwaway change wrapped the content of `FindroidTheme` in a `LocalDensity` wi
 
 | 0.85 | 0.75 |
 |---|---|
-| ![](screenshots/ce-28-home-density-085.png) | ![](screenshots/ce-29-home-density-075.png) |
+| ![Home at factor 0.85: the same layout a little smaller, six posters and the title of the next row](screenshots/ce-28-home-density-085.png) | ![Home at factor 0.75: six whole posters with space on the right, and the top of the next row's first card](screenshots/ce-29-home-density-075.png) |
 
 The item page and the settings follow without a change of their own (settings at 0.8: [screenshot](screenshots/ce-30-settings-density-080.png)).
 

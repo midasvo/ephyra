@@ -8,7 +8,7 @@ On a 1080p TV the TV app looks zoomed in: Home shows one row of about five poste
 
 - Every TV that follows Android's density rules gives the app 960×540 dp, so the cause is the app's own sizes: a 150 dp poster, a 200 dp hero, and a type scale one step above tv-material's.
 - Other open-source TV clients show 6.5 to 9 posters per row by default and Google's design guide about 6. Ephyra and Findroid show 5.
-- "Poster size" (#1240) has a Small that shows about eight. It changes the cards and the Home hero only. Text, item pages, Search, the settings and the drawer stay the same, and there is nothing between 150 and 90 dp. Clients with only a card size get asked for the rest next.
+- "Poster size" (#1240) has a Small that shows about eight. It changes the cards with their titles, and Home's hero and row titles. The rest of the text, the item pages, Search, the settings and the drawer stay the same, and there is nothing between 150 and 90 dp. Clients with only a card size get asked for the rest next.
 - A `LocalDensity` override at the root, tried on the 1080p emulator, makes every screen smaller in one step without a change per screen.
 
 ## Decision
@@ -39,7 +39,7 @@ On a 1080p TV the TV app looks zoomed in: Home shows one row of about five poste
 
 ## Rejected
 
-- **Small posters as the TV default.** It fixes Home and the grids, and leaves the item pages, the settings and the text large. From 150 to 90 dp is also a large step to give everyone.
+- **Small posters as the TV default.** It fixes Home and the grids, and leaves the item pages, the settings and all text outside the cards and row titles large. From 150 to 90 dp is also a large step to give everyone.
 - **More sizes per component** (a third poster size, a second type scale, sizes per row as in Wholphin). Each screen would be tuned by hand for each size, and every new screen again. Wholphin's own proposal went this way and has not landed.
 - **Overriding the configuration** (`densityDpi` in `attachBaseContext`). It needs the activity recreated on a change, reaches the player's Views, and is where SmartTube's open bugs are.
 - **A slider.** Three steps can each be looked at on the emulator before a release; a free factor cannot. Other clients mostly use named steps too.
