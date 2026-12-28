@@ -1,6 +1,6 @@
 # ADR 0006: A full subtitle track before "Signs & Songs"
 
-**Status:** Proposed (2026-12-28, #1444). Nothing is built. The findings come from reading the
+**Status:** Accepted (2026-12-28, #1444). Not built yet. The findings come from reading the
 code and the engines' sources; "Before building" says what to reproduce first.
 
 ## Context
