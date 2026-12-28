@@ -40,7 +40,9 @@ What the player does today:
 
 So the wrong track starts in two cases: "Signs & Songs" is flagged default (even when it is also
 flagged forced, because the default flag is compared first), or no track is flagged and it is the
-first in the file. A forced flag alone already works on both engines.
+first in the file. With a forced flag alone ExoPlayer starts the full track. mpv does not when the
+audio is in the same language: it then prefers the forced track (`subs-fallback-forced`), which
+the emulator showed and the reading had missed.
 
 What the player knows about a track: language, title, and the default and forced flags. Both
 engines put them in media3's `Format`, also for subtitle files (a transcode, a download, a
@@ -131,11 +133,29 @@ still shows by itself, which is what "Signs & Songs" is for with the English aud
   track in English (Signs Default Movie, Signs First Movie, Signs Forced Movie), and
   `docs/track-test-series.md` a step list for them.
 
-## Before building
+## What was checked
 
-1. Reproduce on an emulator, on both engines, with English as the subtitle language: a file with
-   "Signs & Songs" flagged default, one with no flags and "Signs & Songs" first, and one with it
-   flagged forced only (which should start right today).
-2. Check on mpv that the engine's first choice and the rule's pick do not show as a flash of the
-   wrong track, on direct play and on a transcode.
-3. `docs/mpv-checklist.md` on both backends, as for every player change.
+On the phone emulator (API 34) with the test server, English as the preferred subtitle language,
+the three Signs movies (English audio; "Signs & Songs", "Full Subtitles" and "Commentary" in
+English), each started from 0:
+
+| | ExoPlayer before | ExoPlayer after | mpv before | mpv after |
+|---|---|---|---|---|
+| "Signs & Songs" flagged default | Signs | Full | Signs | Full |
+| no flags, "Signs & Songs" first | Signs | Full | Signs | Full |
+| "Signs & Songs" flagged forced | Full | Full | Signs | Full |
+
+- Without a preferred subtitle language the default-flagged "Signs & Songs" still starts, on
+  both engines.
+- As a transcode (a cap of 400 kbps, the subtitles delivered as files): "Full Subtitles" on both
+  engines. In those two runs the media session said `PLAYING` with the right title, the surface
+  voted 24 Hz, and Back sent one playback stop without a crash.
+- Unit tests: `FullSubtitleTrackTest` (the rule and the titles it knows), `TrackPreferencesTest`
+  (a pick by hand, subtitles off and a series' saved choice go first), `MpvSubtitleFilesTest`
+  (the full file is the one mpv fetches first).
+
+Not checked: a real phone or TV and the TV app on an emulator (it shares this code); a download;
+a series (only its unit test); a pick by hand followed by a quality switch on a device; whether
+the partial track shows for a moment before the full one on mpv (the screenshots were taken
+after 14 seconds); real anime files; and the rest of `docs/mpv-checklist.md` (resume, seeking,
+https, a slow link), which this change does not touch.

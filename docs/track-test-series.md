@@ -74,6 +74,5 @@ script above.
 3. Set a quality cap of 1.5 Mbps, so the server transcodes and delivers the subtitles as files:
    they start on "Full Subtitles" again.
 4. Clear the preferred subtitle language. Signs Default Movie starts on "Signs & Songs" (its
-   default flag); the other two start without subtitles, or with the forced track when the audio
-   is English.
+   default flag): without a preferred language the engine chooses.
 5. Repeat with mpv (Settings → Player).
