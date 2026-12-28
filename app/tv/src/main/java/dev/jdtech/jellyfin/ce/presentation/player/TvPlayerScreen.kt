@@ -654,10 +654,7 @@ fun TvPlayerScreen(
         if (skipButtonShown && segment != null) {
             val skipFocus = remember { FocusRequester() }
             Box(
-                modifier =
-                    Modifier.fillMaxSize()
-                        .padding(horizontal = TvSafeArea.horizontal, vertical = playerEdge)
-                        .zIndex(1f),
+                modifier = Modifier.fillMaxSize().padding(playerOverlayPadding).zIndex(1f),
                 contentAlignment = Alignment.BottomEnd,
             ) {
                 SkipButton(
@@ -673,10 +670,7 @@ fun TvPlayerScreen(
         upNext?.let { state ->
             if (!controlsVisible) {
                 Box(
-                    modifier =
-                        Modifier.fillMaxSize()
-                            .padding(horizontal = TvSafeArea.horizontal, vertical = playerEdge)
-                            .zIndex(1f),
+                    modifier = Modifier.fillMaxSize().padding(playerOverlayPadding).zIndex(1f),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
                     TvUpNextCard(
@@ -963,13 +957,7 @@ private fun PlayerControls(
     val onInteraction = callbacks.onInteraction
     val onOpenDialog = callbacks.onOpenDialog
     Box(
-        modifier =
-            Modifier.fillMaxWidth()
-                .background(ControlsScrim)
-                .padding(
-                    horizontal = TvSafeArea.horizontal,
-                    vertical = playerEdge,
-                ),
+        modifier = Modifier.fillMaxWidth().background(ControlsScrim).padding(playerOverlayPadding),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
             if (!seriesName.isNullOrBlank()) {
@@ -1337,10 +1325,7 @@ private fun Clock() {
                         listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent),
                     ),
                 )
-                .padding(
-                    horizontal = TvSafeArea.horizontal,
-                    vertical = playerEdge,
-                ),
+                .padding(playerOverlayPadding),
     ) {
         Text(
             text = timeFormat.format(Date(now)),
@@ -1581,6 +1566,10 @@ private const val AUDIO_CYCLE_SETTLE_MS = 800L
  */
 private val playerEdge: Dp
     @Composable get() = maxOf(MaterialTheme.spacings.large, TvSafeArea.vertical)
+
+/** The room around the controls, the clock, the skip button and the "Up next" card. */
+internal val playerOverlayPadding: PaddingValues
+    @Composable get() = PaddingValues(horizontal = TvSafeArea.horizontal, vertical = playerEdge)
 
 private val QUEUE_CARD_WIDTH = 200.dp
 private val QUEUE_FOCUS_ROOM = 24.dp
