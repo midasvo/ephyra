@@ -60,9 +60,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -84,6 +84,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import dagger.hilt.android.EntryPointAccessors
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.focus.EphyraFocusScale
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
@@ -621,9 +623,7 @@ fun TvPlayerScreen(
             if (!controlsVisible) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier =
-                        Modifier.align(Alignment.TopCenter)
-                            .padding(top = MaterialTheme.spacings.large),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = playerEdge),
                 ) {
                     indicatorFrame?.let {
                         TrickplayThumbnail(
@@ -647,16 +647,14 @@ fun TvPlayerScreen(
             ?.let { label ->
                 TrackLabelView(
                     label = label,
-                    modifier =
-                        Modifier.align(Alignment.TopCenter)
-                            .padding(top = MaterialTheme.spacings.large),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = playerEdge),
                 )
             }
 
         if (skipButtonShown && segment != null) {
             val skipFocus = remember { FocusRequester() }
             Box(
-                modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacings.large).zIndex(1f),
+                modifier = Modifier.fillMaxSize().padding(playerOverlayPadding).zIndex(1f),
                 contentAlignment = Alignment.BottomEnd,
             ) {
                 SkipButton(
@@ -672,8 +670,7 @@ fun TvPlayerScreen(
         upNext?.let { state ->
             if (!controlsVisible) {
                 Box(
-                    modifier =
-                        Modifier.fillMaxSize().padding(MaterialTheme.spacings.large).zIndex(1f),
+                    modifier = Modifier.fillMaxSize().padding(playerOverlayPadding).zIndex(1f),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
                     TvUpNextCard(
@@ -723,7 +720,7 @@ fun TvPlayerScreen(
                         modifier =
                             Modifier.givesWayToSeekPreview(giveWayAlpha)
                                 .padding(
-                                    end = MaterialTheme.spacings.default * 2,
+                                    end = TvSafeArea.horizontal,
                                     bottom = MaterialTheme.spacings.medium,
                                 )
                                 .onFocusChanged { if (it.hasFocus) interactions++ },
@@ -741,7 +738,7 @@ fun TvPlayerScreen(
                         modifier =
                             Modifier.givesWayToSeekPreview(giveWayAlpha)
                                 .padding(
-                                    end = MaterialTheme.spacings.default * 2,
+                                    end = TvSafeArea.horizontal,
                                     bottom = MaterialTheme.spacings.medium,
                                 )
                                 .onFocusChanged { if (it.isFocused) interactions++ },
@@ -960,13 +957,7 @@ private fun PlayerControls(
     val onInteraction = callbacks.onInteraction
     val onOpenDialog = callbacks.onOpenDialog
     Box(
-        modifier =
-            Modifier.fillMaxWidth()
-                .background(ControlsScrim)
-                .padding(
-                    horizontal = MaterialTheme.spacings.default * 2,
-                    vertical = MaterialTheme.spacings.large,
-                ),
+        modifier = Modifier.fillMaxWidth().background(ControlsScrim).padding(playerOverlayPadding),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
             if (!seriesName.isNullOrBlank()) {
@@ -1334,10 +1325,7 @@ private fun Clock() {
                         listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent),
                     ),
                 )
-                .padding(
-                    horizontal = MaterialTheme.spacings.default * 2,
-                    vertical = MaterialTheme.spacings.large,
-                ),
+                .padding(playerOverlayPadding),
     ) {
         Text(
             text = timeFormat.format(Date(now)),
@@ -1370,7 +1358,7 @@ private fun StillWatchingDialog(endsAtMs: Long, onContinue: () -> Unit, onStop: 
                 delay((leftMs - 1L) % 1_000L + 1L)
             }
         }
-    Dialog(onDismissRequest = onStop) {
+    TvDialog(onDismissRequest = onStop) {
         Surface(
             modifier = Modifier.width(560.dp),
             shape = RoundedCornerShape(12.dp),
@@ -1571,6 +1559,18 @@ private const val CONTROLS_HIDE_MS = 5_000L
 private const val SEEK_INDICATOR_MS = 1_000L
 private const val TRACK_LABEL_MS = 2_000L
 private const val AUDIO_CYCLE_SETTLE_MS = 800L
+
+/**
+ * What the overlay keeps free above and below: its own 32 dp, or the safe area where an interface
+ * size makes that the larger one (#1451).
+ */
+private val playerEdge: Dp
+    @Composable get() = maxOf(MaterialTheme.spacings.large, TvSafeArea.vertical)
+
+/** The room around the controls, the clock, the skip button and the "Up next" card. */
+internal val playerOverlayPadding: PaddingValues
+    @Composable get() = PaddingValues(horizontal = TvSafeArea.horizontal, vertical = playerEdge)
+
 private val QUEUE_CARD_WIDTH = 200.dp
 private val QUEUE_FOCUS_ROOM = 24.dp
 

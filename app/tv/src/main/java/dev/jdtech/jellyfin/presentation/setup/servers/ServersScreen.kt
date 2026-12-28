@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +28,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.TvAlertDialog
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyDiscoveredServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
@@ -124,7 +124,7 @@ private fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -
 
     // The app is on no server then: the user tries again, or closes this and picks a server.
     state.failedRemoval?.let { server ->
-        AlertDialog(
+        TvAlertDialog(
             title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
             text = {
                 Text(text = stringResource(SetupR.string.ce_remove_server_failed, server.name))
@@ -145,7 +145,7 @@ private fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -
 
     if (openDeleteDialog && selectedServer != null) {
         var firstInteraction by remember { mutableStateOf(true) }
-        AlertDialog(
+        TvAlertDialog(
             title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
             text = {
                 Text(

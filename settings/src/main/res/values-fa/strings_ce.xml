@@ -241,6 +241,10 @@
     <string name="ce_pref_poster_size">اندازه پوستر</string>
     <string name="ce_poster_size_small">کوچک</string>
     <string name="ce_poster_size_medium">متوسط</string>
+    <string name="ce_pref_interface_size">اندازه رابط کاربری</string>
+    <string name="ce_interface_size_large">بزرگ</string>
+    <string name="ce_interface_size_normal">عادی</string>
+    <string name="ce_interface_size_compact">فشرده</string>
     <string name="ce_pref_hide_spoilers">جلوگیری از لو رفتن داستان</string>
     <string name="ce_pref_hide_spoilers_summary">تصویر قسمت‌هایی که ندیده‌اید تار و عنوان و خلاصه آن‌ها پنهان می‌شود. برای نمایش، روی قسمت بزنید و نگه دارید</string>
     <string name="ce_pref_player_up_next_card">نمایش کارت «قسمت بعدی»</string>

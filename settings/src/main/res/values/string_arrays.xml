@@ -208,4 +208,15 @@
         <item>small</item>
         <item>medium</item>
     </string-array>
+    <!-- CE (#1451): the values are InterfaceSize's stored values. -->
+    <string-array name="ce_interface_size">
+        <item>@string/ce_interface_size_large</item>
+        <item>@string/ce_interface_size_normal</item>
+        <item>@string/ce_interface_size_compact</item>
+    </string-array>
+    <string-array name="ce_interface_size_values" translatable="false">
+        <item>large</item>
+        <item>normal</item>
+        <item>compact</item>
+    </string-array>
 </resources>

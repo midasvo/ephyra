@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
@@ -31,6 +30,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.player.TvRemoteButtons
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceRemoteButton
@@ -53,7 +53,7 @@ fun TvRemoteButtonDialog(
     val cancelFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { cancelFocus.requestFocus() }
 
-    Dialog(onDismissRequest = onDismiss) {
+    TvDialog(onDismissRequest = onDismiss) {
         Surface(
             modifier =
                 Modifier.width(560.dp).onPreviewKeyEvent { event ->

@@ -277,6 +277,10 @@
     <string name="ce_pref_poster_size">Veľkosť plagátov</string>
     <string name="ce_poster_size_small">Malá</string>
     <string name="ce_poster_size_medium">Stredná</string>
+    <string name="ce_pref_interface_size">Veľkosť rozhrania</string>
+    <string name="ce_interface_size_large">Veľká</string>
+    <string name="ce_interface_size_normal">Normálna</string>
+    <string name="ce_interface_size_compact">Kompaktná</string>
     <string name="ce_pref_hide_server_management">Skryť správu servera</string>
     <string name="ce_pref_hide_server_management_summary">Pre tento profil v tomto zariadení</string>
 </resources>

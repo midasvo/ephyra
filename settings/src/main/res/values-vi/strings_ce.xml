@@ -271,6 +271,10 @@
     <string name="ce_pref_poster_size">Kích thước poster</string>
     <string name="ce_poster_size_small">Nhỏ</string>
     <string name="ce_poster_size_medium">Vừa</string>
+    <string name="ce_pref_interface_size">Kích thước giao diện</string>
+    <string name="ce_interface_size_large">Lớn</string>
+    <string name="ce_interface_size_normal">Bình thường</string>
+    <string name="ce_interface_size_compact">Gọn</string>
     <string name="ce_pref_hide_server_management">Ẩn phần quản lý máy chủ</string>
     <string name="ce_pref_hide_server_management_summary">Cho hồ sơ này trên thiết bị này</string>
 </resources>

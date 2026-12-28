@@ -33,12 +33,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.catalog.model.SortBy
 import dev.jdtech.jellyfin.domain.catalog.model.SortOrder
@@ -72,7 +72,7 @@ fun SortByDialog(
         }
     }
 
-    Dialog(onDismissRequest = { onDismissRequest() }) {
+    TvDialog(onDismissRequest = { onDismissRequest() }) {
         Surface(
             modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
             shape = MaterialTheme.shapes.large,

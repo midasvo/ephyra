@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.application.settings.port.SignedInUser
 import dev.jdtech.jellyfin.core.presentation.spoiler.SpoilerReveals
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.User
@@ -190,6 +191,7 @@ constructor(
                     interfaceSettings.hideSpoilers,
                     interfaceSettings.sideBackdrop,
                     interfaceSettings.posterSize,
+                    interfaceSettings.interfaceSize,
                 ) { values ->
                     val flags = values[0] as SetupFlags
                     val dynamicColors = values[1] as Boolean
@@ -199,6 +201,7 @@ constructor(
                     val hideSpoilers = values[5] as Boolean
                     val sideBackdrop = values[6] as Boolean
                     val posterSize = values[7] as PosterSize
+                    val interfaceSize = values[8] as InterfaceSize
                     MainState(
                         isLoading = false,
                         isDynamicColors = dynamicColors,
@@ -212,6 +215,7 @@ constructor(
                         hideSpoilers = hideSpoilers,
                         sideBackdrop = sideBackdrop,
                         posterSize = posterSize,
+                        interfaceSize = interfaceSize,
                     )
                 }
                 .collect { mainState -> _state.emit(mainState) }
@@ -246,6 +250,8 @@ data class MainState(
     val sideBackdrop: Boolean = false,
     /** CE (#1240): how large the posters on Home and in the library grids are. */
     val posterSize: PosterSize = PosterSize.MEDIUM,
+    /** CE (#1451): how large the TV app draws everything. */
+    val interfaceSize: InterfaceSize = InterfaceSize.NORMAL,
 )
 
 /**

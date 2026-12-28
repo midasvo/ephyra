@@ -31,6 +31,7 @@ import dev.jdtech.jellyfin.ce.presentation.settings.about.previewInfo
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TV_LOAD_ERROR_RETRY_TAG
 import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.viewmodels.AboutState
 import java.net.SocketTimeoutException
@@ -126,7 +127,7 @@ class FocusRingTest {
         assertEquals(300, pixels.count(edge, ::isRing))
         // #539: the box ends inside the bottom safe area.
         assertTrue(
-            box.bottom <= 540f - TvSafeArea.vertical.value,
+            box.bottom <= 540f - TvSafeArea.vertical(InterfaceSize.LARGE).value,
             message = "the box ends at ${box.bottom}",
         )
     }
@@ -153,7 +154,7 @@ class FocusRingTest {
 
         // Below the safe area, under the button: only the page's background.
         val background = pixels[pixels.width - 1, pixels.height - 1]
-        val safeBottom = 540f - TvSafeArea.vertical.value
+        val safeBottom = 540f - TvSafeArea.vertical(InterfaceSize.LARGE).value
         val margin = Rect(button.left - 20f, safeBottom, button.right + 20f, 540f)
         assertEquals(0, pixels.count(margin) { it != background })
     }

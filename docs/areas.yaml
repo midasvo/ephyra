@@ -252,7 +252,7 @@ areas:
   - id: tv
     title: Android TV
     summary: "The TV app: its own screens next to upstream's, D-pad focus, the TV player, Watch Next and the screensaver."
-    keywords: [tv, android tv, google tv, fire tv, fire os, leanback, d-pad, dpad, remote, focus, focus jumps, focus lost, focus restore, overscan, safe area, watch next, screensaver, drawer, side navigation, theme music, up next, trickplay, EphyraFocus, FocusPosition, FocusHandOff, NoBringIntoView, TvSafeArea, TvPlayerScreen, TvPlayerKeyHandler, WatchNextPublisher, ScreensaverService, ThemeMusicSession, AppVariant]
+    keywords: [tv, android tv, google tv, fire tv, fire os, leanback, d-pad, dpad, remote, focus, focus jumps, focus lost, focus restore, overscan, safe area, watch next, screensaver, drawer, side navigation, theme music, up next, trickplay, EphyraFocus, FocusPosition, FocusHandOff, NoBringIntoView, TvSafeArea, interface size, zoomed in, too large, density, InterfaceSize, TvDialog, TvPlayerScreen, TvPlayerKeyHandler, WatchNextPublisher, ScreensaverService, ThemeMusicSession, AppVariant]
     paths:
       - app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt
       - app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/main/MainScreen.kt

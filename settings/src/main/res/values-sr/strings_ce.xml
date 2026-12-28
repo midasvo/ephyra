@@ -243,6 +243,10 @@
     <string name="ce_pref_poster_size">Величина постера</string>
     <string name="ce_poster_size_small">Мали</string>
     <string name="ce_poster_size_medium">Средњи</string>
+    <string name="ce_pref_interface_size">Величина интерфејса</string>
+    <string name="ce_interface_size_large">Велики</string>
+    <string name="ce_interface_size_normal">Нормалан</string>
+    <string name="ce_interface_size_compact">Компактан</string>
     <string name="ce_pref_hide_spoilers">Сакриј спојлере</string>
     <string name="ce_pref_hide_spoilers_summary">Замућује слику и скрива наслов и опис неодгледаних епизода. Притисните и задржите епизоду за приказ</string>
     <string name="ce_pref_player_up_next_card">Прикажи картицу „Следеће на реду“</string>

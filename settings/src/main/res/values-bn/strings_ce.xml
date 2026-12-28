@@ -241,6 +241,10 @@
     <string name="ce_pref_poster_size">পোস্টারের আকার</string>
     <string name="ce_poster_size_small">ছোট</string>
     <string name="ce_poster_size_medium">মাঝারি</string>
+    <string name="ce_pref_interface_size">ইন্টারফেসের আকার</string>
+    <string name="ce_interface_size_large">বড়</string>
+    <string name="ce_interface_size_normal">স্বাভাবিক</string>
+    <string name="ce_interface_size_compact">কমপ্যাক্ট</string>
     <string name="ce_pref_hide_spoilers">কাহিনি ফাঁস হতে পারে এমন তথ্য লুকান</string>
     <string name="ce_pref_hide_spoilers_summary">না দেখা পর্বের ছবি ঝাপসা করুন এবং শিরোনাম ও সারাংশ লুকান। এগুলো দেখতে পর্বটি চেপে ধরে রাখুন।</string>
     <string name="ce_pref_player_up_next_card">‘এরপর আসছে’ কার্ড দেখান</string>

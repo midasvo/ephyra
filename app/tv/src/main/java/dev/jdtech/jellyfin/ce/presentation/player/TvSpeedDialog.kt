@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
@@ -39,6 +38,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.components.radioState
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.playback.rule.PlaybackSpeeds
@@ -64,7 +64,7 @@ fun TvSpeedDialog(initialSpeed: Float, onSpeedChanged: (Float) -> Unit, onDismis
     }
     val chips = remember { PlaybackSpeeds.PRESETS.map { FocusRequester() } }
     // The platform's own width (440 dp here) cuts off the last presets.
-    Dialog(
+    TvDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {

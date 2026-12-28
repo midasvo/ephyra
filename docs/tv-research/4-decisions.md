@@ -17,7 +17,7 @@ The decisions from the plan, written as ADRs in [`adr/`](adr). All were **accept
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0009](adr/0009-interface-size.md) | An "Interface size" setting for the TV app, as a density override in one place, with a smaller default | Accepted in [#1449](https://github.com/midasvo/ephyra/issues/1449); research in [6-interface-size.md](6-interface-size.md) |
+| [0009](adr/0009-interface-size.md) | An "Interface size" setting for the TV app, as a density override in one place, with a smaller default | Accepted in [#1449](https://github.com/midasvo/ephyra/issues/1449), built in [#1451](https://github.com/midasvo/ephyra/issues/1451); research in [6-interface-size.md](6-interface-size.md) |
 
 ## Correction
 

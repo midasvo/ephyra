@@ -273,6 +273,10 @@
     <string name="ce_pref_poster_size">Julisteen koko</string>
     <string name="ce_poster_size_small">Pieni</string>
     <string name="ce_poster_size_medium">Keskikokoinen</string>
+    <string name="ce_pref_interface_size">Käyttöliittymän koko</string>
+    <string name="ce_interface_size_large">Suuri</string>
+    <string name="ce_interface_size_normal">Normaali</string>
+    <string name="ce_interface_size_compact">Tiivis</string>
     <string name="ce_pref_hide_server_management">Piilota palvelimen hallinta</string>
     <string name="ce_pref_hide_server_management_summary">Tälle profiilille tällä laitteella</string>
 </resources>

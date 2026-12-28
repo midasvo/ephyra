@@ -243,6 +243,10 @@
     <string name="ce_pref_poster_size">Veličina plakata</string>
     <string name="ce_poster_size_small">Mala</string>
     <string name="ce_poster_size_medium">Srednja</string>
+    <string name="ce_pref_interface_size">Veličina sučelja</string>
+    <string name="ce_interface_size_large">Velika</string>
+    <string name="ce_interface_size_normal">Normalna</string>
+    <string name="ce_interface_size_compact">Kompaktna</string>
     <string name="ce_pref_hide_spoilers">Skrij spojlere</string>
     <string name="ce_pref_hide_spoilers_summary">Zamućuje sliku te skriva naslov i opis epizoda koje još niste pogledali. Pritisnite i držite epizodu kako biste je otkrili</string>
     <string name="ce_pref_player_up_next_card">Prikaži karticu „Sljedeće“</string>

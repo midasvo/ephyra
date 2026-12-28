@@ -3,7 +3,9 @@ package dev.jdtech.jellyfin.ce.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.ui.components.Direction
+import kotlin.math.roundToInt
 
 /**
  * CE (#1240): the card widths and grid columns of the TV app for each [PosterSize]. Medium is the
@@ -30,12 +32,19 @@ object TvPosterSizes {
                 }
         }
 
-    /** The number of columns of a library or collection grid at [size]. */
-    fun gridColumns(size: PosterSize): Int =
-        when (size) {
-            PosterSize.SMALL -> 7
-            PosterSize.MEDIUM -> 5
-        }
+    /**
+     * The number of columns of a library or collection grid at [size]. The grid fills the width of
+     * the screen, so the cards only get smaller with [interfaceSize] when there are more of them
+     * (#1451): 5, 6 and 7 at Medium, 7, 8 and 9 at Small.
+     */
+    fun gridColumns(size: PosterSize, interfaceSize: InterfaceSize): Int {
+        val atLarge =
+            when (size) {
+                PosterSize.SMALL -> 7
+                PosterSize.MEDIUM -> 5
+            }
+        return (atLarge / interfaceSize.factor).roundToInt()
+    }
 }
 
 /**
@@ -49,12 +58,20 @@ object TvPosterSizes {
  * checks the sum. The hero drops its overview and shows the title on one line.
  */
 object TvHomeSizes {
-    /** The height of the hero at the top of Home; the rows start below it. */
-    fun heroHeight(size: PosterSize): Dp =
-        when (size) {
-            PosterSize.SMALL -> 120.dp
-            PosterSize.MEDIUM -> 200.dp
-        }
+    /**
+     * The height of the hero at the top of Home; the rows start below it. The safe area at its top
+     * takes more dp at a smaller [interfaceSize] (#1451), and the hero gets those on top, so its
+     * text keeps its room.
+     */
+    fun heroHeight(size: PosterSize, interfaceSize: InterfaceSize): Dp {
+        val atLarge =
+            when (size) {
+                PosterSize.SMALL -> 120.dp
+                PosterSize.MEDIUM -> 200.dp
+            }
+        return atLarge + TvSafeArea.vertical(interfaceSize) -
+            TvSafeArea.vertical(InterfaceSize.LARGE)
+    }
 
     /** The space under the hero's text, above the first row. */
     fun heroBottomPadding(size: PosterSize): Dp =

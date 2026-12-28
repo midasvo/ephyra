@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.film.presentation.home.HomeState
 import dev.jdtech.jellyfin.film.presentation.library.LibraryState
@@ -34,7 +35,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w960dp-h540dp")
 class SafeAreaTest {
-    private val safeBottom: Dp = 540.dp - TvSafeArea.vertical
+    private val safeBottom: Dp = 540.dp - TvSafeArea.vertical(InterfaceSize.LARGE)
 
     private val title = "The Great St. Louis Bank Robbery"
     private val movies =

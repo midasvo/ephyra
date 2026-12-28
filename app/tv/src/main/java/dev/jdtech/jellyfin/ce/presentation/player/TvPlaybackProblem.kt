@@ -17,13 +17,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.media3.common.Player
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import kotlinx.coroutines.delay
@@ -93,7 +93,7 @@ internal fun TvPlaybackProblemDialog(
     onRetry: () -> Unit,
     onExit: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onExit) {
+    TvDialog(onDismissRequest = onExit) {
         Surface(
             modifier = Modifier.width(560.dp),
             shape = RoundedCornerShape(12.dp),

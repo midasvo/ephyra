@@ -239,6 +239,10 @@
     <string name="ce_pref_poster_size">Saiz poster</string>
     <string name="ce_poster_size_small">Kecil</string>
     <string name="ce_poster_size_medium">Sederhana</string>
+    <string name="ce_pref_interface_size">Saiz antara muka</string>
+    <string name="ce_interface_size_large">Besar</string>
+    <string name="ce_interface_size_normal">Biasa</string>
+    <string name="ce_interface_size_compact">Padat</string>
     <string name="ce_pref_hide_spoilers">Sembunyikan spoiler</string>
     <string name="ce_pref_hide_spoilers_summary">Kaburkan imej dan sembunyikan tajuk serta sinopsis episod yang belum ditonton. Tekan dan tahan episod untuk melihatnya</string>
     <string name="ce_pref_player_up_next_card">Tunjukkan kad \"Seterusnya\"</string>

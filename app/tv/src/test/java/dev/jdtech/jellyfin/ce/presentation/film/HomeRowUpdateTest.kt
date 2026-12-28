@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.domain.catalog.model.Item
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.film.presentation.home.HomeState
 import dev.jdtech.jellyfin.models.HomeItem
@@ -69,7 +70,7 @@ class HomeRowUpdateTest {
     private fun ComposeUiTest.assertOnScreen(item: Item) {
         val bounds = onNode(card(item)).getBoundsInRoot()
         assertTrue(
-            bounds.left >= TvSafeArea.horizontal,
+            bounds.left >= TvSafeArea.horizontal(InterfaceSize.LARGE),
             message = "${item.name} starts at ${bounds.left}",
         )
         assertTrue(bounds.right <= 960.dp, message = "${item.name} ends at ${bounds.right}")

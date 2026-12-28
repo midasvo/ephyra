@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
@@ -15,6 +16,7 @@ import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -347,6 +349,31 @@ class SettingsTreeVariantTest {
             PosterSize.MEDIUM,
             PosterSize.fromStored(appPreferences.getValue(appPreferences.posterSize)),
         )
+    }
+
+    @Test
+    fun `only the TV shows the interface size select, with Normal by default`() = runTest {
+        // CE (#1451)
+        fun selectOn(variant: AppVariant) =
+            page(variant, listOf(SettingsR.string.settings_category_interface))
+                .state
+                .value
+                .preferenceGroups
+                .flatMap { it.preferences }
+                .filterIsInstance<PreferenceSelect>()
+                .singleOrNull { it.nameStringResource == SettingsR.string.ce_pref_interface_size }
+
+        assertNull(selectOn(AppVariant.PHONE), message = "Interface size must be hidden on Phone")
+        val select = assertNotNull(selectOn(AppVariant.TV), message = "Interface size on TV")
+        assertEquals(
+            InterfaceSize.entries.map { it.storedValue },
+            context.resources.getStringArray(select.optionValues).toList(),
+        )
+        assertEquals(
+            InterfaceSize.entries.size,
+            context.resources.getStringArray(select.options).size,
+        )
+        assertEquals(InterfaceSize.NORMAL.storedValue, select.value)
     }
 
     @Test

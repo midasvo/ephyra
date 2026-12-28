@@ -26,6 +26,7 @@ import dev.jdtech.jellyfin.ce.ui.components.TV_TEXT_DIALOG_TEXT_TAG
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyPersonDetail
 import dev.jdtech.jellyfin.domain.catalog.model.Movie
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.film.presentation.person.PersonState
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -92,7 +93,7 @@ class PersonHeaderTest {
         // The card's node holds its poster, title and year.
         val bottom = onNodeWithTag(personMediaCardTag(movies[0].id)).getUnclippedBoundsInRoot()
         assertTrue(
-            bottom.bottom <= 540.dp - TvSafeArea.vertical,
+            bottom.bottom <= 540.dp - TvSafeArea.vertical(InterfaceSize.LARGE),
             message = "first row ends at ${bottom.bottom}, below the safe area",
         )
         val name = onNodeWithTag(PERSON_BIOGRAPHY_TAG).getUnclippedBoundsInRoot()
@@ -152,7 +153,7 @@ class PersonHeaderTest {
 
         val dialog = onNodeWithTag(TV_TEXT_DIALOG_TAG).getUnclippedBoundsInRoot()
         assertTrue(
-            dialog.height <= 540.dp - TvSafeArea.vertical * 2,
+            dialog.height <= 540.dp - TvSafeArea.vertical(InterfaceSize.LARGE) * 2,
             message = "dialog is ${dialog.height} tall at font scale $fontScale",
         )
         // The text still scrolls to the end inside it.

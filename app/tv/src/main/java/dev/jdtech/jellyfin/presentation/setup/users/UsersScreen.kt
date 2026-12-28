@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -38,6 +37,8 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.pin.TvSwitchPinDialog
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
 import dev.jdtech.jellyfin.domain.common.model.UserId
@@ -145,7 +146,8 @@ internal fun UsersScreenLayout(state: UsersState, onAction: (UsersAction) -> Uni
                             MaterialTheme.spacings.default,
                             Alignment.CenterHorizontally,
                         ),
-                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 32.dp),
+                    contentPadding =
+                        PaddingValues(horizontal = TvSafeArea.horizontal, vertical = 32.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(state.users, key = { it.id }) { user ->
@@ -255,7 +257,7 @@ private fun openerRequester(
 private fun RemoveUserDialog(userName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val cancelRequester = remember { FocusRequester() }
 
-    Dialog(onDismissRequest = onDismiss) {
+    TvDialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(modifier = Modifier.padding(MaterialTheme.spacings.default)) {
                 Text(

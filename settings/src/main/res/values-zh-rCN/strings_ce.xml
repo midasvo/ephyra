@@ -271,6 +271,10 @@
     <string name="ce_pref_poster_size">海报大小</string>
     <string name="ce_poster_size_small">小</string>
     <string name="ce_poster_size_medium">中</string>
+    <string name="ce_pref_interface_size">界面大小</string>
+    <string name="ce_interface_size_large">大</string>
+    <string name="ce_interface_size_normal">标准</string>
+    <string name="ce_interface_size_compact">紧凑</string>
     <string name="ce_pref_hide_server_management">隐藏服务器管理</string>
     <string name="ce_pref_hide_server_management_summary">仅限此设备上的此个人资料</string>
 </resources>

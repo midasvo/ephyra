@@ -18,6 +18,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.about.AboutServer
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
+import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.viewmodels.AboutState
 import kotlin.test.assertEquals
@@ -72,7 +73,8 @@ class AboutScreenLayoutTest {
     @Test
     fun theButtonsAreInsideTheSafeAreaWhenTheSectionsDoNotFit() = runComposeUiTest {
         setUp()
-        val bottom = onRoot().getUnclippedBoundsInRoot().bottom - TvSafeArea.vertical
+        val bottom =
+            onRoot().getUnclippedBoundsInRoot().bottom - TvSafeArea.vertical(InterfaceSize.LARGE)
         for (tag in listOf(ABOUT_LICENSES_TAG, ABOUT_DEVICE_PROFILE_TAG, ABOUT_SAVE_LOG_TAG)) {
             val bounds = onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(bounds.bottom <= bottom, "$tag ends at ${bounds.bottom}, below $bottom")

@@ -126,7 +126,7 @@ a fifth and more than 15 tests.
 
 | Module | About | Module | About |
 |---|---:|---|---:|
-| `player/local` | 430 | `core` | 240 |
+| `player/local` | 430 | `core` | 300 |
 | `domain` | 444 | `player/cast` | 180 |
 | `application` | 435 | `data` | 206 |
 | `app/tv` | 400 | `setup` | 200 |

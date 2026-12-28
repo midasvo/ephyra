@@ -277,6 +277,10 @@
     <string name="ce_pref_poster_size">Rozmiar plakatów</string>
     <string name="ce_poster_size_small">Mały</string>
     <string name="ce_poster_size_medium">Średni</string>
+    <string name="ce_pref_interface_size">Rozmiar interfejsu</string>
+    <string name="ce_interface_size_large">Duży</string>
+    <string name="ce_interface_size_normal">Normalny</string>
+    <string name="ce_interface_size_compact">Kompaktowy</string>
     <string name="ce_pref_hide_server_management">Ukryj zarządzanie serwerem</string>
     <string name="ce_pref_hide_server_management_summary">Dla tego profilu na tym urządzeniu</string>
 </resources>

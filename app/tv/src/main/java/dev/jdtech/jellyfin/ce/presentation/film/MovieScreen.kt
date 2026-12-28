@@ -60,6 +60,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.jdtech.jellyfin.ce.ui.PersonCard
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvLoadError
 import dev.jdtech.jellyfin.ce.ui.components.TvOverviewText
 import dev.jdtech.jellyfin.ce.ui.focus.HandOffFocusWhenGone
@@ -254,7 +255,10 @@ private fun MovieScreenContent(
                 LazyColumn(
                     state = listState,
                     contentPadding =
-                        PaddingValues(top = 112.dp, bottom = MaterialTheme.spacings.large),
+                        PaddingValues(
+                            top = 112.dp,
+                            bottom = maxOf(MaterialTheme.spacings.large, TvSafeArea.vertical),
+                        ),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
                     // CE (#514): no userScrollEnabled = false. Without user scrolling, Down from
                     // the buttons can't reach the cast row while that row is below the screen.
@@ -263,8 +267,8 @@ private fun MovieScreenContent(
                         Column(
                             modifier =
                                 Modifier.padding(
-                                        start = MaterialTheme.spacings.default * 2,
-                                        end = MaterialTheme.spacings.default * 2,
+                                        start = TvSafeArea.horizontal,
+                                        end = TvSafeArea.horizontal,
                                     )
                                     .onFocusChanged { if (it.hasFocus) scrollToRow(ROW_BUTTONS) },
                         ) {
@@ -538,7 +542,7 @@ private fun MovieScreenContent(
                                         Arrangement.spacedBy(MaterialTheme.spacings.default),
                                     contentPadding =
                                         PaddingValues(
-                                            horizontal = MaterialTheme.spacings.default * 2,
+                                            horizontal = TvSafeArea.horizontal,
                                         ),
                                     modifier =
                                         Modifier.focusRestorer().onFocusChanged {
