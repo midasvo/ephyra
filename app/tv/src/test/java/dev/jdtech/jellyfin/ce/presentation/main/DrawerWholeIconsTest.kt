@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.ce.presentation.main
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import dev.jdtech.jellyfin.ce.ui.focus.wholeItemsSpec
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
@@ -44,7 +45,7 @@ class DrawerWholeIconsTest {
         val step = item + gap
         for (available in 4 * item..8 * item) {
             val height = height(available)
-            val spec = wholeItemsSpec(item, gap)
+            val spec = wholeItemsSpec(gap)
             val end = count * step - gap - height
             for (focused in 0 until count) {
                 val scroll =

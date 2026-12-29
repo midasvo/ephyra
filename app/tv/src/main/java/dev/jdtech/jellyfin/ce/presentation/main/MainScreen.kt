@@ -12,7 +12,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +80,7 @@ import dev.jdtech.jellyfin.ce.ui.components.UserAvatar
 import dev.jdtech.jellyfin.ce.ui.focus.DirectionKeyClock
 import dev.jdtech.jellyfin.ce.ui.focus.LocalRestoreFocusSuppressed
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
+import dev.jdtech.jellyfin.ce.ui.focus.wholeItemsSpec
 import dev.jdtech.jellyfin.ce.ui.tvSafeAreaPadding
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.ephyra.EphyraMotion
@@ -312,23 +312,6 @@ private fun Modifier.wholeDrawerIcons() = layout { measurable, constraints ->
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-/**
- * Keeps the focused item a third down the list, as the TV default does, but on the place of a whole
- * item, so the list has no cut icon at its top either (#1453).
- */
-@OptIn(ExperimentalFoundationApi::class)
-internal fun wholeItemsSpec(item: Int, gap: Int) =
-    object : BringIntoViewSpec {
-        override fun calculateScrollDistance(
-            offset: Float,
-            size: Float,
-            containerSize: Float,
-        ): Float {
-            val step = item + gap
-            return offset - (containerSize * .3f / step).toInt() * step
-        }
-    }
-
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Suppress("DEPRECATION")
 @Composable
@@ -377,13 +360,8 @@ fun MainScreenLayout(
     }
 
     val isHome = activeDestinationKey == DESTINATION_HOME
-    val density = LocalDensity.current
-    val drawerListSpec =
-        remember(density) {
-            with(density) {
-                wholeItemsSpec(DrawerItemHeight.roundToPx(), DrawerItemGap.roundToPx())
-            }
-        }
+    val drawerGap = with(LocalDensity.current) { DrawerItemGap.roundToPx() }
+    val drawerListSpec = remember(drawerGap) { wholeItemsSpec(drawerGap) }
 
     // Shows [key] and moves focus into it, so focus never stays on a node that just left the
     // composition. While the destination has nothing focusable yet (still loading), focus goes to
