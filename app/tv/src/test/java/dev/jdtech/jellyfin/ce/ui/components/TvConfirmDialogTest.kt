@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
+import org.robolectric.shadows.ShadowDialog
 
 /** #1453: the dialogs of the server list, and the long press that opens one. */
 @ExtendWith(RobolectricExtension::class)
@@ -94,6 +95,34 @@ class TvConfirmDialogTest {
                 ),
                 actions,
             )
+        }
+
+    /** As the window gets the keys: OK is still down when the dialog opens. */
+    @Test
+    fun `releasing the long press leaves the dialog open`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            show()
+            onNode(hasText(dummyServer.name) and hasClickAction())
+                .performSemanticsAction(SemanticsActions.OnLongClick)
+            waitForIdle()
+            fun ok(action: Int, repeat: Int = 0) {
+                runOnUiThread {
+                    ShadowDialog.getLatestDialog()
+                        .dispatchKeyEvent(
+                            KeyEvent(0, 0, action, KeyEvent.KEYCODE_DPAD_CENTER, repeat),
+                        )
+                }
+                waitForIdle()
+            }
+
+            ok(KeyEvent.ACTION_DOWN, repeat = 12)
+            ok(KeyEvent.ACTION_UP)
+            button("Cancel").assertIsFocused()
+
+            ok(KeyEvent.ACTION_DOWN)
+            ok(KeyEvent.ACTION_UP)
+            button("Cancel").assertDoesNotExist()
+            assertTrue(actions.isEmpty())
         }
 
     @Test
