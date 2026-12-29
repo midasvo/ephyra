@@ -36,6 +36,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
@@ -66,7 +67,8 @@ fun TvSortByDialog(
 
     TvDialog(onDismissRequest = onDismissRequest) {
         Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
+            // #1456: inside the TV safe area; the list takes what the rest leaves and scrolls.
+            modifier = Modifier.fillMaxWidth().heightIn(max = TvSafeArea.height),
             shape = MaterialTheme.shapes.large,
         ) {
             Column(modifier = Modifier.padding(vertical = MaterialTheme.spacings.default)) {
@@ -101,6 +103,7 @@ fun TvSortByDialog(
                             vertical = MaterialTheme.spacings.small,
                         ),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.extraSmall),
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
                     items(options, key = { it.first }) { (option, name) ->
                         SortOptionItem(

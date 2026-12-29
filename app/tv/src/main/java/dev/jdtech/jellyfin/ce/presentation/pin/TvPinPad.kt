@@ -77,6 +77,9 @@ private val KeySize = 64.dp
  * keypad for the D-pad: 1 to 9, then delete, 0 and OK. The remote's digit keys and its delete key
  * type straight away, wherever focus is on the pad, and a digit key moves focus to OK. OK with
  * fewer than four digits does nothing.
+ *
+ * @param showError whether the reason is on the pad, in one line. The dialog (#1456) shows it
+ *   beside the pad instead.
  */
 @Composable
 fun TvPinPad(
@@ -84,6 +87,7 @@ fun TvPinPad(
     pin: MutableState<String>,
     onSubmit: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showError: Boolean = true,
 ) {
     val firstKey = remember { FocusRequester() }
     val okKey = remember { FocusRequester() }
@@ -138,14 +142,16 @@ fun TvPinPad(
             error = prompt.error != null,
             modifier = Modifier.errorShake(prompt.errorCount),
         )
-        Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
-        // Always laid out, so the pad does not jump when the error comes and goes.
-        Text(
-            text = prompt.error?.message().orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.alpha(if (prompt.error != null) 1f else 0f),
-        )
+        if (showError) {
+            Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
+            // Always laid out, so the pad does not jump when the error comes and goes.
+            Text(
+                text = prompt.error?.message().orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.alpha(if (prompt.error != null) 1f else 0f),
+            )
+        }
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
             listOf("123", "456", "789").forEach { row ->

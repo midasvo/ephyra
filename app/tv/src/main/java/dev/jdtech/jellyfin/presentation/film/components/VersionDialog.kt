@@ -15,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
@@ -36,7 +36,8 @@ fun VersionDialog(
 
     TvDialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
+            // CE (#1456): inside the TV safe area.
+            modifier = Modifier.fillMaxWidth().heightIn(max = TvSafeArea.height),
             shape = MaterialTheme.shapes.large,
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacings.default)) {
@@ -45,7 +46,7 @@ fun VersionDialog(
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
                     itemsIndexed(items = versions, key = { _, version -> version.id }) {
                         index,
                         version ->

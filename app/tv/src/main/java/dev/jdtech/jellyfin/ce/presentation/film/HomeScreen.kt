@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -100,6 +101,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.Direction
 import dev.jdtech.jellyfin.ui.components.ItemCard
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -630,9 +632,18 @@ private fun HeroTitle(item: Item, images: HeroImages, size: PosterSize) {
         // fits on two lines within the height a logo gets, whichever leaves it larger. Only then
         // is it cut off. The line height follows the size.
         // CE (#1240): at Small, one line in a lower hero.
+        // CE (#1456): that line is 1.26 times the font size high, whatever its line height, and a
+        // limit on its height cut off the "y" of "Chernobyl". So it has none: what it is higher
+        // than a logo goes above it, where the font leaves room for accents. With a larger system
+        // font, the letters are no larger than that height.
+        val small = size == PosterSize.SMALL
+        val maxHeight = TvHomeSizes.heroTitleMaxHeight(size)
         val style =
-            if (size == PosterSize.SMALL) MaterialTheme.typography.displaySmall
+            if (small) MaterialTheme.typography.displaySmall
             else MaterialTheme.typography.displayMedium
+        val fits = with(LocalDensity.current) { maxHeight.toSp().value.roundToInt() }
+        val maxFontSize =
+            if (small) minOf(style.fontSize.value, fits.toFloat()).sp else style.fontSize
         BasicText(
             text = title,
             style =
@@ -641,11 +652,16 @@ private fun HeroTitle(item: Item, images: HeroImages, size: PosterSize) {
             overflow = TextOverflow.Ellipsis,
             autoSize =
                 TextAutoSize.StepBased(
-                    minFontSize = HERO_TITLE_MIN_SIZE,
-                    maxFontSize = style.fontSize,
+                    minFontSize = minOf(HERO_TITLE_MIN_SIZE.value, maxFontSize.value).sp,
+                    maxFontSize = maxFontSize,
                     stepSize = 2.sp,
                 ),
-            modifier = Modifier.heightIn(max = TvHomeSizes.heroTitleMaxHeight(size)),
+            modifier =
+                Modifier.heightIn(max = maxHeight)
+                    .then(
+                        if (small) Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true)
+                        else Modifier,
+                    ),
         )
     } else {
         AsyncImage(
