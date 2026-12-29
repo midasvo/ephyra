@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.PagingData
@@ -358,6 +362,7 @@ internal const val LETTER_BAR_TAG = "ce_library_letter_bar"
 
 private const val NO_CARD = -1
 private val LETTER_BAR_WIDTH = 32.dp
+private val COUNTER_MIN_SIZE = 8.sp
 
 /** About two seconds at 60 fps, for the page of a jump to come in on a slow box. */
 private const val JUMP_FOCUS_FRAMES = 120
@@ -392,19 +397,25 @@ private fun counterHeight(): Dp =
  * The focused card and, under it, the length of the list. Hidden while the header has focus.
  *
  * It is on two lines in the strip of the A–Z bar (#1453). On one line it lay over the last column,
- * on the titles once the columns got narrow.
+ * on the titles once the columns got narrow. A count too wide for the bar and the grid's padding
+ * beside it gets smaller text.
  */
 @Composable
 private fun PositionCounter(focusedIndex: () -> Int, total: Int, modifier: Modifier = Modifier) {
     val index = focusedIndex()
     if (index == NO_CARD) return
-    Text(
+    val style = MaterialTheme.typography.labelLarge
+    BasicText(
         text = "${index + 1}\n/ $total",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.End,
+        style = style.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End),
         maxLines = 2,
-        modifier = modifier,
+        autoSize =
+            TextAutoSize.StepBased(
+                minFontSize = COUNTER_MIN_SIZE,
+                maxFontSize = style.fontSize,
+                stepSize = 1.sp,
+            ),
+        modifier = modifier.widthIn(max = LETTER_BAR_WIDTH + MaterialTheme.spacings.default),
     )
 }
 

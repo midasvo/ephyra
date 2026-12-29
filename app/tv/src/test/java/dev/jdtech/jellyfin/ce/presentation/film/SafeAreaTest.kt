@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
@@ -116,31 +118,46 @@ class SafeAreaTest {
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun libraryCounterStaysOffTheLastColumn() = runComposeUiTest {
-        val many =
-            (0 until 1200).map {
-                dummyMovie.copy(id = UUID(2, it.toLong()).toString().toItemId(), name = "Movie $it")
-            }
-        setContent {
-            FindroidTheme {
-                CompositionLocalProvider(LocalPosterSize provides PosterSize.SMALL) {
-                    LibraryScreenLayout(
-                        libraryName = "Movies",
-                        state = LibraryState(items = flowOf(PagingData.from(many))),
-                        onAction = {},
+    fun libraryCounterStaysOffTheLastColumn() = assertCounterOffTheLastColumn(1_200)
+
+    /** Five digits in a larger system font are wider than the room beside the grid. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aWideLibraryCounterStaysOffTheLastColumn() =
+        assertCounterOffTheLastColumn(12_000, fontScale = 1.3f)
+
+    private fun assertCounterOffTheLastColumn(count: Int, fontScale: Float = 1f) =
+        runComposeUiTest {
+            val many =
+                (0 until count).map {
+                    dummyMovie.copy(
+                        id = UUID(2, it.toLong()).toString().toItemId(),
+                        name = "Movie $it",
                     )
                 }
+            setContent {
+                FindroidTheme {
+                    CompositionLocalProvider(
+                        LocalPosterSize provides PosterSize.SMALL,
+                        LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    ) {
+                        LibraryScreenLayout(
+                            libraryName = "Movies",
+                            state = LibraryState(items = flowOf(PagingData.from(many))),
+                            onAction = {},
+                        )
+                    }
+                }
             }
+            waitForIdle()
+            val columns = TvPosterSizes.gridColumns(PosterSize.SMALL, InterfaceSize.LARGE)
+            val lastCard = onNodeWithTag(libraryCardTag(many[columns - 1].id)).getBoundsInRoot()
+            val counter = onNodeWithTag(COUNTER_TAG).getBoundsInRoot()
+            assertTrue(
+                counter.left >= lastCard.right,
+                message =
+                    "the counter starts at ${counter.left}, the last card ends at ${lastCard.right}",
+            )
+            assertTrue(counter.right <= 960.dp - TvSafeArea.horizontal(InterfaceSize.LARGE))
         }
-        waitForIdle()
-        val columns = TvPosterSizes.gridColumns(PosterSize.SMALL, InterfaceSize.LARGE)
-        val lastCard = onNodeWithTag(libraryCardTag(many[columns - 1].id)).getBoundsInRoot()
-        val counter = onNodeWithTag(COUNTER_TAG).getBoundsInRoot()
-        assertTrue(
-            counter.left >= lastCard.right,
-            message =
-                "the counter starts at ${counter.left}, the last card ends at ${lastCard.right}",
-        )
-        assertTrue(counter.right <= 960.dp - TvSafeArea.horizontal(InterfaceSize.LARGE))
-    }
 }
