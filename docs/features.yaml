@@ -390,7 +390,7 @@ features:
   - id: interface-size
     area: device
     title: Interface size
-    text: Large, Normal or Compact, for everything on the screen at once. Normal is the default and shows more than the app did before; Large is the size it had.
+    text: Large, Normal or Compact, for everything on the screen at once. Normal is the default and shows more than the app did before; Large is the size it had. Video and subtitles keep their size.
     on: [tv]
     setting: Settings → Interface → Interface size
   - id: tv-drawer
