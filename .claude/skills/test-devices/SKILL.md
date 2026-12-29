@@ -53,6 +53,9 @@ The server the app logs in to comes from the `test-server` skill.
 - **Isolated API 28 Android TV:** the image has no `uinput`. Use the emulator window's D-pad
   and host keyboard for interactive login. For unattended smoke tests, use `input keyevent`
   away from text fields. Use the regular API 34 TV AVD for remote focus verification.
+- **`ce_tv_4k`: never `wm size`,** not even `wm size reset`: from the next boot on apps get
+  480x270 dp. Its UI is 1920x1080 at 320 dpi, so its layout is that of `ce_tv_1080p`. The doc has
+  the repair ("The 4K TV emulator").
 - **Git Bash:** `export MSYS_NO_PATHCONV=1`, or `/sdcard/…` and `/data/…` arguments get rewritten.
 - **Screenshots:** `scripts/avds.sh shot <name> <file.png>`, then look at the image. A screenshot
   you did not look at is not evidence.
