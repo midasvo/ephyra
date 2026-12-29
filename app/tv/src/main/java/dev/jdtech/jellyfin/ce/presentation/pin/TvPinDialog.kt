@@ -75,14 +75,17 @@ fun TvPinDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
+                    // Here and not on the pad, where a message of two lines moves the keys. It
+                    // keeps its room without an error, so the text above it stays in place too.
+                    Text(
+                        text = prompt.error?.message().orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        minLines = 2,
+                    )
                 }
-                // A fixed width, so the pad stays in place when its error message comes and goes.
-                TvPinPad(
-                    prompt = prompt,
-                    pin = pin,
-                    onSubmit = onSubmit,
-                    modifier = Modifier.width(280.dp),
-                )
+                TvPinPad(prompt = prompt, pin = pin, onSubmit = onSubmit, showError = false)
             }
         }
     }
