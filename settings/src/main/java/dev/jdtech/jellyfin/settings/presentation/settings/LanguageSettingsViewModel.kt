@@ -4,6 +4,7 @@ import android.os.Build
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.settings.R
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.presentation.enums.DeviceType
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
@@ -23,6 +24,9 @@ class LanguageSettingsViewModel @Inject constructor(tree: SettingsTree) :
                             nameStringResource = R.string.app_language,
                             iconDrawableId = R.drawable.ic_languages,
                             enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                            // The TV has no row for it yet (#1463): without this it passed the
+                            // filter and left an empty group at the top of the page.
+                            supportedDeviceTypes = listOf(DeviceType.PHONE),
                         ),
                     ),
             ),

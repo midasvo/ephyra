@@ -9,12 +9,17 @@ import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.domain.bounded
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAction
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceMultiSelect
+import dev.jdtech.jellyfin.settings.presentation.models.PreferencePermission
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceRemoteButton
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
@@ -128,7 +133,12 @@ constructor(
                 )
             is PreferenceRemoteButton ->
                 preference.copy(value = appPreferences.getValue(preference.backendPreference))
-            else -> preference
+            // These hold no stored value.
+            is PreferenceCategory,
+            is PreferenceAction,
+            is PreferenceAppLanguage,
+            is PreferenceFileEdit,
+            is PreferencePermission -> preference
         }
 
     /** Saves the value [preference] carries; a bounded number is clamped first (#559). */
@@ -152,6 +162,12 @@ constructor(
             is PreferenceDynamicSelect ->
                 appPreferences.setValue(preference.backendPreference, preference.value)
             is PreferenceRemoteButton -> saveRemoteButton(preference)
+            // Nothing to save: these open a page, a dialog or a system screen.
+            is PreferenceCategory,
+            is PreferenceAction,
+            is PreferenceAppLanguage,
+            is PreferenceFileEdit,
+            is PreferencePermission -> Unit
         }
     }
 

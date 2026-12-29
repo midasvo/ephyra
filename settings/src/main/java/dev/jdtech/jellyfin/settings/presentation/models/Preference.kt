@@ -4,7 +4,12 @@ import dev.jdtech.jellyfin.settings.domain.models.Preference as PreferenceBacken
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.enums.DeviceType
 
-interface Preference {
+/**
+ * A row of a settings page. Sealed (#1463): each app draws the rows in a `when` over these types,
+ * and a type without a branch there does not compile. Before, such a row was not drawn and nothing
+ * said so.
+ */
+sealed interface Preference {
     val nameStringResource: Int
     val descriptionStringRes: Int?
     val iconDrawableId: Int?

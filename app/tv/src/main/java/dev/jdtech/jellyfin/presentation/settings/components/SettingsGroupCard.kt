@@ -147,6 +147,9 @@ fun SettingsGroupCard(
                                         onFocusChange(it, preference)
                                     },
                             )
+                        // Upstream's card, which no screen uses since #347: TvSettingsLayout has
+                        // the branch for every type.
+                        else -> Unit
                     }
                     if (index < group.preferences.lastIndex) {
                         HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.2f))
