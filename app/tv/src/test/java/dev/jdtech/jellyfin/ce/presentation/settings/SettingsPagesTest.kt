@@ -20,7 +20,6 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
-import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
@@ -119,7 +118,6 @@ class SettingsPagesTest {
             val undrawn =
                 settingsPageViewModel(context, tree(AppVariant.TV), page.path).rows().filter {
                     it is PreferenceAppLanguage ||
-                        it is PreferenceIntSelect ||
                         it is PreferenceDynamicSelect ||
                         it is PreferenceFileEdit
                 }

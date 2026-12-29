@@ -229,6 +229,7 @@
     <string name="ce_pref_player_quality_wifi_summary">وای‌فای، اترنت و دیگر شبکه‌های بدون محدودیت مصرف. اگر دستگاه پشتیبانی کند، فایل‌های زیر این حد بدون تغییر پخش می‌شوند. کیفیتی که در پخش‌کننده انتخاب می‌کنید، برای نوع شبکه فعلی ذخیره می‌شود</string>
     <string name="ce_pref_player_quality_mobile">با اینترنت همراه</string>
     <string name="ce_pref_player_quality_mobile_summary">اینترنت همراه و دیگر شبکه‌های دارای محدودیت مصرف، مانند نقطه اتصال تلفن یا شبکه‌ای که محدود علامت‌گذاری شده است. اگر دستگاه پشتیبانی کند، فایل‌های زیر این حد بدون تغییر پخش می‌شوند</string>
+    <string name="ce_pref_player_quality_tv_summary">بالاترین کیفیتی که این تلویزیون از سرور درخواست می‌کند. فایل‌های پایین‌تر از این حد، اگر تلویزیون از آن‌ها پشتیبانی کند، بدون تغییر پخش می‌شوند. وقتی پخش با اتصال کُند گیر می‌کند، کیفیت پایین‌تری انتخاب کنید</string>
     <string name="ce_pref_player_quality_original">کیفیت اصلی</string>
     <string name="ce_pref_download_quality">کیفیت دانلود</string>
     <string name="ce_pref_download_quality_summary">کیفیت اولیه دانلودهای جدید. برای انتخاب کیفیت هر دانلود، گزینه «هر بار بپرس» را انتخاب کنید.</string>

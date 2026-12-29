@@ -234,6 +234,7 @@
     <string name="ce_pref_player_quality_wifi_summary">Wi-Fi、乙太網路和其他非計量付費的網路。當裝置支援時，低於此限制的檔案會原樣播放。在播放器中選擇的畫質會儲存給目前所在的網路類型</string>
     <string name="ce_pref_player_quality_mobile">使用行動數據時</string>
     <string name="ce_pref_player_quality_mobile_summary">行動數據和其他計量付費的網路，例如手機熱點或標示為計量付費的網路。當裝置支援時，低於此限制的檔案會原樣播放</string>
+    <string name="ce_pref_player_quality_tv_summary">這台電視向伺服器要求的最高畫質。低於上限的檔案在電視支援時會原樣播放。連線較慢、播放卡頓時，請選擇較低的畫質</string>
     <string name="ce_pref_player_quality_original">原始畫質</string>
     <string name="ce_pref_player_up_next_card">顯示「接著播放」卡片</string>
     <string name="ce_pref_player_up_next_card_summary">在一集快結束時，用卡片顯示下一集。關閉後，本集會播放到結束，是否開始下一集由上面的設定決定</string>

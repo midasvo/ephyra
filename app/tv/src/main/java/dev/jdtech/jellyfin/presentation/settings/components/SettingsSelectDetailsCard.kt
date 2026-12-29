@@ -42,6 +42,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import kotlinx.coroutines.launch
 
@@ -73,6 +74,46 @@ fun SettingsSelectDetailsCard(
             options
         }
 
+    SettingsOptionsDetailsCard(
+        name = preference.nameStringResource,
+        description = preference.descriptionStringRes,
+        options = options,
+        value = preference.value,
+        enabled = preference.enabled,
+        onUpdate = onUpdate,
+        modifier = modifier,
+    )
+}
+
+/** CE (#1463): the options of a list of numbers, such as the streaming quality. */
+@Composable
+fun SettingsIntSelectDetailsCard(
+    preference: PreferenceIntSelect,
+    onUpdate: (value: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsOptionsDetailsCard(
+        name = preference.nameStringResource,
+        description = preference.descriptionStringRes,
+        options = preference.options.map { (value, label) -> value to label.asString() },
+        value = preference.value,
+        enabled = preference.enabled,
+        onUpdate = onUpdate,
+        modifier = modifier,
+    )
+}
+
+/** The pane with the options of one setting: its name, what it does, and the list to pick from. */
+@Composable
+private fun <T> SettingsOptionsDetailsCard(
+    name: Int,
+    description: Int?,
+    options: List<Pair<T, String>>,
+    value: T,
+    enabled: Boolean,
+    onUpdate: (value: T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(modifier = modifier) {
         Column(
             modifier =
@@ -81,11 +122,8 @@ fun SettingsSelectDetailsCard(
                     vertical = MaterialTheme.spacings.medium,
                 ),
         ) {
-            Text(
-                text = stringResource(id = preference.nameStringResource),
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            preference.descriptionStringRes?.let {
+            Text(text = stringResource(id = name), style = MaterialTheme.typography.headlineMedium)
+            description?.let {
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
                 Text(text = stringResource(id = it), style = MaterialTheme.typography.bodyMedium)
             }
@@ -93,9 +131,9 @@ fun SettingsSelectDetailsCard(
             // CE (#1453): focus comes in on the selected option, or on the first one when the value
             // is not in the list. The pane goes from one setting to the next without leaving the
             // composition, so the list's place is kept per setting.
-            val selected = options.indexOfFirst { it.first == preference.value }
+            val selected = options.indexOfFirst { it.first == value }
             val listState =
-                key(preference.nameStringResource) {
+                key(name) {
                     rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceAtLeast(0))
                 }
             val selectedRequester = remember { FocusRequester() }
@@ -123,14 +161,14 @@ fun SettingsSelectDetailsCard(
                     ),
                 contentPadding = PaddingValues(vertical = MaterialTheme.spacings.extraSmall),
             ) {
-                items(items = options, key = { it.first ?: "null" }) { option ->
+                items(items = options, key = { it.first?.toString() ?: "null" }) { option ->
                     SettingsSelectDetailsCardItem(
                         option = option,
-                        isSelected = option.first == preference.value,
+                        isSelected = option.first == value,
                         onSelect = onUpdate,
-                        isEnabled = preference.enabled,
+                        isEnabled = enabled,
                         modifier =
-                            if (option.first == preference.value) {
+                            if (option.first == value) {
                                 Modifier.focusRequester(selectedRequester)
                             } else {
                                 Modifier
@@ -143,10 +181,10 @@ fun SettingsSelectDetailsCard(
 }
 
 @Composable
-private fun SettingsSelectDetailsCardItem(
-    option: Pair<String?, String>,
+private fun <T> SettingsSelectDetailsCardItem(
+    option: Pair<T, String>,
     isSelected: Boolean,
-    onSelect: (String?) -> Unit,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {

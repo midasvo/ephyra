@@ -236,6 +236,7 @@
     <string name="ce_pref_player_quality_wifi_summary">Wi-Fi, Ethernet og andre nettverk uten databegrensning. Filer under grensen spilles av uendret når enheten din støtter dem. En kvalitet du velger i spilleren, lagres for den typen nettverk du er på</string>
     <string name="ce_pref_player_quality_mobile">På mobildata</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobildata og andre nettverk med databegrensning, for eksempel en telefons Wi-Fi-sone eller et nettverk merket som begrenset. Filer under grensen spilles av uendret når enheten din støtter dem</string>
+    <string name="ce_pref_player_quality_tv_summary">Den høyeste kvaliteten denne TV-en ber tjeneren om. Filer under grensen spilles av uendret når TV-en støtter dem. Velg en lavere når avspillingen hakker på en treg tilkobling</string>
     <string name="ce_pref_player_quality_original">Originalkvalitet</string>
     <string name="ce_pref_player_up_next_card">Vis «Neste»-kortet</string>
     <string name="ce_pref_player_up_next_card_summary">Mot slutten av en episode viser et kort den neste. Når det er av, spilles episoden til slutten, og innstillingen over avgjør om den neste starter</string>
