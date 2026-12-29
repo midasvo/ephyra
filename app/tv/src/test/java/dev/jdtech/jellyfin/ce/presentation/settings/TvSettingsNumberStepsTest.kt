@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.ce.presentation.settings
 
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
@@ -32,5 +33,17 @@ class TvSettingsNumberStepsTest {
         assertNull(stepValue(0L, -1000L))
         assertNull(stepValue(0L, -1L))
         assertEquals(1L, stepValue(0L, 1L))
+    }
+
+    /** #1463: a value in milliseconds is shown in seconds, as its steps are. */
+    @Test
+    fun millisecondsReadAsSeconds() {
+        assertEquals("5", secondsText(5000L, Locale.ENGLISH))
+        assertEquals("30", secondsText(30000L, Locale.ENGLISH))
+        assertEquals("0", secondsText(0L, Locale.ENGLISH))
+        // A value typed on the phone that is no whole second keeps its fraction.
+        assertEquals("2.5", secondsText(2500L, Locale.ENGLISH))
+        assertEquals("2,5", secondsText(2500L, Locale.GERMAN))
+        assertEquals("1500", secondsText(1_500_000L, Locale.ENGLISH))
     }
 }
