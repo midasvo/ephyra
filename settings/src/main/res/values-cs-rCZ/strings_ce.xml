@@ -275,9 +275,11 @@
     <string name="ce_pref_download_quality_summary">Kvalita, ve které začínají nová stahování. Zvolte Pokaždé se zeptat, chcete-li ji vybírat u každého stahování.</string>
     <string name="ce_pref_download_quality_ask">Pokaždé se zeptat</string>
     <string name="ce_pref_poster_size">Velikost plakátů</string>
+    <string name="ce_pref_poster_size_summary">Změní velikost plakátů a karet. Malé zobrazí více titulů najednou</string>
     <string name="ce_poster_size_small">Malé</string>
     <string name="ce_poster_size_medium">Střední</string>
     <string name="ce_pref_interface_size">Velikost rozhraní</string>
+    <string name="ce_pref_interface_size_summary">Změní velikost všeho na obrazovce. Velké je velikost, kterou aplikace měla dříve</string>
     <string name="ce_interface_size_large">Velké</string>
     <string name="ce_interface_size_normal">Normální</string>
     <string name="ce_interface_size_compact">Kompaktní</string>

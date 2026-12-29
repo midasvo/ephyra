@@ -365,10 +365,12 @@
     <string name="ce_pref_home_episode_images_summary_phone">Show the episode\'s image instead of the show\'s artwork in Continue Watching, in Next Up and at the top of an episode\'s page</string>
     <!-- CE (#1240): how large the posters on Home and in the library grids are. Small fits more titles on the screen. -->
     <string name="ce_pref_poster_size">Poster size</string>
+    <string name="ce_pref_poster_size_summary">Changes the size of posters and cards. Small shows more titles at once</string>
     <string name="ce_poster_size_small">Small</string>
     <string name="ce_poster_size_medium">Medium</string>
     <!-- CE (#1451): how large everything in the TV app is: text, posters, menus and buttons. Normal is the default. -->
     <string name="ce_pref_interface_size">Interface size</string>
+    <string name="ce_pref_interface_size_summary">Changes the size of everything on screen. Large is the size the app had before</string>
     <string name="ce_interface_size_large">Large</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Compact</string>

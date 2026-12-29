@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">A qualidade com que os novos downloads começam. Escolha Perguntar sempre para escolher em cada download.</string>
     <string name="ce_pref_download_quality_ask">Perguntar sempre</string>
     <string name="ce_pref_poster_size">Tamanho dos cartazes</string>
+    <string name="ce_pref_poster_size_summary">Altera o tamanho dos cartazes e dos cartões. Pequeno mostra mais títulos de uma vez</string>
     <string name="ce_poster_size_small">Pequeno</string>
     <string name="ce_poster_size_medium">Médio</string>
     <string name="ce_pref_interface_size">Tamanho da interface</string>
+    <string name="ce_pref_interface_size_summary">Altera o tamanho de tudo na tela. Grande é o tamanho que o aplicativo tinha antes</string>
     <string name="ce_interface_size_large">Grande</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Compacto</string>

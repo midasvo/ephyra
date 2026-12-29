@@ -279,9 +279,11 @@
     <string name="ce_pref_download_quality_summary">الجودة التي تبدأ بها التنزيلات الجديدة. اختر «السؤال في كل مرة» لاختيار جودة لكل تنزيل.</string>
     <string name="ce_pref_download_quality_ask">السؤال في كل مرة</string>
     <string name="ce_pref_poster_size">حجم الملصق</string>
+    <string name="ce_pref_poster_size_summary">يغيّر حجم الملصقات والبطاقات. «صغير» يعرض عناوين أكثر في وقت واحد</string>
     <string name="ce_poster_size_small">صغير</string>
     <string name="ce_poster_size_medium">متوسط</string>
     <string name="ce_pref_interface_size">حجم الواجهة</string>
+    <string name="ce_pref_interface_size_summary">يغيّر حجم كل ما يظهر على الشاشة. «كبير» هو الحجم الذي كان عليه التطبيق من قبل</string>
     <string name="ce_interface_size_large">كبير</string>
     <string name="ce_interface_size_normal">عادي</string>
     <string name="ce_interface_size_compact">مضغوط</string>

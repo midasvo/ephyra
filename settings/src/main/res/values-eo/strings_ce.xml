@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">La kvalito, per kiu novaj elŝutoj komenciĝas. Elektu “Demandi ĉiufoje” por elekti ĝin por ĉiu elŝuto.</string>
     <string name="ce_pref_download_quality_ask">Demandi ĉiufoje</string>
     <string name="ce_pref_poster_size">Grando de afiŝoj</string>
+    <string name="ce_pref_poster_size_summary">Ŝanĝas la grandon de afiŝoj kaj kartoj. Malgranda montras pli da titoloj samtempe</string>
     <string name="ce_poster_size_small">Malgranda</string>
     <string name="ce_poster_size_medium">Meza</string>
     <string name="ce_pref_interface_size">Grando de la interfaco</string>
+    <string name="ce_pref_interface_size_summary">Ŝanĝas la grandon de ĉio sur la ekrano. Granda estas la grando, kiun la aplikaĵo havis antaŭe</string>
     <string name="ce_interface_size_large">Granda</string>
     <string name="ce_interface_size_normal">Normala</string>
     <string name="ce_interface_size_compact">Kompakta</string>

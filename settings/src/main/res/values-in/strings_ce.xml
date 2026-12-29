@@ -269,9 +269,11 @@
     <string name="ce_pref_download_quality_summary">Kualitas awal unduhan baru. Pilih Tanya setiap kali untuk memilihnya di setiap unduhan.</string>
     <string name="ce_pref_download_quality_ask">Tanya setiap kali</string>
     <string name="ce_pref_poster_size">Ukuran poster</string>
+    <string name="ce_pref_poster_size_summary">Mengubah ukuran poster dan kartu. Kecil menampilkan lebih banyak judul sekaligus</string>
     <string name="ce_poster_size_small">Kecil</string>
     <string name="ce_poster_size_medium">Sedang</string>
     <string name="ce_pref_interface_size">Ukuran antarmuka</string>
+    <string name="ce_pref_interface_size_summary">Mengubah ukuran semua yang ada di layar. Besar adalah ukuran aplikasi sebelumnya</string>
     <string name="ce_interface_size_large">Besar</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Ringkas</string>

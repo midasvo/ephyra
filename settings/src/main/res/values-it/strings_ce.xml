@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">La qualità con cui partono i nuovi download. Scegli Chiedi ogni volta per sceglierla a ogni download.</string>
     <string name="ce_pref_download_quality_ask">Chiedi ogni volta</string>
     <string name="ce_pref_poster_size">Dimensione delle locandine</string>
+    <string name="ce_pref_poster_size_summary">Cambia la dimensione di locandine e schede. Piccola mostra più titoli alla volta</string>
     <string name="ce_poster_size_small">Piccola</string>
     <string name="ce_poster_size_medium">Media</string>
     <string name="ce_pref_interface_size">Dimensione dell\'interfaccia</string>
+    <string name="ce_pref_interface_size_summary">Cambia la dimensione di tutto ciò che è sullo schermo. Grande è la dimensione che l\'app aveva prima</string>
     <string name="ce_interface_size_large">Grande</string>
     <string name="ce_interface_size_normal">Normale</string>
     <string name="ce_interface_size_compact">Compatta</string>

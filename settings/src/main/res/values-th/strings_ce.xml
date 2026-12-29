@@ -237,9 +237,11 @@
     <string name="ce_pref_side_backdrop_summary">บนแท็บเล็ตแนวนอน ให้แสดงภาพพื้นหลังในสัดส่วนเดิมข้างชื่อเรื่อง แทนการแสดงเต็มความกว้าง</string>
     <string name="ce_pref_home_episode_images_summary_phone">ใช้ภาพของตอนแทนภาพของซีรีส์ในรายการรับชมต่อ รายการถัดไป และด้านบนหน้าของตอน</string>
     <string name="ce_pref_poster_size">ขนาดโปสเตอร์</string>
+    <string name="ce_pref_poster_size_summary">เปลี่ยนขนาดของโปสเตอร์และการ์ด \"เล็ก\" จะแสดงชื่อเรื่องได้มากขึ้นในคราวเดียว</string>
     <string name="ce_poster_size_small">เล็ก</string>
     <string name="ce_poster_size_medium">กลาง</string>
     <string name="ce_pref_interface_size">ขนาดอินเทอร์เฟซ</string>
+    <string name="ce_pref_interface_size_summary">เปลี่ยนขนาดของทุกอย่างบนหน้าจอ \"ใหญ่\" คือขนาดเดิมของแอป</string>
     <string name="ce_interface_size_large">ใหญ่</string>
     <string name="ce_interface_size_normal">ปกติ</string>
     <string name="ce_interface_size_compact">กะทัดรัด</string>

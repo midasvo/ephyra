@@ -241,9 +241,11 @@
     <string name="ce_pref_side_backdrop_summary">Na tabletu u vodoravnom položaju prikazuje pozadinu stavke u njezinu izvornom obliku pokraj naslova umjesto preko cijele širine</string>
     <string name="ce_pref_home_episode_images_summary_phone">Prikazuje sliku epizode umjesto grafike serije u redcima Nastavi gledati i Sljedeće te na vrhu stranice epizode</string>
     <string name="ce_pref_poster_size">Veličina plakata</string>
+    <string name="ce_pref_poster_size_summary">Mijenja veličinu plakata i kartica. Mala prikazuje više naslova odjednom</string>
     <string name="ce_poster_size_small">Mala</string>
     <string name="ce_poster_size_medium">Srednja</string>
     <string name="ce_pref_interface_size">Veličina sučelja</string>
+    <string name="ce_pref_interface_size_summary">Mijenja veličinu svega na zaslonu. Velika je veličina koju je aplikacija imala prije</string>
     <string name="ce_interface_size_large">Velika</string>
     <string name="ce_interface_size_normal">Normalna</string>
     <string name="ce_interface_size_compact">Kompaktna</string>

@@ -269,9 +269,11 @@
     <string name="ce_pref_download_quality_summary">新下載開始時用嘅畫質。揀「每次都問」就可以每次下載自己揀。</string>
     <string name="ce_pref_download_quality_ask">每次都問</string>
     <string name="ce_pref_poster_size">海報大小</string>
+    <string name="ce_pref_poster_size_summary">改變海報同卡片嘅大小。「細」可以一次過顯示更多作品</string>
     <string name="ce_poster_size_small">細</string>
     <string name="ce_poster_size_medium">中</string>
     <string name="ce_pref_interface_size">介面大小</string>
+    <string name="ce_pref_interface_size_summary">改變畫面上所有嘢嘅大小。「大」係應用程式之前嘅大小</string>
     <string name="ce_interface_size_large">大</string>
     <string name="ce_interface_size_normal">標準</string>
     <string name="ce_interface_size_compact">緊湊</string>

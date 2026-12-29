@@ -239,9 +239,11 @@
     <string name="ce_pref_side_backdrop_summary">ট্যাবলেট আড়াআড়ি থাকলে পটভূমির ছবি পুরো প্রস্থে না দিয়ে নিজস্ব অনুপাতে শিরোনামের পাশে দেখান</string>
     <string name="ce_pref_home_episode_images_summary_phone">‘দেখা চালিয়ে যান’, ‘এরপর দেখুন’ এবং পর্বের পাতার ওপরে সিরিজের ছবির বদলে পর্বের ছবি দেখান</string>
     <string name="ce_pref_poster_size">পোস্টারের আকার</string>
+    <string name="ce_pref_poster_size_summary">পোস্টার ও কার্ডের আকার বদলায়। ছোট বেছে নিলে একসঙ্গে আরও বেশি শিরোনাম দেখা যায়</string>
     <string name="ce_poster_size_small">ছোট</string>
     <string name="ce_poster_size_medium">মাঝারি</string>
     <string name="ce_pref_interface_size">ইন্টারফেসের আকার</string>
+    <string name="ce_pref_interface_size_summary">স্ক্রিনের সবকিছুর আকার বদলায়। অ্যাপটির আগের আকার হলো বড়</string>
     <string name="ce_interface_size_large">বড়</string>
     <string name="ce_interface_size_normal">স্বাভাবিক</string>
     <string name="ce_interface_size_compact">কমপ্যাক্ট</string>

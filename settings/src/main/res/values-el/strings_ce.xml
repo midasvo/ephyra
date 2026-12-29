@@ -239,9 +239,11 @@
     <string name="ce_pref_side_backdrop_summary">Σε τάμπλετ σε οριζόντιο προσανατολισμό, η εικόνα φόντου διατηρεί τις αναλογίες της δίπλα στον τίτλο και δεν απλώνεται σε όλο το πλάτος</string>
     <string name="ce_pref_home_episode_images_summary_phone">Εμφάνιση της εικόνας του επεισοδίου αντί της εικόνας της σειράς στη «Συνέχεια προβολής», στα «Επόμενα» και στο πάνω μέρος της σελίδας του επεισοδίου</string>
     <string name="ce_pref_poster_size">Μέγεθος αφίσας</string>
+    <string name="ce_pref_poster_size_summary">Αλλάζει το μέγεθος των αφισών και των καρτών. Το «Μικρό» δείχνει περισσότερους τίτλους ταυτόχρονα</string>
     <string name="ce_poster_size_small">Μικρό</string>
     <string name="ce_poster_size_medium">Μεσαίο</string>
     <string name="ce_pref_interface_size">Μέγεθος περιβάλλοντος χρήστη</string>
+    <string name="ce_pref_interface_size_summary">Αλλάζει το μέγεθος όλων όσων εμφανίζονται στην οθόνη. Το «Μεγάλο» είναι το μέγεθος που είχε πριν η εφαρμογή</string>
     <string name="ce_interface_size_large">Μεγάλο</string>
     <string name="ce_interface_size_normal">Κανονικό</string>
     <string name="ce_interface_size_compact">Συμπαγές</string>

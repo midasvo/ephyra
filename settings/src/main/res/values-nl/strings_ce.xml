@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">De kwaliteit waarmee nieuwe downloads starten. Kies Elke keer vragen om die per download te kiezen.</string>
     <string name="ce_pref_download_quality_ask">Elke keer vragen</string>
     <string name="ce_pref_poster_size">Postergrootte</string>
+    <string name="ce_pref_poster_size_summary">Verandert de grootte van posters en kaarten. Klein toont meer titels tegelijk</string>
     <string name="ce_poster_size_small">Klein</string>
     <string name="ce_poster_size_medium">Gemiddeld</string>
     <string name="ce_pref_interface_size">Interfacegrootte</string>
+    <string name="ce_pref_interface_size_summary">Verandert de grootte van alles op het scherm. Groot is hoe groot de app eerder was</string>
     <string name="ce_interface_size_large">Groot</string>
     <string name="ce_interface_size_normal">Normaal</string>
     <string name="ce_interface_size_compact">Compact</string>

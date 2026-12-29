@@ -49,6 +49,7 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
                         // CE (#1451): the phone app follows the system's display size.
                         PreferenceSelect(
                             nameStringResource = R.string.ce_pref_interface_size,
+                            descriptionStringRes = R.string.ce_pref_interface_size_summary,
                             supportedDeviceTypes = listOf(DeviceType.TV),
                             backendPreference = appPreferences.interfaceSize,
                             options = R.array.ce_interface_size,
@@ -57,6 +58,7 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
                         // CE (#1240)
                         PreferenceSelect(
                             nameStringResource = R.string.ce_pref_poster_size,
+                            descriptionStringRes = R.string.ce_pref_poster_size_summary,
                             backendPreference = appPreferences.posterSize,
                             options = R.array.ce_poster_size,
                             optionValues = R.array.ce_poster_size_values,

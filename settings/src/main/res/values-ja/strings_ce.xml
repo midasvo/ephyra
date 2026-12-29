@@ -269,9 +269,11 @@
     <string name="ce_pref_download_quality_summary">新しいダウンロードを開始する画質です。ダウンロードごとに選ぶには「毎回確認する」を選択します。</string>
     <string name="ce_pref_download_quality_ask">毎回確認する</string>
     <string name="ce_pref_poster_size">ポスターのサイズ</string>
+    <string name="ce_pref_poster_size_summary">ポスターとカードの大きさを変更します。「小」では一度に表示されるタイトルが増えます</string>
     <string name="ce_poster_size_small">小</string>
     <string name="ce_poster_size_medium">中</string>
     <string name="ce_pref_interface_size">インターフェースのサイズ</string>
+    <string name="ce_pref_interface_size_summary">画面上のすべての大きさを変更します。「大」はアプリの以前のサイズです</string>
     <string name="ce_interface_size_large">大</string>
     <string name="ce_interface_size_normal">標準</string>
     <string name="ce_interface_size_compact">コンパクト</string>

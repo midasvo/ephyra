@@ -243,9 +243,11 @@
     <string name="ce_pref_side_backdrop_summary">Horizontalioje planšetinio kompiuterio padėtyje rodyti fono vaizdą šalia pavadinimo, išlaikant jo formą, o ne per visą plotį</string>
     <string name="ce_pref_home_episode_images_summary_phone">Skiltyse „Tęsti žiūrėjimą“, „Toliau“ ir serijos puslapio viršuje rodyti serijos, o ne serialo vaizdą</string>
     <string name="ce_pref_poster_size">Plakato dydis</string>
+    <string name="ce_pref_poster_size_summary">Keičia plakatų ir kortelių dydį. „Mažas“ vienu metu rodo daugiau pavadinimų</string>
     <string name="ce_poster_size_small">Mažas</string>
     <string name="ce_poster_size_medium">Vidutinis</string>
     <string name="ce_pref_interface_size">Sąsajos dydis</string>
+    <string name="ce_pref_interface_size_summary">Keičia visko, kas rodoma ekrane, dydį. „Didelis“ yra ankstesnis programėlės dydis</string>
     <string name="ce_interface_size_large">Didelis</string>
     <string name="ce_interface_size_normal">Įprastas</string>
     <string name="ce_interface_size_compact">Kompaktiškas</string>

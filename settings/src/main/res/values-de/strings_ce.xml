@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Die Qualität, mit der neue Downloads starten. Wähle „Jedes Mal fragen“, um sie bei jedem Download auszuwählen.</string>
     <string name="ce_pref_download_quality_ask">Jedes Mal fragen</string>
     <string name="ce_pref_poster_size">Postergröße</string>
+    <string name="ce_pref_poster_size_summary">Ändert die Größe von Postern und Karten. Klein zeigt mehr Titel auf einmal</string>
     <string name="ce_poster_size_small">Klein</string>
     <string name="ce_poster_size_medium">Mittel</string>
     <string name="ce_pref_interface_size">Größe der Oberfläche</string>
+    <string name="ce_pref_interface_size_summary">Ändert die Größe von allem auf dem Bildschirm. Groß ist die Größe, die die App bisher hatte</string>
     <string name="ce_interface_size_large">Groß</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Kompakt</string>

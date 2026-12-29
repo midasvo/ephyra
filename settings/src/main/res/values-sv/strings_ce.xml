@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Kvaliteten som nya nedladdningar startar med. Välj Fråga varje gång för att välja den för varje nedladdning.</string>
     <string name="ce_pref_download_quality_ask">Fråga varje gång</string>
     <string name="ce_pref_poster_size">Affischstorlek</string>
+    <string name="ce_pref_poster_size_summary">Ändrar storleken på affischer och kort. Liten visar fler titlar samtidigt</string>
     <string name="ce_poster_size_small">Liten</string>
     <string name="ce_poster_size_medium">Medel</string>
     <string name="ce_pref_interface_size">Gränssnittets storlek</string>
+    <string name="ce_pref_interface_size_summary">Ändrar storleken på allt på skärmen. Stor är den storlek appen hade tidigare</string>
     <string name="ce_interface_size_large">Stor</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Kompakt</string>
