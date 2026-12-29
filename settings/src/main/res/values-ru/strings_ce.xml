@@ -275,9 +275,11 @@
     <string name="ce_pref_download_quality_summary">Качество, с которым начинаются новые загрузки. Выберите «Спрашивать каждый раз», чтобы выбирать его для каждой загрузки.</string>
     <string name="ce_pref_download_quality_ask">Спрашивать каждый раз</string>
     <string name="ce_pref_poster_size">Размер постеров</string>
+    <string name="ce_pref_poster_size_summary">Меняет размер постеров и карточек. «Маленький» показывает больше названий одновременно</string>
     <string name="ce_poster_size_small">Маленький</string>
     <string name="ce_poster_size_medium">Средний</string>
     <string name="ce_pref_interface_size">Размер интерфейса</string>
+    <string name="ce_pref_interface_size_summary">Меняет размер всего на экране. «Крупный» — размер, который был у приложения раньше</string>
     <string name="ce_interface_size_large">Крупный</string>
     <string name="ce_interface_size_normal">Обычный</string>
     <string name="ce_interface_size_compact">Компактный</string>

@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Yeni yükləmələrin başladığı keyfiyyət. Hər yükləmə üçün seçmək istəyirsinizsə, Hər dəfə soruş seçin.</string>
     <string name="ce_pref_download_quality_ask">Hər dəfə soruş</string>
     <string name="ce_pref_poster_size">Poster ölçüsü</string>
+    <string name="ce_pref_poster_size_summary">Posterlərin və kartların ölçüsünü dəyişir. Kiçik eyni anda daha çox ad göstərir</string>
     <string name="ce_poster_size_small">Kiçik</string>
     <string name="ce_poster_size_medium">Orta</string>
     <string name="ce_pref_interface_size">İnterfeys ölçüsü</string>
+    <string name="ce_pref_interface_size_summary">Ekrandakı hər şeyin ölçüsünü dəyişir. Böyük – tətbiqin əvvəlki ölçüsüdür</string>
     <string name="ce_interface_size_large">Böyük</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Yığcam</string>

@@ -275,9 +275,11 @@
     <string name="ce_pref_download_quality_summary">Якість, з якою починаються нові завантаження. Виберіть «Питати щоразу», щоб вибирати її для кожного завантаження.</string>
     <string name="ce_pref_download_quality_ask">Питати щоразу</string>
     <string name="ce_pref_poster_size">Розмір постерів</string>
+    <string name="ce_pref_poster_size_summary">Змінює розмір постерів і карток. «Малий» показує більше назв одночасно</string>
     <string name="ce_poster_size_small">Малий</string>
     <string name="ce_poster_size_medium">Середній</string>
     <string name="ce_pref_interface_size">Розмір інтерфейсу</string>
+    <string name="ce_pref_interface_size_summary">Змінює розмір усього на екрані. «Великий» — розмір, який застосунок мав раніше</string>
     <string name="ce_interface_size_large">Великий</string>
     <string name="ce_interface_size_normal">Звичайний</string>
     <string name="ce_interface_size_compact">Компактний</string>

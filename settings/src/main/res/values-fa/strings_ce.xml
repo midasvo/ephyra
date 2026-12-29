@@ -239,9 +239,11 @@
     <string name="ce_pref_side_backdrop_summary">وقتی تبلت افقی است، تصویر پس‌زمینه را با نسبت اصلی خودش کنار عنوان نشان می‌دهد و تمام عرض را با آن پر نمی‌کند</string>
     <string name="ce_pref_home_episode_images_summary_phone">تصویر قسمت را به‌جای تصویر سریال در «ادامه تماشا»، «قسمت بعدی» و بالای صفحه قسمت نمایش می‌دهد</string>
     <string name="ce_pref_poster_size">اندازه پوستر</string>
+    <string name="ce_pref_poster_size_summary">اندازه پوسترها و کارت‌ها را تغییر می‌دهد. «کوچک» عنوان‌های بیشتری را هم‌زمان نشان می‌دهد</string>
     <string name="ce_poster_size_small">کوچک</string>
     <string name="ce_poster_size_medium">متوسط</string>
     <string name="ce_pref_interface_size">اندازه رابط کاربری</string>
+    <string name="ce_pref_interface_size_summary">اندازه همه چیز روی صفحه را تغییر می‌دهد. «بزرگ» همان اندازه قبلی برنامه است</string>
     <string name="ce_interface_size_large">بزرگ</string>
     <string name="ce_interface_size_normal">عادی</string>
     <string name="ce_interface_size_compact">فشرده</string>

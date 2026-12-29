@@ -269,9 +269,11 @@
     <string name="ce_pref_download_quality_summary">Chất lượng mà các lượt tải xuống mới bắt đầu. Chọn Hỏi mỗi lần để chọn cho từng lượt tải xuống.</string>
     <string name="ce_pref_download_quality_ask">Hỏi mỗi lần</string>
     <string name="ce_pref_poster_size">Kích thước poster</string>
+    <string name="ce_pref_poster_size_summary">Thay đổi kích thước của poster và thẻ. Nhỏ hiển thị nhiều tựa hơn cùng lúc</string>
     <string name="ce_poster_size_small">Nhỏ</string>
     <string name="ce_poster_size_medium">Vừa</string>
     <string name="ce_pref_interface_size">Kích thước giao diện</string>
+    <string name="ce_pref_interface_size_summary">Thay đổi kích thước của mọi thứ trên màn hình. Lớn là kích thước trước đây của ứng dụng</string>
     <string name="ce_interface_size_large">Lớn</string>
     <string name="ce_interface_size_normal">Bình thường</string>
     <string name="ce_interface_size_compact">Gọn</string>

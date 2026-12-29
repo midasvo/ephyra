@@ -28,16 +28,20 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 class TvSettingsLayoutTest {
     private var pagesLeft = 0
 
-    private fun select(name: Int) =
+    private fun select(name: Int, value: String? = null) =
         PreferenceSelect(
             nameStringResource = name,
+            value = value,
             backendPreference = Preference("", null),
             options = SettingsR.array.languages,
             optionValues = SettingsR.array.languages_values,
             optionsIncludeNull = true,
         )
 
-    private fun AndroidComposeUiTest<ComponentActivity>.setUp() {
+    private fun AndroidComposeUiTest<ComponentActivity>.setUp(
+        audio: String? = null,
+        subtitle: String? = null,
+    ) {
         setContent {
             // Stands in for the navigation's Back, which leaves the page.
             BackHandler { pagesLeft++ }
@@ -49,9 +53,13 @@ class TvSettingsLayoutTest {
                             PreferenceGroup(
                                 preferences =
                                     listOf(
-                                        select(SettingsR.string.settings_preferred_audio_language),
+                                        select(
+                                            SettingsR.string.settings_preferred_audio_language,
+                                            audio,
+                                        ),
                                         select(
                                             SettingsR.string.settings_preferred_subtitle_language,
+                                            subtitle,
                                         ),
                                     ),
                             ),
@@ -87,6 +95,36 @@ class TvSettingsLayoutTest {
         press(listOf(Key.DirectionDown, Key.DirectionDown))
         assertFocused("Afar")
     }
+
+    /** #1453: the first option was one OK away from being set by accident. */
+    @Test
+    fun thePaneOpensOnTheSelectedOption() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            // Far down the list, and near its start.
+            setUp(audio = "dut", subtitle = "aar")
+
+            press(listOf(Key.DirectionCenter))
+            assertFocused("Dutch")
+
+            // Left without a choice, away from the selected option: the next visit is on it again.
+            press(List(30) { Key.DirectionDown })
+            press(listOf(Key.DirectionLeft, Key.DirectionRight))
+            assertFocused("Dutch")
+
+            // The pane of the next setting.
+            press(listOf(Key.DirectionLeft, Key.DirectionDown, Key.DirectionRight))
+            assertFocused("Afar")
+        }
+
+    @Test
+    fun aValueThatIsNotAnOptionOpensThePaneOnTheFirst() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setUp(audio = "not a language")
+
+            press(listOf(Key.DirectionRight))
+
+            assertFocused("Not set")
+        }
 
     @Test
     fun leftFromThePaneReturnsToTheRowThatOpenedIt() =

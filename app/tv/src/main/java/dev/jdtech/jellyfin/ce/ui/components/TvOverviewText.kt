@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * A text cut to [maxLines], or to the height it is given, such as an overview or a biography
  * (#508, #545). Only when it is cut, it takes focus with the Ephyra ring and OK opens the full text
  * in a [TvTextDialog] titled [title]; Back from the dialog puts focus on it again. A text that fits
- * takes no focus.
+ * takes no focus. [preview] is what the page shows, when that is not [text] itself.
  */
 @Composable
 fun TvOverviewText(
@@ -40,6 +40,7 @@ fun TvOverviewText(
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = Color.Unspecified,
     testTag: String = TV_OVERVIEW_TAG,
+    preview: String = text,
 ) {
     var cut by remember(text) { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf(false) }
@@ -50,7 +51,7 @@ fun TvOverviewText(
     val content =
         @Composable {
             Text(
-                text = text,
+                text = preview,
                 style = style,
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,

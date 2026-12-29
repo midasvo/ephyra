@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.presentation.setup.servers
 
-import android.view.KeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,14 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
-import dev.jdtech.jellyfin.ce.ui.components.TvAlertDialog
+import dev.jdtech.jellyfin.ce.ui.components.TvConfirmDialog
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyDiscoveredServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
@@ -78,9 +75,8 @@ fun ServersScreen(
 }
 
 @Composable
-private fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -> Unit) {
-    var openDeleteDialog by remember { mutableStateOf(false) }
-    var selectedServer by remember { mutableStateOf<Server?>(null) }
+internal fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -> Unit) {
+    var removing by remember { mutableStateOf<Server?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -107,10 +103,7 @@ private fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -
                             name = server.server.name,
                             address = server.currentAddress?.address.orEmpty(),
                             onClick = { onAction(ServersAction.OnServerClick(server.server.id)) },
-                            onLongClick = {
-                                selectedServer = server.server
-                                openDeleteDialog = true
-                            },
+                            onLongClick = { removing = server.server },
                         )
                     }
                 }
@@ -124,75 +117,25 @@ private fun ServersScreenLayout(state: ServersState, onAction: (ServersAction) -
 
     // The app is on no server then: the user tries again, or closes this and picks a server.
     state.failedRemoval?.let { server ->
-        TvAlertDialog(
-            title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
-            text = {
-                Text(text = stringResource(SetupR.string.ce_remove_server_failed, server.name))
-            },
-            onDismissRequest = { onAction(ServersAction.DismissFailedRemoval) },
-            confirmButton = {
-                TextButton(onClick = { onAction(ServersAction.DeleteServer(server.id)) }) {
-                    Text(text = stringResource(CoreR.string.retry))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(ServersAction.DismissFailedRemoval) }) {
-                    Text(text = stringResource(SetupR.string.cancel))
-                }
-            },
+        TvConfirmDialog(
+            title = stringResource(SetupR.string.remove_server_dialog),
+            text = stringResource(SetupR.string.ce_remove_server_failed, server.name),
+            confirmLabel = stringResource(CoreR.string.retry),
+            onConfirm = { onAction(ServersAction.DeleteServer(server.id)) },
+            onDismiss = { onAction(ServersAction.DismissFailedRemoval) },
         )
     }
 
-    if (openDeleteDialog && selectedServer != null) {
-        var firstInteraction by remember { mutableStateOf(true) }
-        TvAlertDialog(
-            title = { Text(text = stringResource(SetupR.string.remove_server_dialog)) },
-            text = {
-                Text(
-                    text =
-                        stringResource(
-                            SetupR.string.remove_server_dialog_text,
-                            selectedServer!!.name,
-                        ),
-                )
+    removing?.let { server ->
+        TvConfirmDialog(
+            title = stringResource(SetupR.string.remove_server_dialog),
+            text = stringResource(SetupR.string.remove_server_dialog_text, server.name),
+            confirmLabel = stringResource(SetupR.string.confirm),
+            onConfirm = {
+                removing = null
+                onAction(ServersAction.DeleteServer(server.id))
             },
-            onDismissRequest = { openDeleteDialog = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        openDeleteDialog = false
-                        onAction(ServersAction.DeleteServer(selectedServer!!.id))
-                    },
-                ) {
-                    Text(text = stringResource(SetupR.string.confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { openDeleteDialog = false },
-                    modifier =
-                        Modifier.onPreviewKeyEvent { event ->
-                            // Long press on server would trigger the cancel button. This fixes that
-                            // by capturing
-                            // the first up event.
-                            when (event.nativeKeyEvent.keyCode) {
-                                KeyEvent.KEYCODE_DPAD_CENTER,
-                                KeyEvent.KEYCODE_ENTER,
-                                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                    if (firstInteraction) {
-                                        if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
-                                            firstInteraction = false
-                                        }
-                                        return@onPreviewKeyEvent true
-                                    }
-                                }
-                            }
-                            false
-                        },
-                ) {
-                    Text(text = stringResource(SetupR.string.cancel))
-                }
-            },
+            onDismiss = { removing = null },
         )
     }
 }

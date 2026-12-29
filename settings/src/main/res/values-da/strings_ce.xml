@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Den kvalitet nye downloads starter med. Vælg Spørg hver gang for at vælge den for hver download.</string>
     <string name="ce_pref_download_quality_ask">Spørg hver gang</string>
     <string name="ce_pref_poster_size">Plakatstørrelse</string>
+    <string name="ce_pref_poster_size_summary">Ændrer størrelsen på plakater og kort. Lille viser flere titler på én gang</string>
     <string name="ce_poster_size_small">Lille</string>
     <string name="ce_poster_size_medium">Mellem</string>
     <string name="ce_pref_interface_size">Størrelse på brugerflade</string>
+    <string name="ce_pref_interface_size_summary">Ændrer størrelsen på alt på skærmen. Stor er den størrelse, appen havde før</string>
     <string name="ce_interface_size_large">Stor</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Kompakt</string>

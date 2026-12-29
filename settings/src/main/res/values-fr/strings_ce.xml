@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">La qualité de départ des nouveaux téléchargements. Choisissez Demander à chaque fois pour la choisir à chaque téléchargement.</string>
     <string name="ce_pref_download_quality_ask">Demander à chaque fois</string>
     <string name="ce_pref_poster_size">Taille des affiches</string>
+    <string name="ce_pref_poster_size_summary">Modifie la taille des affiches et des cartes. Petite montre plus de titres à la fois</string>
     <string name="ce_poster_size_small">Petite</string>
     <string name="ce_poster_size_medium">Moyenne</string>
     <string name="ce_pref_interface_size">Taille de l\'interface</string>
+    <string name="ce_pref_interface_size_summary">Modifie la taille de tout ce qui est à l\'écran. Grande est la taille que l\'application avait avant</string>
     <string name="ce_interface_size_large">Grande</string>
     <string name="ce_interface_size_normal">Normale</string>
     <string name="ce_interface_size_compact">Compacte</string>

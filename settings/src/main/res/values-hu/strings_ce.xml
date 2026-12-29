@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Az új letöltések ezzel a minőséggel indulnak. Válaszd a Kérdezzen minden alkalommal lehetőséget, ha minden letöltésnél választani szeretnél.</string>
     <string name="ce_pref_download_quality_ask">Kérdezzen minden alkalommal</string>
     <string name="ce_pref_poster_size">Poszter mérete</string>
+    <string name="ce_pref_poster_size_summary">A poszterek és kártyák méretét módosítja. A Kicsi egyszerre több címet mutat</string>
     <string name="ce_poster_size_small">Kicsi</string>
     <string name="ce_poster_size_medium">Közepes</string>
     <string name="ce_pref_interface_size">Felület mérete</string>
+    <string name="ce_pref_interface_size_summary">A képernyőn látható összes elem méretét módosítja. A Nagy az alkalmazás korábbi mérete</string>
     <string name="ce_interface_size_large">Nagy</string>
     <string name="ce_interface_size_normal">Normál</string>
     <string name="ce_interface_size_compact">Kompakt</string>

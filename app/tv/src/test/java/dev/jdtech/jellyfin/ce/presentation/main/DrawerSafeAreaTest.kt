@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.ce.presentation.main
 
 import android.app.Application
+import android.content.pm.PackageManager
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
@@ -26,15 +29,20 @@ import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyCollections
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyServer
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
+import dev.jdtech.jellyfin.domain.catalog.model.Library
 import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.server.model.Server
 import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.junit.jupiter.RobolectricExtension
@@ -61,6 +69,7 @@ class DrawerSafeAreaTest {
         user: User = dummyUser,
         server: Server = dummyServer,
         interfaceSize: InterfaceSize = InterfaceSize.LARGE,
+        libraries: List<Library> = dummyCollections,
         homeContent: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize().testTag("home_screen_content").focusable())
         },
@@ -71,7 +80,7 @@ class DrawerSafeAreaTest {
                     MainScreenLayout(
                         user = user,
                         server = server,
-                        libraries = dummyCollections,
+                        libraries = libraries,
                         navigateToSettings = {},
                         navigateToUsers = {},
                         homeContent = homeContent,
@@ -208,6 +217,57 @@ class DrawerSafeAreaTest {
 
         assertProfileLinesInsideTheItem()
     }
+
+    /**
+     * #1453: at Normal the list ended in the middle of an icon, and left a sliver of it. The height
+     * of an item is tv-material's, so this lays out the real drawer. The items are walked down to
+     * the last one and up again: one that is left out at first is reached by scrolling.
+     */
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-xhdpi")
+    fun aDrawerWithMoreLibrariesThanFitCutsNoIcon() = runComposeUiTest {
+        // Compose scrolls lists differently on a TV.
+        shadowOf(RuntimeEnvironment.getApplication().packageManager)
+            .setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+        val libraries =
+            List(10) {
+                dummyCollections.first().copy(id = UUID(3, it.toLong()).toString().toItemId())
+            }
+        val items =
+            listOf("search", "home", "favorites") + libraries.map { "library_${it.id.asString()}" }
+        setUp(interfaceSize = InterfaceSize.NORMAL, libraries = libraries)
+        onNodeWithTag("home_screen_content").requestFocus()
+        waitForIdle()
+        val shownAtFirst = assertNoIconIsCut(items, "closed")
+        assertTrue(shownAtFirst in 4 until items.size, message = "$shownAtFirst icons in view")
+
+        onNodeWithTag("drawer_item_home").requestFocus()
+        waitForIdle()
+        for (item in items.drop(2)) pressTo(Key.DirectionDown, item, items)
+        for (item in items.dropLast(1).asReversed()) pressTo(Key.DirectionUp, item, items)
+    }
+
+    private fun ComposeUiTest.pressTo(key: Key, item: String, items: List<String>) {
+        onNode(isFocused()).performKeyInput { pressKey(key) }
+        waitForIdle()
+        onNodeWithTag("drawer_item_$item").assertIsFocused()
+        assertNoIconIsCut(items, "on $item")
+    }
+
+    /** The number of icons in view. The bounds are what the list leaves of an icon. */
+    private fun ComposeUiTest.assertNoIconIsCut(items: List<String>, state: String): Int =
+        items.count { item ->
+            val icon =
+                onAllNodesWithTag("drawer_icon_$item", useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .singleOrNull()
+            val height = icon?.boundsInRoot?.height ?: 0f
+            assertTrue(
+                height <= 0f || height >= icon!!.size.height - 0.5f,
+                message = "$state: $height px of ${icon?.size?.height} of the icon of $item",
+            )
+            height > 0f
+        }
 
     @Test
     fun collapsedProfileShowsNoLabels() = runComposeUiTest {

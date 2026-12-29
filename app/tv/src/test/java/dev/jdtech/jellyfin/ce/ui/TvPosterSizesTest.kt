@@ -77,6 +77,49 @@ class TvPosterSizesTest {
         }
     }
 
+    /** CE (#1453) */
+    @Test
+    fun `the last Home row can move up to the hero at every size`() {
+        for (interfaceSize in InterfaceSize.entries) {
+            for (size in PosterSize.entries) {
+                for (direction in Direction.entries) {
+                    val screen = 540.dp / interfaceSize.factor
+                    val rows =
+                        screen -
+                            TvHomeSizes.heroHeight(size, interfaceSize) -
+                            TvSafeArea.vertical(interfaceSize)
+                    val ratio = if (direction == Direction.VERTICAL) 0.66f else 1.77f
+                    // The title, its gap and the poster: the least a row is high.
+                    val row =
+                        TvHomeSizes.rowTitleHeight(size) +
+                            8.dp +
+                            TvPosterSizes.cardWidth(direction, size) / ratio
+                    val padding =
+                        TvHomeSizes.rowsBottomPadding(screen, size, interfaceSize, direction)
+                    assertEquals(
+                        maxOf(rows, row).value,
+                        (row + padding).value,
+                        absoluteTolerance = 0.01f,
+                        message = "$interfaceSize $size $direction",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a screen without room under the hero gets no negative padding`() {
+        assertEquals(
+            0.dp,
+            TvHomeSizes.rowsBottomPadding(
+                screenHeight = 270.dp,
+                size = PosterSize.MEDIUM,
+                interfaceSize = InterfaceSize.LARGE,
+                lastRow = Direction.VERTICAL,
+            ),
+        )
+    }
+
     @Test
     fun `at Small the posters of the next row fit under the focused row on a 1080p TV`() {
         val size = PosterSize.SMALL

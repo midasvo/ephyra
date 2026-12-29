@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,12 +46,16 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.PagingData
@@ -177,7 +184,7 @@ internal fun LibraryScreenLayout(
                         start = TvSafeArea.horizontal,
                         end = MaterialTheme.spacings.default,
                         top = TvSafeArea.vertical,
-                        bottom = TvSafeArea.vertical + COUNTER_HEIGHT,
+                        bottom = TvSafeArea.vertical,
                     ),
                 // Instead of focusRestorer (ADR 0003): that also catches the request of a jump and
                 // sends it back to the old card. This restores only when focus comes in by a key,
@@ -288,7 +295,8 @@ internal fun LibraryScreenLayout(
                         .padding(
                             end = TvSafeArea.horizontal,
                             top = TvSafeArea.vertical,
-                            bottom = TvSafeArea.vertical,
+                            // #1453: the counter is under the bar.
+                            bottom = TvSafeArea.vertical + counterHeight(),
                         )
                         .width(LETTER_BAR_WIDTH),
                 contentAlignment = Alignment.Center,
@@ -311,11 +319,8 @@ internal fun LibraryScreenLayout(
                 total = items.itemCount,
                 modifier =
                     Modifier.align(Alignment.BottomEnd)
-                        .padding(
-                            end = TvSafeArea.horizontal + LETTER_BAR_WIDTH,
-                            // #423: the whole safe area; the grid's padding leaves room for it.
-                            bottom = TvSafeArea.vertical,
-                        ),
+                        .padding(end = TvSafeArea.horizontal, bottom = TvSafeArea.vertical)
+                        .testTag(COUNTER_TAG),
             )
         }
     }
@@ -351,11 +356,13 @@ internal fun LibraryScreenLayout(
 
 internal fun libraryCardTag(id: ItemId) = "ce_library_card_${id.asString()}"
 
+internal const val COUNTER_TAG = "ce_library_counter"
+
 internal const val LETTER_BAR_TAG = "ce_library_letter_bar"
 
 private const val NO_CARD = -1
-private val COUNTER_HEIGHT = 24.dp
 private val LETTER_BAR_WIDTH = 32.dp
+private val COUNTER_MIN_SIZE = 8.sp
 
 /** About two seconds at 60 fps, for the page of a jump to come in on a slow box. */
 private const val JUMP_FOCUS_FRAMES = 120
@@ -381,22 +388,34 @@ private suspend fun jumpTo(position: Int, gridState: LazyGridState, focusPositio
     }
 }
 
-/** `23 / 44`: the focused card and the length of the list. Hidden while the header has focus. */
+/** The two lines of [PositionCounter], at the system's font scale. */
+@Composable
+private fun counterHeight(): Dp =
+    with(LocalDensity.current) { (MaterialTheme.typography.labelLarge.lineHeight * 2).toDp() }
+
+/**
+ * The focused card and, under it, the length of the list. Hidden while the header has focus.
+ *
+ * It is on two lines in the strip of the A–Z bar (#1453). On one line it lay over the last column,
+ * on the titles once the columns got narrow. A count too wide for the bar and the grid's padding
+ * beside it gets smaller text.
+ */
 @Composable
 private fun PositionCounter(focusedIndex: () -> Int, total: Int, modifier: Modifier = Modifier) {
     val index = focusedIndex()
     if (index == NO_CARD) return
-    Text(
-        text = "${index + 1} / $total",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier =
-            modifier
-                .background(
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                    MaterialTheme.shapes.small,
-                )
-                .padding(horizontal = MaterialTheme.spacings.small, vertical = 2.dp),
+    val style = MaterialTheme.typography.labelLarge
+    BasicText(
+        text = "${index + 1}\n/ $total",
+        style = style.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End),
+        maxLines = 2,
+        autoSize =
+            TextAutoSize.StepBased(
+                minFontSize = COUNTER_MIN_SIZE,
+                maxFontSize = style.fontSize,
+                stepSize = 1.sp,
+            ),
+        modifier = modifier.widthIn(max = LETTER_BAR_WIDTH + MaterialTheme.spacings.default),
     )
 }
 

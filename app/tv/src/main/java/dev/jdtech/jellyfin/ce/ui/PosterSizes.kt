@@ -11,10 +11,12 @@ import kotlin.math.roundToInt
  * CE (#1240): the card widths and grid columns of the TV app for each [PosterSize]. Medium is the
  * size the app always had.
  *
- * On a 1080p TV (960×540 dp, an 80 dp rail and a 48 dp safe area on each side) Small fits about 8
- * posters in a Home row, and Home's hero and row titles get smaller too ([TvHomeSizes]), so the
- * posters of the row below the focused one are in view as well. There is no Large: a row of Medium
- * posters already just fits under the 200 dp hero.
+ * The numbers here are for a 1080p TV at the Large interface size: 960×540 dp, an 80 dp rail and a
+ * 48 dp safe area on each side. Small then fits about 8 posters in a Home row, and Home's hero and
+ * row titles get smaller too ([TvHomeSizes]), so the posters of the row below the focused one are
+ * in view as well. There is no Large: a row of Medium posters already just fits under the 200 dp
+ * hero. At a smaller [InterfaceSize] (#1451) the screen has more dp and everything here fits with
+ * room to spare.
  */
 object TvPosterSizes {
     /** The width of a card of [direction] at [size]. */
@@ -30,6 +32,13 @@ object TvPosterSizes {
                     Direction.HORIZONTAL -> 260.dp
                     Direction.VERTICAL -> 150.dp
                 }
+        }
+
+    /** The width of a card's image over its height. */
+    fun aspectRatio(direction: Direction): Float =
+        when (direction) {
+            Direction.HORIZONTAL -> 1.77f
+            Direction.VERTICAL -> 0.66f
         }
 
     /**
@@ -52,10 +61,11 @@ object TvPosterSizes {
  * app always had.
  *
  * At Small, the focused row and the posters of the row below it fit between the hero and the bottom
- * safe area of a 1080p TV (540 dp high, 27 dp safe area at the bottom). From the hero down, that
- * takes the hero, two row titles with their 8 dp gap, the focused row (a 1.5× poster, 8 dp, one
- * title line of about 22 dp), the 16 dp between rows and the next row's poster: [SMALL_HOME_FITS]
- * checks the sum. The hero drops its overview and shows the title on one line.
+ * safe area of a 1080p TV, also at the Large interface size, where there is least room (540 dp
+ * high, 27 dp safe area at the bottom). From the top of the screen, that takes the hero, two row
+ * titles with their 8 dp gap, the focused row (a 1.5× poster, 8 dp, one title line of about 22 dp),
+ * the 16 dp between rows and the next row's poster: [SMALL_HOME_FITS] checks the sum. The hero
+ * drops its overview and shows the title on one line.
  */
 object TvHomeSizes {
     /**
@@ -105,9 +115,32 @@ object TvHomeSizes {
         }
 
     /**
-     * The room from the hero down at Small, in dp: 540 high, less the 27 dp bottom safe area, the
-     * gaps (8 dp under each row title, 16 dp between rows) and the title line under a poster (8 dp
-     * and about 22 dp).
+     * The padding under the last row of Home on a screen [screenHeight] high, so that row can
+     * scroll up to the hero like the others (#1453). [lastRow] is the direction of its cards.
+     *
+     * It leaves out the text under the cards, whose height follows the font. The padding is that
+     * much more than needed, which does not show: the list stops where the focused row meets the
+     * hero.
+     */
+    fun rowsBottomPadding(
+        screenHeight: Dp,
+        size: PosterSize,
+        interfaceSize: InterfaceSize,
+        lastRow: Direction,
+    ): Dp {
+        val poster = TvPosterSizes.cardWidth(lastRow, size) / TvPosterSizes.aspectRatio(lastRow)
+        val rows =
+            screenHeight - heroHeight(size, interfaceSize) - TvSafeArea.vertical(interfaceSize)
+        return (rows - rowTitleHeight(size) - ROW_TITLE_GAP - poster).coerceAtLeast(0.dp)
+    }
+
+    private val ROW_TITLE_GAP = 8.dp
+
+    /**
+     * What the hero, two row titles and two posters may take together at Small, in dp, at the Large
+     * interface size: 540 high, less the 27 dp bottom safe area, the gaps (8 dp under each row
+     * title, 16 dp between rows) and the title line under a poster (8 dp and about 22 dp). The
+     * other interface sizes have more dp for the same rows.
      */
     internal const val SMALL_HOME_FITS = 540 - 27 - 8 - 8 - 16 - 8 - 22
 }

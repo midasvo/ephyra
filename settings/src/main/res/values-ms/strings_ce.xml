@@ -237,9 +237,11 @@
     <string name="ce_pref_side_backdrop_summary">Pada tablet dalam orientasi landskap, paparkan imej latar belakang item dalam bentuk asalnya di sebelah tajuk dan bukannya merentasi seluruh lebar</string>
     <string name="ce_pref_home_episode_images_summary_phone">Paparkan imej episod dan bukannya imej rancangan dalam Sambung tontonan, Seterusnya dan di bahagian atas halaman episod</string>
     <string name="ce_pref_poster_size">Saiz poster</string>
+    <string name="ce_pref_poster_size_summary">Mengubah saiz poster dan kad. Kecil menunjukkan lebih banyak tajuk serentak</string>
     <string name="ce_poster_size_small">Kecil</string>
     <string name="ce_poster_size_medium">Sederhana</string>
     <string name="ce_pref_interface_size">Saiz antara muka</string>
+    <string name="ce_pref_interface_size_summary">Mengubah saiz semua yang ada pada skrin. Besar ialah saiz aplikasi sebelum ini</string>
     <string name="ce_interface_size_large">Besar</string>
     <string name="ce_interface_size_normal">Biasa</string>
     <string name="ce_interface_size_compact">Padat</string>

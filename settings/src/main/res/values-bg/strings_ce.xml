@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Качеството, с което започват новите изтегляния. Изберете „Питай всеки път“, за да го избирате за всяко изтегляне.</string>
     <string name="ce_pref_download_quality_ask">Питай всеки път</string>
     <string name="ce_pref_poster_size">Размер на плакатите</string>
+    <string name="ce_pref_poster_size_summary">Променя размера на плакатите и картите. „Малък“ показва повече заглавия наведнъж</string>
     <string name="ce_poster_size_small">Малък</string>
     <string name="ce_poster_size_medium">Среден</string>
     <string name="ce_pref_interface_size">Размер на интерфейса</string>
+    <string name="ce_pref_interface_size_summary">Променя размера на всичко на екрана. „Голям“ е размерът, който приложението имаше преди</string>
     <string name="ce_interface_size_large">Голям</string>
     <string name="ce_interface_size_normal">Нормален</string>
     <string name="ce_interface_size_compact">Компактен</string>

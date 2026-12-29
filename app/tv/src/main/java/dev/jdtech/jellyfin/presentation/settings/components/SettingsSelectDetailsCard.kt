@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.presentation.settings.components
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,11 +11,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +43,7 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsSelectDetailsCard(
@@ -81,7 +90,33 @@ fun SettingsSelectDetailsCard(
                 Text(text = stringResource(id = it), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
+            // CE (#1453): focus comes in on the selected option, or on the first one when the value
+            // is not in the list. The pane goes from one setting to the next without leaving the
+            // composition, so the list's place is kept per setting.
+            val selected = options.indexOfFirst { it.first == preference.value }
+            val listState =
+                key(preference.nameStringResource) {
+                    rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceAtLeast(0))
+                }
+            val selectedRequester = remember { FocusRequester() }
+            val scope = rememberCoroutineScope()
+            fun selectedIsShown() =
+                listState.layoutInfo.visibleItemsInfo.any { it.index == selected }
             LazyColumn(
+                state = listState,
+                modifier =
+                    Modifier.onFocusChanged {
+                            // Left without a choice, far down the list: show the selected option.
+                            if (!it.hasFocus && selected >= 0 && !selectedIsShown()) {
+                                scope.launch { listState.scrollToItem(selected) }
+                            }
+                        }
+                        .focusProperties {
+                            onEnter = {
+                                if (selectedIsShown()) selectedRequester.requestFocus()
+                            }
+                        }
+                        .focusGroup(),
                 verticalArrangement =
                     Arrangement.spacedBy(
                         MaterialTheme.spacings.medium - MaterialTheme.spacings.extraSmall,
@@ -94,6 +129,12 @@ fun SettingsSelectDetailsCard(
                         isSelected = option.first == preference.value,
                         onSelect = onUpdate,
                         isEnabled = preference.enabled,
+                        modifier =
+                            if (option.first == preference.value) {
+                                Modifier.focusRequester(selectedRequester)
+                            } else {
+                                Modifier
+                            },
                     )
                 }
             }
@@ -106,6 +147,7 @@ private fun SettingsSelectDetailsCardItem(
     option: Pair<String?, String>,
     isSelected: Boolean,
     onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {
     Surface(
@@ -123,7 +165,7 @@ private fun SettingsSelectDetailsCardItem(
             ),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = ephyraFocusedGlow()),
         scale = ClickableSurfaceScale.None,
-        modifier = Modifier.radioState(isSelected),
+        modifier = modifier.radioState(isSelected),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

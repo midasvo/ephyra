@@ -239,9 +239,11 @@
     <string name="ce_pref_side_backdrop_summary">Sa tablet na naka-landscape, ipakita ang larawan ng background na may orihinal nitong sukat at hugis sa tabi ng pamagat sa halip na sa buong lapad</string>
     <string name="ce_pref_home_episode_images_summary_phone">Ipakita ang larawan ng episode sa halip na larawan ng palabas sa Ipagpatuloy ang panonood, sa Susunod, at sa itaas ng page ng episode</string>
     <string name="ce_pref_poster_size">Laki ng poster</string>
+    <string name="ce_pref_poster_size_summary">Binabago ang laki ng mga poster at card. Mas maraming pamagat ang sabay na ipinapakita ng Maliit</string>
     <string name="ce_poster_size_small">Maliit</string>
     <string name="ce_poster_size_medium">Katamtaman</string>
     <string name="ce_pref_interface_size">Laki ng interface</string>
+    <string name="ce_pref_interface_size_summary">Binabago ang laki ng lahat ng nasa screen. Malaki ang dating laki ng app</string>
     <string name="ce_interface_size_large">Malaki</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Siksik</string>

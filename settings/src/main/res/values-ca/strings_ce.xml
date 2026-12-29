@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">La qualitat amb què comencen les baixades noves. Tria Pregunta cada vegada per escollir-la a cada baixada.</string>
     <string name="ce_pref_download_quality_ask">Pregunta cada vegada</string>
     <string name="ce_pref_poster_size">Mida del cartell</string>
+    <string name="ce_pref_poster_size_summary">Canvia la mida dels cartells i les targetes. Petit mostra més títols alhora</string>
     <string name="ce_poster_size_small">Petit</string>
     <string name="ce_poster_size_medium">Mitjà</string>
     <string name="ce_pref_interface_size">Mida de la interfície</string>
+    <string name="ce_pref_interface_size_summary">Canvia la mida de tot el que es veu a la pantalla. Gran és la mida que tenia abans l\'aplicació</string>
     <string name="ce_interface_size_large">Gran</string>
     <string name="ce_interface_size_normal">Normal</string>
     <string name="ce_interface_size_compact">Compacta</string>

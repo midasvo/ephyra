@@ -31,14 +31,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.pin.TvSwitchPinDialog
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
-import dev.jdtech.jellyfin.ce.ui.components.TvDialog
+import dev.jdtech.jellyfin.ce.ui.components.TvConfirmDialog
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyUser
 import dev.jdtech.jellyfin.domain.common.model.UserId
@@ -217,8 +215,10 @@ internal fun UsersScreenLayout(state: UsersState, onAction: (UsersAction) -> Uni
     TvSwitchPinDialog(state = state, onAction = onAction)
 
     removing?.let { user ->
-        RemoveUserDialog(
-            userName = user.name,
+        TvConfirmDialog(
+            title = stringResource(SetupR.string.remove_user_dialog),
+            text = stringResource(SetupR.string.remove_user_dialog_text, user.name),
+            confirmLabel = stringResource(SetupR.string.confirm),
             onConfirm = {
                 removing = null
                 if (focusedUserId == user.id) focusedUserId = null
@@ -252,42 +252,6 @@ private fun openerRequester(
                 ?.value
         else -> null
     }
-
-@Composable
-private fun RemoveUserDialog(userName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val cancelRequester = remember { FocusRequester() }
-
-    TvDialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.large) {
-            Column(modifier = Modifier.padding(MaterialTheme.spacings.default)) {
-                Text(
-                    text = stringResource(SetupR.string.remove_user_dialog),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
-                Text(
-                    text = stringResource(SetupR.string.remove_user_dialog_text, userName),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
-                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium)) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        border = ephyraButtonBorder(),
-                        modifier = Modifier.focusRequester(cancelRequester),
-                    ) {
-                        Text(text = stringResource(SetupR.string.cancel))
-                    }
-                    Button(onClick = onConfirm) {
-                        Text(text = stringResource(SetupR.string.confirm))
-                    }
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) { cancelRequester.requestFocus() }
-}
 
 private val previewUsers =
     listOf(

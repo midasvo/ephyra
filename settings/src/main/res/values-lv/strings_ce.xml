@@ -241,9 +241,11 @@
     <string name="ce_pref_side_backdrop_summary">Planšetdatora ainavorientācijā rādīt fona attēlu blakus nosaukumam tā sākotnējā formā, nevis visā platumā</string>
     <string name="ce_pref_home_episode_images_summary_phone">Sadaļās „Turpināt skatīties“, „Nākamais“ un sērijas lapas augšdaļā rādīt sērijas attēlu seriāla attēla vietā</string>
     <string name="ce_pref_poster_size">Plakāta izmērs</string>
+    <string name="ce_pref_poster_size_summary">Maina plakātu un kartīšu izmēru. “Mazs” vienlaikus rāda vairāk nosaukumu</string>
     <string name="ce_poster_size_small">Mazs</string>
     <string name="ce_poster_size_medium">Vidējs</string>
     <string name="ce_pref_interface_size">Saskarnes izmērs</string>
+    <string name="ce_pref_interface_size_summary">Maina visa ekrānā redzamā izmēru. “Liels” ir lietotnes iepriekšējais izmērs</string>
     <string name="ce_interface_size_large">Liels</string>
     <string name="ce_interface_size_normal">Parasts</string>
     <string name="ce_interface_size_compact">Kompakts</string>

@@ -8,9 +8,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
@@ -171,6 +173,19 @@ class PersonHeaderTest {
     @Test
     fun `the dialog fits inside the safe area at font scale 1_3`() = runComposeUiTest {
         assertDialogFitsSafeArea(fontScale = 1.3f)
+    }
+
+    /** #1453: a blank line took the second of the two lines, and "…" stood alone on the third. */
+    @Test
+    fun `the biography runs its paragraphs on, and the dialog keeps them`() = runComposeUiTest {
+        val paragraphs = "Born in The Hague.\r\n\r\nAn actor.\n$longBiography"
+        setPerson(biography = paragraphs)
+
+        onNode(hasText("Born in The Hague. An actor. A biography", substring = true)).assertExists()
+
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+        onNodeWithTag(TV_TEXT_DIALOG_TEXT_TAG).assertTextEquals(paragraphs)
     }
 
     @Test

@@ -271,9 +271,11 @@
     <string name="ce_pref_download_quality_summary">Laatu, jolla uudet lataukset alkavat. Valitse Kysy joka kerta, jos haluat valita sen jokaiselle lataukselle.</string>
     <string name="ce_pref_download_quality_ask">Kysy joka kerta</string>
     <string name="ce_pref_poster_size">Julisteen koko</string>
+    <string name="ce_pref_poster_size_summary">Muuttaa julisteiden ja korttien kokoa. Pieni näyttää enemmän nimikkeitä kerralla</string>
     <string name="ce_poster_size_small">Pieni</string>
     <string name="ce_poster_size_medium">Keskikokoinen</string>
     <string name="ce_pref_interface_size">Käyttöliittymän koko</string>
+    <string name="ce_pref_interface_size_summary">Muuttaa kaiken näytöllä olevan kokoa. Suuri on sovelluksen aiempi koko</string>
     <string name="ce_interface_size_large">Suuri</string>
     <string name="ce_interface_size_normal">Normaali</string>
     <string name="ce_interface_size_compact">Tiivis</string>

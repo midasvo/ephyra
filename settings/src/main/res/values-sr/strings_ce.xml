@@ -241,9 +241,11 @@
     <string name="ce_pref_side_backdrop_summary">На водоравно постављеном таблету приказује позадинску слику у изворним пропорцијама поред наслова уместо преко целе ширине</string>
     <string name="ce_pref_home_episode_images_summary_phone">Приказује слику епизоде уместо слике серије у редовима „Наставите гледање“, „Следеће на реду“ и на врху странице епизоде</string>
     <string name="ce_pref_poster_size">Величина постера</string>
+    <string name="ce_pref_poster_size_summary">Мења величину постера и картица. „Мали“ приказује више наслова одједном</string>
     <string name="ce_poster_size_small">Мали</string>
     <string name="ce_poster_size_medium">Средњи</string>
     <string name="ce_pref_interface_size">Величина интерфејса</string>
+    <string name="ce_pref_interface_size_summary">Мења величину свега на екрану. „Велики“ је величина коју је апликација имала раније</string>
     <string name="ce_interface_size_large">Велики</string>
     <string name="ce_interface_size_normal">Нормалан</string>
     <string name="ce_interface_size_compact">Компактан</string>

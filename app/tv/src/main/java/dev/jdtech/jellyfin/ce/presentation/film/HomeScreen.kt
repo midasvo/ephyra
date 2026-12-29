@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -303,8 +304,23 @@ internal fun HomeScreenLayout(
             CompositionLocalProvider(LocalBringIntoViewSpec provides rowAtTop) {
                 // #423: the list ends at the safe area instead of padding its content, so the row
                 // below the focused one doesn't show its title in the bottom margin.
+                // #1453: room under the last row, so it too can move up to the hero.
+                val screenHeight =
+                    with(LocalDensity.current) {
+                        LocalWindowInfo.current.containerSize.height.toDp()
+                    }
                 LazyColumn(
                     state = listState,
+                    contentPadding =
+                        PaddingValues(
+                            bottom =
+                                TvHomeSizes.rowsBottomPadding(
+                                    screenHeight = screenHeight,
+                                    size = posterSize,
+                                    interfaceSize = LocalInterfaceSize.current,
+                                    lastRow = rows.last().direction,
+                                ),
+                        ),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
                     modifier =
                         Modifier.fillMaxSize()
