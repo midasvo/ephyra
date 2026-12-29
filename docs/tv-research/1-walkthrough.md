@@ -31,7 +31,7 @@ The code inventory is in [1-inventory.md](1-inventory.md).
 
 ### About 4K
 
-I didn't test it separately. Android TV runs a 4K panel at the same dp size as 1080p (3840×2160 at density 640 = 1920×1080 dp), so the layout is the same. On 4K, the only differences are artwork sharpness and how much memory decoded images take. Those belong to the image-size work from #114 and to measurements on the box. The 4K emulator image (`ce_tv_4k`) is set up for when it's needed.
+I didn't test it separately. Android TV gives a 4K panel the same dp size as 1080p (3840×2160 at density 640 = 960×540 dp), so the layout is the same. On a TV that draws its UI at 4K, the only differences are artwork sharpness and how much memory decoded images take. Those belong to the image-size work from #114 and to measurements on the box. The 4K emulator (`ce_tv_4k`) doesn't show them: its image draws the UI at 1920×1080 ([dev-environment.md](../dev-environment.md#the-4k-tv-emulator)).
 
 ### Phase 1 status
 

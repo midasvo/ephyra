@@ -208,7 +208,7 @@ is a test tone. `EMULATOR_FLAGS` adds flags of your own, such as `-no-window`.
 | `ce_tablet_10` | `emulator-5584` | Pixel Tablet, 1280x800 dp |
 | `ce_fold` | `emulator-5586` | Foldable |
 | `ce_tv_1080p` | `emulator-5572` | Android TV 14, 1080p, 32-bit x86 |
-| `ce_tv_4k` | `emulator-5574` | Android TV 14, 4K (same dp as 1080p: only artwork and memory differ) |
+| `ce_tv_4k` | `emulator-5574` | Android TV 14, 4K panel, UI drawn at 1080p (see below) |
 
 The system images are `system-images;android-34;google_apis;x86_64` and
 `system-images;android-34;android-tv;x86`. Install them yourself with `sdkmanager`: it asks you
@@ -219,6 +219,30 @@ splits a package name on `;`: put the name in a file and pass `--package_file=<f
 software rendering, because mpv crashes emulators that render on the host GPU; `start <name>
 --gpu` is faster for work that never opens mpv. Three emulators next to a Gradle build is fine on
 a strong machine; more makes everything slow.
+
+### The 4K TV emulator
+
+`ce_tv_4k` has a panel of 3840x2160 at 640 dpi, but its UI is 1920x1080 at 320 dpi: 960x540 dp, the
+same as `ce_tv_1080p`, and a screenshot is 1920x1080 as well. Google's TV image sets this
+(`config_maxUiWidth` is 1920), and changing it takes root, which the image does not have. Layout,
+text and artwork therefore come out as on `ce_tv_1080p`. The app does see a 3840x2160 display mode.
+For a UI that is really drawn at 4K you need a TV that does so.
+
+**Do not run `wm size` on it, not even `wm size reset`.** The image stores 1920x1080 as a forced
+size, and from the next boot on it no longer halves the density, so apps get 480x270 dp and
+everything is twice as big (#1454). Deleting `display_size_forced` from the settings does not help.
+`avds.sh start` notices and runs `wm density reset`, which is right until the next boot; after an
+`adb reboot`, run it yourself. To remove the stored size without losing the app's login, start the
+emulator once with a 1080p panel, where `wm size reset` does work:
+
+```bash
+EMULATOR_FLAGS="-skin 1920x1080" scripts/avds.sh start ce_tv_4k
+adb -s emulator-5574 shell wm size reset
+sleep 10                               # Android writes the change to disk a little later
+scripts/avds.sh stop ce_tv_4k          # and start it again as usual
+```
+
+To check it: `adb -s emulator-5574 shell am get-config` has `sw540dp-w960dp-h540dp`.
 
 ### Older Android versions
 

@@ -71,7 +71,7 @@ device_for() {
     ce_tablet_8) echo small_tablet ;;        # resized to 1024x640 dp in config.ini
     ce_tablet_10) echo pixel_tablet ;;       # 1280x800 dp, natural orientation landscape
     ce_tv_1080p) echo tv_1080p ;;            # 960x540 dp
-    ce_tv_4k) echo tv_4k ;;                  # 960x540 dp at 4K
+    ce_tv_4k) echo tv_4k ;;                  # 960x540 dp: 4K panel, UI drawn at 1920x1080
     ce_fold)
       local d
       for d in pixel_fold pixel_9_pro_fold pixel_10_pro_fold; do
@@ -210,6 +210,17 @@ wait_booted() { # wait_booted <name> [emulator pid]: one 10-minute deadline for 
   done
 }
 
+# The TV image draws its UI at most 1920 px wide, so on the 4K panel it halves the density: 640 dpi
+# becomes 320, and apps get 960x540 dp. After any `wm size` (`wm size reset` too) Android has a
+# forced size stored and stops halving at the next boot, which leaves 480x270 dp. `wm size` cannot
+# clear that; `wm density reset` puts 320 back until the next boot. See docs/dev-environment.md.
+fix_4k_density() { # fix_4k_density <serial>
+  if "$ADB" -s "$1" shell wm density | tr -d '\r' | grep -qx "Override density: 640"; then
+    echo "$1 has a forced display size stored: putting its density back to 320" >&2
+    "$ADB" -s "$1" shell wm density reset
+  fi
+}
+
 start_one() { # start_one <name> [--gpu]
   local n="$1" p gpu="-gpu swiftshader_indirect" pid
   p="$(port "$n")"
@@ -220,6 +231,7 @@ start_one() { # start_one <name> [--gpu]
     ${EMULATOR_FLAGS:-} >/dev/null 2>&1 &
   pid=$!
   wait_booted "$n" "$pid" || return 1
+  if [ "$n" = ce_tv_4k ]; then fix_4k_density "emulator-$p"; fi
   # Volume down to 0. `cmd media_session volume --set 0` reports success and changes nothing on
   # the API 34 images; key presses do.
   "$ADB" -s "emulator-$p" shell 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do input keyevent 25; done' || true
