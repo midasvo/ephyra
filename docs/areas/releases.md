@@ -263,6 +263,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - [#172](https://github.com/midasvo/ephyra/issues/172), [#174](https://github.com/midasvo/ephyra/issues/174): the app became Ephyra and the repository `midasvo/ephyra`. The application ID stayed, so installs update.
 - [#177](https://github.com/midasvo/ephyra/issues/177): Google Play. [#1058](https://github.com/midasvo/ephyra/issues/1058): the Play bundles built and uploaded in CI, in a workflow of their own.
 - [#733](https://github.com/midasvo/ephyra/issues/733): merges of `refactor/` branches publish no beta.
+- [ADR 0007](../architecture/adr/0007-pre-release-channels.md) ([#1461](https://github.com/midasvo/ephyra/issues/1461)), proposed and not built: betas named after the version they lead to and at most one a day, test builds apart from betas, release candidates that install over stable. Until it is accepted and built, this guide describes what the workflows do.
 - [#960](https://github.com/midasvo/ephyra/issues/960): the smoke test before a release.
 - [#977](https://github.com/midasvo/ephyra/issues/977): checksums and a provenance attestation on every release (#979), and `reproduce.yml` to rebuild a release and compare it.
 
