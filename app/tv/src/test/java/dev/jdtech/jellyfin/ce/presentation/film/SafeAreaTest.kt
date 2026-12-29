@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.ce.presentation.film
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
@@ -8,14 +9,18 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
+import dev.jdtech.jellyfin.ce.ui.TvPosterSizes
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
+import dev.jdtech.jellyfin.core.presentation.posters.LocalPosterSize
+import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
 import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.film.presentation.home.HomeState
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.flowOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.junit.jupiter.RobolectricExtension
 
 /** #423: text stays above the bottom of the TV safe area (5 %, 27 dp) on a 960 x 540 dp screen. */
@@ -100,7 +106,41 @@ class SafeAreaTest {
             }
         }
         waitForIdle()
-        val counter = onNodeWithText("1 / ${movies.size}")
+        val counter = onNodeWithText("1\n/ ${movies.size}")
         assertAboveSafeBottom(counter.getBoundsInRoot().bottom, "The position counter")
+    }
+
+    /**
+     * #1453: it was over the titles of the last column when the grid had narrow columns. With real
+     * text widths, which the counter's place depends on.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun libraryCounterStaysOffTheLastColumn() = runComposeUiTest {
+        val many =
+            (0 until 1200).map {
+                dummyMovie.copy(id = UUID(2, it.toLong()).toString().toItemId(), name = "Movie $it")
+            }
+        setContent {
+            FindroidTheme {
+                CompositionLocalProvider(LocalPosterSize provides PosterSize.SMALL) {
+                    LibraryScreenLayout(
+                        libraryName = "Movies",
+                        state = LibraryState(items = flowOf(PagingData.from(many))),
+                        onAction = {},
+                    )
+                }
+            }
+        }
+        waitForIdle()
+        val columns = TvPosterSizes.gridColumns(PosterSize.SMALL, InterfaceSize.LARGE)
+        val lastCard = onNodeWithTag(libraryCardTag(many[columns - 1].id)).getBoundsInRoot()
+        val counter = onNodeWithTag(COUNTER_TAG).getBoundsInRoot()
+        assertTrue(
+            counter.left >= lastCard.right,
+            message =
+                "the counter starts at ${counter.left}, the last card ends at ${lastCard.right}",
+        )
+        assertTrue(counter.right <= 960.dp - TvSafeArea.horizontal(InterfaceSize.LARGE))
     }
 }
