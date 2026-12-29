@@ -34,6 +34,13 @@ object TvPosterSizes {
                 }
         }
 
+    /** The width of a card's image over its height. */
+    fun aspectRatio(direction: Direction): Float =
+        when (direction) {
+            Direction.HORIZONTAL -> 1.77f
+            Direction.VERTICAL -> 0.66f
+        }
+
     /**
      * The number of columns of a library or collection grid at [size]. The grid fills the width of
      * the screen, so the cards only get smaller with [interfaceSize] when there are more of them
@@ -121,12 +128,7 @@ object TvHomeSizes {
         interfaceSize: InterfaceSize,
         lastRow: Direction,
     ): Dp {
-        val poster =
-            TvPosterSizes.cardWidth(lastRow, size) /
-                when (lastRow) {
-                    Direction.HORIZONTAL -> 1.77f
-                    Direction.VERTICAL -> 0.66f
-                }
+        val poster = TvPosterSizes.cardWidth(lastRow, size) / TvPosterSizes.aspectRatio(lastRow)
         val rows =
             screenHeight - heroHeight(size, interfaceSize) - TvSafeArea.vertical(interfaceSize)
         return (rows - rowTitleHeight(size) - ROW_TITLE_GAP - poster).coerceAtLeast(0.dp)

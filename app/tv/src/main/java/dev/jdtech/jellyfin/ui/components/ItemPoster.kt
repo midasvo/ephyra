@@ -25,6 +25,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import dev.jdtech.jellyfin.ce.ui.TvPosterSizes
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeName
@@ -68,7 +69,7 @@ fun ItemPoster(
         modifier =
             modifier
                 .fillMaxWidth()
-                .aspectRatio(if (direction == Direction.HORIZONTAL) 1.77f else 0.66f)
+                .aspectRatio(TvPosterSizes.aspectRatio(direction))
                 .background(MaterialTheme.colorScheme.surface),
     ) {
         if (imageUri == null) {
