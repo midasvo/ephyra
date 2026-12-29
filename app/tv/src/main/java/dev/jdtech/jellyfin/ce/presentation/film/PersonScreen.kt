@@ -340,6 +340,9 @@ internal const val PERSON_BIOGRAPHY_TAG = "ce_person_biography"
  * The biography beside the photo, cut to the lines that fit (#508). Only when it is cut, it takes
  * focus with the Ephyra ring and OK opens the full text; Back from the dialog puts focus on it
  * again ([TvOverviewText], shared with the item pages since #545).
+ *
+ * The header has room for two or three lines, so its paragraphs run on (#1453): a blank line took
+ * one of them and left "…" alone on the next. The dialog keeps the paragraphs.
  */
 @Composable
 private fun PersonBiography(name: String, biography: String, modifier: Modifier = Modifier) {
@@ -348,9 +351,14 @@ private fun PersonBiography(name: String, biography: String, modifier: Modifier 
         text = biography,
         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
         testTag = PERSON_BIOGRAPHY_TAG,
+        preview = remember(biography) { withoutLineBreaks(biography) },
         modifier = modifier,
     )
 }
+
+private val LINE_BREAKS = Regex("""\s*[\r\n]\s*""")
+
+internal fun withoutLineBreaks(text: String): String = text.trim().replace(LINE_BREAKS, " ")
 
 @Preview(device = "id:tv_1080p")
 @Composable
