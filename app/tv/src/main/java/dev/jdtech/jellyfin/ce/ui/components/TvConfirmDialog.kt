@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -21,6 +24,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -44,12 +48,21 @@ fun TvConfirmDialog(
     TvDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.large,
-            modifier = Modifier.onPreviewKeyEvent { heldOk.consumes(it.nativeKeyEvent) },
+            modifier =
+                Modifier.heightIn(max = TvSafeArea.height).onPreviewKeyEvent {
+                    heldOk.consumes(it.nativeKeyEvent)
+                },
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacings.default)) {
                 Text(text = title, style = MaterialTheme.typography.headlineMedium)
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
-                Text(text = text, style = MaterialTheme.typography.bodyMedium)
+                // The buttons get their room first, however long the name in the text is.
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier =
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
                 Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium)) {
                     OutlinedButton(

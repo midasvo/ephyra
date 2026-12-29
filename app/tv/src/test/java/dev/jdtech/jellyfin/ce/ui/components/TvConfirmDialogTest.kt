@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.AndroidComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -95,6 +96,30 @@ class TvConfirmDialogTest {
                 ),
                 actions,
             )
+        }
+
+    @Test
+    fun `a very long text leaves both buttons in view`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            setContent {
+                FindroidTheme {
+                    TvConfirmDialog(
+                        title = "Remove server",
+                        text = "A server with a very long name\n".repeat(60),
+                        confirmLabel = "Confirm",
+                        onConfirm = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+            waitForIdle()
+
+            for (label in listOf("Cancel", "Confirm")) {
+                val node = button(label).assertIsDisplayed().fetchSemanticsNode()
+                assertTrue(node.size.height >= 20, message = "$label is ${node.size} px")
+                val bottom = node.positionInRoot.y + node.size.height
+                assertTrue(bottom <= 540f - 2 * 27f, message = "$label ends at $bottom px")
+            }
         }
 
     /** As the window gets the keys: OK is still down when the dialog opens. */
