@@ -33,6 +33,7 @@ import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.components.radioState
 import dev.jdtech.jellyfin.player.local.R as PlayerR
@@ -51,7 +52,8 @@ fun TvSubtitleDialog(
 ) {
     TvDialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.width(580.dp),
+            // #1453: inside the TV safe area; the list takes what the rest leaves and scrolls.
+            modifier = Modifier.width(580.dp).heightIn(max = TvSafeArea.height),
             shape = RoundedCornerShape(12.dp),
             colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
@@ -150,7 +152,7 @@ fun TvSubtitleDialog(
                 LazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.extraSmall),
-                    modifier = Modifier.heightIn(max = 380.dp),
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
                     itemsIndexed(options) { index, option ->
                         ListItem(
