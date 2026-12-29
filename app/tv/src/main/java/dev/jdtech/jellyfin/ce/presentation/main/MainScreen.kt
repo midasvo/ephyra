@@ -8,9 +8,12 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,7 +52,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -272,7 +277,59 @@ internal val DrawerStartPadding: Dp
 internal fun drawerEndPadding(drawerValue: DrawerValue): Dp =
     if (drawerValue == DrawerValue.Open) 12.dp else 0.dp
 
-@OptIn(ExperimentalComposeUiApi::class)
+private val DrawerItemHeight = 48.dp
+private val DrawerItemGap = 4.dp
+
+/** The room above and below the 24 dp icon in its item. */
+private val DrawerIconInset = 12.dp
+
+/**
+ * The height for a list of items, [gap] apart, in [available] pixels, so that its edge cuts no
+ * icon: all of it when the last item in view shows its whole icon or only the [inset] above it, and
+ * otherwise without that item.
+ */
+internal fun wholeIconsHeight(available: Int, item: Int, gap: Int, inset: Int): Int {
+    val whole = (available + gap) / (item + gap) * (item + gap)
+    val cutItem = available - whole
+    return if (cutItem <= inset || cutItem >= item - inset) available
+    else (whole - gap).coerceAtLeast(0)
+}
+
+/**
+ * #1453: the destinations between the profile and Settings, without a cut icon at the bottom. The
+ * list used to end wherever the space did, and at the Normal interface size that left a sliver of
+ * the next icon.
+ */
+private fun Modifier.wholeDrawerIcons() = layout { measurable, constraints ->
+    val height =
+        wholeIconsHeight(
+            available = constraints.maxHeight,
+            item = DrawerItemHeight.roundToPx(),
+            gap = DrawerItemGap.roundToPx(),
+            inset = DrawerIconInset.roundToPx(),
+        )
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = height))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/**
+ * Keeps the focused item a third down the list, as the TV default does, but on the place of a whole
+ * item, so the list has no cut icon at its top either (#1453).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun wholeItemsSpec(item: Int, gap: Int) =
+    object : BringIntoViewSpec {
+        override fun calculateScrollDistance(
+            offset: Float,
+            size: Float,
+            containerSize: Float,
+        ): Float {
+            val step = item + gap
+            return offset - (containerSize * .3f / step).toInt() * step
+        }
+    }
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Suppress("DEPRECATION")
 @Composable
 fun MainScreenLayout(
@@ -320,6 +377,13 @@ fun MainScreenLayout(
     }
 
     val isHome = activeDestinationKey == DESTINATION_HOME
+    val density = LocalDensity.current
+    val drawerListSpec =
+        remember(density) {
+            with(density) {
+                wholeItemsSpec(DrawerItemHeight.roundToPx(), DrawerItemGap.roundToPx())
+            }
+        }
 
     // Shows [key] and moves focus into it, so focus never stays on a node that just left the
     // composition. While the destination has nothing focusable yet (still loading), focus goes to
@@ -469,137 +533,158 @@ fun MainScreenLayout(
                 // last: Back from a library goes Home without passing the drawer, and a restorer
                 // then sent Back and Left on Home to that library (#411). A request for one item
                 // (Enter) gets that item.
-                LazyColumn(
-                    modifier =
-                        Modifier.weight(1f)
-                            .focusProperties {
-                                onEnter = {
-                                    if (requestedFocusDirection != FocusDirection.Enter) {
-                                        drawerRequester(activeDestinationKey).tryRequestFocus()
+                Box(modifier = Modifier.weight(1f)) {
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides drawerListSpec) {
+                        LazyColumn(
+                            modifier =
+                                Modifier.wholeDrawerIcons()
+                                    .focusProperties {
+                                        onEnter = {
+                                            if (requestedFocusDirection != FocusDirection.Enter) {
+                                                drawerRequester(activeDestinationKey)
+                                                    .tryRequestFocus()
+                                            }
+                                        }
+                                    }
+                                    .focusGroup()
+                                    .focusProperties { down = settingsFocusRequester },
+                            verticalArrangement = Arrangement.spacedBy(DrawerItemGap),
+                        ) {
+                            item(key = DESTINATION_SEARCH) {
+                                NavigationDrawerItem(
+                                    selected = activeDestinationKey == DESTINATION_SEARCH,
+                                    onClick = {
+                                        showDestination(
+                                            DESTINATION_SEARCH,
+                                            fallback = drawerRequester(DESTINATION_SEARCH),
+                                        )
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            painter =
+                                                painterResource(id = CoreR.drawable.ic_search),
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier.size(24.dp).testTag("drawer_icon_search"),
+                                        )
+                                    },
+                                    border = ephyraDrawerItemBorder(),
+                                    modifier =
+                                        Modifier.focusRequester(drawerRequester(DESTINATION_SEARCH))
+                                            .testTag("drawer_item_search"),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = CoreR.string.search),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
+
+                            item(key = DESTINATION_HOME) {
+                                NavigationDrawerItem(
+                                    selected = activeDestinationKey == DESTINATION_HOME,
+                                    onClick = {
+                                        showDestination(
+                                            DESTINATION_HOME,
+                                            fallback = homeFocusRequester,
+                                        )
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            painter = painterResource(id = CoreR.drawable.ic_home),
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier.size(24.dp).testTag("drawer_icon_home"),
+                                        )
+                                    },
+                                    border = ephyraDrawerItemBorder(),
+                                    modifier =
+                                        Modifier.focusRequester(homeFocusRequester)
+                                            .testTag("drawer_item_home"),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = CoreR.string.title_home),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
+
+                            if (showFavorites) {
+                                item(key = DESTINATION_FAVORITES) {
+                                    NavigationDrawerItem(
+                                        selected = activeDestinationKey == DESTINATION_FAVORITES,
+                                        onClick = {
+                                            showDestination(
+                                                DESTINATION_FAVORITES,
+                                                fallback = drawerRequester(DESTINATION_FAVORITES),
+                                            )
+                                        },
+                                        leadingContent = {
+                                            Icon(
+                                                painter =
+                                                    painterResource(id = CoreR.drawable.ic_heart),
+                                                contentDescription = null,
+                                                modifier =
+                                                    Modifier.size(24.dp)
+                                                        .testTag("drawer_icon_favorites"),
+                                            )
+                                        },
+                                        border = ephyraDrawerItemBorder(),
+                                        modifier =
+                                            Modifier.focusRequester(
+                                                    drawerRequester(DESTINATION_FAVORITES),
+                                                )
+                                                .testTag("drawer_item_favorites"),
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = CoreR.string.title_favorite),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            modifier = Modifier.padding(start = 8.dp),
+                                        )
                                     }
                                 }
                             }
-                            .focusGroup()
-                            .focusProperties { down = settingsFocusRequester },
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    item(key = DESTINATION_SEARCH) {
-                        NavigationDrawerItem(
-                            selected = activeDestinationKey == DESTINATION_SEARCH,
-                            onClick = {
-                                showDestination(
-                                    DESTINATION_SEARCH,
-                                    fallback = drawerRequester(DESTINATION_SEARCH),
-                                )
-                            },
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(id = CoreR.drawable.ic_search),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp).testTag("drawer_icon_search"),
-                                )
-                            },
-                            border = ephyraDrawerItemBorder(),
-                            modifier =
-                                Modifier.focusRequester(drawerRequester(DESTINATION_SEARCH))
-                                    .testTag("drawer_item_search"),
-                        ) {
-                            Text(
-                                text = stringResource(id = CoreR.string.search),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
 
-                    item(key = DESTINATION_HOME) {
-                        NavigationDrawerItem(
-                            selected = activeDestinationKey == DESTINATION_HOME,
-                            onClick = {
-                                showDestination(DESTINATION_HOME, fallback = homeFocusRequester)
-                            },
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(id = CoreR.drawable.ic_home),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp).testTag("drawer_icon_home"),
-                                )
-                            },
-                            border = ephyraDrawerItemBorder(),
-                            modifier =
-                                Modifier.focusRequester(homeFocusRequester)
-                                    .testTag("drawer_item_home"),
-                        ) {
-                            Text(
-                                text = stringResource(id = CoreR.string.title_home),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-
-                    if (showFavorites) {
-                        item(key = DESTINATION_FAVORITES) {
-                            NavigationDrawerItem(
-                                selected = activeDestinationKey == DESTINATION_FAVORITES,
-                                onClick = {
-                                    showDestination(
-                                        DESTINATION_FAVORITES,
-                                        fallback = drawerRequester(DESTINATION_FAVORITES),
-                                    )
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        painter = painterResource(id = CoreR.drawable.ic_heart),
-                                        contentDescription = null,
-                                        modifier =
-                                            Modifier.size(24.dp).testTag("drawer_icon_favorites"),
-                                    )
-                                },
-                                border = ephyraDrawerItemBorder(),
-                                modifier =
-                                    Modifier.focusRequester(drawerRequester(DESTINATION_FAVORITES))
-                                        .testTag("drawer_item_favorites"),
-                            ) {
-                                Text(
-                                    text = stringResource(id = CoreR.string.title_favorite),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    items(libraries, key = { it.id }) { library ->
-                        val itemKey = libraryDestinationKey(library.id)
-                        NavigationDrawerItem(
-                            selected = activeDestinationKey == itemKey,
-                            onClick = {
-                                showDestination(itemKey, fallback = drawerRequester(itemKey))
-                            },
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(id = library.type.drawerIconRes()),
-                                    contentDescription = null,
+                            items(libraries, key = { it.id }) { library ->
+                                val itemKey = libraryDestinationKey(library.id)
+                                NavigationDrawerItem(
+                                    selected = activeDestinationKey == itemKey,
+                                    onClick = {
+                                        showDestination(
+                                            itemKey,
+                                            fallback = drawerRequester(itemKey),
+                                        )
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            painter =
+                                                painterResource(id = library.type.drawerIconRes()),
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier.size(24.dp)
+                                                    .testTag(
+                                                        "drawer_icon_library_${library.id.asString()}",
+                                                    ),
+                                        )
+                                    },
+                                    border = ephyraDrawerItemBorder(),
                                     modifier =
-                                        Modifier.size(24.dp)
+                                        Modifier.focusRequester(drawerRequester(itemKey))
                                             .testTag(
-                                                "drawer_icon_library_${library.id.asString()}",
+                                                "drawer_item_library_${library.id.asString()}",
                                             ),
-                                )
-                            },
-                            border = ephyraDrawerItemBorder(),
-                            modifier =
-                                Modifier.focusRequester(drawerRequester(itemKey))
-                                    .testTag("drawer_item_library_${library.id.asString()}"),
-                        ) {
-                            Text(
-                                text = library.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
+                                ) {
+                                    Text(
+                                        text = library.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
