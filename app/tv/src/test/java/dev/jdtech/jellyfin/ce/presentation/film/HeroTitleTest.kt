@@ -44,10 +44,10 @@ class HeroTitleTest {
 
     @Test fun `whole letters at every size`() = assertWholeLetters(PosterSize.entries)
 
-    /** The title shrinks to the height it has at Small. */
+    /** The letters stay as large as they are. At 1.3 a 36 sp title does not grow, at 2 it would. */
     @Test
     fun `whole letters at Small with a larger system font`() {
-        RuntimeEnvironment.setFontScale(1.3f)
+        RuntimeEnvironment.setFontScale(2f)
         assertWholeLetters(listOf(PosterSize.SMALL))
     }
 
@@ -91,6 +91,17 @@ class HeroTitleTest {
                     .config[SemanticsActions.GetTextLayoutResult]
                     .action
                     ?.invoke(layouts)
+                if (posterSize == PosterSize.SMALL) {
+                    // One line of 36 dp letters, however large the system font is.
+                    val density =
+                        RuntimeEnvironment.getApplication().resources.displayMetrics.density
+                    val line = 1.26f * 36 * density * interfaceSize.factor
+                    val height = layouts.single().size.height
+                    assertTrue(
+                        height <= line + 1,
+                        message = "$interfaceSize: the line is $height px, more than $line",
+                    )
+                }
                 val baseline = layouts.single().firstBaseline.roundToInt()
                 val pixels = title.captureToImage().toPixelMap()
 
