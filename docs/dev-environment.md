@@ -232,17 +232,22 @@ For a UI that is really drawn at 4K you need a TV that does so.
 size, and from the next boot on it no longer halves the density, so apps get 480x270 dp and
 everything is twice as big (#1454). Deleting `display_size_forced` from the settings does not help.
 `avds.sh start` notices and runs `wm density reset`, which is right until the next boot; after an
-`adb reboot`, run it yourself. To remove the stored size without losing the app's login, start the
-emulator once with a 1080p panel, where `wm size reset` does work:
+`adb reboot`, run it yourself.
+
+To remove the stored size without losing the app's login, start the emulator once with a 1080p
+panel, where `wm size reset` does work. If it is running, stop it first and wait until `adb devices`
+no longer lists `emulator-5574`: `avds.sh stop` returns before the emulator is gone.
 
 ```bash
-EMULATOR_FLAGS="-skin 1920x1080" scripts/avds.sh start ce_tv_4k
-adb -s emulator-5574 shell wm size reset
-sleep 10                               # Android writes the change to disk a little later
-scripts/avds.sh stop ce_tv_4k          # and start it again as usual
+EMULATOR_FLAGS="-skin 1920x1080" scripts/avds.sh start ce_tv_4k &&
+  adb -s emulator-5574 shell wm size reset &&
+  sleep 10 &&                          # Android writes the change to disk a little later
+  scripts/avds.sh stop ce_tv_4k
 ```
 
-To check it: `adb -s emulator-5574 shell am get-config` has `sw540dp-w960dp-h540dp`.
+Wait again until it is gone, then run `scripts/avds.sh start ce_tv_4k`. The repair worked if that
+does not print "has a forced display size stored". `wm density` and `am get-config` cannot tell you:
+after `avds.sh start` they look right with the stored size still there.
 
 ### Older Android versions
 
