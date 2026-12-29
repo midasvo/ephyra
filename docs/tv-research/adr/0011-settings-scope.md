@@ -24,7 +24,7 @@ On a TV this shows more than on a phone, since a TV is shared (see [7-settings.m
 
 3. **The first page shows the two apart**: the profile's pages under the profile's name, the device's under "Device".
 
-4. **The Device page can be locked.** One device PIN, set by whoever sets up the TV. When it is set, the Device page, Users and Servers ask for it. Profile settings are never behind it. Without a device PIN everything is open, as now.
+4. **The Device page can be locked.** One device PIN, set by whoever sets up the TV. When it is set, the Device page and Servers ask for it, and on Users so do the actions that change who is on the device (add a user, remove a user, switch server). Picking a profile on Users never asks for it: that is how people change who is watching. Profile settings are never behind it either. Without a device PIN everything is open, as now.
 
 5. **Both apps follow the scope.** The storage and the ports are shared. The phone shows the same rows in its own pages; the device lock is offered on TV first.
 
@@ -33,7 +33,7 @@ On a TV this shows more than on a phone, since a TV is shared (see [7-settings.m
 - The settings ports (`PlayerSettings`, `InterfaceSettings`, `MediaSegmentSettings`, …) read through the account in use. They are read live in some places and once in others; each read has to follow a profile switch. `ActiveServerHolder` already says when the account changes.
 - No migration of values: the stored device values stay and become the start for every profile. Removing a user from the device removes their settings.
 - A setting changed in the player and kept "for next time" (7-settings.md, step 3) is a profile setting.
-- The device PIN is a second secret next to the profile PIN. It uses the same hasher and store (`ProfileLock`), with the same "forgot it" answer: signing in to the server again.
+- The device PIN is a second secret next to the profile PIN. It uses the same hasher and store (`ProfileLock`). The profile PIN's "forgot it" answer does not work for it: that one removes the user in the user list, which the device PIN locks. So the device PIN's prompt has its own way out, "Forgot the PIN", which asks for the server password of the account that set it and then clears the PIN. An account without a password cannot set a device PIN.
 - The settings stay out of backups (`sharedpref` is excluded, #731). Wherever the profile values are kept, that stays true.
 - Tests: a contract test that two accounts do not read each other's profile settings, and that a device setting is the same for both.
 
