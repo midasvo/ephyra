@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.ce.presentation.player
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,12 +16,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -36,11 +40,13 @@ import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.components.TvDialog
 import dev.jdtech.jellyfin.ce.ui.components.radioState
+import dev.jdtech.jellyfin.ce.ui.focus.wholeItemsSpec
 import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import java.util.Locale
 
 /** CE (#619): Subtitle track selection and delay adjustment dialog for the TV player. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TvSubtitleDialog(
     options: List<String>,
@@ -149,33 +155,43 @@ fun TvSubtitleDialog(
                 val focusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) { if (options.isNotEmpty()) focusRequester.requestFocus() }
 
-                LazyColumn(
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.extraSmall),
-                    modifier = Modifier.weight(1f, fill = false),
-                ) {
-                    itemsIndexed(options) { index, option ->
-                        ListItem(
-                            selected = index == selectedIndex,
-                            onClick = {
-                                onSelectTrack(index)
-                                onDismiss()
-                            },
-                            headlineContent = {
-                                Text(text = option, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
-                            leadingContent = {
-                                RadioButton(selected = index == selectedIndex, onClick = null)
-                            },
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .radioState(index == selectedIndex)
-                                    .then(
-                                        if (index == initial)
-                                            Modifier.focusRequester(focusRequester)
-                                        else Modifier,
-                                    ),
-                        )
+                // #1453: with a track further down selected, the row above it shows whole.
+                val gap = MaterialTheme.spacings.extraSmall
+                val gapPx = with(LocalDensity.current) { gap.roundToPx() }
+                val rowSpec = remember(gapPx) { wholeItemsSpec(gapPx) }
+                CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                    LazyColumn(
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(gap),
+                        modifier = Modifier.weight(1f, fill = false),
+                    ) {
+                        itemsIndexed(options) { index, option ->
+                            ListItem(
+                                selected = index == selectedIndex,
+                                onClick = {
+                                    onSelectTrack(index)
+                                    onDismiss()
+                                },
+                                headlineContent = {
+                                    Text(
+                                        text = option,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                leadingContent = {
+                                    RadioButton(selected = index == selectedIndex, onClick = null)
+                                },
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .radioState(index == selectedIndex)
+                                        .then(
+                                            if (index == initial)
+                                                Modifier.focusRequester(focusRequester)
+                                            else Modifier,
+                                        ),
+                            )
+                        }
                     }
                 }
             }
