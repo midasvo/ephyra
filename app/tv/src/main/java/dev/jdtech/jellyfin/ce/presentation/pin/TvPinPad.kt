@@ -35,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -144,6 +145,7 @@ fun TvPinPad(
             text = prompt.error?.message().orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (prompt.error != null) 1f else 0f),
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
