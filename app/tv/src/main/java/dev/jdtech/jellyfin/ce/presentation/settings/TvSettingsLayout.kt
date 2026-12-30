@@ -79,6 +79,8 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.models.numberInputText
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -470,7 +472,7 @@ private fun TvSettingsDetails(preference: Preference?, onAction: (SettingsAction
  * A number setting in the details pane: its value between steps down and up. There is no keyboard
  * on a remote worth typing a number with. Most of these settings are small counts of episodes,
  * minutes or seconds; a value [inMilliseconds] (the timeouts, the next episode threshold) steps by
- * whole seconds instead (#420), and is still shown in milliseconds.
+ * whole seconds instead (#420), and is shown in seconds (#1463).
  */
 @Composable
 private fun TvSettingsNumber(
@@ -561,6 +563,12 @@ private fun inputValue(
     zeroLabelRes: Int? = null,
 ): String {
     val resources = LocalResources.current
+    // CE (#1463): the steps are whole seconds (#420), so the value is in seconds too. It read
+    // "5000 ms" above buttons that said "+1 s".
+    if (suffixRes == SettingsR.string.ms && !(value == 0L && zeroLabelRes != null)) {
+        val seconds = "${secondsText(value)} ${stringResource(SettingsR.string.seconds)}"
+        return prefixRes?.let { "${stringResource(it)} $seconds" } ?: seconds
+    }
     return numberInputText(
             value = value,
             prefixRes = prefixRes,
@@ -573,6 +581,19 @@ private fun inputValue(
             zeroLabelRes = zeroLabelRes,
         )
         .ifEmpty { stringResource(CoreR.string.not_set) }
+}
+
+/**
+ * [milliseconds] as a number of seconds: 5000 is "5", 2500 is "2.5" with the decimal sign of the
+ * device's language. The digits are the ones the step buttons and every other number here use.
+ */
+internal fun secondsText(milliseconds: Long, locale: Locale = Locale.getDefault()): String {
+    val value = milliseconds.coerceAtLeast(0)
+    val whole = value / MS_PER_SECOND
+    val rest = value % MS_PER_SECOND
+    if (rest == 0L) return whole.toString()
+    val fraction = rest.toString().padStart(3, '0').trimEnd('0')
+    return "$whole${DecimalFormatSymbols.getInstance(locale).decimalSeparator}$fraction"
 }
 
 /** The steps of a number setting: 1 and 10, or 1 and 10 seconds for a value in milliseconds. */
