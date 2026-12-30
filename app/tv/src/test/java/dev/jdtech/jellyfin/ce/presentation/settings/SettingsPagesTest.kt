@@ -15,9 +15,12 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAction
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
@@ -107,6 +110,26 @@ class SettingsPagesTest {
     }
 
     private val pageNames = SettingsPage.entries.map { it.nameStringResource }
+
+    @Test
+    fun `the TV gets no row it has no way to draw`() {
+        // #1463: these types have an empty branch in TvSettingsLayout. The App language row
+        // reached the TV that way and left an empty group on the Language page.
+        for (page in SettingsPage.entries) {
+            val undrawn =
+                settingsPageViewModel(context, tree(AppVariant.TV), page.path).rows().filter {
+                    it is PreferenceAppLanguage ||
+                        it is PreferenceIntSelect ||
+                        it is PreferenceDynamicSelect ||
+                        it is PreferenceFileEdit
+                }
+            assertTrue(
+                undrawn.isEmpty(),
+                "TV $page has rows the TV does not draw: " +
+                    undrawn.map { context.resources.getResourceEntryName(it.nameStringResource) },
+            )
+        }
+    }
 
     @Test
     fun `a number out of range is shown and saved within its bounds`() {

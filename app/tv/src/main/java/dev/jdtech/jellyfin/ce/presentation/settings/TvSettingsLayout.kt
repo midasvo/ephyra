@@ -63,9 +63,13 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAction
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceMultiSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferencePermission
@@ -311,6 +315,12 @@ private fun TvSettingsPreference(
             ) {
                 onPickButton(preference)
             }
+        // Phone only: each is declared with `supportedDeviceTypes = PHONE`, so none reaches the
+        // TV (`SettingsPagesTest`). A type that should show here needs a row of its own.
+        is PreferenceAppLanguage,
+        is PreferenceIntSelect,
+        is PreferenceDynamicSelect,
+        is PreferenceFileEdit -> Unit
     }
 }
 

@@ -31,6 +31,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceMultiSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferencePermission
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceRemoteButton
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
@@ -148,6 +149,8 @@ fun SettingsGroupCard(
                             preference = preference,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    // TV only (#1216): the phone has no remote.
+                    is PreferenceRemoteButton -> Unit
                 }
                 if (index < group.preferences.lastIndex) {
                     HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.2f))
