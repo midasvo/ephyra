@@ -288,7 +288,11 @@ private fun TvSettingsPreference(
         is PreferenceAppLanguage ->
             TvSettingsRow(
                 preference = preference,
-                summary = LocalConfiguration.current.locales.get(0).let { it.getDisplayName(it) },
+                // Under its own name and capitalised, as the list in the pane has it.
+                summary =
+                    LocalConfiguration.current.locales.get(0).let { locale ->
+                        locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+                    },
                 iconSlot = iconSlot,
                 modifier = modifier,
             ) {

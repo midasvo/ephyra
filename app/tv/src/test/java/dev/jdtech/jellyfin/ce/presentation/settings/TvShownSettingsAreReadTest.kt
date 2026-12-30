@@ -39,7 +39,8 @@ import org.robolectric.junit.jupiter.RobolectricExtension
  *
  * This reads the sources: for every stored preference on a TV settings page, its property of
  * [AppPreferences] has to be named somewhere the TV app is built from. It cannot tell that the
- * value is used well, only that nothing reads it at all.
+ * value is used well, only that nothing reads it at all. A property with the name of a member of
+ * another type slips through too: `theme` is found in `context.theme`.
  */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
@@ -54,23 +55,44 @@ class TvShownSettingsAreReadTest {
             "player/core/src/main",
             "player/local/src/main",
             "setup/src/main",
-            "admin/src/main",
-            "downloads/src/main",
             // The helpers next to the preferences (bounds, the quality per network), not the pages.
             "settings/src/main/java/dev/jdtech/jellyfin/settings/domain",
         )
 
-    private val declaration = Regex("""^\s*val \w+ =\s""")
+    private val preferencesFile = "AppPreferences.kt"
 
-    /** Every line of [tvSources] that is not the declaration of a preference. */
-    private val lines: List<String> by lazy {
+    /** The lines of [tvSources], each with whether it is in the file of the preferences. */
+    private val lines: List<Pair<Boolean, String>> by lazy {
         val root = File("../..").absoluteFile.normalize()
         tvSources
             .map { File(root, it) }
             .onEach { assertTrue(it.isDirectory, "$it is gone: fix the list in this test") }
             .flatMap { dir -> dir.walkTopDown().filter { it.extension == "kt" }.toList() }
-            .flatMap { it.readLines() }
-            .filterNot { declaration.containsMatchIn(it) && "Preference(" in it }
+            .flatMap { file ->
+                file
+                    .readLines()
+                    // A package can have a preference's name: `presentation.theme`.
+                    .filterNot { it.startsWith("import ") || it.startsWith("package ") }
+                    .map { (file.name == preferencesFile) to it }
+            }
+    }
+
+    /**
+     * Whether anything reads the property [name]. Elsewhere it is read through an object
+     * (`appPreferences.theme`, `preferences::theme`) or, in an extension of the preferences, handed
+     * to one of their own functions (`getValue(theme)`); a bare word that happens to be the same
+     * (`theme`) does not count. In the file of the preferences it is named bare, and its own
+     * declaration does not count.
+     */
+    private fun isRead(name: String): Boolean {
+        val word = Regex.escape(name)
+        val elsewhere = Regex("""[.:]$word\b|\b(getValue|setValue|observe)\(\s*$word\b""")
+        val bare = Regex("""\b$word\b""")
+        val declared = Regex("""^\s*val $word\b""")
+        return lines.any { (inPreferences, line) ->
+            if (inPreferences) bare.containsMatchIn(line) && !declared.containsMatchIn(line)
+            else elsewhere.containsMatchIn(line)
+        }
     }
 
     private fun Preference.backend(): PreferenceBackend<*>? =
@@ -131,10 +153,7 @@ class TvShownSettingsAreReadTest {
         println("TV shows ${shown.size} stored settings, ${named.size} of them properties")
         val unread =
             named
-                .filter { (_, name) ->
-                    val use = Regex("""\b${Regex.escape(name)}\b""")
-                    lines.none { use.containsMatchIn(it) }
-                }
+                .filterNot { (_, name) -> isRead(name) }
                 .map { (row, name) ->
                     "${context.resources.getResourceEntryName(row.nameStringResource)} ($name)"
                 }
