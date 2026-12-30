@@ -7,13 +7,19 @@ name: Beta
 # When (ADR 0007 in docs/architecture/adr): once a day, if `main` changed the apps since the last
 # beta, and on request:
 #   gh workflow run beta.yml
-# A merge to `main` publishes nothing by itself. Run it for an open pull request with:
+# A merge to `main` publishes nothing by itself.
+#
+# A test build is the same app built from one change, for whoever wants to try it before it is
+# merged. It is no beta: its title starts with "Test build" and its name has no "-beta.", so no
+# Obtainium filter for betas picks it up, and it is kept apart (KEEP_TEST_BUILDS). For an open
+# pull request:
 #   gh workflow run beta.yml -f pr=<number>
 # which builds the PR merged into its base (refs/pull/<number>/merge), so the PR branch does not
 # need this workflow or the staging Gradle setup itself. To build a branch as-is instead:
 #   gh workflow run beta.yml --ref <branch>
 #
-# Beta tags look like v<next version>-beta.<run_number>, where the next version follows from the
+# Beta tags look like v<next version>-beta.<run_number> (a test build: -pr<number>.<run_number>
+# for a pull request, -test.<run_number> for a branch), where the next version follows from the
 # conventional commits since the last release: v2.12.1-beta.12 after the 2.12.0 release,
 # v2.13.0-beta.13 once a feat is merged. So they sort after the last release. They must never
 # match release.yml's `v[0-9]+.[0-9]+.[0-9]+`.
@@ -47,6 +53,8 @@ env:
   # Number of beta prereleases (and their tags) to keep; older ones are deleted. Seven is about
   # a week of daily betas: enough to find in which one something broke.
   KEEP_BETAS: 7
+  # Test builds are counted apart, so one never pushes a beta out.
+  KEEP_TEST_BUILDS: 3
 
 jobs:
   prepare:
@@ -58,6 +66,8 @@ jobs:
     outputs:
       ref: ${{ steps.source.outputs.ref }}
       label: ${{ steps.source.outputs.label }}
+      kind: ${{ steps.source.outputs.kind }}
+      title: ${{ steps.source.outputs.title }}
       link: ${{ steps.source.outputs.link }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -71,8 +81,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          # A beta is a build of the default branch. Anything else is a test build, with a name
+          # and a title of its own.
           if [ -z "$PR" ]; then
+            if [ "$GITHUB_REF_NAME" = "${DEFAULT_BRANCH:-main}" ]; then
+              echo "kind=beta" >> "$GITHUB_OUTPUT"
+              echo "suffix=beta" >> "$GITHUB_OUTPUT"
+              echo "title=Beta" >> "$GITHUB_OUTPUT"
+            else
+              echo "kind=test" >> "$GITHUB_OUTPUT"
+              echo "suffix=test" >> "$GITHUB_OUTPUT"
+              echo "title=Test build" >> "$GITHUB_OUTPUT"
+            fi
             echo "ref=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
             echo "label=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
             echo "link=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
@@ -107,6 +129,9 @@ jobs:
             echo "PR #$PR has no test merge with its base (mergeable=$mergeable); resolve conflicts first" >&2
             exit 1
           fi
+          echo "kind=test" >> "$GITHUB_OUTPUT"
+          echo "suffix=pr${PR}" >> "$GITHUB_OUTPUT"
+          echo "title=Test build" >> "$GITHUB_OUTPUT"
           echo "ref=${merge_sha}" >> "$GITHUB_OUTPUT"
           echo "label=PR #${PR} (${head_ref})" >> "$GITHUB_OUTPUT"
           echo "link=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/pull/${PR}" >> "$GITHUB_OUTPUT"
@@ -129,6 +154,7 @@ jobs:
         id: version
         env:
           REF: ${{ steps.source.outputs.ref }}
+          SUFFIX: ${{ steps.source.outputs.suffix }}
         run: |
           git fetch --no-tags origin "$REF"
           sha=$(git rev-parse "FETCH_HEAD^{commit}")
@@ -167,7 +193,11 @@ jobs:
             echo "next-version.sh printed '${next}', not a version" >&2
             exit 1
           fi
-          version="${next}-beta.${GITHUB_RUN_NUMBER}"
+          if [[ ! "$SUFFIX" =~ ^(beta|test|pr[0-9]+)$ ]]; then
+            echo "Unexpected name suffix '${SUFFIX}'" >&2
+            exit 1
+          fi
+          version="${next}-${SUFFIX}.${GITHUB_RUN_NUMBER}"
           if [[ "v${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Beta tag v${version} would trigger the stable release workflow" >&2
             exit 1
@@ -291,6 +321,7 @@ jobs:
           SHA: ${{ needs.prepare.outputs.sha }}
           TAG: ${{ needs.prepare.outputs.tag }}
           LABEL: ${{ needs.prepare.outputs.label }}
+          KIND: ${{ needs.prepare.outputs.kind }}
           LINK: ${{ needs.prepare.outputs.link }}
           PR: ${{ inputs.pr }}
         run: |
@@ -302,8 +333,9 @@ jobs:
           {
             cat "$changes"
             printf '\n---\n\n'
-            printf 'Beta build of **%s** (%s) at commit %s.\n' "$LABEL" "$LINK" "$SHA"
-            cat <<'NOTES'
+            if [ "$KIND" = "beta" ]; then
+              printf 'Beta build of **%s** (%s) at commit %s.\n' "$LABEL" "$LINK" "$SHA"
+              cat <<'NOTES'
 
           This is the "Ephyra Beta" app (`nl.midasvo.findroid.ce.staging`). It installs next to the
           stable Ephyra app and keeps its own data. Betas are untested; expect bugs.
@@ -313,10 +345,26 @@ jobs:
           from the top bar; it needs Google Play services to cast. The two install over each other
           and keep the login. In Obtainium, filter the APK with `-beta\.\d+-libre-arm64-v8a\.apk$`
           or `-beta\.\d+-proprietary-arm64-v8a\.apk$`.
+          NOTES
+            else
+              printf 'Test build of **%s** (%s) at commit %s.\n' "$LABEL" "$LINK" "$SHA"
+              cat <<'NOTES'
+
+          This is one change that is not in `main` yet, built for whoever wants to try it. It is
+          no beta: Obtainium does not offer it to people who follow the betas. It installs over
+          the "Ephyra Beta" app (`nl.midasvo.findroid.ce.staging`) and keeps its data, and the
+          next beta replaces it.
+
+          **Which APK?** A phone or tablet has two variants. `-libre-<abi>.apk` has no Google code.
+          `-proprietary-<abi>.apk` is the same app with **Google Cast** (Chromecast). The two
+          install over each other and keep the login.
+          NOTES
+            fi
+            cat <<'NOTES'
 
           For Android TV, take a `-libre-tv-<abi>.apk`: `armeabi-v7a` for 32-bit boxes such as the Xiaomi
           Mi Box, `arm64-v8a` for 64-bit ones. Phone and TV share one app ID, so the TV APK replaces
-          the phone beta on a device and keeps its login.
+          the phone build on a device and keeps its login.
           NOTES
           } > notes/release-notes.md
           cat notes/release-notes.md
@@ -367,7 +415,7 @@ jobs:
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ needs.prepare.outputs.sha }}
-          name: Beta ${{ needs.prepare.outputs.version }} (${{ needs.prepare.outputs.label }} @ ${{ needs.prepare.outputs.short_sha }})
+          name: ${{ needs.prepare.outputs.title }} ${{ needs.prepare.outputs.version }} (${{ needs.prepare.outputs.label }} @ ${{ needs.prepare.outputs.short_sha }})
           prerelease: true
           make_latest: false
           body_path: notes/release-notes.md
@@ -376,15 +424,21 @@ jobs:
             dist/*/mapping/*.txt
           fail_on_unmatched_files: true
 
-      - name: Delete old beta prereleases
+      # Betas and test builds are counted apart: the newest KEEP_BETAS of the one and the newest
+      # KEEP_TEST_BUILDS of the other stay.
+      - name: Delete old betas and test builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
-            --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | test("^v.+-beta[.][0-9]+$")))]
-                  | sort_by(.createdAt) | reverse | .[(env.KEEP_BETAS | tonumber):] | .[].tagName' \
-          | while read -r tag; do
-              echo "Deleting $tag"
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-            done
+          prune() {
+            PATTERN=$1 KEEP=$2 gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
+              --json tagName,isPrerelease,createdAt \
+              --jq '[.[] | select(.isPrerelease and (.tagName | test(env.PATTERN)))]
+                    | sort_by(.createdAt) | reverse | .[(env.KEEP | tonumber):] | .[].tagName' \
+            | while read -r tag; do
+                echo "Deleting $tag"
+                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              done
+          }
+          prune '^v.+-beta[.][0-9]+$' "$KEEP_BETAS"
+          prune '^v.+-(test|pr[0-9]+)[.][0-9]+$' "$KEEP_TEST_BUILDS"

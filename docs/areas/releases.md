@@ -36,7 +36,9 @@ flowchart TD
 
 **The daily run** publishes when `.github/scripts/beta-changed.sh` finds a change to the apps between the commit and its base. The base is the nearest beta or stable release in the history of `main`, so the day after a release brings no beta of the same code. These paths do not count, because no APK contains them: `docs/**`, `site/**`, `devsite/**`, `**/*.md`, `images/**`, `fastlane/**`, `src/libre/fastlane/**`, `.claude/**`, `.agents/**`, `.github/**`, `LICENSE` and the test source sets of every module. The first part is the list `build.yaml` skips its build for. When nothing changed, `prepare` says so in the run's summary and the other jobs are skipped.
 
-**By hand.** `gh workflow run beta.yml` publishes `main` now, whatever changed: after a series of fixes, or when a reporter is waiting. `gh workflow run beta.yml -f pr=<number>` builds an open PR merged into its base; `gh workflow run beta.yml --ref <branch>` builds a branch as it is. A PR from a fork is refused, because the build jobs see the keystore. So is a PR that is closed or has conflicts.
+**By hand.** `gh workflow run beta.yml` publishes `main` now, whatever changed: after a series of fixes, or when a reporter is waiting. 
+
+**A test build** is one change that is not in `main` yet: `gh workflow run beta.yml -f pr=<number>` builds an open PR merged into its base, and `gh workflow run beta.yml --ref <branch>` builds a branch as it is. It is the same app and installs over the beta, but it is no beta: its title starts with "Test build" and its tag is `v<next version>-pr<number>.<run>` (`-test.<run>` for a branch), so the Obtainium filters for betas (`^Beta`, `-beta\.\d+-`) pass it by. The newest three are kept (`KEEP_TEST_BUILDS`), counted apart from the betas. A PR from a fork is refused, because the build jobs see the keystore. So is a PR that is closed or has conflicts.
 
 What a beta run does: `prepare` runs `next-version.sh` on the commit and computes the tag `v<next version>-beta.<run number>`: v2.12.1-beta.N after the 2.12.0 release, v2.13.0-beta.N once a `feat` is merged (ADR 0007). A commit with nothing since the last release has no next version, and the run stops there. `build` assembles three apps in parallel (`:app:phone:assembleLibreStaging`, `:app:phone:assembleProprietaryStaging`, `:app:tv:assembleLibreStaging`) with `BETA_BUILD` set to the run number and `BETA_VERSION` to the beta's name. `notes` writes "New since vX.Y.Z" from the merged PRs with `.github/scripts/beta-changelog.sh`. `publish` creates a prerelease with the APKs and the R8 mappings, then deletes all but the newest seven betas and their tags (`KEEP_BETAS`), about a week of them. One beta runs at a time (the `beta-release` concurrency group).
 
@@ -87,7 +89,7 @@ Tags below `v2` are Findroid's, and `v1.2.0-ce.N` are the old Findroid CE releas
 | Build type | Application ID | App name | Version name |
 |---|---|---|---|
 | `debug` | `nl.midasvo.findroid.ce.debug` | Ephyra Debug | `NAME` |
-| `staging` | `nl.midasvo.findroid.ce.staging` | Ephyra Beta | `<next version>-beta.<run>` in the Beta workflow; `<NAME>-staging` when built without `BETA_BUILD`, and `<NAME>-beta.<n>` with `BETA_BUILD` alone |
+| `staging` | `nl.midasvo.findroid.ce.staging` | Ephyra Beta | `<next version>-beta.<run>` in the Beta workflow, `-pr<number>.<run>` or `-test.<run>` for a test build; `<NAME>-staging` when built without `BETA_BUILD`, and `<NAME>-beta.<n>` with `BETA_BUILD` alone |
 | `release` | `nl.midasvo.findroid.ce` | Ephyra | `NAME` |
 
 The flavours change neither the application ID nor the key, so `libre` and `proprietary` install over each other and keep the login. So do the phone and TV APKs of one build type.
@@ -235,7 +237,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 ```
 
 - **A change to a build file** (signing, splits, names, version codes): build the staging variant and look at the file names in `app/phone/build/outputs/apk/libre/staging/`. Both workflows copy `*.apk` from that kind of folder and one `mapping.txt`, and the publish job fails when either is missing.
-- **A change to `beta.yml`:** `gh workflow run beta.yml --ref <branch>` runs the workflow file of that branch. It publishes a real prerelease and removes the oldest of the seven kept betas, so say so first and do it once. The daily check runs without publishing: `bash .github/scripts/beta-changed.sh origin/main` prints what the next daily run would decide.
+- **A change to `beta.yml`:** `gh workflow run beta.yml --ref <branch>` runs the workflow file of that branch. It publishes a real prerelease, a test build, and removes the oldest of the three kept test builds, so say so first and do it once. The daily check runs without publishing: `bash .github/scripts/beta-changed.sh origin/main` prints what the next daily run would decide.
 - **A change to `play.yml` or the Fastfile:** `gh workflow run play.yml --ref <branch>` runs it with that branch's files. With the Play secrets set it uploads for real, and Play refuses a versionCode it already has, so the upload of a branch that has the released version fails; the build and the artifact still say whether the rest works. Without the secrets, `bundle exec fastlane lanes` checks that the Fastfile loads.
 - **A change to `reproduce.yml`** runs it on its own pull request, against the latest release; `gh workflow run reproduce.yml --ref <branch> -f tag=vX.Y.Z` runs the branch's version against another one (a manual run needs the workflow on `main` too, which it is since #1070). A change to a build file can be checked the same way only after a release, since it compares with published APKs.
 - **A change to `release.yml`** has no dry run: it only starts on a release tag. Its build matrix and steps are the same as the Beta workflow's apart from the Gradle tasks and `BETA_BUILD`, so keep the two alike and test the shared part through a beta.
@@ -256,7 +258,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - [#172](https://github.com/midasvo/ephyra/issues/172), [#174](https://github.com/midasvo/ephyra/issues/174): the app became Ephyra and the repository `midasvo/ephyra`. The application ID stayed, so installs update.
 - [#177](https://github.com/midasvo/ephyra/issues/177): Google Play. [#1058](https://github.com/midasvo/ephyra/issues/1058): the Play bundles built and uploaded in CI, in a workflow of their own.
 - [#733](https://github.com/midasvo/ephyra/issues/733): merges of `refactor/` branches published no beta. ADR 0007 replaced that and the `[skip beta]` marker with the daily run.
-- [ADR 0007](../architecture/adr/0007-pre-release-channels.md) ([#1461](https://github.com/midasvo/ephyra/issues/1461)), accepted on 2026-12-30: betas named after the version they lead to and at most one a day (both built), test builds apart from betas and release candidates that install over stable (not built yet).
+- [ADR 0007](../architecture/adr/0007-pre-release-channels.md) ([#1461](https://github.com/midasvo/ephyra/issues/1461)), accepted on 2026-12-30: betas named after the version they lead to and at most one a day, and test builds apart from betas (all built); release candidates that install over stable (not built yet).
 - [#960](https://github.com/midasvo/ephyra/issues/960): the smoke test before a release.
 - [#977](https://github.com/midasvo/ephyra/issues/977): checksums and a provenance attestation on every release (#979), and `reproduce.yml` to rebuild a release and compare it.
 
