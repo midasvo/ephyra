@@ -32,7 +32,7 @@ The filter decides whether a row is on TV. It does not decide where it is, or ho
 - The phone's pages do not change. `SettingsPage` and the walk from a route's `indexes` get a tree per app; the phone's is the one there is now.
 - `SettingsPagesTest` and `SettingsTreeVariantTest` check the TV's tree next to the phone's. A row on no TV page, and not marked phone only, fails a test.
 - Left and Right on a row are now used. Right no longer moves to the pane from a short select; OK does. From a row with a long list, Right still does. `TvSettingsLayoutTest` covers both.
-- The lists of values are new strings (`ce_` keys, all languages). A stored value that is not in the list is shown as it is and stays until the user picks another.
+- The lists of values need no new strings: each value is worded as its row words it ("30 s", "Off", "3 episodes"). A stored value that is not in the list is shown as it is and stays until the user picks another.
 - The preview for the subtitle style has to draw what both player backends draw. It uses the same style values the players read; `docs/mpv-checklist.md` gets a line to compare the preview with the player.
 
 ## Alternatives

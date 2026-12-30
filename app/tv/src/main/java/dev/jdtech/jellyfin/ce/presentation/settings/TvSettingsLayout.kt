@@ -611,7 +611,7 @@ internal fun switchThatTurnsOn(preference: Preference, groups: List<PreferenceGr
 
 /**
  * [milliseconds] as a number of seconds: 5000 is "5", 2500 is "2.5" with the decimal sign of the
- * device's language. The digits are the ones the step buttons and every other number here use.
+ * device's language. The digits are plain ones, as every other number here has.
  */
 internal fun secondsText(milliseconds: Long, locale: Locale = Locale.getDefault()): String {
     val value = milliseconds.coerceAtLeast(0)

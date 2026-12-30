@@ -153,7 +153,7 @@ Seen once and not looked into: OK pressed half a second after Back did nothing. 
 
 **From three metres.** The summary line is `bodySmall`, the smallest text in the app, and it is where the value is. At Compact it is drawn as 9 sp was. The value deserves to be at least as easy to read as the name.
 
-**The code.** `settings` knows every setting and the TV app draws what it is given. That is a good shape. What is missing is a statement, per setting, of who it is for (device or profile) and how hard it is (everyday or expert). Both are data on the row, and the pages follow from them.
+**The code.** `settings` knows every setting and the TV app draws what it is given. That is a good shape. What is missing is a statement, per setting, of who it is for (device or profile) and how hard it is (everyday or expert). The first is data on the row; the second, as ADR 0010 was accepted, is where the row is: expert settings get pages of their own under Device.
 
 **Compared with others.** No other app was run for this research; this is from what is known of them, and should be checked before it decides anything. The official Jellyfin Android TV client keeps its user settings on the server, so they follow the user. Kodi gives each setting a level (Basic to Expert) and hides what is above the chosen level. Wholphin's settings were not looked at in #121 either (2-wholphin.md). A preview of the subtitle style in the settings, a player panel that saves a default, and settings by problem are not things these apps are known for. That is where Ephyra can do more than catch up.
 

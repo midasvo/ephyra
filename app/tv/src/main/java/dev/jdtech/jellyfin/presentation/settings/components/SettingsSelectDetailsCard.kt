@@ -263,8 +263,9 @@ private fun <T> SettingsSelectDetailsCardItem(
     isEnabled: Boolean = true,
 ) {
     Surface(
-        // Only report an actual change — see the same guard in the phone select dialog (#52).
-        onClick = { if (!isSelected) onSelect(option.first) },
+        // Only report an actual change — see the same guard in the phone select dialog (#52). An
+        // option of a setting that is off is shown and cannot be picked.
+        onClick = { if (isEnabled && !isSelected) onSelect(option.first) },
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(4.dp)),
         colors =
             ClickableSurfaceDefaults.colors(

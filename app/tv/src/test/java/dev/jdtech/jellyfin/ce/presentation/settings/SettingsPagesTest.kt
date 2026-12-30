@@ -150,8 +150,10 @@ class SettingsPagesTest {
     @Test
     fun `every number on a TV page has values to pick from, its default among them`() {
         // #1463: the TV lists the values; a number without them could not be changed there.
+        var numbers = 0
         for (page in SettingsPage.entries) {
             val rows = settingsPageViewModel(context, tree(AppVariant.TV), page.path).rows()
+            numbers += rows.count { it is PreferenceIntInput || it is PreferenceLongInput }
             for (row in rows.filterIsInstance<PreferenceIntInput>()) {
                 val name = context.resources.getResourceEntryName(row.nameStringResource)
                 assertTrue(row.choices.size >= 3, "$name has no values to pick from")
@@ -179,6 +181,9 @@ class SettingsPagesTest {
                 assertTrue(default in row.choices, "$name lacks its default, $default")
             }
         }
+        // Cache size, Next Up days, three timeouts, two segment times, three for Still watching
+        // and the subtitle size. A new number row raises this.
+        assertEquals(11, numbers, "the TV pages were not all loaded, or a number row came or went")
     }
 
     @Test

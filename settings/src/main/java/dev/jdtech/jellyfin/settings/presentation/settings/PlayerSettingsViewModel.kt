@@ -326,8 +326,7 @@ constructor(
                             R.string.pref_player_media_segments_action_commercial,
                             appPreferences.playerMediaSegmentsCommercialAction,
                         ),
-                        // Shared by phone and TV; TV shows it read-only, like its other number
-                        // settings.
+                        // Shared by phone and TV: the phone types it, the TV picks a choice.
                         PreferenceLongInput(
                             nameStringResource =
                                 R.string.pref_player_media_segments_skip_button_duration,

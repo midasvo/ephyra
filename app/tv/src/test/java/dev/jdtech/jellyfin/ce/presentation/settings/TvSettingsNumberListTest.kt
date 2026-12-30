@@ -88,13 +88,17 @@ class TvSettingsNumberListTest {
             onAllNodesWithText("−10 s").assertCountEquals(0)
         }
 
-    /** A value that is no choice, such as one typed on the phone, is in the list and marked. */
+    /** A value that is no choice, such as one typed on the phone, is in the list, in its place. */
     @Test
     fun aValueThatIsNoChoiceIsWhereTheListOpens() =
         runAndroidComposeUiTest<ComponentActivity> {
             setUp(value = 42_000L)
 
-            press(listOf(Key.DirectionCenter))
-            onNode(isFocused()).assert(hasText("42 s"))
+            // The row says "42 s" too, so the proof that focus is in the list is the step up
+            // from it: the choice before 42 is 30.
+            press(listOf(Key.DirectionCenter, Key.DirectionUp, Key.DirectionCenter))
+
+            val saved = (actions.single() as SettingsAction.OnUpdate).preference
+            assertEquals(30_000L, (saved as PreferenceLongInput).value)
         }
 }
