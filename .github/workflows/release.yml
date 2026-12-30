@@ -2,12 +2,19 @@ name: Release
 
 # Jobs: `build` assembles each published app in parallel and uploads its signed APKs and R8
 # mapping, and `publish` attaches them to the release once every build succeeded.
+#
+# A tag vX.Y.Z-rc.<n> is a release candidate (ADR 0007 in docs/architecture/adr): the same build
+# of the same app, named X.Y.Z-rc.<n> with a versionCode between the last release and X.Y.Z, so
+# it installs over the stable app. It is published as a prerelease, which `releases/latest`,
+# Ephyra's F-Droid repository and Obtainium without "Include prereleases" leave alone. play.yml
+# does not start for it.
 
 on:
   push:
     tags:
       # Releases only: vX.Y.Z. Betas (vX.Y.Z-beta.N) don't match, filter patterns match the whole tag.
       - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
 
 permissions:
   contents: read
@@ -60,6 +67,30 @@ jobs:
       - name: Decode keystore
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > "$GITHUB_WORKSPACE/findroid-ce.jks"
+
+      # The tag has to name the version of its commit: the APKs take their name from
+      # EphyraVersion, so a tag on another commit would publish files that say something else.
+      # For a candidate, RC_BUILD tells Gradle which one (app/phone/build.gradle.kts).
+      - name: Check the tag against the version
+        run: |
+          name=$(grep -oP 'const val NAME = "\K[0-9]+\.[0-9]+\.[0-9]+' buildSrc/src/main/kotlin/EphyraVersion.kt)
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-rc\.([1-9][0-9]?))?$ ]]; then
+            echo "::error::${GITHUB_REF_NAME} is neither vX.Y.Z nor vX.Y.Z-rc.N"
+            exit 1
+          fi
+          version=${BASH_REMATCH[1]}
+          rc=${BASH_REMATCH[3]}
+          if [ "$version" != "$name" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is on a commit whose EphyraVersion.NAME is ${name:-unreadable}. Tag the merge of the release PR."
+            exit 1
+          fi
+          if [ -n "$rc" ]; then
+            if [ "$rc" -lt 1 ] || [ "$rc" -gt 49 ]; then
+              echo "::error::A release candidate is rc.1 to rc.49, got rc.${rc}"
+              exit 1
+            fi
+            echo "RC_BUILD=$((10#$rc))" >> "$GITHUB_ENV"
+          fi
 
       - name: Assemble release APKs
         run: ./gradlew ${{ matrix.task }}
@@ -129,6 +160,7 @@ jobs:
           cat "$sums"
 
       - name: Create GitHub Release
+        if: ${{ !contains(github.ref_name, '-rc.') }}
         uses: softprops/action-gh-release@v3
         with:
           # The release is created first with the changelog section as its notes (release
@@ -147,6 +179,46 @@ jobs:
             Obtainium, filter the phone APK with `-libre-arm64-v8a\.apk$` or
             `-proprietary-arm64-v8a\.apk$`, the TV APK with `-libre-tv-arm64-v8a\.apk$`, or
             `-libre-tv-armeabi-v7a\.apk$` on a 32-bit box.
+          files: |
+            dist/*/apk/*.apk
+            dist/*/mapping/*.txt
+            dist/*-sha256sums.txt
+          fail_on_unmatched_files: true
+
+      # A candidate has no release yet: this creates it, as a prerelease with notes of its own.
+      - name: Write the notes of a release candidate
+        if: ${{ contains(github.ref_name, '-rc.') }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          target=${version%%-rc.*}
+          cat > rc-notes.md <<NOTES
+          Release candidate of **Ephyra ${target}**, built from ${GITHUB_SHA}. What is in it:
+          [CHANGELOG.md](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md).
+
+          This is the Ephyra app itself, not Ephyra Beta: it installs over the stable app and keeps
+          its login, settings and downloads. That is what it is for, so tell us when something is
+          wrong after the update: [open an issue](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/issues)
+          and name \`${version}\`. If nothing turns up, the same code becomes ${target}, which
+          installs over this candidate.
+
+          **Going back.** Android installs no older version over a newer one, so the way back to
+          the release before this is to uninstall, which removes the app's data.
+
+          **Which APK?** \`-libre-<abi>.apk\` is for phones and tablets and has no Google code.
+          \`-proprietary-<abi>.apk\` is the same app with Google Cast. Take the one you have
+          installed. \`-libre-tv-<abi>.apk\` is for Android TV. Most phones need \`arm64-v8a\`;
+          32-bit TV boxes such as the Xiaomi Mi Box need \`armeabi-v7a\`.
+          NOTES
+          cat rc-notes.md
+
+      - name: Create the prerelease of a release candidate
+        if: ${{ contains(github.ref_name, '-rc.') }}
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Release candidate ${{ github.ref_name }}
+          prerelease: true
+          make_latest: false
+          body_path: rc-notes.md
           files: |
             dist/*/apk/*.apk
             dist/*/mapping/*.txt

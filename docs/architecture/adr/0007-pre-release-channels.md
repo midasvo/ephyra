@@ -1,7 +1,7 @@
 # ADR 0007: Betas, test builds and release candidates
 
-**Status:** Accepted (2026-12-30, #1461). Nothing is built yet: "Order of work" is the plan, and
-the releases guide describes what the workflows do until each step lands.
+**Status:** Accepted (2026-12-30, #1461). Built in four pull requests, as in "Order of work"; the
+releases guide describes the result.
 
 ## Context
 
