@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.ce.presentation.settings
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -34,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -56,6 +58,7 @@ import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.rememberFocusPosition
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.presentation.settings.components.SettingsAppLanguageDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsIntSelectDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsMultiSelectDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsPermissionCard
@@ -289,6 +292,20 @@ private fun TvSettingsPreference(
             TvSettingsRow(preference, selectedOptions(preference), iconSlot, modifier) {
                 toDetails()
             }
+        // CE (#1463): the language the app is in; its list is in the pane.
+        is PreferenceAppLanguage ->
+            TvSettingsRow(
+                preference = preference,
+                // Under its own name and capitalised, as the list in the pane has it.
+                summary =
+                    LocalConfiguration.current.locales.get(0).let { locale ->
+                        locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+                    },
+                iconSlot = iconSlot,
+                modifier = modifier,
+            ) {
+                toDetails()
+            }
         is PreferenceIntSelect ->
             TvSettingsRow(
                 preference = preference,
@@ -337,7 +354,6 @@ private fun TvSettingsPreference(
             }
         // Phone only: each is declared with `supportedDeviceTypes = PHONE`, so none reaches the
         // TV (`SettingsPagesTest`). A type that should show here needs a row of its own.
-        is PreferenceAppLanguage,
         is PreferenceDynamicSelect,
         is PreferenceFileEdit -> Unit
     }
@@ -457,6 +473,13 @@ private fun TvSettingsDetails(
                 modifier = bottom.fillMaxSize(),
                 onUpdate = { onAction(SettingsAction.OnUpdate(preference.copy(value = it))) },
             )
+        is PreferenceAppLanguage ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                SettingsAppLanguageDetailsCard(
+                    preference = preference,
+                    modifier = bottom.fillMaxSize(),
+                )
+            }
         is PreferenceIntSelect ->
             SettingsIntSelectDetailsCard(
                 preference = preference,

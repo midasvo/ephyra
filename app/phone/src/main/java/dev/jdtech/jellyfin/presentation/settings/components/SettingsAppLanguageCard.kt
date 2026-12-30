@@ -1,13 +1,10 @@
 package dev.jdtech.jellyfin.presentation.settings.components
 
-import android.app.LocaleConfig
 import android.app.LocaleManager
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.provider.Settings
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +28,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.settings.presentation.language.appLanguageOptions
+import dev.jdtech.jellyfin.settings.presentation.language.appLocales
+import dev.jdtech.jellyfin.settings.presentation.language.selectedAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import java.util.Locale
 
@@ -102,13 +102,6 @@ fun SettingsAppLanguageCard(preference: Preference, modifier: Modifier = Modifie
             onDismissRequest = { showList = false },
         )
     }
-}
-
-/** The locales of the manifest's `localeConfig` (`locales_config.xml`); empty when unreadable. */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun appLocales(context: Context): List<Locale> {
-    val locales = LocaleConfig(context).supportedLocales ?: return emptyList()
-    return List(locales.size()) { locales.get(it) }
 }
 
 private fun LocaleList.firstOrNull(): Locale? = if (isEmpty) null else get(0)

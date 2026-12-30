@@ -12,4 +12,5 @@ data class PreferenceAppLanguage(
     override val enabled: Boolean = true,
     override val dependencies: List<PreferenceBackend<Boolean>> = emptyList(),
     override val supportedDeviceTypes: List<DeviceType> = listOf(DeviceType.PHONE, DeviceType.TV),
+    override val minSdk: Int? = null,
 ) : Preference

@@ -1,5 +1,9 @@
 package dev.jdtech.jellyfin.presentation.settings.components
 
+import android.app.LocaleManager
+import android.os.Build
+import android.os.LocaleList
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +28,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -42,6 +47,10 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
+import dev.jdtech.jellyfin.settings.presentation.language.appLanguageOptions
+import dev.jdtech.jellyfin.settings.presentation.language.appLocales
+import dev.jdtech.jellyfin.settings.presentation.language.selectedAppLanguage
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import kotlinx.coroutines.launch
@@ -102,6 +111,45 @@ fun SettingsIntSelectDetailsCard(
         modifier = modifier,
     )
 }
+
+/**
+ * CE (#1463): the app's languages, each under its own name, with "System default" first. Picking
+ * one sets the app's locale, and the system recreates the activity in that language.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+fun SettingsAppLanguageDetailsCard(
+    preference: PreferenceAppLanguage,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val localeManager = remember { context.getSystemService(LocaleManager::class.java) }
+    val languages = remember { appLanguageOptions(appLocales(context)) }
+    val appLocales = localeManager.applicationLocales
+    val current = if (appLocales.isEmpty) null else appLocales.get(0)
+    val systemDefault = stringResource(SettingsR.string.subtitle_font_default)
+    SettingsOptionsDetailsCard(
+        name = preference.nameStringResource,
+        description = preference.descriptionStringRes,
+        options =
+            listOf<Pair<String?, String>>(null to systemDefault) +
+                languages.map { it.locale.toLanguageTag() to it.name },
+        // A language the list lacks (set on Android's own page) marks no option.
+        value =
+            current?.let {
+                selectedAppLanguage(languages, it)?.locale?.toLanguageTag() ?: NO_LISTED_LANGUAGE
+            },
+        enabled = preference.enabled,
+        onUpdate = { tag ->
+            localeManager.applicationLocales =
+                if (tag == null) LocaleList.getEmptyLocaleList()
+                else LocaleList.forLanguageTags(tag)
+        },
+        modifier = modifier,
+    )
+}
+
+private const val NO_LISTED_LANGUAGE = "-"
 
 /** The pane with the options of one setting: its name, what it does, and the list to pick from. */
 @Composable

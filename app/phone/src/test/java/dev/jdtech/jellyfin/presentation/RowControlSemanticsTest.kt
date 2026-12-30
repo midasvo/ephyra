@@ -44,11 +44,11 @@ import dev.jdtech.jellyfin.presentation.settings.components.SettingsAppLanguageD
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsMultiSelectDialog
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsSelectDialog
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsSwitchCard
-import dev.jdtech.jellyfin.presentation.settings.components.appLanguageOptions
 import dev.jdtech.jellyfin.presentation.setup.pin.ProfilePinLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
+import dev.jdtech.jellyfin.settings.presentation.language.appLanguageOptions
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceMultiSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
