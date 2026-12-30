@@ -11,6 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@android:color/black"
+        android:defaultFocusHighlightEnabled="false"
         app:animation_enabled="false"
         app:show_buffering="always" />
 
