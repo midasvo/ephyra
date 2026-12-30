@@ -105,16 +105,13 @@ Merge with a merge commit (`pr-review`, step 6).
 
 ## Betas
 
-- What the project does (`beta.yml`): a merge to `main` publishes a beta, except a merge of a
-  `refactor/` branch, a merge commit with `[skip beta]`, and a change only to the docs paths. Use
-  `[skip beta]` for tests, CI, and docs that touch files outside those paths (a workflow,
-  `.github/`).
-- Follow the owner's beta policy (for example one beta at the end of a series of fixes). The
-  Beta workflow keeps one waiting run: a new publishing merge replaces the beta that was waiting,
-  and cancelling the new run does not bring the old one back. So hold back a beta at the merge,
-  with `[skip beta]` in the merge commit (it runs in a group of its own), when the owner's policy
-  allows that for the change. If a run must still be stopped, cancel it (`gh run cancel <run>`),
-  check with `gh run view <run>` that it really stopped, and check what is left waiting.
+- What the project does (`beta.yml`, ADR 0007 in `docs/architecture/adr/`): a merge to `main`
+  publishes nothing. The workflow runs once a day and publishes a beta when `main` changed the
+  apps since the last one. Docs, tests and workflows alone do not count.
+- A beta before the daily one, at the end of a series of fixes or when a reporter is waiting:
+  `gh workflow run beta.yml`. Follow the owner's beta policy on when to ask for one. The workflow
+  keeps one waiting run, so a second request while one is building replaces a third that was
+  waiting, and the newest commit is built either way.
 
 - A beta that carries more than one change gets a short list for whoever tests it: the "not
   tested" lines of the pull requests in it, as things to look at on a device.

@@ -20,9 +20,12 @@ triggers.
 
 ## Publishing a beta
 
-A push to `main` publishes a beta, except a push that touches only docs, the site, Markdown, images, `fastlane/`, `.claude/` or issue templates (the `paths` list in `beta.yml`), the merge of a release PR or of a `refactor/` branch, and a merge with `[skip beta]` (see `beta.yml`). To publish one by hand:
+A merge to `main` publishes no beta. The Beta workflow runs once a day and publishes one when `main` changed the apps since the last beta or release (docs, the site, tests and workflows do not count; the list is in `.github/scripts/beta-changed.sh`). To publish one by hand:
 
 ```bash
+# main, now
+gh workflow run beta.yml
+
 # An open pull request, built merged into main
 gh workflow run beta.yml -f pr=<number>
 

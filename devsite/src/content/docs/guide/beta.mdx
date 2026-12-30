@@ -1,12 +1,12 @@
 ---
 title: Beta
-description: The beta of Ephyra, a build of each change to the app, installed next to the stable app.
+description: The beta of Ephyra, a daily build of the latest changes, installed next to the stable app.
 ---
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
-A change to the app that lands on `main` publishes a prerelease, `v<next version>-beta.<n>`. A
-change no user can notice, such as a refactoring or new tests, waits for the next one. It
+Once a day, when the app changed, a prerelease of `main` is published: `v<next version>-beta.<n>`,
+named after the release it leads to. The newest seven are kept. It
 installs as a separate app, **Ephyra Beta**, with its own login, settings and downloads, so it
 does not touch the stable app.
 
@@ -51,4 +51,4 @@ The prereleases are on the [releases page](https://github.com/midasvo/ephyra/rel
 **Pre-release**. The file names follow the [stable ones](/ephyra/guide/install/#which-file).
 
 Found a bug in a beta? [Open an issue](https://github.com/midasvo/ephyra/issues) and say
-which beta you run.
+which beta you run. Settings, About shows it, such as `2.13.0-beta.728`.
