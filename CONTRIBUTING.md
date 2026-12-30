@@ -68,9 +68,11 @@ allowlists with a reason per entry, not a way past a rule.
   builds the site (`pages.yml`; the same locally is
   `npm ci && npm run check-model && npm run readme-assets -- --check && npm run build` in
   `devsite/`).
-- A review bot, CodeRabbit, comments within a few minutes, and again after each push. Its
-  check is green whatever it finds, so read the comments. It is often right and sometimes
-  wrong: fix what holds, and answer the rest in the thread with the reason.
+- Two review bots, CodeRabbit and Qodo, comment within a few minutes, and again after each
+  push. CodeRabbit writes on the lines of the diff and is sometimes rate limited; Qodo puts its
+  findings in one comment on the pull request. CodeRabbit's check is green whatever it finds, so
+  read the comments. The bots are often right and sometimes wrong: fix what holds, and answer the
+  rest with the reason, in the thread or, for Qodo, in a comment on the pull request.
 - A pull request is merged with a merge commit once the checks are green and every review
   comment has an answer.
 

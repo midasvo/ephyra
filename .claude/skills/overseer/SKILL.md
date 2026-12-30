@@ -87,11 +87,13 @@ The `pr-review` skill has the steps for points 1, 2 and the merge itself; its sc
 (`.claude/skills/pr-review/scripts/unanswered.py <pr>`) does the counting. Merge a pull request
 when all of these hold:
 
-1. The review bot (CodeRabbit) has reviewed it. A review that is still running counts as not
-   reviewed. When it did not review it (skipped or rate limited), a change of a few lines is read
+1. A review bot (CodeRabbit or Qodo) has reviewed its latest commit. A review that is still
+   running counts as not reviewed. When neither did (CodeRabbit skipped or rate limited, and no
+   Qodo review of that commit), a change of a few lines is read
    by whoever merges it, with a comment on the PR saying so; anything larger gets an independent
    review on the PR first (`pr-review`, step 5, has the brief).
-2. Every inline comment has an answer in its thread. Run the script as a step of its own, right
+2. Every inline comment has an answer in its thread, and Qodo's open findings have one in a PR
+   comment. Run the script as a step of its own, right
    before the merge, not in the same command: a comment can arrive late.
 3. The checks are green. A test that fails now and then (it has an issue) may be rerun once.
 4. When the branch is behind `main`, test it merged with `main` first: `./gradlew ktfmtCheck
