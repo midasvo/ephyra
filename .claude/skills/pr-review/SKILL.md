@@ -1,11 +1,11 @@
 ---
 name: pr-review
 description: >-
-  Deal with the reviews on an Ephyra pull request and merge it: wait for the CodeRabbit review,
-  check each finding against the code, answer every inline comment in its thread, get an
-  independent review when the bot did not review the latest commit, and merge once nothing is
-  left. Use this after opening a pull request or pushing to one, whenever someone asks to answer,
-  address or reply to review comments ("what did the bot say", "deal with CodeRabbit"), and before
+  Deal with the reviews on an Ephyra pull request and merge it: wait for the CodeRabbit and Qodo
+  reviews, check each finding against the code, answer every inline comment in its thread and
+  Qodo's findings in a PR comment, get an independent review when no bot reviewed the latest
+  commit, and merge once nothing is left. Use this after opening a pull request or pushing to one, whenever someone asks to answer,
+  address or reply to review comments ("what did the bot say", "deal with CodeRabbit", "answer Qodo"), and before
   every merge, also of a pull request someone else wrote.
 ---
 
@@ -13,7 +13,7 @@ description: >-
 
 These are the steps behind the review and merge rules in `AGENTS.md` ("Commits and Pull
 Requests"). The script `scripts/unanswered.py` does the counting: it lists the bot comments
-without an answer and says whether the bot reviewed the latest commit.
+without an answer and says whether a bot reviewed the latest commit.
 
 ```bash
 python3 .claude/skills/pr-review/scripts/unanswered.py <pr>
@@ -23,15 +23,18 @@ On Windows without WSL, use `python` or `py -3` if `python3` is the Microsoft St
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Nothing left: every bot comment has an answer and the bot reviewed the latest commit. |
-| 1 | A bot comment has no answer, or the bot is still reviewing the latest commit. |
+| 0 | Nothing left: every bot comment has an answer and a bot reviewed the latest commit. |
+| 1 | A bot comment has no answer, a Qodo finding has no answer in a PR comment, or a bot is still reviewing the latest commit. |
 | 2 | The script could not run (`gh` missing or not logged in, no such PR). |
-| 3 | Nothing unanswered, but the bot did not review the latest commit: step 5. |
+| 3 | Nothing unanswered, but no bot reviewed the latest commit: step 5. |
 
 Besides the comments that block a merge, it lists threads where the bot wrote again after your
 answer, and findings that sit only in a review body. Neither blocks, but read both.
 
-## The bot
+## The bots
+
+Two bots review a pull request. One bot's review of the latest commit is enough: CodeRabbit is
+rate limited after a few reviews, and Qodo usually still reviews then.
 
 CodeRabbit (`coderabbitai[bot]`, check "CodeRabbit") reviews every ready-for-review pull request,
 but not a draft. Its review body has a "Prompt to fix all issues" block, and some findings live
@@ -43,13 +46,20 @@ completed"; the script counts that as reviewed.
 
 A green CodeRabbit check means the bot finished. Review its findings before merging.
 
-The script knows the bot by its login, in `BOTS` at the top of the file. A second review bot
-goes there too.
+Qodo (`qodo-code-review[bot]`) has no check and writes no inline comments. It posts two PR
+comments and edits them after each push: "PR Summary by Qodo", which needs no answer, and "Code
+Review by Qodo", which lists its open findings by severity and ends with "Review updated until
+commit", the commit it reviewed. The script reads that commit and those findings. A finding that a
+push fixed leaves the list at the next review.
+
+The script knows the bots by their logins, at the top of the file: `BOTS` for one with a check
+and inline threads, `COMMENT_BOTS` for one that reviews in a PR comment.
 
 ## 1. Wait for the review
 
-CodeRabbit reviews a pull request a couple of minutes after it opens, and again after each push.
-Run the script. While the bot is `reviewing`, wait in the foreground and run it again;
+Both bots review a pull request a couple of minutes after it opens, and again after each push.
+Qodo's line says `no-review` until its comment names the latest commit: give it five minutes too.
+Run the script. While a bot is `reviewing`, wait in the foreground and run it again;
 `gh pr checks <pr> --watch` waits for every check, the bot's included. When the script says
 `inactive` right after a push, the bot may not have started yet: give it five minutes before you
 treat the commit as unreviewed.
@@ -57,7 +67,7 @@ treat the commit as unreviewed.
 After many pushes in a row, CodeRabbit pauses: its check says "Review paused" and the script says
 `skipped`. Ask for a review of the latest commit with a PR comment, `@coderabbitai review`
 (`@coderabbitai resume` turns its automatic reviews back on), and wait again. Only when it
-still doesn't review the commit, go to step 5.
+still doesn't review the commit and Qodo did not review it either, go to step 5.
 
 ## 2. Check each finding against the code
 
@@ -77,7 +87,16 @@ or that the code it worries about runs once. A finding ends in one of three ways
   complete answer.
 - **It holds but is outside this PR.** File an issue (`gh issue create`) and link it in the reply.
 
-Read the whole review body for findings that have no inline thread. Check them against the code
+Qodo's findings are checked the same way. The script prints their titles and the link to the
+comment; each finding there has a description and the files and lines it is about. They have no
+thread, so answer them together in one PR comment that starts with "Answers to the Qodo review of
+`<sha>`:" and takes each finding in turn, under its title as the script prints it: fixed in which
+commit, why it does not apply, or the issue it became. The script counts a finding as answered
+when a PR comment that names Qodo quotes its title, so a finding from a later push needs an
+answer of its own, in a new comment. Only a comment by the repository's owner, a member or a
+collaborator counts.
+
+Read the whole CodeRabbit review body for findings that have no inline thread. Check them against the code
 too. The script reports the review ID when it recognises a section of body-only findings. The PR's
 Conversation tab also shows the full review.
 
@@ -107,28 +126,29 @@ gh api repos/midasvo/ephyra/pulls/<pr>/comments/<id>/replies -f body='Fixed in 1
 
 A push brings a new review. Go back to step 1 for the new head commit and answer that review too.
 
-## 5. When the bot did not review the latest commit
+## 5. When no bot reviewed the latest commit
 
-The script exits 3 when the bot did not review the latest commit (skipped, rate limited, inactive). Don't
+The script exits 3 when neither bot reviewed the latest commit (CodeRabbit skipped, rate limited
+or inactive, and no Qodo review of that commit). Don't
 merge on the green checks alone. What it takes depends on the change:
 
 - **A few lines, outside the areas below.** Whoever merges reads the diff of one commit, the SHA
   the script printed: `git fetch origin main pull/<pr>/head` and `git diff origin/main...<sha>`. They
-  say so in a PR comment: which commit the bot did not review and why, and what they checked.
+  say so in a PR comment: which commit no bot reviewed and why, and what they checked.
 - **Anything larger, and anything in the player, a Room migration or the setup flow.** It gets an
   independent review posted on the PR first. The player is `player/`, the player screens and the
   device profile (`JellyfinDeviceProfiles.kt`). A Room migration is a new schema in `data/schemas/`
   or a migration in `data`. The setup flow is `setup/`.
 
-The independent review covers the whole pull request, not only the commit the bot skipped, unless
-an earlier review (the bot's or an independent one) covered the commits before it. Say in the PR
+The independent review covers the whole pull request, not only the commit the bots skipped, unless
+an earlier review (a bot's or an independent one) covered the commits before it. Say in the PR
 comment which commits each review covered. A review ordered by the session that wrote the change
 does not settle a large change or one in the areas above: whoever merges orders a second one (the
 `overseer` skill, "The second reading").
 
 Run the script again with `--allow-unreviewed <sha>`, the commit that was read or reviewed (the
 independent reviewer reviews `<head-sha>` from its brief). It accepts only that commit: after a push, the new commit needs
-the bot's review or this step again.
+a bot's review or this step again.
 
 ### Briefing the independent reviewer
 

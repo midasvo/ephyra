@@ -4,14 +4,19 @@
 Usage:
     python3 .claude/skills/pr-review/scripts/unanswered.py <pr> [--repo OWNER/NAME] [--head SHA] [--allow-unreviewed SHA]
 
-For the PR's latest commit it says, per review bot (CodeRabbit), whether the bot reviewed that
-commit, is still reviewing it, skipped it (rate limited, for example) or has no check on it at all
-(inactive). Then it lists:
+For the PR's latest commit it says, per review bot, whether the bot reviewed that commit.
+CodeRabbit has a check: it reviewed the commit, is still reviewing it, skipped it (rate limited,
+for example) or has no check on it at all (inactive). Qodo has no check: it keeps one PR comment,
+"Code Review by Qodo", that names the commit it reviewed. One bot's review of the latest commit
+is enough. Then the script lists:
 
 - every inline thread a bot started that nobody but a bot has answered (these block a merge);
 - threads where a bot wrote again after the last answer (read them; they do not block);
 - findings a bot put only in its review body (CodeRabbit's nitpicks, outside-diff and
-  architecture findings), which have no thread to answer in (they do not block).
+  architecture findings), which have no thread to answer in (they do not block);
+- the open findings in Qodo's review comment. Each blocks a merge until a PR comment that names
+  Qodo quotes the finding's title, so a finding from a later push needs its own answer. Only a
+  comment by the owner, a member or a collaborator counts.
 
 --head SHA fails the run when the latest commit is not SHA (the commit whose checks you saw).
 --allow-unreviewed SHA accepts a latest commit that no bot reviewed, when it is SHA: the commit
@@ -19,8 +24,8 @@ that was read by hand or had an independent review (see the pr-review skill).
 
 Exit codes:
     0  nothing left: every bot thread has an answer and a bot reviewed the latest commit
-    1  a bot thread has no answer, a bot is still reviewing the latest commit, or the latest
-       commit is not the one given with --head
+    1  a bot thread has no answer, a Qodo finding has no answer in a PR comment, a bot is still
+       reviewing the latest commit, or the latest commit is not the one given with --head
     2  the script could not run (bad arguments, gh failed)
     3  nothing unanswered, but no bot reviewed the latest commit (and it is not the commit given
        with --allow-unreviewed)
@@ -38,11 +43,28 @@ import sys
 
 DEFAULT_REPO = "midasvo/ephyra"
 
-# Review bots by GitHub login (without "[bot]"), which is also the app slug of the bot's check
-# run, and the name to print. Add a second review bot here.
+# Review bots that have a check run and comment in inline threads, by GitHub login (without
+# "[bot]"), which is also the app slug of the bot's check run, and the name to print.
 BOTS = {
     "coderabbitai": "CodeRabbit",
 }
+
+# Review bots that have no check and no threads: the whole review is one PR comment, which the
+# bot edits after each push.
+COMMENT_BOTS = {
+    "qodo-code-review": "Qodo",
+}
+
+LABELS = {**BOTS, **COMMENT_BOTS}
+
+# Qodo's review comment: its heading, the commit it reviewed (the last such marker in the body),
+# and one marker and one numbered summary per open finding.
+ANSWER_ROLES = ("OWNER", "MEMBER", "COLLABORATOR")
+QODO_REVIEW_HEADING = "Code Review by Qodo"
+QODO_COMMIT = re.compile(r"<!--\s*https://github\.com/[^/\s]+/[^/\s]+/commit/([0-9a-f]{40})\s*-->")
+QODO_FINDING = re.compile(
+    r"<summary>\s*\d+\.\s+(.*?)(?:<code>.*?</code>\s*)?</summary>\s*(?:<br/>\s*)?<!--\s*qodo-finding-id", re.S
+)
 
 # Sections of a review body that hold findings without an inline thread.
 BODY_SECTIONS = re.compile(
@@ -116,11 +138,48 @@ def gh(*args: str) -> str:
 
 
 def bot_name(login: str | None) -> str | None:
-    """The key in BOTS for a login (GraphQL drops the "[bot]" suffix, REST keeps it)."""
+    """The key in LABELS for a login (GraphQL drops the "[bot]" suffix, REST keeps it)."""
     if not login:
         return None
     login = login.removesuffix("[bot]")
-    return login if login in BOTS else None
+    return login if login in LABELS else None
+
+
+def fetch_pr_comments(repo: str, number: int) -> list[dict]:
+    """The PR's own comments (not the inline ones), oldest first."""
+    out = gh("api", "--paginate", f"repos/{repo}/issues/{number}/comments?per_page=100",
+             "--jq", ".[] | {login: .user.login, role: .author_association, body: .body, url: .html_url} | @json")
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
+def qodo_review(comments: list[dict]) -> dict | None:
+    """Qodo's review comment: the commit it reviewed and its open findings, each with its answer."""
+    review = None
+    for comment in comments:
+        if bot_name(comment["login"]) == "qodo-code-review" and QODO_REVIEW_HEADING in (comment["body"] or ""):
+            review = comment
+    if review is None:
+        return None
+    body = review["body"]
+    commits = QODO_COMMIT.findall(body)
+    titles = [squash(re.sub(r"<[^>]+>", "", title)) for title in QODO_FINDING.findall(body)]
+    # Answers: PR comments that name Qodo, by someone who can write to the repository (anyone can
+    # comment on a public pull request). One answers a finding when it quotes its title, so an
+    # answer from before a push does not cover a finding that push brought.
+    answers = [
+        (squash(c["body"] or "").lower(), c["url"])
+        for c in comments
+        if c.get("role") in ANSWER_ROLES and bot_name(c["login"]) is None and "qodo" in (c["body"] or "").lower()
+    ]
+    findings = []
+    for title in titles:
+        answer = next((url for text, url in reversed(answers) if title and title.lower() in text), None)
+        findings.append({"title": title or "(no title)", "answer": answer})
+    # A finding whose summary has another shape still counts, and cannot be matched to an answer.
+    findings += [{"title": "(title not recognised: read the comment)", "answer": None}] * (
+        body.count("qodo-finding-id") - len(findings)
+    )
+    return {"url": review["url"], "commit": commits[-1] if commits else None, "findings": findings}
 
 
 def fetch_pr(repo: str, number: int) -> dict:
@@ -181,6 +240,11 @@ def bot_checks(repo: str, sha: str) -> dict[str, dict]:
         if key not in found or (run.get("started_at") or "") > (found[key].get("started_at") or ""):
             found[key] = run
     return found
+
+
+def squash(text: str) -> str:
+    """Text with every run of whitespace as one space, and the Markdown marks around words gone."""
+    return re.sub(r"\s+", " ", re.sub(r"[*_`]", "", text)).strip()
 
 
 def first_line(text: str | None) -> str:
@@ -300,6 +364,7 @@ def main() -> int:
     try:
         pr = fetch_pr(args.repo, args.pr)
         checks = bot_checks(args.repo, pr["head"])
+        qodo = qodo_review(fetch_pr_comments(args.repo, args.pr))
     except GhError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -322,6 +387,16 @@ def main() -> int:
         state, detail = bot_state(key, checks.get(key), reviewed_head)
         states[key] = state
         print(f"  {label}: {state}: {detail}")
+    if qodo is None:
+        states["qodo-code-review"] = "inactive"
+        print("  Qodo: inactive: no review comment on this pull request")
+    elif qodo["commit"] == head:
+        states["qodo-code-review"] = "reviewed"
+        print("  Qodo: reviewed: reviewed the latest commit")
+    else:
+        states["qodo-code-review"] = "no-review"
+        seen = short(qodo["commit"]) if qodo["commit"] else "an unknown commit"
+        print(f"  Qodo: no-review: its review is of {seen}, not the latest commit (it can take a few minutes)")
     print()
 
     # Inline threads a bot started.
@@ -342,7 +417,7 @@ def main() -> int:
 
     print(f"Bot comments without an answer: {len(unanswered)}")
     for thread, root in unanswered:
-        bot = BOTS[bot_name(root["author"]["login"])]
+        bot = LABELS[bot_name(root["author"]["login"])]
         flags = [f for f, on in (("resolved", thread["isResolved"]), ("outdated", thread["isOutdated"])) if on]
         suffix = f" [{', '.join(flags)}]" if flags else ""
         print(f"  - {bot} id {root['databaseId']} at {location(thread)}{suffix}")
@@ -353,7 +428,7 @@ def main() -> int:
     if bot_after_answer:
         print(f"A bot wrote again after the last answer (read these; they do not block): {len(bot_after_answer)}")
         for thread, last in bot_after_answer:
-            bot = BOTS[bot_name(last["author"]["login"])]
+            bot = LABELS[bot_name(last["author"]["login"])]
             print(f"  - {bot} at {location(thread)}: {last['url']}")
         print()
 
@@ -374,16 +449,31 @@ def main() -> int:
         print("\n".join(body_notes))
         print()
 
+    # Qodo's findings are in its one comment, with no thread: a PR comment answers them together.
+    qodo_unanswered = 0
+    if qodo is not None and qodo["findings"]:
+        qodo_unanswered = sum(1 for f in qodo["findings"] if not f["answer"])
+        seen = short(qodo["commit"]) if qodo["commit"] else "an unknown commit"
+        print(f"Open findings in Qodo's review of {seen}: {len(qodo['findings'])} ({qodo['url']})")
+        for finding in qodo["findings"]:
+            print(f"  - {finding['title']}")
+            print(f"    {'answered in ' + finding['answer'] if finding['answer'] else 'NO ANSWER'}")
+        if qodo_unanswered:
+            print("  An answer is a PR comment that names Qodo and quotes the finding's title as printed here.")
+        print()
+
     if args.head is not None and (len(args.head) < 7 or not head.startswith(args.head.lower())):
         print(f"NOT READY: the latest commit is {short(head)}, not {args.head}: start the review again.")
         return 1
 
-    reviewing = [BOTS[k] for k, s in states.items() if s == "reviewing"]
-    reviewed = [BOTS[k] for k, s in states.items() if s == "reviewed"]
-    if unanswered or reviewing:
+    reviewing = [LABELS[k] for k, s in states.items() if s == "reviewing"]
+    reviewed = [LABELS[k] for k, s in states.items() if s == "reviewed"]
+    if unanswered or qodo_unanswered or reviewing:
         reasons = []
         if unanswered:
             reasons.append(f"{len(unanswered)} bot comment(s) without an answer")
+        if qodo_unanswered:
+            reasons.append(f"{qodo_unanswered} Qodo finding(s) without an answer in a PR comment")
         if reviewing:
             reasons.append(f"still reviewing: {', '.join(reviewing)}")
         print(f"NOT READY: {'; '.join(reasons)}.")
