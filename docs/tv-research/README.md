@@ -14,7 +14,7 @@ Research into turning `app/tv` into a first-class Android TV client, with [Wholp
 | [4-decisions.md](4-decisions.md) | Phase 4: eight architecture decisions as ADRs in [`adr/`](adr) (accepted) |
 | [5-roadmap.md](5-roadmap.md) | Phase 5: 19 follow-up issues (#124–#142) in build order |
 | [6-interface-size.md](6-interface-size.md) | Later research (#1449): why the TV app looks zoomed in, what other TV clients do, and a density scale tried on the emulator. Behind [ADR 0009](adr/0009-interface-size.md), which is built in #1451 |
-| [7-settings.md](7-settings.md) | Later research (#1463): the TV settings walked through with the remote and read in the code, what works and what does not, and a plan in three steps. Behind the proposed [ADR 0010](adr/0010-tv-settings-controls.md) and [ADR 0011](adr/0011-settings-scope.md) |
+| [7-settings.md](7-settings.md) | Later research (#1463): the TV settings walked through with the remote and read in the code, what works and what does not, and a plan in three steps. Behind [ADR 0010](adr/0010-tv-settings-controls.md), which is accepted and being built, and the proposed [ADR 0011](adr/0011-settings-scope.md) |
 
 ## Test setup
 

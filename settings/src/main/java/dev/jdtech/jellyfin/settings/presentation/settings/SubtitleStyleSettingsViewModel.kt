@@ -57,6 +57,7 @@ class SubtitleStyleSettingsViewModel @Inject constructor(tree: SettingsTree) :
                             nameStringResource = R.string.subtitle_font_scale,
                             backendPreference = appPreferences.subtitleFontScale,
                             suffixRes = R.string.subtitle_font_scale_suffix,
+                            choices = listOf(50, 75, 100, 125, 150, 175, 200),
                         ),
                         PreferenceSwitch(
                             nameStringResource = R.string.subtitle_override_embedded_styles,

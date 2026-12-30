@@ -334,6 +334,7 @@ constructor(
                             backendPreference =
                                 appPreferences.playerMediaSegmentsSkipButtonDuration,
                             suffixRes = R.string.seconds,
+                            choices = listOf(3L, 5L, 8L, 10L, 15L, 20L, 30L),
                         ),
                         PreferenceSelect(
                             nameStringResource = R.string.pref_player_media_segments_auto_skip_mode,
@@ -348,6 +349,7 @@ constructor(
                             backendPreference =
                                 appPreferences.playerMediaSegmentsNextEpisodeThreshold,
                             suffixRes = R.string.ms,
+                            choices = seconds(3, 5, 10, 15, 20, 30, 60),
                         ),
                     ),
             ),
@@ -410,6 +412,7 @@ constructor(
                             suffixRes = R.string.episodes,
                             suffixPluralsRes = R.plurals.ce_episodes_count,
                             zeroLabelRes = R.string.ce_number_off,
+                            choices = listOf(0, 1, 2, 3, 4, 5, 6, 8, 10),
                         ),
                         PreferenceIntInput(
                             nameStringResource = R.string.pref_player_still_watching_after_minutes,
@@ -419,6 +422,7 @@ constructor(
                             backendPreference = appPreferences.stillWatchingAfterMinutes,
                             suffixRes = R.string.minutes,
                             zeroLabelRes = R.string.ce_number_off,
+                            choices = listOf(0, 30, 60, 90, 120, 180, 240),
                         ),
                         PreferenceIntInput(
                             nameStringResource = R.string.pref_player_still_watching_prompt_timeout,
@@ -427,6 +431,7 @@ constructor(
                             dependencies = listOf(appPreferences.stillWatchingEnabled),
                             backendPreference = appPreferences.stillWatchingPromptTimeoutSeconds,
                             suffixRes = R.string.seconds,
+                            choices = listOf(10, 15, 30, 45, 60, 120),
                         ),
                     ),
             ),

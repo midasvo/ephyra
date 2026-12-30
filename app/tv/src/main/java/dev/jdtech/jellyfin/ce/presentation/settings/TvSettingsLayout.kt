@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.Icon
@@ -61,6 +60,7 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsAppLanguageDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsIntSelectDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsMultiSelectDetailsCard
+import dev.jdtech.jellyfin.presentation.settings.components.SettingsNumberDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsPermissionCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsSelectDetailsCard
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -84,7 +84,6 @@ import dev.jdtech.jellyfin.settings.presentation.models.numberInputText
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import java.text.DecimalFormatSymbols
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * The one layout of every TV settings page, the first as much as a category's: a list of the
@@ -311,7 +310,7 @@ private fun TvSettingsPreference(
             ) {
                 toDetails()
             }
-        // A number is changed with the steps in the details pane, like the options of a select.
+        // A number is picked from the values in the details pane, like the options of a select.
         is PreferenceIntInput ->
             TvSettingsRow(
                 preference = preference,
@@ -479,22 +478,40 @@ private fun TvSettingsDetails(
                 onUpdate = { onAction(SettingsAction.OnUpdate(preference.copy(value = it))) },
             )
         is PreferenceIntInput ->
-            TvSettingsNumber(
-                preference = preference,
+            SettingsNumberDetailsCard(
+                name = preference.nameStringResource,
+                description = preference.descriptionStringRes,
+                options =
+                    numberChoices(preference.choices.map { it.toLong() }, preference.value.toLong())
+                        .map {
+                            it to
+                                inputValue(
+                                    value = it,
+                                    prefixRes = preference.prefixRes,
+                                    suffixRes = preference.suffixRes,
+                                    suffixPluralsRes = preference.suffixPluralsRes,
+                                    zeroLabelRes = preference.zeroLabelRes,
+                                )
+                        },
                 value = preference.value.toLong(),
-                text = inputValue(preference),
-                inMilliseconds = preference.suffixRes == SettingsR.string.ms,
-                onChange = {
+                enabled = preference.enabled,
+                onUpdate = {
                     onAction(SettingsAction.OnUpdate(preference.copy(value = it.toInt())))
                 },
+                modifier = bottom.fillMaxSize(),
             )
         is PreferenceLongInput ->
-            TvSettingsNumber(
-                preference = preference,
+            SettingsNumberDetailsCard(
+                name = preference.nameStringResource,
+                description = preference.descriptionStringRes,
+                options =
+                    numberChoices(preference.choices, preference.value).map {
+                        it to inputValue(it, preference.prefixRes, preference.suffixRes)
+                    },
                 value = preference.value,
-                text = inputValue(preference.value, preference.prefixRes, preference.suffixRes),
-                inMilliseconds = preference.suffixRes == SettingsR.string.ms,
-                onChange = { onAction(SettingsAction.OnUpdate(preference.copy(value = it))) },
+                enabled = preference.enabled,
+                onUpdate = { onAction(SettingsAction.OnUpdate(preference.copy(value = it))) },
+                modifier = bottom.fillMaxSize(),
             )
         else -> {
             val description = preference.descriptionStringRes ?: return
@@ -509,55 +526,6 @@ private fun TvSettingsDetails(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-        }
-    }
-}
-
-/**
- * A number setting in the details pane: its value between steps down and up. There is no keyboard
- * on a remote worth typing a number with. Most of these settings are small counts of episodes,
- * minutes or seconds; a value [inMilliseconds] (the timeouts, the next episode threshold) steps by
- * whole seconds instead (#420), and is shown in seconds (#1463).
- */
-@Composable
-private fun TvSettingsNumber(
-    preference: Preference,
-    value: Long,
-    text: String,
-    inMilliseconds: Boolean,
-    onChange: (Long) -> Unit,
-) {
-    val current = value.coerceAtLeast(0)
-    val seconds = stringResource(SettingsR.string.seconds)
-    Column(modifier = Modifier.padding(top = ROW_PADDING_VERTICAL)) {
-        Text(
-            text = stringResource(preference.nameStringResource),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        preference.descriptionStringRes?.let {
-            Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
-            Text(
-                text = stringResource(it),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-        Text(text = text, style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
-            numberSteps(inMilliseconds).forEach { step ->
-                val next = stepValue(current, step)
-                Button(
-                    onClick = { next?.let(onChange) },
-                    enabled = preference.enabled && next != null,
-                ) {
-                    val size =
-                        if (inMilliseconds) "${abs(step) / MS_PER_SECOND} $seconds"
-                        else "${abs(step)}"
-                    Text(text = if (step > 0) "+$size" else "−$size")
-                }
             }
         }
     }
@@ -609,8 +577,7 @@ private fun inputValue(
     zeroLabelRes: Int? = null,
 ): String {
     val resources = LocalResources.current
-    // CE (#1463): the steps are whole seconds (#420), so the value is in seconds too. It read
-    // "5000 ms" above buttons that said "+1 s".
+    // CE (#1463): a value kept in milliseconds reads in seconds: "5 s", not "5000 ms".
     if (suffixRes == SettingsR.string.ms && !(value == 0L && zeroLabelRes != null)) {
         val seconds = "${secondsText(value)} ${stringResource(SettingsR.string.seconds)}"
         return prefixRes?.let { "${stringResource(it)} $seconds" } ?: seconds
@@ -655,19 +622,14 @@ internal fun secondsText(milliseconds: Long, locale: Locale = Locale.getDefault(
     return "$whole${DecimalFormatSymbols.getInstance(locale).decimalSeparator}$fraction"
 }
 
-/** The steps of a number setting: 1 and 10, or 1 and 10 seconds for a value in milliseconds. */
-internal fun numberSteps(inMilliseconds: Boolean): List<Long> =
-    if (inMilliseconds) NUMBER_STEPS.map { it * MS_PER_SECOND } else NUMBER_STEPS
-
 /**
- * The value after [step], or null when the step would take it below zero, the lowest value the
- * phone's number dialog accepts too.
+ * The values the pane of a number setting lists: its [choices] and, when it is none of them (typed
+ * on a phone, or from before the list), the [value] it has, in order.
  */
-internal fun stepValue(current: Long, step: Long): Long? = (current + step).takeIf { it >= 0 }
+internal fun numberChoices(choices: List<Long>, value: Long): List<Long> =
+    (if (value >= 0) choices + value else choices).distinct().sorted()
 
 private const val LIST_WEIGHT = .5f
-// +1 first: OK on the row lands there, and it is never disabled.
-private val NUMBER_STEPS = listOf(1L, -1L, 10L, -10L)
 private const val MS_PER_SECOND = 1000L
 private val GroupShape = RoundedCornerShape(12.dp)
 private val ROW_MIN_HEIGHT = 56.dp

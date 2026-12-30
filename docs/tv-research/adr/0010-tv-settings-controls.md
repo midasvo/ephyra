@@ -1,6 +1,6 @@
 # ADR 0010: The TV settings are laid out for the remote, with their own pages and controls
 
-**Status:** Proposed (2026-12-29, in #1463)
+**Status:** Accepted (2026-12-30, in #1463), with one change to the proposal: point 2. Being built in steps; the numbers as lists are in.
 
 ## Context
 
@@ -17,7 +17,7 @@ The filter decides whether a row is on TV. It does not decide where it is, or ho
 
 1. **The TV app has its own page tree.** `settings` keeps the rows: a row is defined once, with its preference, its text and its rules. Which page a row is on is given per app. The TV's pages are: Audio and subtitles, Playback, Remote, Look, Profile, Device (with Video and audio output, Network and Cache under it), About. No page has more than about ten rows; a page that grows past that is split.
 
-2. **Every row says how hard it is**: everyday or expert. Expert rows are under Device on TV. A page does not mix the two.
+2. **Expert settings are under Device on TV**, on pages of their own, and a page does not mix them with everyday ones. There is no level per row and no "expert mode" switch: where a row is says what it is. (The proposal had a level on every row; that was one more thing to explain for little gain.)
 
 3. **A number is a list of values on TV.** A row that is a free number on the phone names its values for TV (as `playerTvSeekBackInc` does). The step buttons and the number pane go. A value is shown in the unit a person uses: seconds or minutes, never milliseconds.
 

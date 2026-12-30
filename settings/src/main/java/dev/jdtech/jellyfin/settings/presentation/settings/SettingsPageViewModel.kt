@@ -73,6 +73,9 @@ abstract class SettingsPageViewModel(protected val tree: SettingsTree) : ViewMod
         )
 
     /** A row that opens a screen of its own, outside these pages. */
+    /** CE (#1463): choices in whole seconds for a setting kept in milliseconds. */
+    protected fun seconds(vararg seconds: Long): List<Long> = seconds.map { it * 1000 }
+
     protected fun screenCategory(
         @StringRes nameStringResource: Int,
         event: SettingsEvent,

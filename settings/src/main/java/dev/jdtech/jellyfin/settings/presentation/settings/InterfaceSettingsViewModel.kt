@@ -103,6 +103,7 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
                             suffixRes = R.string.home_next_up_max_days_suffix,
                             suffixPluralsRes = R.plurals.ce_days_count,
                             zeroLabelRes = R.string.ce_number_no_limit,
+                            choices = listOf(0, 7, 14, 30, 60, 90, 180, 365),
                         ),
                         // CE (#608), and on the phone the header of the episode page follows it
                         // (#630). TV has no episode page, so it keeps the shorter text.
