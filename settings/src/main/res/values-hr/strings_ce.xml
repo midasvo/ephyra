@@ -232,6 +232,8 @@
     <string name="ce_pref_player_quality_mobile">Na mobilnim podatcima</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilni podatci i druge mreže s ograničenim prometom, poput pristupne točke telefona ili mreže označene kao mreža s ograničenim prometom. Datoteke ispod ograničenja reproduciraju se nepromijenjene kada ih vaš uređaj podržava</string>
     <string name="ce_pref_player_quality_tv_summary">Najviša kvaliteta koju ovaj televizor traži od poslužitelja. Datoteke ispod ograničenja reproduciraju se nepromijenjene kada ih televizor podržava. Odaberite nižu kada reprodukcija zastajkuje na sporoj vezi</string>
+    <string name="ce_pref_tv_show_favorites">Omiljeno u izborniku</string>
+    <string name="ce_pref_tv_show_favorites_summary">Prikaži Omiljeno u bočnom izborniku</string>
     <string name="ce_settings_turn_on_first">Najprije uključite ovo: %1$s</string>
     <string name="ce_pref_player_quality_original">Izvorna kvaliteta</string>
     <string name="ce_pref_download_quality">Kvaliteta preuzimanja</string>

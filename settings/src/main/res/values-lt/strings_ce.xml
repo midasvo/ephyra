@@ -234,6 +234,8 @@
     <string name="ce_pref_player_quality_mobile">Naudojant mobiliuosius duomenis</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilieji duomenys ir kiti tinklai, kuriuose duomenų naudojimas apskaitomas, pvz., telefono prieigos taškas arba tinklas, pažymėtas kaip apskaitomas. Jei įrenginys palaiko, ribos nesiekiantys failai atkuriami be pakeitimų</string>
     <string name="ce_pref_player_quality_tv_summary">Aukščiausia kokybė, kurios šis televizorius prašo iš serverio. Failai, neviršijantys ribos, atkuriami nepakeisti, jei televizorius juos palaiko. Pasirinkite žemesnę, kai atkūrimas stringa esant lėtam ryšiui</string>
+    <string name="ce_pref_tv_show_favorites">Mėgstamiausi meniu</string>
+    <string name="ce_pref_tv_show_favorites_summary">Rodyti „Mėgstamiausi“ šoniniame meniu</string>
     <string name="ce_settings_turn_on_first">Pirmiausia įjunkite tai: %1$s</string>
     <string name="ce_pref_player_quality_original">Originalo kokybė</string>
     <string name="ce_pref_download_quality">Atsisiuntimo kokybė</string>

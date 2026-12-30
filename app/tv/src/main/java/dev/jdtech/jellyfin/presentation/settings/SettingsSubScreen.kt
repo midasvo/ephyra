@@ -99,6 +99,9 @@ fun SettingsSubScreen(
 
     SettingsSubScreenLayout(
         title = indexes.last(),
+        // CE (#1463): the page above this one. It always said "Settings", also two pages down.
+        parent =
+            SettingsPage.of(indexes).parent?.nameStringResource ?: SettingsR.string.title_settings,
         state = state,
         onAction = { action ->
             when (action) {
@@ -132,13 +135,14 @@ private fun settingsPageViewModel(page: SettingsPage): SettingsPageViewModel =
 @Composable
 private fun SettingsSubScreenLayout(
     @StringRes title: Int,
+    @StringRes parent: Int,
     state: SettingsState,
     onAction: (SettingsAction) -> Unit,
 ) {
     // CE: one layout for every settings page, see TvSettingsLayout.
     TvSettingsLayout(
         title = stringResource(id = title),
-        parentTitle = stringResource(id = SettingsR.string.title_settings),
+        parentTitle = stringResource(id = parent),
         groups = state.preferenceGroups,
         onAction = onAction,
     )
@@ -150,6 +154,7 @@ private fun SettingsSubScreenLayoutPreview() {
     FindroidTheme {
         SettingsSubScreenLayout(
             title = SettingsR.string.title_settings,
+            parent = SettingsR.string.title_settings,
             state =
                 SettingsState(
                     preferenceGroups =

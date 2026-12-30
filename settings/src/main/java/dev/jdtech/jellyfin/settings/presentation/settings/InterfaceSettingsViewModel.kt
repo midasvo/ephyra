@@ -139,6 +139,14 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
                         PreferenceSwitch(
                             nameStringResource = R.string.pref_show_favorites_tab,
                             descriptionStringRes = R.string.pref_show_favorites_tab_summary,
+                            supportedDeviceTypes = listOf(DeviceType.PHONE),
+                            backendPreference = appPreferences.showFavoritesTab,
+                        ),
+                        // CE (#1463): the TV has a menu at the side, no tabs and no navigation bar.
+                        PreferenceSwitch(
+                            nameStringResource = R.string.ce_pref_tv_show_favorites,
+                            descriptionStringRes = R.string.ce_pref_tv_show_favorites_summary,
+                            supportedDeviceTypes = listOf(DeviceType.TV),
                             backendPreference = appPreferences.showFavoritesTab,
                         ),
                         // CE (#618)

@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_mobile">בחבילת גלישה</string>
     <string name="ce_pref_player_quality_mobile_summary">חבילת גלישה ורשתות מוגבלות אחרות, כמו נקודה חמה של טלפון או רשת שמסומנת כמוגבלת. קבצים מתחת למגבלה מנוגנים ללא שינוי כשהמכשיר תומך בהם</string>
     <string name="ce_pref_player_quality_tv_summary">האיכות הגבוהה ביותר שהטלוויזיה הזו מבקשת מהשרת. קבצים שמתחת למגבלה מנוגנים ללא שינוי כשהטלוויזיה תומכת בהם. כדאי לבחור איכות נמוכה יותר כשהניגון נתקע בחיבור איטי</string>
+    <string name="ce_pref_tv_show_favorites">מועדפים בתפריט</string>
+    <string name="ce_pref_tv_show_favorites_summary">הצגת המועדפים בתפריט הצד</string>
     <string name="ce_settings_turn_on_first">קודם יש להפעיל את זה: %1$s</string>
     <string name="ce_pref_player_quality_original">איכות מקורית</string>
     <string name="ce_pref_player_up_next_card">הצגת הכרטיס \"הבא בתור\"</string>

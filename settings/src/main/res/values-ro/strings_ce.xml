@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_mobile">Pe date mobile</string>
     <string name="ce_pref_player_quality_mobile_summary">Date mobile și alte rețele contorizate, cum ar fi hotspotul unui telefon sau o rețea marcată ca contorizată. Fișierele sub limită sunt redate fără modificări atunci când dispozitivul le acceptă</string>
     <string name="ce_pref_player_quality_tv_summary">Cea mai înaltă calitate pe care acest televizor o cere serverului. Fișierele sub limită sunt redate neschimbate atunci când televizorul le acceptă. Alege una mai mică dacă redarea se întrerupe pe o conexiune lentă</string>
+    <string name="ce_pref_tv_show_favorites">Favorite în meniu</string>
+    <string name="ce_pref_tv_show_favorites_summary">Afișează Favorite în meniul lateral</string>
     <string name="ce_settings_turn_on_first">Activează mai întâi asta: %1$s</string>
     <string name="ce_pref_player_quality_original">Calitate originală</string>
     <string name="ce_pref_player_up_next_card">Afișează cardul „Urmează”</string>

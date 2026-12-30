@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">På mobildata</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobildata og andre forbruksmålte nettverk, til dømes tilgangspunktet på ein telefon eller eit nettverk merkt som forbruksmålt. Filer under grensa blir spelte av uendra når eininga di støttar dei</string>
     <string name="ce_pref_player_quality_tv_summary">Den høgaste kvaliteten denne TV-en ber tenaren om. Filer under grensa blir spelte av uendra når TV-en støttar dei. Vel ein lågare når avspelinga hakkar på ei treg tilkopling</string>
+    <string name="ce_pref_tv_show_favorites">Favorittar i menyen</string>
+    <string name="ce_pref_tv_show_favorites_summary">Vis Favorittar i sidemenyen</string>
     <string name="ce_settings_turn_on_first">Slå på dette først: %1$s</string>
     <string name="ce_pref_player_quality_original">Original kvalitet</string>
     <string name="ce_pref_player_up_next_card">Vis kortet «Neste»</string>

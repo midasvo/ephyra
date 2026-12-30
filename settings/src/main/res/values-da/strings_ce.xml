@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">På mobildata</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobildata og andre netværk med forbrugsafregning, f.eks. en telefons hotspot eller et netværk markeret som forbrugsafregnet. Filer under grænsen afspilles uændret, når din enhed understøtter dem</string>
     <string name="ce_pref_player_quality_tv_summary">Den højeste kvalitet, dette tv beder serveren om. Filer under grænsen afspilles uændret, når tv\'et understøtter dem. Vælg en lavere, når afspilningen hakker på en langsom forbindelse</string>
+    <string name="ce_pref_tv_show_favorites">Favoritter i menuen</string>
+    <string name="ce_pref_tv_show_favorites_summary">Vis Favoritter i sidemenuen</string>
     <string name="ce_settings_turn_on_first">Slå først dette til: %1$s</string>
     <string name="ce_pref_player_quality_original">Original kvalitet</string>
     <string name="ce_pref_player_up_next_card">Vis kortet »Næste«</string>
