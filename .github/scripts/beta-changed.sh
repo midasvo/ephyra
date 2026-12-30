@@ -37,6 +37,9 @@ unchanged_paths=(
 
 git rev-parse --verify --quiet "${sha}^{commit}" > /dev/null || { echo "unknown commit ${sha}" >&2; exit 2; }
 
+# Listed first, so that a failure of git stops here and is not read as "no tags".
+tags=$(git tag --list 'v*' --merged "$sha") || exit 2
+
 base=
 distance=
 while read -r tag; do
@@ -46,7 +49,7 @@ while read -r tag; do
     base=$tag
     distance=$n
   fi
-done < <(git tag --list 'v*' --merged "$sha" || exit 2)
+done <<< "$tags"
 
 if [ -z "$base" ]; then
   echo "no earlier beta or release in the history of ${sha::7}"
