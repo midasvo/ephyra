@@ -24,6 +24,8 @@ val keystoreProps: Properties? =
 // CE-owned: beta channel, the same as app/phone. .github/workflows/beta.yml sets BETA_BUILD to its
 // run number, which marks the staging build as a beta and keeps its versionCode increasing.
 val betaBuild: Int? = System.getenv("BETA_BUILD")?.toIntOrNull()
+val betaVersion: String? = System.getenv("BETA_VERSION")?.takeIf { it.isNotBlank() }
+val betaCommit: String? = System.getenv("BETA_COMMIT")?.takeIf { it.isNotBlank() }
 
 // CE-owned: the licence list is built from config/aboutlibraries, without the network. The plugin
 // otherwise downloads each licence text during the build and leaves it out when that fails, which
@@ -142,7 +144,8 @@ androidComponents {
             // phone and TV APK (one application ID, ADR 0005) is never a downgrade.
             if (variant.buildType == "staging" && betaBuild != null) {
                 output.versionCode.set(1_000_000 + betaBuild)
-                output.versionName.set("${EphyraVersion.NEXT_PATCH}-beta.$betaBuild")
+                val name = betaVersion ?: "${EphyraVersion.NAME}-beta.$betaBuild"
+                output.versionName.set(betaCommit?.let { "$name+$it" } ?: name)
             }
             // CE-owned: phone and TV share one application ID (ADR 0005), but Play needs a unique
             // versionCode per upload and F-Droid offers the highest compatible one. So the TV
@@ -156,7 +159,7 @@ androidComponents {
                     ?.identifier
             // CE-owned: the phone name plus "-tv", so the TV APK says what it is (ADR 0006).
             output.outputFileName.set(
-                "ephyra-v${output.versionName.get()}-${variant.flavorName}-tv-$abi.apk",
+                "ephyra-v${output.versionName.get().substringBefore('+')}-${variant.flavorName}-tv-$abi.apk",
             )
         }
     }

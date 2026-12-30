@@ -8,8 +8,10 @@ name: Beta
 # need this workflow or the staging Gradle setup itself. To build a branch as-is instead:
 #   gh workflow run beta.yml --ref <branch>
 #
-# Beta tags look like v<next patch>-beta.<run_number> (v2.0.1-beta.12 after the 2.0.0 release), so
-# they sort after the last release. They must never match release.yml's `v[0-9]+.[0-9]+.[0-9]+`.
+# Beta tags look like v<next version>-beta.<run_number>, where the next version follows from the
+# conventional commits since the last release (ADR 0007 in docs/architecture/adr): v2.12.1-beta.12
+# after the 2.12.0 release, v2.13.0-beta.13 once a feat is merged. So they sort after the last
+# release. They must never match release.yml's `v[0-9]+.[0-9]+.[0-9]+`.
 #
 # Jobs: `prepare` resolves the source and the version, `build` assembles each app in parallel and
 # uploads its APKs and R8 mapping, and `publish` creates the prerelease once every build succeeded.
@@ -139,30 +141,43 @@ jobs:
           echo "label=PR #${PR} (${head_ref})" >> "$GITHUB_OUTPUT"
           echo "link=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/pull/${PR}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout version file
+      # The version script comes from the workflow's own revision (github.sha, checked out as
+      # usual), never from the beta's commit, which for a pull request build is code the author
+      # controls. The beta's commit is only fetched, for its history. The script needs the full
+      # history and the tags.
+      - name: Checkout the version script
         uses: actions/checkout@v7
         with:
-          ref: ${{ steps.source.outputs.ref }}
-          sparse-checkout: buildSrc
+          fetch-depth: 0
+          fetch-tags: true
+          sparse-checkout: |
+            .claude/skills/release/scripts
+            buildSrc
 
       - name: Compute beta version
         id: version
+        env:
+          REF: ${{ steps.source.outputs.ref }}
         run: |
-          # The same name Gradle gives the beta: EphyraVersion.NEXT_PATCH + "-beta.<run>".
-          name=$(grep -oP 'const val NAME = "\K[0-9]+\.[0-9]+\.[0-9]+' buildSrc/src/main/kotlin/EphyraVersion.kt)
-          if [ -z "$name" ]; then
-            echo "Could not read NAME from EphyraVersion.kt" >&2
+          git fetch --no-tags origin "$REF"
+          sha=$(git rev-parse "FETCH_HEAD^{commit}")
+          # The version this commit leads to: a patch after the last release, a minor once a feat
+          # is merged, a major after a breaking change. Gradle gets the name through BETA_VERSION.
+          if ! next=$(bash .claude/skills/release/scripts/next-version.sh "$sha"); then
+            echo "::error::No next version for ${sha}: it has no commits since the last release, so there is nothing a beta would add."
             exit 1
           fi
-          IFS=. read -r major minor patch <<< "$name"
-          version="${major}.${minor}.$((patch + 1))-beta.${GITHUB_RUN_NUMBER}"
+          if [[ ! "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "next-version.sh printed '${next}', not a version" >&2
+            exit 1
+          fi
+          version="${next}-beta.${GITHUB_RUN_NUMBER}"
           if [[ "v${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Beta tag v${version} would trigger the stable release workflow" >&2
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-          sha=$(git rev-parse HEAD)
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${sha::7}" >> "$GITHUB_OUTPUT"
 
@@ -220,6 +235,8 @@ jobs:
         run: ./gradlew ${{ matrix.task }}
         env:
           BETA_BUILD: ${{ github.run_number }}
+          BETA_VERSION: ${{ needs.prepare.outputs.version }}
+          BETA_COMMIT: ${{ needs.prepare.outputs.short_sha }}
           KEYSTORE_FILE: ${{ github.workspace }}/findroid-ce.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}

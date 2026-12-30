@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Prints the next Ephyra release version (X.Y.Z, no "v") and, on stderr, why.
 #
-#   .claude/skills/release/scripts/next-version.sh
+#   .claude/skills/release/scripts/next-version.sh [commit]
 #
-# Run from the repo root on an up-to-date main.
+# Run from the repo root on an up-to-date main. With a commit, the version that commit leads to
+# (the Beta workflow names a beta after it); without one, HEAD.
 #
 # Ephyra's own versions start at 2.0.0. Tags below v2 (v0.x, v1.x) are Findroid's, inherited with
 # the fork, and are ignored.
@@ -29,7 +30,8 @@ if [[ -z "$last" ]]; then
   exit 0
 fi
 
-range="$last..HEAD"
+ref=${1:-HEAD}
+range="$last..$ref"
 # Merge commits are skipped: their subjects are "Merge pull request ...", the PR's commits count.
 subjects=$(git log --no-merges --format='%s' "$range")
 [[ -n "$subjects" ]] || { echo "error: no commits since $last, nothing to release" >&2; exit 1; }

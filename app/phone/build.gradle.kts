@@ -21,8 +21,12 @@ val keystoreProps: Properties? =
     } else null
 
 // CE-owned: beta channel. .github/workflows/beta.yml sets BETA_BUILD to its run number, which
-// marks the staging build as a beta and keeps its versionCode increasing across branches.
+// marks the staging build as a beta and keeps its versionCode increasing across branches. It also
+// sets BETA_VERSION, the beta's name (the version it leads to, "2.13.0-beta.728", ADR 0007 of
+// docs/architecture/adr), and BETA_COMMIT, the short hash the versionName ends in.
 val betaBuild: Int? = System.getenv("BETA_BUILD")?.toIntOrNull()
+val betaVersion: String? = System.getenv("BETA_VERSION")?.takeIf { it.isNotBlank() }
+val betaCommit: String? = System.getenv("BETA_COMMIT")?.takeIf { it.isNotBlank() }
 
 // CE-owned: the licence list is built from config/aboutlibraries, without the network. The plugin
 // otherwise downloads each licence text during the build and leaves it out when that fails, which
@@ -154,7 +158,10 @@ androidComponents {
             // the run number instead. The beta is its own app, so only its own codes matter.
             if (variant.buildType == "staging" && betaBuild != null) {
                 output.versionCode.set(1_000_000 + betaBuild)
-                output.versionName.set("${EphyraVersion.NEXT_PATCH}-beta.$betaBuild")
+                // The commit is semver build metadata: About and a bug report show it, the APK's
+                // file name (below) and the tag do not.
+                val name = betaVersion ?: "${EphyraVersion.NAME}-beta.$betaBuild"
+                output.versionName.set(betaCommit?.let { "$name+$it" } ?: name)
             }
             val abi =
                 output.filters
@@ -162,7 +169,7 @@ androidComponents {
                     ?.identifier
             // CE-owned: "ephyra-" so the APKs carry the app name, not upstream's.
             output.outputFileName.set(
-                "ephyra-v${output.versionName.get()}-${variant.flavorName}-$abi.apk",
+                "ephyra-v${output.versionName.get().substringBefore('+')}-${variant.flavorName}-$abi.apk",
             )
         }
     }

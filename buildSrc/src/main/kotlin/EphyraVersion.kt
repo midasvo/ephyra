@@ -32,7 +32,4 @@ object EphyraVersion {
             "EphyraVersion.TV_CODE ($TV_CODE) must match CODE + 1 (${expected + 1})"
         }
     }
-
-    /** Betas are builds towards the next version, so they sort after NAME and before any release. */
-    val NEXT_PATCH = "$MAJOR.$MINOR.${PATCH + 1}"
 }
