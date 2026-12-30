@@ -125,6 +125,12 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
                             supportedDeviceTypes = listOf(DeviceType.TV),
                             backendPreference = appPreferences.tvWatchNext,
                         ),
+                        // CE (#1463): source, interval and clock of the app's screensaver.
+                        PreferenceCategory(
+                            nameStringResource = R.string.pref_tv_screensaver_title,
+                            supportedDeviceTypes = listOf(DeviceType.TV),
+                            onClick = { send(SettingsEvent.NavigateToScreensaverSettings) },
+                        ),
                     ),
             ),
             PreferenceGroup(
