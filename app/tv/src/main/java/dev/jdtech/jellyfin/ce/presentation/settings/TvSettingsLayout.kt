@@ -79,7 +79,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.models.numberInputText
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
-import java.text.NumberFormat
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
 
@@ -583,14 +583,18 @@ private fun inputValue(
         .ifEmpty { stringResource(CoreR.string.not_set) }
 }
 
-/** [milliseconds] as a number of seconds in the device's language: 5000 is "5", 2500 is "2.5". */
-internal fun secondsText(milliseconds: Long, locale: Locale = Locale.getDefault()): String =
-    NumberFormat.getNumberInstance(locale)
-        .apply {
-            maximumFractionDigits = 3
-            isGroupingUsed = false
-        }
-        .format(milliseconds / MS_PER_SECOND.toDouble())
+/**
+ * [milliseconds] as a number of seconds: 5000 is "5", 2500 is "2.5" with the decimal sign of the
+ * device's language. The digits are the ones the step buttons and every other number here use.
+ */
+internal fun secondsText(milliseconds: Long, locale: Locale = Locale.getDefault()): String {
+    val value = milliseconds.coerceAtLeast(0)
+    val whole = value / MS_PER_SECOND
+    val rest = value % MS_PER_SECOND
+    if (rest == 0L) return whole.toString()
+    val fraction = rest.toString().padStart(3, '0').trimEnd('0')
+    return "$whole${DecimalFormatSymbols.getInstance(locale).decimalSeparator}$fraction"
+}
 
 /** The steps of a number setting: 1 and 10, or 1 and 10 seconds for a value in milliseconds. */
 internal fun numberSteps(inMilliseconds: Boolean): List<Long> =

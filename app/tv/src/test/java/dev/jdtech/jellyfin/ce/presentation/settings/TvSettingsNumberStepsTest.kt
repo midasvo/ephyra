@@ -45,5 +45,8 @@ class TvSettingsNumberStepsTest {
         assertEquals("2.5", secondsText(2500L, Locale.ENGLISH))
         assertEquals("2,5", secondsText(2500L, Locale.GERMAN))
         assertEquals("1500", secondsText(1_500_000L, Locale.ENGLISH))
+        assertEquals("0.05", secondsText(50L, Locale.ENGLISH))
+        // The digits of the step buttons under it, also where the language has its own.
+        assertEquals("30", secondsText(30000L, Locale.forLanguageTag("fa")))
     }
 }
