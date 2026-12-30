@@ -17,6 +17,8 @@ name: Beta
 # which builds the PR merged into its base (refs/pull/<number>/merge), so the PR branch does not
 # need this workflow or the staging Gradle setup itself. To build a branch as-is instead:
 #   gh workflow run beta.yml --ref <branch>
+# That runs the branch's own copy of this file: a branch from before ADR 0007 still publishes its
+# build as a beta, so rebase it first or use -f pr.
 #
 # Beta tags look like v<next version>-beta.<run_number> (a test build: -pr<number>.<run_number>
 # for a pull request, -test.<run_number> for a branch), where the next version follows from the
@@ -84,9 +86,9 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           # A beta is a build of the default branch. Anything else is a test build, with a name
-          # and a title of its own.
+          # and a title of its own. The full ref, so that a tag named like the branch is none.
           if [ -z "$PR" ]; then
-            if [ "$GITHUB_REF_NAME" = "${DEFAULT_BRANCH:-main}" ]; then
+            if [ "$GITHUB_REF" = "refs/heads/${DEFAULT_BRANCH:-main}" ]; then
               echo "kind=beta" >> "$GITHUB_OUTPUT"
               echo "suffix=beta" >> "$GITHUB_OUTPUT"
               echo "title=Beta" >> "$GITHUB_OUTPUT"
@@ -353,7 +355,9 @@ jobs:
           This is one change that is not in `main` yet, built for whoever wants to try it. It is
           no beta: Obtainium does not offer it to people who follow the betas. It installs over
           the "Ephyra Beta" app (`nl.midasvo.findroid.ce.staging`) and keeps its data, and the
-          next beta replaces it.
+          next beta installs over it. One catch: when this change brings a database migration, a
+          beta without the change cannot open the data afterwards. Then clear the app's data, or
+          wait for the beta that has the change.
 
           **Which APK?** A phone or tablet has two variants. `-libre-<abi>.apk` has no Google code.
           `-proprietary-<abi>.apk` is the same app with **Google Cast** (Chromecast). The two
@@ -430,11 +434,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A failed listing must fail the step, not pass as "nothing to delete".
+          set -o pipefail
+          # Newest by when it was published: createdAt is the date of the commit, and a test
+          # build of an old commit would be deleted the moment it is published.
           prune() {
             PATTERN=$1 KEEP=$2 gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
-              --json tagName,isPrerelease,createdAt \
+              --json tagName,isPrerelease,publishedAt \
               --jq '[.[] | select(.isPrerelease and (.tagName | test(env.PATTERN)))]
-                    | sort_by(.createdAt) | reverse | .[(env.KEEP | tonumber):] | .[].tagName' \
+                    | sort_by(.publishedAt) | reverse | .[(env.KEEP | tonumber):] | .[].tagName' \
             | while read -r tag; do
                 echo "Deleting $tag"
                 gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
