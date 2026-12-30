@@ -355,6 +355,7 @@
     <string name="ce_pref_player_quality_mobile">On mobile data</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobile data and other metered networks, such as a phone\'s hotspot or a network marked as metered. Files below the limit play unchanged when your device supports them</string>
     <string name="ce_pref_player_quality_tv_summary">The highest quality this TV asks the server for. Files below the limit play unchanged when the TV supports them. Choose a lower one when playback stalls on a slow connection</string>
+    <string name="ce_settings_turn_on_first">Turn this on first: %1$s</string>
     <string name="ce_pref_player_quality_original">Original quality</string>
     <string name="ce_pref_download_quality">Download quality</string>
     <string name="ce_pref_download_quality_summary">The quality new downloads start at. Choose Ask each time to pick one for each download.</string>

@@ -241,6 +241,7 @@
     <string name="ce_pref_player_quality_mobile">Na mobilnih podatkih</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilni podatki in druga omejena omrežja, na primer dostopna točka telefona ali omrežje, označeno kot omejeno. Datoteke pod omejitvijo se predvajajo nespremenjeno, če jih vaša naprava podpira</string>
     <string name="ce_pref_player_quality_tv_summary">Najvišja kakovost, ki jo ta televizor zahteva od strežnika. Datoteke pod omejitvijo se predvajajo nespremenjene, če jih televizor podpira. Izberite nižjo, kadar se predvajanje ob počasni povezavi zatika</string>
+    <string name="ce_settings_turn_on_first">Najprej vklopite to: %1$s</string>
     <string name="ce_pref_player_quality_original">Izvirna kakovost</string>
     <string name="ce_pref_player_up_next_card">Pokaži kartico »Naslednje«</string>
     <string name="ce_pref_player_up_next_card_summary">Proti koncu epizode kartica pokaže naslednjo. Ko je izklopljena, se epizoda predvaja do konca, nastavitev zgoraj pa odloči, ali se začne naslednja</string>

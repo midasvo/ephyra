@@ -241,6 +241,7 @@
     <string name="ce_pref_player_quality_mobile">Na mobilných dátach</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilné dáta a ďalšie merané siete, napríklad hotspot telefónu alebo sieť označená ako meraná. Súbory pod limitom sa prehrajú bez zmeny, ak ich vaše zariadenie podporuje</string>
     <string name="ce_pref_player_quality_tv_summary">Najvyššia kvalita, o ktorú tento televízor žiada server. Súbory pod limitom sa prehrajú bez zmeny, ak ich televízor podporuje. Zvoľte nižšiu, keď sa prehrávanie pri pomalom pripojení zasekáva</string>
+    <string name="ce_settings_turn_on_first">Najprv zapnite toto: %1$s</string>
     <string name="ce_pref_player_quality_original">Pôvodná kvalita</string>
     <string name="ce_pref_player_up_next_card">Zobraziť kartu „Ďalej“</string>
     <string name="ce_pref_player_up_next_card_summary">Ku koncu epizódy ukáže karta ďalšiu. Keď je vypnutá, epizóda sa prehrá do konca a o spustení ďalšej rozhodne nastavenie vyššie</string>

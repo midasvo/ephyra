@@ -230,6 +230,7 @@
     <string name="ce_pref_player_quality_mobile">Μέσω δεδομένων κινητής τηλεφωνίας</string>
     <string name="ce_pref_player_quality_mobile_summary">Δεδομένα κινητής τηλεφωνίας και άλλα δίκτυα με χρέωση βάσει χρήσης, όπως το hotspot ενός τηλεφώνου ή δίκτυο που έχει επισημανθεί ως ογκοχρεούμενο. Τα αρχεία κάτω από το όριο αναπαράγονται χωρίς αλλαγές, αν τα υποστηρίζει η συσκευή σας.</string>
     <string name="ce_pref_player_quality_tv_summary">Η υψηλότερη ποιότητα που ζητά αυτή η τηλεόραση από τον διακομιστή. Τα αρχεία κάτω από το όριο αναπαράγονται αμετάβλητα όταν η τηλεόραση τα υποστηρίζει. Επιλέξτε χαμηλότερη όταν η αναπαραγωγή κολλάει σε αργή σύνδεση</string>
+    <string name="ce_settings_turn_on_first">Ενεργοποιήστε πρώτα αυτό: %1$s</string>
     <string name="ce_pref_player_quality_original">Αρχική ποιότητα</string>
     <string name="ce_pref_download_quality">Ποιότητα λήψης</string>
     <string name="ce_pref_download_quality_summary">Η αρχική ποιότητα για νέες λήψεις. Επιλέξτε «Ερώτηση κάθε φορά» για να διαλέγετε ποιότητα σε κάθε λήψη.</string>

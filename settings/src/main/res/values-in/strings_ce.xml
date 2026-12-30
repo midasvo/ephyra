@@ -235,6 +235,7 @@
     <string name="ce_pref_player_quality_mobile">Di data seluler</string>
     <string name="ce_pref_player_quality_mobile_summary">Data seluler dan jaringan berkuota lainnya, seperti hotspot ponsel atau jaringan yang ditandai sebagai berkuota. Berkas di bawah batas diputar tanpa perubahan bila perangkat Anda mendukungnya</string>
     <string name="ce_pref_player_quality_tv_summary">Kualitas tertinggi yang diminta TV ini dari server. File di bawah batas diputar tanpa diubah jika TV mendukungnya. Pilih yang lebih rendah jika pemutaran tersendat pada koneksi lambat</string>
+    <string name="ce_settings_turn_on_first">Aktifkan ini dulu: %1$s</string>
     <string name="ce_pref_player_quality_original">Kualitas asli</string>
     <string name="ce_pref_player_up_next_card">Tampilkan kartu \"Berikutnya\"</string>
     <string name="ce_pref_player_up_next_card_summary">Menjelang akhir episode, sebuah kartu menampilkan episode berikutnya. Jika dimatikan, episode diputar sampai selesai, dan pengaturan di atas menentukan apakah episode berikutnya dimulai</string>

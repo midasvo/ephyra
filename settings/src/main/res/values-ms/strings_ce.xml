@@ -228,6 +228,7 @@
     <string name="ce_pref_player_quality_mobile">Pada data mudah alih</string>
     <string name="ce_pref_player_quality_mobile_summary">Data mudah alih dan rangkaian bermeter lain, seperti titik akses telefon atau rangkaian yang ditandai sebagai bermeter. Fail di bawah had dimainkan tanpa perubahan apabila disokong oleh peranti anda</string>
     <string name="ce_pref_player_quality_tv_summary">Kualiti tertinggi yang diminta oleh TV ini daripada pelayan. Fail di bawah had dimainkan tanpa diubah apabila TV menyokongnya. Pilih yang lebih rendah apabila main balik tersekat pada sambungan perlahan</string>
+    <string name="ce_settings_turn_on_first">Hidupkan ini dahulu: %1$s</string>
     <string name="ce_pref_player_quality_original">Kualiti asal</string>
     <string name="ce_pref_download_quality">Kualiti muat turun</string>
     <string name="ce_pref_download_quality_summary">Kualiti awal muat turun baharu. Pilih Tanya setiap kali untuk memilih kualiti bagi setiap muat turun.</string>

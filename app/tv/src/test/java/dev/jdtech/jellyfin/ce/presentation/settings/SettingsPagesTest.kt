@@ -19,6 +19,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
@@ -37,6 +38,7 @@ import dev.jdtech.jellyfin.testing.FakeMediaServer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -174,6 +176,34 @@ class SettingsPagesTest {
         assertEquals(1, keep.value)
         downloads.onAction(SettingsAction.OnUpdate(keep.copy(value = -3)))
         assertEquals(1, appPreferences.getValue(appPreferences.smartDownloadsKeepReady))
+    }
+
+    @Test
+    fun `a row that is off names the switch that turns it on`() {
+        // #1463: the TV's pane says it. Before, the row took focus and said nothing.
+        fun groups() =
+            PlayerSettingsViewModel(context, tree(AppVariant.TV)).run {
+                rows()
+                state.value.preferenceGroups
+            }
+        fun afterEpisodes(groups: List<PreferenceGroup>) =
+            groups
+                .flatMap { it.preferences }
+                .first {
+                    it.nameStringResource ==
+                        SettingsR.string.pref_player_still_watching_after_episodes
+                }
+
+        appPreferences.setValue(appPreferences.stillWatchingEnabled, false)
+        val off = groups()
+        assertEquals(
+            SettingsR.string.pref_player_still_watching,
+            switchThatTurnsOn(afterEpisodes(off), off),
+        )
+
+        appPreferences.setValue(appPreferences.stillWatchingEnabled, true)
+        val on = groups()
+        assertNull(switchThatTurnsOn(afterEpisodes(on), on))
     }
 
     @Test
