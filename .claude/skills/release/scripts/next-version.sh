@@ -23,14 +23,16 @@ version_file="buildSrc/src/main/kotlin/EphyraVersion.kt"
 name=$(sed -n 's/.*const val NAME = "\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' "$version_file")
 [[ -n "$name" ]] || { echo "error: could not parse NAME from $version_file" >&2; exit 1; }
 
-last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v([2-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+$' | head -1 || true)
+# Only a release in the commit's own history counts, so an older commit is named after the release
+# before it, as beta-changelog.sh lists its changes.
+ref=${1:-HEAD}
+last=$(git tag -l 'v*' --merged "$ref" --sort=-v:refname | grep -E '^v([2-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+$' | head -1 || true)
 if [[ -z "$last" ]]; then
   echo "no vX.Y.Z tag yet: first release, $name from $version_file" >&2
   echo "$name"
   exit 0
 fi
 
-ref=${1:-HEAD}
 range="$last..$ref"
 # Merge commits are skipped: their subjects are "Merge pull request ...", the PR's commits count.
 subjects=$(git log --no-merges --format='%s' "$range")

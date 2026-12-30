@@ -51,8 +51,9 @@ Read together:
    in the workflow (a pitfall in the releases guide), and code that is in no beta until another
    pull request publishes one.
 3. **A beta is gone before a report about it arrives.** With three kept and up to 24 a day, the
-   tag and the R8 mapping are deleted within hours. The app does not show its commit, so a report
-   that names an old beta cannot be traced to a commit, and its stack trace cannot be read.
+   tag and the R8 mapping are deleted within hours. A report that names an old beta can still be
+   traced to its commit through the workflow run of that number, but its stack trace cannot be
+   read without building that commit again.
 4. **A pull request's build is offered to every follower** as the newest beta, and pushes a real
    beta out of the three.
 5. **Nothing tests the update over an installed stable app.** The beta is another package, and
@@ -126,8 +127,11 @@ The word "beta" and the app "Ephyra Beta" stay: the docs, the site and the Obtai
 - `<run>` stays the workflow's run number: unique without any state, and it is what
   `versionCode` already counts on. A counter per version would look better and needs tags that
   are not deleted.
-- A beta shows its commit: the `versionName` ends in `+<short sha>` (semver build metadata), so
-  the About screen and a report have it. The tag and the file names do not.
+- The `versionName` stays the tag without its `v`, as it was. The proposal had it end in
+  `+<short sha>`, so that a report names its commit. That was dropped in review (#1471): Obtainium
+  compares the installed version with the release's, and a name that never equals its tag could
+  make it offer the same beta again. The run number already leads to the commit: the workflow
+  run of that number has it, long after the beta and its tag are deleted.
 
 ### D3. At most one beta a day, and one on request
 
@@ -197,7 +201,7 @@ computed in the build files from an environment variable, like the beta's.
 
 ## Consequences
 
-- A beta's name says which release it leads to, and a report can name its commit.
+- A beta's name says which release it leads to, and its run number leads to its commit.
 - A follower of the betas gets at most one update a day.
 - `beta.yml` loses its markers and gains a schedule and a "did anything change" check. A
   scheduled workflow runs from `main` and may start late; that does not matter here.
@@ -213,8 +217,8 @@ computed in the build files from an environment variable, like the beta's.
 
 Each step is a pull request that stands alone.
 
-1. **Names** (D2): the workflow computes the version and passes it to Gradle; the commit in the
-   `versionName`; `NEXT_PATCH` removed. `fix/`, because the About screen changes.
+1. **Names** (D2): the workflow computes the version and passes it to Gradle; `NEXT_PATCH`
+   removed. `fix/`, because the About screen changes.
 2. **Cadence and retention** (D3): schedule, change check, no markers, seven kept. Docs and skills
    in the same pull request.
 3. **Test builds** (D4): title, name and retention of their own.

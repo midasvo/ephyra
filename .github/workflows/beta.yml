@@ -164,7 +164,7 @@ jobs:
           # The version this commit leads to: a patch after the last release, a minor once a feat
           # is merged, a major after a breaking change. Gradle gets the name through BETA_VERSION.
           if ! next=$(bash .claude/skills/release/scripts/next-version.sh "$sha"); then
-            echo "::error::No next version for ${sha}: it has no commits since the last release, so there is nothing a beta would add."
+            echo "::error::next-version.sh found no next version for ${sha}; its own message is in the log above. A commit with nothing since the last release has none: a beta would add nothing."
             exit 1
           fi
           if [[ ! "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -236,7 +236,6 @@ jobs:
         env:
           BETA_BUILD: ${{ github.run_number }}
           BETA_VERSION: ${{ needs.prepare.outputs.version }}
-          BETA_COMMIT: ${{ needs.prepare.outputs.short_sha }}
           KEYSTORE_FILE: ${{ github.workspace }}/findroid-ce.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}

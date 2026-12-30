@@ -48,7 +48,7 @@ The markers are matched anywhere in the message, and only for a push: a manual r
 
 **By hand.** `gh workflow run beta.yml -f pr=<number>` builds an open PR merged into its base; `gh workflow run beta.yml --ref <branch>` builds a branch as it is. A PR from a fork is refused, because the build jobs see the keystore. So is a PR that is closed or has conflicts.
 
-What a beta run does: `prepare` runs `next-version.sh` on the commit and computes the tag `v<next version>-beta.<run number>`: v2.12.1-beta.N after the 2.12.0 release, v2.13.0-beta.N once a `feat` is merged (ADR 0007). A commit with nothing since the last release has no next version, and the run stops there. `build` assembles three apps in parallel (`:app:phone:assembleLibreStaging`, `:app:phone:assembleProprietaryStaging`, `:app:tv:assembleLibreStaging`) with `BETA_BUILD` set to the run number, `BETA_VERSION` to the beta's name and `BETA_COMMIT` to the short hash of its commit. `notes` writes "New since vX.Y.Z" from the merged PRs with `.github/scripts/beta-changelog.sh`. `publish` creates a prerelease with the APKs and the R8 mappings, then deletes all but the newest three betas and their tags (`KEEP_BETAS`). One beta runs at a time (the `beta-release` concurrency group).
+What a beta run does: `prepare` runs `next-version.sh` on the commit and computes the tag `v<next version>-beta.<run number>`: v2.12.1-beta.N after the 2.12.0 release, v2.13.0-beta.N once a `feat` is merged (ADR 0007). A commit with nothing since the last release has no next version, and the run stops there. `build` assembles three apps in parallel (`:app:phone:assembleLibreStaging`, `:app:phone:assembleProprietaryStaging`, `:app:tv:assembleLibreStaging`) with `BETA_BUILD` set to the run number and `BETA_VERSION` to the beta's name. `notes` writes "New since vX.Y.Z" from the merged PRs with `.github/scripts/beta-changelog.sh`. `publish` creates a prerelease with the APKs and the R8 mappings, then deletes all but the newest three betas and their tags (`KEEP_BETAS`). One beta runs at a time (the `beta-release` concurrency group).
 
 ### From main to a release
 
@@ -75,7 +75,7 @@ The `release` skill has every step. In short:
 
 2.9.0 is `2090000` and `2090001`. The object's `init` block checks both numbers against `NAME`, so a wrong literal stops every Gradle build. `CODE` is a literal and not computed because F-Droid's update check reads it from the file with a regex. The TV code sits one above the phone code because phone and TV share one application ID ([TV ADR 0005](../tv-research/adr/0005-application-id.md)): Play needs a unique code per upload. Upstream's `Versions.APP_NAME` and `Versions.APP_CODE` are not used.
 
-A beta has its own numbers: `versionCode` is `1_000_000 + <run number>` for phone and TV alike, and `versionName` is `<next version>-beta.<run number>+<short commit>`, where the next version is the one the release steps would pick at that commit (below). The commit is there so that a report can name it after the beta and its tag are deleted; the tag and the APK names leave it out. The codes are lower than the stable codes, which does not matter: the beta is another application ID.
+A beta has its own numbers: `versionCode` is `1_000_000 + <run number>` for phone and TV alike, and `versionName` is `<next version>-beta.<run number>`, the tag without its `v`, where the next version is the one the release steps would pick at that commit (below). The run number names the commit after the beta and its tag are deleted: `gh run list --repo midasvo/ephyra --workflow beta.yml --json number,headSha --jq '.[] | select(.number == <run>)'`. The codes are lower than the stable codes, which does not matter: the beta is another application ID.
 
 **The next version** follows from the conventional commits since the last `vX.Y.Z` tag (X of 2 or more), merge commits left out. `.claude/skills/release/scripts/next-version.sh` applies it and prints the reason on stderr:
 
@@ -97,7 +97,7 @@ Tags below `v2` are Findroid's, and `v1.2.0-ce.N` are the old Findroid CE releas
 | Build type | Application ID | App name | Version name |
 |---|---|---|---|
 | `debug` | `nl.midasvo.findroid.ce.debug` | Ephyra Debug | `NAME` |
-| `staging` | `nl.midasvo.findroid.ce.staging` | Ephyra Beta | `<next version>-beta.<run>+<commit>` in the Beta workflow; `<NAME>-staging` when built without `BETA_BUILD`, and `<NAME>-beta.<n>` with `BETA_BUILD` alone |
+| `staging` | `nl.midasvo.findroid.ce.staging` | Ephyra Beta | `<next version>-beta.<run>` in the Beta workflow; `<NAME>-staging` when built without `BETA_BUILD`, and `<NAME>-beta.<n>` with `BETA_BUILD` alone |
 | `release` | `nl.midasvo.findroid.ce` | Ephyra | `NAME` |
 
 The flavours change neither the application ID nor the key, so `libre` and `proprietary` install over each other and keep the login. So do the phone and TV APKs of one build type.
@@ -218,9 +218,9 @@ Most of this area can be checked without publishing anything.
 ./gradlew :app:phone:compileLibreDebugKotlin
 bash .claude/skills/release/scripts/next-version.sh
 
-# What a beta builds; needs a keystore (see Signing). With the three variables the name and code are a beta's
+# What a beta builds; needs a keystore (see Signing). With the two variables the name and code are a beta's
 ./gradlew :app:phone:assembleLibreStaging :app:tv:assembleLibreStaging
-BETA_BUILD=1 BETA_VERSION=2.13.0-beta.1 BETA_COMMIT=abc1234 ./gradlew :app:phone:assembleLibreStaging
+BETA_BUILD=1 BETA_VERSION=2.13.0-beta.1 ./gradlew :app:phone:assembleLibreStaging
 
 # The version a beta of a commit is named after
 bash .claude/skills/release/scripts/next-version.sh <commit>
