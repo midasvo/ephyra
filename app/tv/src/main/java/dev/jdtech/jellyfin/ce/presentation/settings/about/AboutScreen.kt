@@ -65,6 +65,7 @@ import dev.jdtech.jellyfin.about.decodersText
 import dev.jdtech.jellyfin.about.hdrText
 import dev.jdtech.jellyfin.about.installSourceText
 import dev.jdtech.jellyfin.about.resolutionText
+import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsHeader
 import dev.jdtech.jellyfin.ce.ui.QrCode
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraButtonBorder
@@ -214,11 +215,10 @@ internal fun AboutScreenLayout(
         }
 
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            Text(
-                text = stringResource(SettingsR.string.about),
-                style = MaterialTheme.typography.displaySmall,
+            TvSettingsHeader(
+                title = stringResource(SettingsR.string.about),
+                parent = stringResource(SettingsR.string.title_settings),
             )
-            Spacer(Modifier.height(MaterialTheme.spacings.default))
             // #1303: the sections take what the summary and the buttons leave, and scroll when
             // that is too little, so the buttons are always on screen.
             AboutInfoArea(below = firstButton, modifier = Modifier.weight(1f).fillMaxWidth()) {

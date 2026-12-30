@@ -31,6 +31,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.ce.presentation.player.TvSelectionDialog
+import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsHeader
 import dev.jdtech.jellyfin.ce.ui.components.switchState
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
@@ -99,11 +100,8 @@ fun ScreensaverSettingsScreen(
             ?: stringResource(SettingsR.string.pref_tv_screensaver_interval_20s)
 
     Column(modifier = modifier.fillMaxSize().tvSafeAreaPadding()) {
-        Text(
-            text = stringResource(SettingsR.string.pref_tv_screensaver_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        // No parent line: Android's screensaver page opens this screen too.
+        TvSettingsHeader(title = stringResource(SettingsR.string.pref_tv_screensaver_title))
 
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),

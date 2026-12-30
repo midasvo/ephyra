@@ -29,6 +29,7 @@ import dev.jdtech.jellyfin.about.AboutInfo
 import dev.jdtech.jellyfin.about.codecName
 import dev.jdtech.jellyfin.about.hdrText
 import dev.jdtech.jellyfin.about.hzText
+import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsHeader
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.domain.playback.model.DolbyVisionLimit
 import dev.jdtech.jellyfin.domain.playback.model.ProbedCodecs
@@ -65,14 +66,10 @@ private fun DeviceProfileScreenLayout(info: AboutInfo?, codecs: ProbedCodecs?) {
                     end = TvSafeArea.horizontal,
                 ),
     ) {
-        Text(
-            text = stringResource(SettingsR.string.about_device_profile),
-            style = MaterialTheme.typography.displaySmall,
-        )
-        Text(
-            text = stringResource(SettingsR.string.about_device_profile_summary),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        TvSettingsHeader(
+            title = stringResource(SettingsR.string.about_device_profile),
+            parent = stringResource(SettingsR.string.about),
+            summary = stringResource(SettingsR.string.about_device_profile_summary),
         )
         if (info == null || codecs == null) {
             Box(modifier = Modifier.fillMaxSize()) {

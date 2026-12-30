@@ -84,13 +84,10 @@ internal fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsActio
                     end = TvSafeArea.horizontal,
                 ),
     ) {
-        Text(
-            text = stringResource(SettingsR.string.home_rows),
-            style = MaterialTheme.typography.displayMedium,
-        )
-        Text(
-            text = stringResource(SettingsR.string.home_rows_summary),
-            style = MaterialTheme.typography.headlineMedium,
+        TvSettingsHeader(
+            title = stringResource(SettingsR.string.home_rows),
+            parent = stringResource(SettingsR.string.settings_category_interface),
+            summary = stringResource(SettingsR.string.home_rows_summary),
         )
         Box(modifier = Modifier.fillMaxSize()) {
             val error = state.error
