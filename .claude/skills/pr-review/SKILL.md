@@ -93,7 +93,8 @@ thread, so answer them together in one PR comment that starts with "Answers to t
 `<sha>`:" and takes each finding in turn, under its title as the script prints it: fixed in which
 commit, why it does not apply, or the issue it became. The script counts a finding as answered
 when a PR comment that names Qodo quotes its title, so a finding from a later push needs an
-answer of its own, in a new comment.
+answer of its own, in a new comment. Only a comment by the repository's owner, a member or a
+collaborator counts.
 
 Read the whole CodeRabbit review body for findings that have no inline thread. Check them against the code
 too. The script reports the review ID when it recognises a section of body-only findings. The PR's

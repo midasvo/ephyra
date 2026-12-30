@@ -15,7 +15,8 @@ is enough. Then the script lists:
 - findings a bot put only in its review body (CodeRabbit's nitpicks, outside-diff and
   architecture findings), which have no thread to answer in (they do not block);
 - the open findings in Qodo's review comment. Each blocks a merge until a PR comment that names
-  Qodo quotes the finding's title, so a finding from a later push needs its own answer.
+  Qodo quotes the finding's title, so a finding from a later push needs its own answer. Only a
+  comment by the owner, a member or a collaborator counts.
 
 --head SHA fails the run when the latest commit is not SHA (the commit whose checks you saw).
 --allow-unreviewed SHA accepts a latest commit that no bot reviewed, when it is SHA: the commit
@@ -58,6 +59,7 @@ LABELS = {**BOTS, **COMMENT_BOTS}
 
 # Qodo's review comment: its heading, the commit it reviewed (the last such marker in the body),
 # and one marker and one numbered summary per open finding.
+ANSWER_ROLES = ("OWNER", "MEMBER", "COLLABORATOR")
 QODO_REVIEW_HEADING = "Code Review by Qodo"
 QODO_COMMIT = re.compile(r"<!--\s*https://github\.com/[^/\s]+/[^/\s]+/commit/([0-9a-f]{40})\s*-->")
 QODO_FINDING = re.compile(
@@ -146,7 +148,7 @@ def bot_name(login: str | None) -> str | None:
 def fetch_pr_comments(repo: str, number: int) -> list[dict]:
     """The PR's own comments (not the inline ones), oldest first."""
     out = gh("api", "--paginate", f"repos/{repo}/issues/{number}/comments?per_page=100",
-             "--jq", ".[] | {login: .user.login, body: .body, created: .created_at, url: .html_url} | @json")
+             "--jq", ".[] | {login: .user.login, role: .author_association, body: .body, url: .html_url} | @json")
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
@@ -161,12 +163,13 @@ def qodo_review(comments: list[dict]) -> dict | None:
     body = review["body"]
     commits = QODO_COMMIT.findall(body)
     titles = [squash(re.sub(r"<[^>]+>", "", title)) for title in QODO_FINDING.findall(body)]
-    # Answers: PR comments by people that name Qodo. One answers a finding when it quotes its title,
-    # so an answer from before a push does not cover a finding that push brought.
+    # Answers: PR comments that name Qodo, by someone who can write to the repository (anyone can
+    # comment on a public pull request). One answers a finding when it quotes its title, so an
+    # answer from before a push does not cover a finding that push brought.
     answers = [
         (squash(c["body"] or "").lower(), c["url"])
         for c in comments
-        if bot_name(c["login"]) is None and "qodo" in (c["body"] or "").lower()
+        if c.get("role") in ANSWER_ROLES and bot_name(c["login"]) is None and "qodo" in (c["body"] or "").lower()
     ]
     findings = []
     for title in titles:
