@@ -128,15 +128,7 @@ fun TvSettingsLayout(
                     end = TvSafeArea.horizontal,
                 ),
     ) {
-        if (parentTitle != null) {
-            Text(
-                text = parentTitle,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(text = title, style = MaterialTheme.typography.headlineLarge)
-        Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
+        TvSettingsHeader(title = title, parent = parentTitle)
         Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.large)) {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),

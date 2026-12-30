@@ -54,10 +54,8 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToExternalRatings -> navigateToExternalRatings()
             is SettingsEvent.NavigateToScreensaverSettings ->
                 context.startActivity(Intent(context, ScreensaverSettingsActivity::class.java))
-            // TV has no custom subtitle-style screen; route through the standard sub-settings
-            // list, which renders the subtitle_style category's nestedPreferenceGroups. The
-            // subtitle_style category is nested under the player category, so the full path
-            // is needed for SettingsPage.of to find it.
+            // The TV has no subtitle style screen of its own: it is a settings page
+            // (SettingsPage.SUBTITLE_STYLE, under Player), found by its whole path.
             is SettingsEvent.NavigateToSubtitleStyle ->
                 navigateToSubSettings(
                     listOf(

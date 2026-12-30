@@ -22,8 +22,9 @@ class SubtitleStyleSettingsViewModel @Inject constructor(tree: SettingsTree) :
                 preferences =
                     listOf(
                         PreferenceSelect(
+                            // No icon (#1463): it was the only one on the page, and the
+                            // six rows under it were indented for an icon they do not have.
                             nameStringResource = R.string.subtitle_foreground_color,
-                            iconDrawableId = R.drawable.ic_palette,
                             backendPreference = appPreferences.subtitleForegroundColor,
                             options = R.array.subtitle_foreground_colors,
                             optionValues = R.array.subtitle_foreground_color_values,

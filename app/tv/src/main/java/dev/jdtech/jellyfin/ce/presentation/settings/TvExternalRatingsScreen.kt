@@ -81,11 +81,10 @@ internal fun TvExternalRatingsScreenLayout(
                 )
                 .verticalScroll(rememberScrollState()),
     ) {
-        Text(
-            text = stringResource(SettingsR.string.ce_pref_external_ratings),
-            style = MaterialTheme.typography.displayMedium,
+        TvSettingsHeader(
+            title = stringResource(SettingsR.string.ce_pref_external_ratings),
+            parent = stringResource(SettingsR.string.ce_settings_detail_pages),
         )
-        Spacer(Modifier.height(MaterialTheme.spacings.large))
         Column(modifier = Modifier.width(720.dp)) {
             Surface(
                 onClick = { onAction(ExternalRatingsSettingsAction.SetEnabled(!state.enabled)) },

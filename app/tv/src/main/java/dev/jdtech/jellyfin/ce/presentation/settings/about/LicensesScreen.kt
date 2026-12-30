@@ -51,6 +51,7 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.util.withJson
 import dev.jdtech.jellyfin.R
+import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsHeader
 import dev.jdtech.jellyfin.ce.ui.TvSafeArea
 import dev.jdtech.jellyfin.ce.ui.focus.FocusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.RestoreFocus
@@ -92,9 +93,9 @@ internal fun LicensesLayout(
                     end = TvSafeArea.horizontal,
                 ),
     ) {
-        Text(
-            text = stringResource(SettingsR.string.about_licenses),
-            style = MaterialTheme.typography.displaySmall,
+        TvSettingsHeader(
+            title = stringResource(SettingsR.string.about_licenses),
+            parent = stringResource(SettingsR.string.about),
         )
         val list = libraries
         if (list == null) {
