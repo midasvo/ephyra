@@ -153,17 +153,27 @@ release PR under another name: `X.Y.Z-rc.<n>`, the real app with a versionCode b
 release and `X.Y.Z`, so it installs over the stable app. It is the one build that can show what
 an update does to a user's data.
 
-Before the first candidate ever: the F-Droid recipe needs a tag pattern
+Before any candidate: the F-Droid recipe needs a tag pattern
 (`UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$`). Without one F-Droid takes a candidate's tag
-for the release, because its commit already has the new `NAME`. Look at the recipe in the merge
-request (the `fdroid-update` skill) and do not tag until it has the pattern.
+for the release, because its commit already has the new `NAME`. The script below reads the
+recipe (from the catalogue, or from the merge request's branch while it is not merged) and fails
+when the pattern is missing. Do not tag until it passes; adding the pattern is a change to the
+merge request, which the user decides on (the `fdroid-update` skill).
 
 ```bash
+bash .claude/skills/release/scripts/check-fdroid-tags.sh   # must exit 0
 git fetch origin
 git log -1 --format=%s origin/main   # must be the merge of the release PR
 git tag -a "v$next-rc.1" -m "Ephyra v$next release candidate 1" origin/main
 git push origin "v$next-rc.1"
-gh run watch --repo midasvo/ephyra $(gh run list --repo midasvo/ephyra --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+# The run of this tag, not the newest run: GitHub needs a moment to register it.
+for _ in $(seq 1 12); do
+  run=$(gh run list --repo midasvo/ephyra --workflow release.yml --branch "v$next-rc.1" --limit 1 --json databaseId --jq '.[0].databaseId')
+  [ -n "$run" ] && break
+  sleep 10
+done
+[ -n "$run" ] || echo "No Release run for v$next-rc.1 after two minutes: look at the Actions tab"
+gh run watch --repo midasvo/ephyra "$run" --exit-status
 ```
 
 `release.yml` builds it and creates the prerelease "Release candidate v$next-rc.1" with notes of
