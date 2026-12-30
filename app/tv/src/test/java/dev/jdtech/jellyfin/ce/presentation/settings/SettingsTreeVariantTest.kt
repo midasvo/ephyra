@@ -5,11 +5,14 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.jdtech.jellyfin.domain.catalog.model.PosterSize
 import dev.jdtech.jellyfin.domain.common.model.InterfaceSize
+import dev.jdtech.jellyfin.domain.playback.model.QualityNetwork
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.domain.VideoQualities
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
@@ -374,6 +377,32 @@ class SettingsTreeVariantTest {
             context.resources.getStringArray(select.options).size,
         )
         assertEquals(InterfaceSize.NORMAL.storedValue, select.value)
+    }
+
+    @Test
+    fun `the TV has one streaming quality and the phone one per kind of network`() = runTest {
+        // CE (#1463): the TV had no row, so it always asked for the original.
+        fun qualities(variant: AppVariant) =
+            page(variant, listOf(SettingsR.string.settings_category_player))
+                .state
+                .value
+                .preferenceGroups
+                .flatMap { it.preferences }
+                .filterIsInstance<PreferenceIntSelect>()
+
+        val tv = qualities(AppVariant.TV).single()
+        assertEquals(SettingsR.string.ce_pref_player_quality_group, tv.nameStringResource)
+        // The key the TV player reads: it has no setting per network.
+        assertEquals(appPreferences.maxBitrate(QualityNetwork.WIFI), tv.backendPreference)
+        assertEquals(VideoQualities.bitrates, tv.options.map { it.first })
+
+        assertEquals(
+            listOf(
+                SettingsR.string.ce_pref_player_quality_wifi,
+                SettingsR.string.ce_pref_player_quality_mobile,
+            ),
+            qualities(AppVariant.PHONE).map { it.nameStringResource },
+        )
     }
 
     @Test

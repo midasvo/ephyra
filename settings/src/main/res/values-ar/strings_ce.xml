@@ -244,6 +244,7 @@
     <string name="ce_pref_player_quality_wifi_summary">Wi-Fi وEthernet والشبكات الأخرى غير المحدودة الاستخدام. الملفات الأقل من الحد تُشغَّل دون تغيير عندما يدعمها جهازك. الجودة التي تختارها في المشغّل تُحفظ لنوع الشبكة التي تستخدمها</string>
     <string name="ce_pref_player_quality_mobile">على بيانات الجوّال</string>
     <string name="ce_pref_player_quality_mobile_summary">بيانات الجوّال والشبكات الأخرى محدودة الاستخدام، مثل نقطة اتصال هاتف أو شبكة محددة كمحدودة الاستخدام. الملفات الأقل من الحد تُشغَّل دون تغيير عندما يدعمها جهازك</string>
+    <string name="ce_pref_player_quality_tv_summary">أعلى جودة يطلبها هذا التلفزيون من الخادم. الملفات التي تقل عن الحد تُشغَّل دون تغيير إذا كان التلفزيون يدعمها. اختر جودة أقل عندما يتقطع التشغيل على اتصال بطيء</string>
     <string name="ce_pref_player_quality_original">الجودة الأصلية</string>
     <string name="ce_pref_player_up_next_card">إظهار بطاقة «التالي»</string>
     <string name="ce_pref_player_up_next_card_summary">قرب نهاية الحلقة تظهر بطاقة بالحلقة التالية. عند إيقافها تُعرض الحلقة حتى النهاية، ويحدد الإعداد أعلاه ما إذا كانت الحلقة التالية ستبدأ</string>

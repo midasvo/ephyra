@@ -236,6 +236,7 @@
     <string name="ce_pref_player_quality_wifi_summary">Wi-Fi, Ethernet kaj aliaj retoj sen datummezurado. Dosieroj sub la limo ludiĝas senŝanĝe, kiam via aparato subtenas ilin. Kvalito elektita en la ludilo estas konservata por la speco de reto, en kiu vi estas</string>
     <string name="ce_pref_player_quality_mobile">Per poŝtelefonaj datumoj</string>
     <string name="ce_pref_player_quality_mobile_summary">Poŝtelefonaj datumoj kaj aliaj retoj kun datummezurado, ekzemple la retalirpunkto de telefono aŭ reto markita kiel mezurata. Dosieroj sub la limo ludiĝas senŝanĝe, kiam via aparato subtenas ilin</string>
+    <string name="ce_pref_player_quality_tv_summary">La plej alta kvalito, kiun ĉi tiu televidilo petas de la servilo. Dosieroj sub la limo ludiĝas senŝanĝe, kiam la televidilo subtenas ilin. Elektu pli malaltan, kiam la ludado haltadas ĉe malrapida konekto</string>
     <string name="ce_pref_player_quality_original">Originala kvalito</string>
     <string name="ce_pref_player_up_next_card">Montri la karton \"Sekva\"</string>
     <string name="ce_pref_player_up_next_card_summary">Proksime al la fino de epizodo, karto montras la sekvan. Kiam ĝi estas malŝaltita, la epizodo ludiĝas ĝis la fino, kaj la supra agordo decidas, ĉu la sekva komenciĝas</string>

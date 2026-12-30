@@ -73,6 +73,20 @@ constructor(
                         ),
                     ),
             ),
+            // CE (#1463): the TV has one limit, the value the player reads there (the Wi-Fi key).
+            // Without the row a TV always asked for the original, with no way to help a slow line.
+            PreferenceGroup(
+                preferences =
+                    listOf(
+                        PreferenceIntSelect(
+                            nameStringResource = R.string.ce_pref_player_quality_group,
+                            descriptionStringRes = R.string.ce_pref_player_quality_tv_summary,
+                            supportedDeviceTypes = listOf(DeviceType.TV),
+                            backendPreference = appPreferences.maxBitrate(QualityNetwork.WIFI),
+                            options = qualityOptions,
+                        ),
+                    ),
+            ),
             // CE (#837): a default quality per kind of network. A TV has no mobile data, and keeps
             // the one value it had.
             PreferenceGroup(

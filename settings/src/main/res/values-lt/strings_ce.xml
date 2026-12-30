@@ -233,6 +233,7 @@
     <string name="ce_pref_player_quality_wifi_summary">„Wi-Fi“, Ethernet ir kiti tinklai, kuriuose duomenų naudojimas neapskaitomas. Ribos nesiekiantys failai atkuriami be pakeitimų, jei juos palaiko jūsų įrenginys. Grotuve pasirinkta kokybė išsaugoma naudojamam tinklo tipui</string>
     <string name="ce_pref_player_quality_mobile">Naudojant mobiliuosius duomenis</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilieji duomenys ir kiti tinklai, kuriuose duomenų naudojimas apskaitomas, pvz., telefono prieigos taškas arba tinklas, pažymėtas kaip apskaitomas. Jei įrenginys palaiko, ribos nesiekiantys failai atkuriami be pakeitimų</string>
+    <string name="ce_pref_player_quality_tv_summary">Aukščiausia kokybė, kurios šis televizorius prašo iš serverio. Failai, neviršijantys ribos, atkuriami nepakeisti, jei televizorius juos palaiko. Pasirinkite žemesnę, kai atkūrimas stringa esant lėtam ryšiui</string>
     <string name="ce_pref_player_quality_original">Originalo kokybė</string>
     <string name="ce_pref_download_quality">Atsisiuntimo kokybė</string>
     <string name="ce_pref_download_quality_summary">Pradinė naujų atsisiuntimų kokybė. Pasirinkite „Klausti kaskart“, jei norite rinktis kiekvienam atsisiuntimui.</string>

@@ -238,6 +238,7 @@
     <string name="ce_pref_player_quality_wifi_summary">Wi-Fi, Ethernet ורשתות אחרות שאינן מוגבלות. קבצים מתחת למגבלה מנוגנים ללא שינוי כשהמכשיר תומך בהם. איכות שנבחרה בנגן נשמרת עבור סוג הרשת שבה אתה נמצא</string>
     <string name="ce_pref_player_quality_mobile">בחבילת גלישה</string>
     <string name="ce_pref_player_quality_mobile_summary">חבילת גלישה ורשתות מוגבלות אחרות, כמו נקודה חמה של טלפון או רשת שמסומנת כמוגבלת. קבצים מתחת למגבלה מנוגנים ללא שינוי כשהמכשיר תומך בהם</string>
+    <string name="ce_pref_player_quality_tv_summary">האיכות הגבוהה ביותר שהטלוויזיה הזו מבקשת מהשרת. קבצים שמתחת למגבלה מנוגנים ללא שינוי כשהטלוויזיה תומכת בהם. כדאי לבחור איכות נמוכה יותר כשהניגון נתקע בחיבור איטי</string>
     <string name="ce_pref_player_quality_original">איכות מקורית</string>
     <string name="ce_pref_player_up_next_card">הצגת הכרטיס \"הבא בתור\"</string>
     <string name="ce_pref_player_up_next_card_summary">לקראת סוף פרק מופיע כרטיס עם הפרק הבא. כשהוא כבוי, הפרק מתנגן עד הסוף, וההגדרה שלמעלה קובעת אם הפרק הבא יתחיל</string>

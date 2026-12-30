@@ -231,6 +231,7 @@
     <string name="ce_pref_player_quality_wifi_summary">Wi-Fi, Ethernet i druge mreže bez ograničenog prometa. Datoteke ispod ograničenja reproduciraju se nepromijenjene kada ih vaš uređaj podržava. Kvaliteta odabrana u reproduktoru sprema se za vrstu mreže na kojoj se nalazite</string>
     <string name="ce_pref_player_quality_mobile">Na mobilnim podatcima</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilni podatci i druge mreže s ograničenim prometom, poput pristupne točke telefona ili mreže označene kao mreža s ograničenim prometom. Datoteke ispod ograničenja reproduciraju se nepromijenjene kada ih vaš uređaj podržava</string>
+    <string name="ce_pref_player_quality_tv_summary">Najviša kvaliteta koju ovaj televizor traži od poslužitelja. Datoteke ispod ograničenja reproduciraju se nepromijenjene kada ih televizor podržava. Odaberite nižu kada reprodukcija zastajkuje na sporoj vezi</string>
     <string name="ce_pref_player_quality_original">Izvorna kvaliteta</string>
     <string name="ce_pref_download_quality">Kvaliteta preuzimanja</string>
     <string name="ce_pref_download_quality_summary">Kvaliteta s kojom započinju nova preuzimanja. Odaberite „Pitaj svaki put“ kako biste je birali za svako preuzimanje.</string>

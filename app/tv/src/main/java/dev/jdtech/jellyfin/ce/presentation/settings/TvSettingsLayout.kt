@@ -56,6 +56,7 @@ import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedBorder
 import dev.jdtech.jellyfin.ce.ui.focus.focusPosition
 import dev.jdtech.jellyfin.ce.ui.focus.rememberFocusPosition
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.presentation.settings.components.SettingsIntSelectDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsMultiSelectDetailsCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsPermissionCard
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsSelectDetailsCard
@@ -282,6 +283,19 @@ private fun TvSettingsPreference(
             TvSettingsRow(preference, selectedOptions(preference), iconSlot, modifier) {
                 toDetails()
             }
+        is PreferenceIntSelect ->
+            TvSettingsRow(
+                preference = preference,
+                summary =
+                    preference.options
+                        .firstOrNull { it.first == preference.value }
+                        ?.second
+                        ?.asString(),
+                iconSlot = iconSlot,
+                modifier = modifier,
+            ) {
+                toDetails()
+            }
         // A number is changed with the steps in the details pane, like the options of a select.
         is PreferenceIntInput ->
             TvSettingsRow(
@@ -318,7 +332,6 @@ private fun TvSettingsPreference(
         // Phone only: each is declared with `supportedDeviceTypes = PHONE`, so none reaches the
         // TV (`SettingsPagesTest`). A type that should show here needs a row of its own.
         is PreferenceAppLanguage,
-        is PreferenceIntSelect,
         is PreferenceDynamicSelect,
         is PreferenceFileEdit -> Unit
     }
@@ -407,6 +420,12 @@ private fun TvSettingsDetails(preference: Preference?, onAction: (SettingsAction
             )
         is PreferenceMultiSelect ->
             SettingsMultiSelectDetailsCard(
+                preference = preference,
+                modifier = bottom.fillMaxSize(),
+                onUpdate = { onAction(SettingsAction.OnUpdate(preference.copy(value = it))) },
+            )
+        is PreferenceIntSelect ->
+            SettingsIntSelectDetailsCard(
                 preference = preference,
                 modifier = bottom.fillMaxSize(),
                 onUpdate = { onAction(SettingsAction.OnUpdate(preference.copy(value = it))) },
