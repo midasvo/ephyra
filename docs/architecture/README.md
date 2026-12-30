@@ -24,7 +24,7 @@ the record of why, and where they differ from the code, the code is right.
 | [adr/0004-download-version.md](adr/0004-download-version.md) | 2026-12-23 (#1294): a download names the version of an item it takes |
 | [adr/0005-custom-playback-speed.md](adr/0005-custom-playback-speed.md) | 2026-12-26 (#1386): any playback speed next to the presets, one rule for phone and TV |
 | [adr/0006-start-subtitle-track.md](adr/0006-start-subtitle-track.md) | 2026-12-28 (#1444): a full subtitle track before "Signs & Songs" and commentary, as a rule without a setting |
-| [adr/0007-pre-release-channels.md](adr/0007-pre-release-channels.md) | 2026-12-30 (#1461), accepted and not built yet: betas named after the version they lead to and at most one a day, test builds apart from betas, and release candidates that install over stable |
+| [adr/0007-pre-release-channels.md](adr/0007-pre-release-channels.md) | 2026-12-30 (#1461): betas named after the version they lead to and at most one a day, test builds apart from betas, and release candidates that install over stable |
 
 ## Why
 

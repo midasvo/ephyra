@@ -27,6 +27,11 @@ val keystoreProps: Properties? =
 val betaBuild: Int? = System.getenv("BETA_BUILD")?.toIntOrNull()
 val betaVersion: String? = System.getenv("BETA_VERSION")?.takeIf { it.isNotBlank() }
 
+// CE-owned: release candidates (ADR 0007). For a tag vX.Y.Z-rc.<n>, release.yml sets RC_BUILD to
+// n: the release build is then named X.Y.Z-rc.<n> and gets a versionCode between the last
+// release and X.Y.Z. Without it the release build is what it always was, byte for byte.
+val rcBuild: Int? = System.getenv("RC_BUILD")?.toIntOrNull()
+
 // CE-owned: the licence list is built from config/aboutlibraries, without the network. The plugin
 // otherwise downloads each licence text during the build and leaves it out when that fails, which
 // made the v2.3.0 APK differ from F-Droid's rebuild of it.
@@ -158,6 +163,10 @@ androidComponents {
             if (variant.buildType == "staging" && betaBuild != null) {
                 output.versionCode.set(1_000_000 + betaBuild)
                 output.versionName.set(betaVersion ?: "${EphyraVersion.NAME}-beta.$betaBuild")
+            }
+            if (variant.buildType == "release" && rcBuild != null) {
+                output.versionCode.set(EphyraVersion.rcCode(rcBuild))
+                output.versionName.set("${EphyraVersion.NAME}-rc.$rcBuild")
             }
             val abi =
                 output.filters

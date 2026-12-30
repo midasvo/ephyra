@@ -89,7 +89,7 @@ release: fix it on `main` first. A run you could not do is named in the PR and i
 step 6; it is the user's call whether to release without it.
 
 What this does not cover: an upgrade over an installed stable release (the beta is another
-package, and the release APK does not exist before the tag), and a user's own reverse proxy.
+package; the release candidate of step 3b is the build for that), and a user's own reverse proxy.
 After publishing, watch the issues for a day.
 
 ### 2. Pick the version
@@ -145,6 +145,60 @@ gh pr create --repo midasvo/ephyra --title "chore(release): v$next" --body "<the
 Merge it once `gh pr checks` is fully green, with `--merge` (the repo uses merge commits; `--auto`
 merges right away because `main` has no required checks).
 
+### 3b. Release candidate
+
+A minor or major release gets at least one candidate before its tag; a patch release may go
+without (ADR 0007 in `docs/architecture/adr/`). A candidate is the release build of the merged
+release PR under another name: `X.Y.Z-rc.<n>`, the real app with a versionCode between the last
+release and `X.Y.Z`, so it installs over the stable app. It is the one build that can show what
+an update does to a user's data.
+
+Before any candidate: the F-Droid recipe needs a tag pattern
+(`UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$`). Without one F-Droid takes a candidate's tag
+for the release, because its commit already has the new `NAME`. The script below reads the
+recipe (from the catalogue, or from the merge request's branch while it is not merged) and fails
+when the pattern is missing. Do not tag until it passes; adding the pattern is a change to the
+merge request, which the user decides on (the `fdroid-update` skill).
+
+```bash
+bash .claude/skills/release/scripts/check-fdroid-tags.sh   # must exit 0
+git fetch origin
+git log -1 --format=%s origin/main   # must be the merge of the release PR
+git tag -a "v$next-rc.1" -m "Ephyra v$next release candidate 1" origin/main
+git push origin "v$next-rc.1"
+# The run of this tag, not the newest run: GitHub needs a moment to register it.
+for _ in $(seq 1 12); do
+  run=$(gh run list --repo midasvo/ephyra --workflow release.yml --branch "v$next-rc.1" --limit 1 --json databaseId --jq '.[0].databaseId')
+  [ -n "$run" ] && break
+  sleep 10
+done
+[ -n "$run" ] || echo "No Release run for v$next-rc.1 after two minutes: look at the Actions tab"
+gh run watch --repo midasvo/ephyra "$run" --exit-status
+```
+
+`release.yml` builds it and creates the prerelease "Release candidate v$next-rc.1" with notes of
+its own; do not create a release for it by hand. `play.yml` does not start, and Ephyra's F-Droid
+repository leaves a prerelease alone.
+
+Then test the update, on an emulator of the phone and one of the TV:
+
+1. Install the last release (`gh release download "$last"`), sign in, start a download and wait
+   for it, change a few settings (the player backend, a subtitle setting, the theme), and play
+   an item halfway.
+2. Install the candidate over it with `adb install -r`. It must install without `-d`: a refusal
+   means the versionCode is wrong.
+3. The login, the download, the settings and the resume position are still there, the download
+   plays with the server stopped, and `adb logcat -b crash -d` has nothing of the app.
+4. When `data/schemas/` changed since the last release, say in the report which migrations ran.
+
+Put the result in the release PR as a comment. Leave the candidate out for a day or more when
+the release is a large one; that is the user's call.
+
+A problem is fixed on `main` in a pull request of its own, with a line in the changelog section
+when users would notice it, and gets the next candidate (`rc.2`) on the new head of `main`.
+The release tag of step 4 goes on a commit that was a candidate. If `main` moved on since the
+last candidate, tag another one first.
+
 ### 4. Tag and publish
 
 Tag the merge commit on `main`, then create the release with the changelog section as its
@@ -158,7 +212,7 @@ every PR since the fork.
 
 ```bash
 git fetch origin
-git log -1 --format=%s origin/main   # must be the merge of the release PR
+git log -1 --format=%s origin/main   # the merge of the release PR, or the commit of the last candidate
 git tag -a "v$next" -m "Ephyra v$next" origin/main
 git push origin "v$next"
 gh release create "v$next" --repo midasvo/ephyra --verify-tag \
@@ -211,6 +265,9 @@ roll out in the Play Console, a known issue).
 
 - Never reuse or move a tag that has been pushed. A broken release gets a new patch version.
 - Never tag from a branch other than `main`, and never tag a commit whose CI isn't green.
+- A release that had a candidate is tagged on the commit of its last candidate, never on a
+  later one.
+- A candidate goes up to `rc.49`: its versionCodes fill the room below the release's.
 - Never tag without the smoke test of step 1b, or without the user knowing which of its runs
   were not done.
 - The version only changes in a release PR, never in a feature PR.

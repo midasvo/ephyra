@@ -32,4 +32,15 @@ object EphyraVersion {
             "EphyraVersion.TV_CODE ($TV_CODE) must match CODE + 1 (${expected + 1})"
         }
     }
+
+    /**
+     * The phone versionCode of release candidate [n] of this version (the TV one is + 1), ADR 0007
+     * in docs/architecture/adr. A candidate installs over the last release and under its own, so
+     * its codes fill the room below [CODE]: the last release is at most `CODE - 100` (phone) and
+     * `CODE - 99` (TV), and candidate 49 ends at `CODE - 2` and `CODE - 1`.
+     */
+    fun rcCode(n: Int): Int {
+        require(n in 1..49) { "A release candidate is rc.1 to rc.49, got rc.$n" }
+        return CODE - 100 + 2 * n
+    }
 }
