@@ -26,7 +26,7 @@ A merge to `main` publishes no beta. The Beta workflow runs once a day and publi
 # main, now
 gh workflow run beta.yml
 
-# An open pull request, built merged into main
+# A test build of an open pull request, built merged into main (no beta: followers don't get it)
 gh workflow run beta.yml -f pr=<number>
 
 # A branch as-is
