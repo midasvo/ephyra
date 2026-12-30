@@ -20,7 +20,8 @@ flowchart TD
     SKIP -->|yes, or asked by hand| BETA[beta.yml: staging APKs, prerelease v next version -beta.run]
     SKIP -->|no| NOBETA[no beta today]
     MAIN --> RPR[Release PR release/vX.Y.Z: version, changelog, store changelogs, feature lists]
-    RPR -->|merge| TAG[tag vX.Y.Z on the merge commit]
+    RPR -->|merge| RC[tag vX.Y.Z-rc.n: release.yml publishes a prerelease that installs over stable]
+    RC -->|update tested, or a patch release without a candidate| TAG[tag vX.Y.Z on the same commit]
     TAG --> REL[release.yml: 12 signed APKs and 3 R8 mappings]
     TAG --> NOTES[gh release create: the changelog section as notes]
     REL --> GH[GitHub release]
@@ -50,10 +51,11 @@ The `release` skill has every step. In short:
 2. Pick the version (below) and let the maintainer confirm it.
 3. Open the release PR from a branch `release/v<version>`: the three literals in `EphyraVersion.kt`, the new section in [`CHANGELOG.md`](../../CHANGELOG.md), the store changelogs `fastlane/metadata/android/en-US/changelogs/<CODE>.txt` and `<TV_CODE>.txt`, and the feature lists (`docs/features.yaml`, the README, the site).
 4. Merge it with a merge commit.
-5. Tag the merge commit `v<version>` and push the tag. Create the GitHub release at once, with the changelog section as its notes.
-6. `release.yml` starts on the tag (the pattern is `v[0-9]+.[0-9]+.[0-9]+`, matched against the whole tag, so a beta tag never starts it). It builds `:app:phone:assembleLibreRelease`, `:app:phone:assembleProprietaryRelease` and `:app:tv:assembleLibreRelease`, appends the "Which APK?" text to the notes and attaches the files, with a checksum file and a provenance attestation for the APKs (#977).
-7. `play.yml` starts on the same tag. It builds `:app:phone:bundleProprietaryRelease` and `:app:tv:bundleLibreRelease` with the upload key, keeps them and their R8 mappings as the `play-bundles` artifact, and uploads them with `fastlane android upload` to the track, release status and TV choice in the repository variables `PLAY_TRACK`, `PLAY_RELEASE_STATUS` and `PLAY_TV`. It is a workflow of its own so that a Play failure never holds up the release; without the Play secrets it skips what it can't do and says so in its summary ([`play-store.md`](../play-store.md), "In CI").
-8. Run the `fdroid-update` skill, then report.
+5. For a minor or major release, tag the merge commit `v<version>-rc.1` first: `release.yml` publishes it as a prerelease of the real app, and the skill's step 3b installs it over the last release to see what the update does to a login, a download and the settings. A fix gets `rc.2`.
+6. Tag the commit of the last candidate (for a patch release without one: the merge commit) `v<version>` and push the tag. Create the GitHub release at once, with the changelog section as its notes.
+7. `release.yml` starts on the tag (the patterns are `v[0-9]+.[0-9]+.[0-9]+` and the same with `-rc.[0-9]+`, matched against the whole tag, so a beta tag never starts it). It first checks that the tag names the `NAME` of its commit. It builds `:app:phone:assembleLibreRelease`, `:app:phone:assembleProprietaryRelease` and `:app:tv:assembleLibreRelease`, appends the "Which APK?" text to the notes and attaches the files, with a checksum file and a provenance attestation for the APKs (#977).
+8. `play.yml` starts on a release tag, never on a candidate's. It builds `:app:phone:bundleProprietaryRelease` and `:app:tv:bundleLibreRelease` with the upload key, keeps them and their R8 mappings as the `play-bundles` artifact, and uploads them with `fastlane android upload` to the track, release status and TV choice in the repository variables `PLAY_TRACK`, `PLAY_RELEASE_STATUS` and `PLAY_TV`. It is a workflow of its own so that a Play failure never holds up the release; without the Play secrets it skips what it can't do and says so in its summary ([`play-store.md`](../play-store.md), "In CI").
+9. Run the `fdroid-update` skill, then report.
 
 ## The version
 
@@ -64,8 +66,11 @@ The `release` skill has every step. In short:
 | `NAME` | `X.Y.Z`, with Y and Z below 100 | `versionName`, the tag `v<NAME>` |
 | `CODE` | `X * 1_000_000 + Y * 10_000 + Z * 100` | the phone's `versionCode` |
 | `TV_CODE` | `CODE + 1` | the TV app's `versionCode` in the `release` build type |
+| `rcCode(n)` | `CODE - 100 + 2n`, for n from 1 to 49 | the phone's `versionCode` of release candidate n; the TV app's is one more |
 
 2.9.0 is `2090000` and `2090001`. The object's `init` block checks both numbers against `NAME`, so a wrong literal stops every Gradle build. `CODE` is a literal and not computed because F-Droid's update check reads it from the file with a regex. The TV code sits one above the phone code because phone and TV share one application ID ([TV ADR 0005](../tv-research/adr/0005-application-id.md)): Play needs a unique code per upload. Upstream's `Versions.APP_NAME` and `Versions.APP_CODE` are not used.
+
+A release candidate (`vX.Y.Z-rc.<n>`, ADR 0007) is the `release` build type with `RC_BUILD` set to n: the same app and key, named `X.Y.Z-rc.<n>`, with codes that sort above the last release and below its own. For 2.13.0 (`2130000`), `rc.1` is `2129902` on a phone and `2129903` on a TV; the steps of 100 per patch leave that room. Without `RC_BUILD` the release build is what it was, byte for byte, which F-Droid's rebuild depends on.
 
 A beta has its own numbers: `versionCode` is `1_000_000 + <run number>` for phone and TV alike, and `versionName` is `<next version>-beta.<run number>`, the tag without its `v`, where the next version is the one the release steps would pick at that commit (below). The run number names the commit after the beta and its tag are deleted: `gh run list --repo midasvo/ephyra --workflow beta.yml --json number,headSha --jq '.[] | select(.number == <run>)'`. The codes are lower than the stable codes, which does not matter: the beta is another application ID.
 
@@ -97,6 +102,7 @@ The flavours change neither the application ID nor the key, so `libre` and `prop
 | Channel | Phone | TV | Built by |
 |---|---|---|---|
 | GitHub release | `libre` and `proprietary`, `release` | `libre`, `release` | `release.yml` |
+| GitHub release candidate (prerelease) | `libre` and `proprietary`, `release`, named `-rc.<n>` | `libre`, `release` | `release.yml`, on a tag `vX.Y.Z-rc.<n>` |
 | GitHub beta (prerelease) | `libre` and `proprietary`, `staging` | `libre`, `staging` | `beta.yml` |
 | F-Droid catalogue (submitted) | `libre`, `release`, `arm64-v8a` only | not on F-Droid | F-Droid, from the tag |
 | Ephyra's F-Droid repository | `libre`, `release`, all four ABIs, latest two releases | `libre`, `release`, the same | `pages.yml`, from the GitHub release's APKs |
@@ -258,7 +264,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - [#172](https://github.com/midasvo/ephyra/issues/172), [#174](https://github.com/midasvo/ephyra/issues/174): the app became Ephyra and the repository `midasvo/ephyra`. The application ID stayed, so installs update.
 - [#177](https://github.com/midasvo/ephyra/issues/177): Google Play. [#1058](https://github.com/midasvo/ephyra/issues/1058): the Play bundles built and uploaded in CI, in a workflow of their own.
 - [#733](https://github.com/midasvo/ephyra/issues/733): merges of `refactor/` branches published no beta. ADR 0007 replaced that and the `[skip beta]` marker with the daily run.
-- [ADR 0007](../architecture/adr/0007-pre-release-channels.md) ([#1461](https://github.com/midasvo/ephyra/issues/1461)), accepted on 2026-12-30: betas named after the version they lead to and at most one a day, and test builds apart from betas (all built); release candidates that install over stable (not built yet).
+- [ADR 0007](../architecture/adr/0007-pre-release-channels.md) ([#1461](https://github.com/midasvo/ephyra/issues/1461)), accepted on 2026-12-30: betas named after the version they lead to and at most one a day, test builds apart from betas, and release candidates that install over stable.
 - [#960](https://github.com/midasvo/ephyra/issues/960): the smoke test before a release.
 - [#977](https://github.com/midasvo/ephyra/issues/977): checksums and a provenance attestation on every release (#979), and `reproduce.yml` to rebuild a release and compare it.
 
@@ -266,6 +272,9 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 
 - **A scheduled workflow runs the file on `main`**, may start late, and GitHub turns schedules off in a repository without activity for 60 days. A beta that did not come is first a question for the Actions tab.
 - **The daily check must not read a git failure as "nothing changed".** `beta-changed.sh` exits 1 for no change and anything else for an error, and `beta.yml` stops on the error.
+- **F-Droid must not take a candidate for a release.** A candidate's tag is on a commit whose `NAME` is already the new version. The catalogue's recipe has `UpdateCheckMode: Tags`, which needs the pattern `^v[0-9]+\.[0-9]+\.[0-9]+$` before the first candidate is tagged. `.claude/skills/release/scripts/check-fdroid-tags.sh` reads the recipe and fails without it (`release` skill, step 3b); on 2026-12-30 it had none. Ephyra's own repository only reads releases that are no prerelease.
+- **A candidate's user cannot go back** to the release before it without uninstalling: Android installs no lower versionCode over a higher one. The candidate's notes say so.
+- **`release.yml` builds a candidate and a release from one job.** The difference is `RC_BUILD` and which of the two publish steps runs (`contains(github.ref_name, '-rc.')`). A change to one path is a change to the other.
 - **A beta tag must never match the release pattern.** `beta.yml` stops when its tag would be a bare `vX.Y.Z`, and `release.yml` matches the whole tag. Keep both when touching either.
 - **Code merged since the daily run is in no beta yet.** The smoke test checks `git log <beta tag>..origin/main` and publishes a beta first when the newest one is behind (`release` skill, step 1b).
 - **2.9.0 shipped with every test done on a debug build over http** (#960). The debug build is not minified; the beta and the release are.
