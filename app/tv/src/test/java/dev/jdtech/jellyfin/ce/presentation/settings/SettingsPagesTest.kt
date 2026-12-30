@@ -111,6 +111,25 @@ class SettingsPagesTest {
     private val pageNames = SettingsPage.entries.map { it.nameStringResource }
 
     @Test
+    fun `the TV's Interface page opens the screensaver settings, the phone has no such row`() {
+        // #1463: they could only be reached from Android's own screensaver page.
+        val interfacePage = SettingsPage.INTERFACE.path
+        val tv = settingsPageViewModel(context, tree(AppVariant.TV), interfacePage)
+        val row = tv.row<PreferenceCategory>(SettingsR.string.pref_tv_screensaver_title)
+        assertEquals(
+            SettingsEvent.NavigateToScreensaverSettings,
+            tv.nextEvent { row.onClick(row) },
+        )
+
+        val phone = settingsPageViewModel(context, tree(AppVariant.PHONE), interfacePage)
+        assertTrue(
+            phone.rows().none {
+                it.nameStringResource == SettingsR.string.pref_tv_screensaver_title
+            },
+        )
+    }
+
+    @Test
     fun `the TV gets no row it has no way to draw`() {
         // #1463: these types have an empty branch in TvSettingsLayout. The App language row
         // reached the TV that way and left an empty group on the Language page.

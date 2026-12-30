@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.settings
 
 import android.app.Activity
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.jdtech.jellyfin.ce.presentation.screensaver.ScreensaverSettingsActivity
 import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.settings.R as SettingsR
@@ -50,6 +52,8 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToHomeRows -> navigateToHomeRows()
             is SettingsEvent.NavigateToProfilePin -> navigateToProfilePin()
             is SettingsEvent.NavigateToExternalRatings -> navigateToExternalRatings()
+            is SettingsEvent.NavigateToScreensaverSettings ->
+                context.startActivity(Intent(context, ScreensaverSettingsActivity::class.java))
             // TV has no custom subtitle-style screen; route through the standard sub-settings
             // list, which renders the subtitle_style category's nestedPreferenceGroups. The
             // subtitle_style category is nested under the player category, so the full path

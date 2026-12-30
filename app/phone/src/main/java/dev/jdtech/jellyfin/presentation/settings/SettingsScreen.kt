@@ -98,6 +98,8 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToHomeRows -> navigateToHomeRows()
             is SettingsEvent.NavigateToProfilePin -> navigateToProfilePin()
             is SettingsEvent.NavigateToExternalRatings -> navigateToExternalRatings()
+            // TV only (#1463).
+            is SettingsEvent.NavigateToScreensaverSettings -> Unit
             is SettingsEvent.CacheCleared ->
                 Toast.makeText(context, SettingsR.string.settings_cache_cleared, Toast.LENGTH_SHORT)
                     .show()
