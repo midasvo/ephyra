@@ -16,4 +16,6 @@ data class PreferenceLongInput(
     @param:StringRes val prefixRes: Int? = null,
     @param:StringRes val suffixRes: Int? = null,
     val value: Long = -1L,
+    /** CE (#1463): the values the TV lists to pick from, as on [PreferenceIntInput.choices]. */
+    val choices: List<Long> = emptyList(),
 ) : Preference

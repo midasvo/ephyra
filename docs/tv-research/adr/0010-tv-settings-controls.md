@@ -1,6 +1,6 @@
 # ADR 0010: The TV settings are laid out for the remote, with their own pages and controls
 
-**Status:** Proposed (2026-12-29, in #1463)
+**Status:** Accepted (2026-12-30, in #1463), with one change to the proposal: point 2. Being built in steps; the numbers as lists are in.
 
 ## Context
 
@@ -17,7 +17,7 @@ The filter decides whether a row is on TV. It does not decide where it is, or ho
 
 1. **The TV app has its own page tree.** `settings` keeps the rows: a row is defined once, with its preference, its text and its rules. Which page a row is on is given per app. The TV's pages are: Audio and subtitles, Playback, Remote, Look, Profile, Device (with Video and audio output, Network and Cache under it), About. No page has more than about ten rows; a page that grows past that is split.
 
-2. **Every row says how hard it is**: everyday or expert. Expert rows are under Device on TV. A page does not mix the two.
+2. **Expert settings are under Device on TV**, on pages of their own, and a page does not mix them with everyday ones. There is no level per row and no "expert mode" switch: where a row is says what it is. (The proposal had a level on every row; that was one more thing to explain for little gain.)
 
 3. **A number is a list of values on TV.** A row that is a free number on the phone names its values for TV (as `playerTvSeekBackInc` does). The step buttons and the number pane go. A value is shown in the unit a person uses: seconds or minutes, never milliseconds.
 
@@ -32,7 +32,7 @@ The filter decides whether a row is on TV. It does not decide where it is, or ho
 - The phone's pages do not change. `SettingsPage` and the walk from a route's `indexes` get a tree per app; the phone's is the one there is now.
 - `SettingsPagesTest` and `SettingsTreeVariantTest` check the TV's tree next to the phone's. A row on no TV page, and not marked phone only, fails a test.
 - Left and Right on a row are now used. Right no longer moves to the pane from a short select; OK does. From a row with a long list, Right still does. `TvSettingsLayoutTest` covers both.
-- The lists of values are new strings (`ce_` keys, all languages). A stored value that is not in the list is shown as it is and stays until the user picks another.
+- The lists of values need no new strings: each value is worded as its row words it ("30 s", "Off", "3 episodes"). A stored value that is not in the list is shown as it is and stays until the user picks another.
 - The preview for the subtitle style has to draw what both player backends draw. It uses the same style values the players read; `docs/mpv-checklist.md` gets a line to compare the preview with the player.
 
 ## Alternatives

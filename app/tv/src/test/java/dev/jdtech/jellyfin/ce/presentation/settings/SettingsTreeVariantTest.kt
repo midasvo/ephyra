@@ -203,7 +203,7 @@ class SettingsTreeVariantTest {
 
         removedSegmentSettings.forEach { assertFalse(names.contains(it)) }
         perTypeSegmentActions.forEach { assertTrue(names.contains(it)) }
-        // Shared with phone; TV shows the duration read-only.
+        // Shared with phone.
         assertTrue(names.contains(SettingsR.string.pref_player_media_segments_skip_button_duration))
         assertTrue(
             names.contains(SettingsR.string.pref_player_media_segments_next_episode_threshold),

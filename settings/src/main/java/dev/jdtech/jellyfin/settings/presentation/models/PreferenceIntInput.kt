@@ -21,4 +21,9 @@ data class PreferenceIntInput(
     @param:PluralsRes val suffixPluralsRes: Int? = null,
     /** CE (#400): the text for 0 where 0 turns the setting off or means no limit. */
     @param:StringRes val zeroLabelRes: Int? = null,
+    /**
+     * CE (#1463): the values to pick from where there is no keyboard worth typing a number with.
+     * The TV lists them; the phone's dialog takes any number.
+     */
+    val choices: List<Int> = emptyList(),
 ) : Preference

@@ -34,6 +34,7 @@ constructor(tree: SettingsTree, private val appCaches: AppCaches = AppCaches.Non
                             dependencies = listOf(appPreferences.imageCache),
                             backendPreference = appPreferences.imageCacheSize,
                             suffixRes = R.string.mb,
+                            choices = listOf(20, 50, 100, 200, 500, 1000, 2000),
                         ),
                         PreferenceSwitch(
                             nameStringResource = R.string.settings_image_display_size_title,

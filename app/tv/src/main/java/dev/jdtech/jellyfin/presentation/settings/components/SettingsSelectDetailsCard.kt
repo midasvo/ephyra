@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -151,6 +152,31 @@ fun SettingsAppLanguageDetailsCard(
 
 private const val NO_LISTED_LANGUAGE = "-"
 
+/**
+ * CE (#1463): the values of a number setting, each under the text its row shows ("30 s", "Off"). A
+ * remote has no keyboard worth typing a number with, so the TV picks one from a list.
+ */
+@Composable
+fun SettingsNumberDetailsCard(
+    @StringRes name: Int,
+    @StringRes description: Int?,
+    options: List<Pair<Long, String>>,
+    value: Long,
+    enabled: Boolean,
+    onUpdate: (value: Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsOptionsDetailsCard(
+        name = name,
+        description = description,
+        options = options,
+        value = value,
+        enabled = enabled,
+        onUpdate = onUpdate,
+        modifier = modifier,
+    )
+}
+
 /** The pane with the options of one setting: its name, what it does, and the list to pick from. */
 @Composable
 private fun <T> SettingsOptionsDetailsCard(
@@ -237,8 +263,9 @@ private fun <T> SettingsSelectDetailsCardItem(
     isEnabled: Boolean = true,
 ) {
     Surface(
-        // Only report an actual change — see the same guard in the phone select dialog (#52).
-        onClick = { if (!isSelected) onSelect(option.first) },
+        // Only report an actual change — see the same guard in the phone select dialog (#52). An
+        // option of a setting that is off is shown and cannot be picked.
+        onClick = { if (isEnabled && !isSelected) onSelect(option.first) },
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(4.dp)),
         colors =
             ClickableSurfaceDefaults.colors(

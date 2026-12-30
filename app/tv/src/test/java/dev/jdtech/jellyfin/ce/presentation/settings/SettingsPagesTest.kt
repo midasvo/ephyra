@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import dev.jdtech.jellyfin.TV_IMAGE_CACHE_SIZE_MB
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
@@ -12,6 +13,7 @@ import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppCaches
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.domain.bounded
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAction
@@ -21,6 +23,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceDynamicSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
@@ -142,6 +145,45 @@ class SettingsPagesTest {
             assertEquals(1, rows.size, "$variant")
             assertTrue(rows.single().enabled, "$variant")
         }
+    }
+
+    @Test
+    fun `every number on a TV page has values to pick from, its default among them`() {
+        // #1463: the TV lists the values; a number without them could not be changed there.
+        var numbers = 0
+        for (page in SettingsPage.entries) {
+            val rows = settingsPageViewModel(context, tree(AppVariant.TV), page.path).rows()
+            numbers += rows.count { it is PreferenceIntInput || it is PreferenceLongInput }
+            for (row in rows.filterIsInstance<PreferenceIntInput>()) {
+                val name = context.resources.getResourceEntryName(row.nameStringResource)
+                assertTrue(row.choices.size >= 3, "$name has no values to pick from")
+                assertEquals(row.choices.sorted(), row.choices, "$name is out of order")
+                val default = row.backendPreference.defaultValue
+                assertTrue(default in row.choices, "$name lacks its default, $default")
+                // The TV's image cache starts at its own size (`useTvImageCacheSize`).
+                if (row.backendPreference == appPreferences.imageCacheSize) {
+                    assertTrue(TV_IMAGE_CACHE_SIZE_MB in row.choices, "$name lacks the TV's size")
+                }
+                // A value the app would clamp is no choice (#559).
+                for (choice in row.choices) {
+                    assertEquals(
+                        choice,
+                        appPreferences.bounded(row.backendPreference, choice),
+                        "$name offers $choice",
+                    )
+                }
+            }
+            for (row in rows.filterIsInstance<PreferenceLongInput>()) {
+                val name = context.resources.getResourceEntryName(row.nameStringResource)
+                assertTrue(row.choices.size >= 3, "$name has no values to pick from")
+                assertEquals(row.choices.sorted(), row.choices, "$name is out of order")
+                val default = row.backendPreference.defaultValue
+                assertTrue(default in row.choices, "$name lacks its default, $default")
+            }
+        }
+        // Cache size, Next Up days, three timeouts, two segment times, three for Still watching
+        // and the subtitle size. A new number row raises this.
+        assertEquals(11, numbers, "the TV pages were not all loaded, or a number row came or went")
     }
 
     @Test
