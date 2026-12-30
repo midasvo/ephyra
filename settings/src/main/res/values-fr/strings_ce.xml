@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">Sur les données mobiles</string>
     <string name="ce_pref_player_quality_mobile_summary">Données mobiles et autres réseaux limités, comme le point d\'accès d\'un téléphone ou un réseau marqué comme limité. Les fichiers en dessous de la limite sont lus sans modification lorsque votre appareil les prend en charge</string>
     <string name="ce_pref_player_quality_tv_summary">La qualité la plus élevée que ce téléviseur demande au serveur. Les fichiers en dessous de la limite sont lus sans modification lorsque le téléviseur les prend en charge. Choisissez-en une plus basse si la lecture s\'interrompt avec une connexion lente</string>
+    <string name="ce_pref_tv_show_favorites">Favoris dans le menu</string>
+    <string name="ce_pref_tv_show_favorites_summary">Afficher les Favoris dans le menu latéral</string>
     <string name="ce_settings_turn_on_first">Activez d’abord ceci : %1$s</string>
     <string name="ce_pref_player_quality_original">Qualité d\'origine</string>
     <string name="ce_pref_player_up_next_card">Afficher la carte « À suivre »</string>

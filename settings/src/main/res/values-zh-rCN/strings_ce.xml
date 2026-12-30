@@ -235,6 +235,8 @@
     <string name="ce_pref_player_quality_mobile">使用移动数据时</string>
     <string name="ce_pref_player_quality_mobile_summary">移动数据和其他按流量计费的网络，例如手机热点或标记为按流量计费的网络。当你的设备支持时，低于此限制的文件将原样播放</string>
     <string name="ce_pref_player_quality_tv_summary">这台电视向服务器请求的最高画质。低于上限的文件在电视支持时会原样播放。连接较慢、播放卡顿时，请选择较低的画质</string>
+    <string name="ce_pref_tv_show_favorites">菜单中的收藏</string>
+    <string name="ce_pref_tv_show_favorites_summary">在侧边菜单中显示收藏</string>
     <string name="ce_settings_turn_on_first">请先开启此项：%1$s</string>
     <string name="ce_pref_player_quality_original">原始画质</string>
     <string name="ce_pref_player_up_next_card">显示“接下来播放”卡片</string>

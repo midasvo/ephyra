@@ -230,6 +230,8 @@
     <string name="ce_pref_player_quality_mobile">Kapag nasa mobile data</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobile data at iba pang network na may pagsukat ng konsumo ng data, gaya ng hotspot ng telepono o network na minarkahang may pagsukat. Pine-play nang walang pagbabago ang mga file na mas mababa sa limitasyon kung suportado ng device</string>
     <string name="ce_pref_player_quality_tv_summary">Ang pinakamataas na kalidad na hinihingi ng TV na ito sa server. Ang mga file na mas mababa sa limitasyon ay pine-play nang walang pagbabago kapag sinusuportahan ng TV ang mga ito. Pumili ng mas mababa kapag humihinto ang pag-play sa mabagal na koneksyon</string>
+    <string name="ce_pref_tv_show_favorites">Mga Paborito sa menu</string>
+    <string name="ce_pref_tv_show_favorites_summary">Ipakita ang Mga Paborito sa side menu</string>
     <string name="ce_settings_turn_on_first">I-on muna ito: %1$s</string>
     <string name="ce_pref_player_quality_original">Orihinal na kalidad</string>
     <string name="ce_pref_download_quality">Kalidad ng download</string>

@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">При мобилни данни</string>
     <string name="ce_pref_player_quality_mobile_summary">Мобилни данни и други отчитани мрежи, например точка за достъп от телефон или мрежа, отбелязана като отчитана. Файловете под ограничението се възпроизвеждат без промяна, когато устройството ви ги поддържа</string>
     <string name="ce_pref_player_quality_tv_summary">Най-високото качество, което този телевизор иска от сървъра. Файловете под ограничението се възпроизвеждат без промяна, когато телевизорът ги поддържа. Изберете по-ниско, когато възпроизвеждането засича при бавна връзка</string>
+    <string name="ce_pref_tv_show_favorites">Любими в менюто</string>
+    <string name="ce_pref_tv_show_favorites_summary">Показване на „Любими“ в страничното меню</string>
     <string name="ce_settings_turn_on_first">Първо включете това: %1$s</string>
     <string name="ce_pref_player_quality_original">Оригинално качество</string>
     <string name="ce_pref_player_up_next_card">Показване на картата „Следва“</string>

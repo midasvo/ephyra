@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">Em dados móveis</string>
     <string name="ce_pref_player_quality_mobile_summary">Dados móveis e outras redes limitadas, como o hotspot de um telemóvel ou uma rede marcada como limitada. Os ficheiros abaixo do limite são reproduzidos sem alterações quando o seu dispositivo os suporta</string>
     <string name="ce_pref_player_quality_tv_summary">A qualidade mais alta que este televisor pede ao servidor. Os ficheiros abaixo do limite são reproduzidos sem alterações quando o televisor os suporta. Escolha uma mais baixa se a reprodução parar com uma ligação lenta</string>
+    <string name="ce_pref_tv_show_favorites">Favoritos no menu</string>
+    <string name="ce_pref_tv_show_favorites_summary">Mostrar os Favoritos no menu lateral</string>
     <string name="ce_settings_turn_on_first">Ative primeiro isto: %1$s</string>
     <string name="ce_pref_player_quality_original">Qualidade original</string>
     <string name="ce_pref_player_up_next_card">Mostrar o cartão «A seguir»</string>

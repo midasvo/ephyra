@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">Mobiilidatalla</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobiilidata ja muut käyttöpohjaiset verkot, kuten puhelimen hotspot tai käyttöpohjaiseksi merkitty verkko. Rajan alle jäävät tiedostot toistetaan sellaisinaan, kun laitteesi tukee niitä</string>
     <string name="ce_pref_player_quality_tv_summary">Korkein laatu, jota tämä televisio pyytää palvelimelta. Rajan alittavat tiedostot toistetaan muuttamattomina, kun televisio tukee niitä. Valitse matalampi, jos toisto pätkii hitaalla yhteydellä</string>
+    <string name="ce_pref_tv_show_favorites">Suosikit valikossa</string>
+    <string name="ce_pref_tv_show_favorites_summary">Näytä Suosikit sivuvalikossa</string>
     <string name="ce_settings_turn_on_first">Ota ensin käyttöön tämä: %1$s</string>
     <string name="ce_pref_player_quality_original">Alkuperäinen laatu</string>
     <string name="ce_pref_player_up_next_card">Näytä Seuraavaksi-kortti</string>

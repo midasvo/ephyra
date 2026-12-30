@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_mobile">Mobil internetdə</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobil internet və ölçülən digər şəbəkələr, məsələn telefonun hotspotu və ya ölçülən kimi qeyd edilmiş şəbəkə. Limitdən aşağı olan fayllar cihazınız dəstəklədikdə dəyişdirilmədən oxudulur</string>
     <string name="ce_pref_player_quality_tv_summary">Bu televizorun serverdən istədiyi ən yüksək keyfiyyət. Limitdən aşağı olan fayllar televizor onları dəstəklədikdə dəyişdirilmədən oxudulur. Yavaş bağlantıda oxutma ilişəndə daha aşağısını seçin</string>
+    <string name="ce_pref_tv_show_favorites">Menyuda Sevimlilər</string>
+    <string name="ce_pref_tv_show_favorites_summary">Sevimliləri yan menyuda göstər</string>
     <string name="ce_settings_turn_on_first">Əvvəlcə bunu yandırın: %1$s</string>
     <string name="ce_pref_player_quality_original">Orijinal keyfiyyət</string>
     <string name="ce_pref_player_up_next_card">«Növbəti» kartını göstər</string>

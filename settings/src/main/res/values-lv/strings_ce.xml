@@ -232,6 +232,8 @@
     <string name="ce_pref_player_quality_mobile">Izmantojot mobilos datus</string>
     <string name="ce_pref_player_quality_mobile_summary">Mobilie dati un citi tīkli ar datu patēriņa uzskaiti, piemēram, tālruņa tīklājs vai tīkls, kam ieslēgta datu patēriņa uzskaite. Failus zem ierobežojuma atskaņo bez izmaiņām, ja ierīce tos atbalsta</string>
     <string name="ce_pref_player_quality_tv_summary">Augstākā kvalitāte, ko šis televizors pieprasa serverim. Faili, kas nepārsniedz ierobežojumu, tiek atskaņoti nemainīti, ja televizors tos atbalsta. Izvēlieties zemāku, ja atskaņošana lēnā savienojumā raustās</string>
+    <string name="ce_pref_tv_show_favorites">Izlase izvēlnē</string>
+    <string name="ce_pref_tv_show_favorites_summary">Rādīt izlasi sānu izvēlnē</string>
     <string name="ce_settings_turn_on_first">Vispirms ieslēdziet šo: %1$s</string>
     <string name="ce_pref_player_quality_original">Sākotnējā kvalitāte</string>
     <string name="ce_pref_download_quality">Lejupielādes kvalitāte</string>

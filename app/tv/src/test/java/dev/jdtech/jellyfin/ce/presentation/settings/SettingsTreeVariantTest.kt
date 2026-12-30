@@ -14,6 +14,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
@@ -377,6 +378,23 @@ class SettingsTreeVariantTest {
             context.resources.getStringArray(select.options).size,
         )
         assertEquals(InterfaceSize.NORMAL.storedValue, select.value)
+    }
+
+    @Test
+    fun `the Favorites switch has the TV's words on TV and the phone's on the phone`() = runTest {
+        // CE (#1463): the TV has a menu at the side, no tabs and no navigation bar.
+        fun switches(variant: AppVariant) =
+            page(variant, listOf(SettingsR.string.settings_category_interface))
+                .state
+                .value
+                .preferenceGroups
+                .flatMap { it.preferences }
+                .filterIsInstance<PreferenceSwitch>()
+                .filter { it.backendPreference == appPreferences.showFavoritesTab }
+                .map { it.nameStringResource }
+
+        assertEquals(listOf(SettingsR.string.ce_pref_tv_show_favorites), switches(AppVariant.TV))
+        assertEquals(listOf(SettingsR.string.pref_show_favorites_tab), switches(AppVariant.PHONE))
     }
 
     @Test

@@ -230,6 +230,8 @@
     <string name="ce_pref_player_quality_mobile">با اینترنت همراه</string>
     <string name="ce_pref_player_quality_mobile_summary">اینترنت همراه و دیگر شبکه‌های دارای محدودیت مصرف، مانند نقطه اتصال تلفن یا شبکه‌ای که محدود علامت‌گذاری شده است. اگر دستگاه پشتیبانی کند، فایل‌های زیر این حد بدون تغییر پخش می‌شوند</string>
     <string name="ce_pref_player_quality_tv_summary">بالاترین کیفیتی که این تلویزیون از سرور درخواست می‌کند. فایل‌های پایین‌تر از این حد، اگر تلویزیون از آن‌ها پشتیبانی کند، بدون تغییر پخش می‌شوند. وقتی پخش با اتصال کُند گیر می‌کند، کیفیت پایین‌تری انتخاب کنید</string>
+    <string name="ce_pref_tv_show_favorites">علاقه‌مندی‌ها در منو</string>
+    <string name="ce_pref_tv_show_favorites_summary">نمایش علاقه‌مندی‌ها در منوی کناری</string>
     <string name="ce_settings_turn_on_first">ابتدا این را روشن کنید: %1$s</string>
     <string name="ce_pref_player_quality_original">کیفیت اصلی</string>
     <string name="ce_pref_download_quality">کیفیت دانلود</string>
