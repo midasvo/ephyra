@@ -24,9 +24,16 @@ class LanguageSettingsViewModel @Inject constructor(tree: SettingsTree) :
                             nameStringResource = R.string.app_language,
                             iconDrawableId = R.drawable.ic_languages,
                             enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-                            // The TV has no row for it yet (#1463): without this it passed the
-                            // filter and left an empty group at the top of the page.
                             supportedDeviceTypes = listOf(DeviceType.PHONE),
+                        ),
+                        // CE (#1463): the TV lists the languages in its pane. Before Android 13
+                        // an app cannot set its own language, and a row that does nothing is
+                        // worse on a TV than none.
+                        PreferenceAppLanguage(
+                            nameStringResource = R.string.app_language,
+                            iconDrawableId = R.drawable.ic_languages,
+                            supportedDeviceTypes = listOf(DeviceType.TV),
+                            minSdk = Build.VERSION_CODES.TIRAMISU,
                         ),
                     ),
             ),

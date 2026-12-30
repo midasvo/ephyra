@@ -132,15 +132,26 @@ class SettingsPagesTest {
     }
 
     @Test
+    fun `each app has one App language row`() {
+        // #1463: the TV lists the languages in its pane, from Android 13 (these tests run on 14).
+        for (variant in AppVariant.entries) {
+            val rows =
+                settingsPageViewModel(context, tree(variant), SettingsPage.LANGUAGE.path)
+                    .rows()
+                    .filterIsInstance<PreferenceAppLanguage>()
+            assertEquals(1, rows.size, "$variant")
+            assertTrue(rows.single().enabled, "$variant")
+        }
+    }
+
+    @Test
     fun `the TV gets no row it has no way to draw`() {
-        // #1463: these types have an empty branch in TvSettingsLayout. The App language row
-        // reached the TV that way and left an empty group on the Language page.
+        // #1463: these types have an empty branch in TvSettingsLayout. The App language row once
+        // reached the TV that way, before it had a row, and left an empty group on its page.
         for (page in SettingsPage.entries) {
             val undrawn =
                 settingsPageViewModel(context, tree(AppVariant.TV), page.path).rows().filter {
-                    it is PreferenceAppLanguage ||
-                        it is PreferenceDynamicSelect ||
-                        it is PreferenceFileEdit
+                    it is PreferenceDynamicSelect || it is PreferenceFileEdit
                 }
             assertTrue(
                 undrawn.isEmpty(),

@@ -1,7 +1,18 @@
-package dev.jdtech.jellyfin.presentation.settings.components
+package dev.jdtech.jellyfin.settings.presentation.language
 
+import android.app.LocaleConfig
+import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
 import java.text.Collator
 import java.util.Locale
+
+/** The locales of the manifest's `localeConfig` (`locales_config.xml`); empty when unreadable. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+fun appLocales(context: Context): List<Locale> {
+    val locales = LocaleConfig(context).supportedLocales ?: return emptyList()
+    return List(locales.size()) { locales.get(it) }
+}
 
 /** One row of the app's own language list: a locale under the name it has in that language. */
 data class AppLanguageOption(val locale: Locale, val name: String)

@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin
 
-import dev.jdtech.jellyfin.presentation.settings.components.appLanguageOptions
-import dev.jdtech.jellyfin.presentation.settings.components.selectedAppLanguage
+import dev.jdtech.jellyfin.settings.presentation.language.appLanguageOptions
+import dev.jdtech.jellyfin.settings.presentation.language.selectedAppLanguage
 import java.io.File
 import java.util.Locale
 import kotlin.test.assertEquals
