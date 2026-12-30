@@ -232,6 +232,7 @@
     <string name="ce_pref_player_quality_mobile">Преко мобилне мреже</string>
     <string name="ce_pref_player_quality_mobile_summary">Мобилни подаци и друге мреже са мерењем потрошње, као што је приступна тачка телефона или мрежа означена као мрежа са мерењем потрошње. Датотеке испод ограничења се пуштају без измена ако их уређај подржава</string>
     <string name="ce_pref_player_quality_tv_summary">Највиши квалитет који овај телевизор тражи од сервера. Датотеке испод ограничења репродукују се непромењене када их телевизор подржава. Изаберите нижи када репродукција застајкује на спорој вези</string>
+    <string name="ce_settings_turn_on_first">Прво укључите ово: %1$s</string>
     <string name="ce_pref_player_quality_original">Изворни квалитет</string>
     <string name="ce_pref_download_quality">Квалитет преузимања</string>
     <string name="ce_pref_download_quality_summary">Почетни квалитет нових преузимања. Изаберите „Питај сваки пут“ да бисте бирали квалитет за свако преузимање.</string>

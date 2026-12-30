@@ -167,7 +167,11 @@ fun TvSettingsLayout(
                 modifier =
                     Modifier.weight(1f - LIST_WEIGHT).onFocusChanged { paneFocused = it.hasFocus },
             ) {
-                TvSettingsDetails(preference = shown, onAction = onAction)
+                TvSettingsDetails(
+                    preference = shown,
+                    turnOnFirst = shown?.let { switchThatTurnsOn(it, groups) },
+                    onAction = onAction,
+                )
             }
         }
     }
@@ -410,10 +414,37 @@ private fun TvSettingsRow(
 
 /** The options of a select, or the whole description of anything else that has one. */
 @Composable
-private fun TvSettingsDetails(preference: Preference?, onAction: (SettingsAction) -> Unit) {
+private fun TvSettingsDetails(
+    preference: Preference?,
+    turnOnFirst: Int?,
+    onAction: (SettingsAction) -> Unit,
+) {
     val bottom = Modifier.padding(bottom = TvSafeArea.vertical)
+    when {
+        preference == null -> return
+        // CE (#1463): a row that is off said nothing. Its options would do nothing either, so the
+        // pane names the switch instead.
+        turnOnFirst != null -> {
+            Column(modifier = Modifier.padding(top = ROW_PADDING_VERTICAL)) {
+                Text(
+                    text = stringResource(preference.nameStringResource),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
+                Text(
+                    text =
+                        stringResource(
+                            SettingsR.string.ce_settings_turn_on_first,
+                            stringResource(turnOnFirst),
+                        ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return
+        }
+    }
     when (preference) {
-        null -> Unit
         is PreferenceSelect ->
             SettingsSelectDetailsCard(
                 preference = preference,
@@ -581,6 +612,19 @@ private fun inputValue(
             zeroLabelRes = zeroLabelRes,
         )
         .ifEmpty { stringResource(CoreR.string.not_set) }
+}
+
+/**
+ * The switch on this page that is off and keeps [preference] off, by its name; null when the row is
+ * on, or is off for a reason the page does not show.
+ */
+internal fun switchThatTurnsOn(preference: Preference, groups: List<PreferenceGroup>): Int? {
+    if (preference.enabled) return null
+    return groups
+        .flatMap { it.preferences }
+        .filterIsInstance<PreferenceSwitch>()
+        .firstOrNull { !it.value && it.backendPreference in preference.dependencies }
+        ?.nameStringResource
 }
 
 /**
