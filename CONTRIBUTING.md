@@ -72,7 +72,8 @@ allowlists with a reason per entry, not a way past a rule.
   push. CodeRabbit writes on the lines of the diff and is sometimes rate limited; Qodo puts its
   findings in one comment on the pull request. CodeRabbit's check is green whatever it finds, so
   read the comments. The bots are often right and sometimes wrong: fix what holds, and answer the
-  rest with the reason, in the thread or, for Qodo, in a comment on the pull request.
+  rest with the reason, in the thread or, for Qodo, in a comment on the pull request that names
+  Qodo and quotes the finding's title.
 - A pull request is merged with a merge commit once the checks are green and every review
   comment has an answer.
 

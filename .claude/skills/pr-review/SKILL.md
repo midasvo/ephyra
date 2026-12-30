@@ -24,7 +24,7 @@ On Windows without WSL, use `python` or `py -3` if `python3` is the Microsoft St
 | Exit | Meaning |
 | --- | --- |
 | 0 | Nothing left: every bot comment has an answer and a bot reviewed the latest commit. |
-| 1 | A bot comment has no answer, Qodo's findings have no answering PR comment, or a bot is still reviewing the latest commit. |
+| 1 | A bot comment has no answer, a Qodo finding has no answer in a PR comment, or a bot is still reviewing the latest commit. |
 | 2 | The script could not run (`gh` missing or not logged in, no such PR). |
 | 3 | Nothing unanswered, but no bot reviewed the latest commit: step 5. |
 
@@ -90,10 +90,10 @@ or that the code it worries about runs once. A finding ends in one of three ways
 Qodo's findings are checked the same way. The script prints their titles and the link to the
 comment; each finding there has a description and the files and lines it is about. They have no
 thread, so answer them together in one PR comment that starts with "Answers to the Qodo review of
-`<sha>`:" and takes each finding in turn: fixed in which commit, why it does not apply, or the
-issue it became. The script blocks a merge while Qodo has open findings and no PR comment naming
-Qodo was written after its review was posted. It cannot tell whether that comment covers a
-finding from a later push: check that yourself, and write a new comment for new findings.
+`<sha>`:" and takes each finding in turn, under its title as the script prints it: fixed in which
+commit, why it does not apply, or the issue it became. The script counts a finding as answered
+when a PR comment that names Qodo quotes its title, so a finding from a later push needs an
+answer of its own, in a new comment.
 
 Read the whole CodeRabbit review body for findings that have no inline thread. Check them against the code
 too. The script reports the review ID when it recognises a section of body-only findings. The PR's
