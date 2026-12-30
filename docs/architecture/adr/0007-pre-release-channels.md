@@ -1,7 +1,7 @@
 # ADR 0007: Betas, test builds and release candidates
 
-**Status:** Proposed (2026-12-29, #1461). Nothing is built yet. "Open questions" lists what the
-owner still decides; "Order of work" is the plan once they are answered.
+**Status:** Accepted (2026-12-30, #1461). Nothing is built yet: "Order of work" is the plan, and
+the releases guide describes what the workflows do until each step lands.
 
 ## Context
 
@@ -221,14 +221,14 @@ Each step is a pull request that stands alone.
 4. **Release candidates** (D5): the tag trigger, the codes, the release skill and its smoke test,
    the F-Droid recipe's pattern. The Play track follows when production exists.
 
-## Open questions
+## What the owner decided
 
-For the owner. The proposal is the first answer of each.
+On 2026-12-30 the owner agreed with all four proposals:
 
-1. **Cadence.** One beta a day plus on request (proposed), or keep one per merge and only fix the
-   name?
-2. **Release candidates.** Build them now and use them from the next minor release (proposed),
-   or wait until Play production?
-3. **Kept betas.** Seven (proposed), or another number?
-4. **The time of the daily beta.** 03:00 UTC is proposed: after an evening of merges in Europe,
-   before the morning.
+1. **Cadence.** One beta a day when `main` changed, plus one on request. A merge no longer
+   publishes.
+2. **Release candidates.** Built now and used from the next minor release, without waiting for
+   Play production.
+3. **Kept betas.** Seven.
+4. **The time of the daily beta.** 03:00 UTC: after an evening of merges in Europe, before the
+   morning.
