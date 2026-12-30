@@ -80,7 +80,7 @@ Also relevant when touching ports, backup rules, or phone licenses:
 
 Unit tests in `settings/src/test/` and `app/tv/src/test/.../settings/`:
 - `settings`: `IntPreferenceBoundsTest`, `MaxBitratePerNetworkTest`, `MediaSegmentsMigrationTest`, `RemoveOfflineModeTest`, `VideoQualitiesTest`, `NumberInputTextTest`, `ExternalRatingsSettingsViewModelTest`, `SettingsPageTest` (the walk from a route to a page), `RemoteButtonSaveTest` (a key moves between actions).
-- `app/tv`: `SettingsCapabilitiesTest`, `SettingsTreeVariantTest`, `SettingsPagesTest` (each page's rows, bounds, dependencies, storage, Smart Downloads, Clear cache, the rows that open pages), `TvSettingsLayoutTest` (Robolectric Compose D-pad focus + Back behaviour), `TvSettingsNumberStepsTest`, `RemoteButtonCaptureTest` (which keys the remote button dialog takes). Their `settingsPageViewModel` helper picks the view model for a path as the screens do.
+- `app/tv`: `SettingsCapabilitiesTest`, `SettingsTreeVariantTest`, `SettingsPagesTest` (each page's rows, bounds, dependencies, storage, Smart Downloads, Clear cache, the rows that open pages), `TvSettingsLayoutTest` (Robolectric Compose D-pad focus + Back behaviour), `TvSettingsNumberStepsTest`, `TvShownSettingsAreReadTest` (every stored setting a TV page shows is read by code the TV runs; its list of source folders needs a new module the TV app gets), `RemoteButtonCaptureTest` (which keys the remote button dialog takes). Their `settingsPageViewModel` helper picks the view model for a path as the screens do.
 - `app/phone`: `CastBuildSettingTest`, `KeepLandscapeSettingTest` (on `PlayerSettingsViewModel`).
 
 **What unit tests do not cover:**
