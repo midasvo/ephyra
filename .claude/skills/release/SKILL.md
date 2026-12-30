@@ -161,7 +161,13 @@ when the pattern is missing. Do not tag until it passes; adding the pattern is a
 merge request, which the user decides on (the `fdroid-update` skill).
 
 ```bash
-bash .claude/skills/release/scripts/check-fdroid-tags.sh   # must exit 0
+bash .claude/skills/release/scripts/check-fdroid-tags.sh
+```
+
+Go on only when that exited 0. The block below also stops by itself when it did not:
+
+```bash
+bash .claude/skills/release/scripts/check-fdroid-tags.sh || exit 1
 git fetch origin
 git log -1 --format=%s origin/main   # must be the merge of the release PR
 git tag -a "v$next-rc.1" -m "Ephyra v$next release candidate 1" origin/main
@@ -172,7 +178,7 @@ for _ in $(seq 1 12); do
   [ -n "$run" ] && break
   sleep 10
 done
-[ -n "$run" ] || echo "No Release run for v$next-rc.1 after two minutes: look at the Actions tab"
+[ -n "$run" ] || { echo "No Release run for v$next-rc.1 after two minutes: look at the Actions tab"; exit 1; }
 gh run watch --repo midasvo/ephyra "$run" --exit-status
 ```
 
