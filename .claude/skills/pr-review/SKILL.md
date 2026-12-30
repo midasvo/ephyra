@@ -189,10 +189,6 @@ that answers, so check by hand that each of its comments has a reply.
    gh pr merge <pr> --repo midasvo/ephyra --merge --match-head-commit <checked-sha>
    ```
 
-   For a pull request that changes only tests or CI, keep the beta back:
-
-   ```bash
-   gh pr merge <pr> --repo midasvo/ephyra --merge --match-head-commit <checked-sha> --body "[skip beta]"
-   ```
+   A merge publishes no beta: the daily Beta run does, or `gh workflow run beta.yml` at once.
 
 Never chain steps 2 and 3 in one command (`... && gh pr merge`).

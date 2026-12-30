@@ -2,19 +2,25 @@ name: Beta
 
 # Publishes the `staging` build type of the phone and TV apps ("Ephyra Beta", app id
 # nl.midasvo.findroid.ce.staging) as a GitHub prerelease, so it can be followed in Obtainium
-# next to the stable app. Run it for an open pull request with:
+# next to the stable app.
+#
+# When (ADR 0007 in docs/architecture/adr): once a day, if `main` changed the apps since the last
+# beta, and on request:
+#   gh workflow run beta.yml
+# A merge to `main` publishes nothing by itself. Run it for an open pull request with:
 #   gh workflow run beta.yml -f pr=<number>
 # which builds the PR merged into its base (refs/pull/<number>/merge), so the PR branch does not
 # need this workflow or the staging Gradle setup itself. To build a branch as-is instead:
 #   gh workflow run beta.yml --ref <branch>
 #
 # Beta tags look like v<next version>-beta.<run_number>, where the next version follows from the
-# conventional commits since the last release (ADR 0007 in docs/architecture/adr): v2.12.1-beta.12
-# after the 2.12.0 release, v2.13.0-beta.13 once a feat is merged. So they sort after the last
-# release. They must never match release.yml's `v[0-9]+.[0-9]+.[0-9]+`.
+# conventional commits since the last release: v2.12.1-beta.12 after the 2.12.0 release,
+# v2.13.0-beta.13 once a feat is merged. So they sort after the last release. They must never
+# match release.yml's `v[0-9]+.[0-9]+.[0-9]+`.
 #
-# Jobs: `prepare` resolves the source and the version, `build` assembles each app in parallel and
-# uploads its APKs and R8 mapping, and `publish` creates the prerelease once every build succeeded.
+# Jobs: `prepare` resolves the source and the version and decides whether there is anything to
+# publish, `build` assembles each app in parallel and uploads its APKs and R8 mapping, and
+# `publish` creates the prerelease once every build succeeded.
 
 on:
   workflow_dispatch:
@@ -23,65 +29,28 @@ on:
         description: "Pull request number to build merged into its base (leave empty to build the selected branch)"
         required: false
         type: string
-  push:
-    branches:
-      - main
-    # A push that touches only docs, the site, Markdown, store metadata, branding sources or the
-    # Claude skills changes nothing in the APKs. The same list as build.yaml, which also runs for
-    # the translate-strings skill because it runs its check.
-    paths:
-      - "**"
-      - "!docs/**"
-      - "!site/**"
-      - "!devsite/**"
-      - "!**.md"
-      - "!images/**"
-      - "!fastlane/**"
-      - "!src/libre/fastlane/**"
-      - "!.claude/**"
-      - "!.github/ISSUE_TEMPLATE/**"
-      - "!.github/FUNDING.yml"
-      - "!LICENSE"
+  schedule:
+    # 03:00 UTC: after an evening of merges in Europe, before the morning. GitHub may start a
+    # scheduled run late, and runs it from the default branch.
+    - cron: "0 3 * * *"
 
 permissions:
   contents: read
 
 # One beta at a time. GitHub keeps one waiting run per group and drops an older waiting run when
-# a newer one arrives. A push that publishes nothing (see `prepare`) must not do that to a waiting
-# beta, so it gets a group of its own. Keep this condition the same as the one on `prepare`.
+# a newer one arrives.
 concurrency:
-  group: >-
-    ${{
-      (github.event_name == 'push' && (
-        contains(github.event.head_commit.message, '/release/v') ||
-        contains(github.event.head_commit.message, '/refactor/') ||
-        contains(github.event.head_commit.message, '[skip beta]')
-      )) && format('beta-skipped-{0}', github.run_id) || 'beta-release'
-    }}
+  group: beta-release
   cancel-in-progress: false
 
 env:
-  # Number of beta prereleases (and their tags) to keep; older ones are deleted.
-  KEEP_BETAS: 3
+  # Number of beta prereleases (and their tags) to keep; older ones are deleted. Seven is about
+  # a week of daily betas: enough to find in which one something broke.
+  KEEP_BETAS: 7
 
 jobs:
   prepare:
     name: Prepare beta
-    # Merging a release PR is a push to main too, but that code is the stable release and the
-    # previous beta already has all of it. The merge commit reads
-    # "Merge pull request #N from midasvo/release/vX.Y.Z". The other jobs need this one, so they
-    # are skipped with it.
-    #
-    # A refactoring changes nothing a beta user can see, and the move to ports and adapters (#733)
-    # is about forty of them: a merge of a `refactor/` branch publishes no beta, and neither does a
-    # merge commit whose message has `[skip beta]` (for a tests-only or CI-only pull request). The
-    # code is in the next beta that another pull request publishes, and in its release notes.
-    if: >-
-      github.event_name != 'push' || !(
-        contains(github.event.head_commit.message, '/release/v') ||
-        contains(github.event.head_commit.message, '/refactor/') ||
-        contains(github.event.head_commit.message, '[skip beta]')
-      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -92,6 +61,7 @@ jobs:
       link: ${{ steps.source.outputs.link }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
       sha: ${{ steps.version.outputs.sha }}
       short_sha: ${{ steps.version.outputs.short_sha }}
 
@@ -152,6 +122,7 @@ jobs:
           fetch-tags: true
           sparse-checkout: |
             .claude/skills/release/scripts
+            .github/scripts
             buildSrc
 
       - name: Compute beta version
@@ -161,6 +132,31 @@ jobs:
         run: |
           git fetch --no-tags origin "$REF"
           sha=$(git rev-parse "FETCH_HEAD^{commit}")
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${sha::7}" >> "$GITHUB_OUTPUT"
+
+          # The daily run publishes only when the apps changed since the last beta. A run by hand
+          # always publishes: someone asked for it.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            # Exit 1 is "nothing changed"; anything else is a failure and must not pass for it.
+            status=0
+            reason=$(bash .github/scripts/beta-changed.sh "$sha") || status=$?
+            case "$status" in
+              0)
+                echo "Publishing: ${reason}" | tee -a "$GITHUB_STEP_SUMMARY"
+                ;;
+              1)
+                echo "No beta today: ${reason}" | tee -a "$GITHUB_STEP_SUMMARY"
+                echo "publish=false" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
+              *)
+                echo "::error::beta-changed.sh failed with exit ${status}"
+                exit 1
+                ;;
+            esac
+          fi
+
           # The version this commit leads to: a patch after the last release, a minor once a feat
           # is merged, a major after a breaking change. Gradle gets the name through BETA_VERSION.
           if ! next=$(bash .claude/skills/release/scripts/next-version.sh "$sha"); then
@@ -178,12 +174,12 @@ jobs:
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          echo "short_sha=${sha::7}" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.name }}
     needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -269,6 +265,7 @@ jobs:
   notes:
     name: Release notes
     needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

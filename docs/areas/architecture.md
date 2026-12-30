@@ -197,7 +197,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - A new module, module dependency or rule: the generated docs are regenerated and committed.
 - A new port or store: this guide, the guide of its area, and the `application` or `domain` sentence in `ArchitectureModel.MODULES` if it names the ports.
 - The `Docs` workflow ([`.github/workflows/docs.yml`](../../.github/workflows/docs.yml)) runs `check-docs.py` on every pull request. For a pull request that changes a generated file it also runs `GeneratedDocsTest`, because a docs-only change does not run the unit tests.
-- A change no user can notice goes on a `refactor/` branch, which publishes no beta.
+- A change no user can notice goes on a `refactor/` branch.
 
 ## Decisions and history
 
