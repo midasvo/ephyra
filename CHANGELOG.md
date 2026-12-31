@@ -13,6 +13,85 @@ following the Findroid version they were based on.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2.13.0] — 2026-12-31
+
+Administrators get a Server page: what plays on the server and why it transcodes, with a stop, a
+message, a library scan and a restart. The player takes any speed from 0.25x to 3x and starts the
+full subtitle track where a file also has one for signs and songs. The TV app has an Interface
+size setting, its own language list and a streaming quality limit. Most of the rest is fixes to
+downloads, to marks made offline and to signing in. Nothing needs doing after the update: an
+update from v2.12.0 keeps your login, settings, downloads and resume positions.
+
+### Added
+- Server: a Server page for administrators in Settings, on phone and tablet. It shows who plays
+  what and why a stream transcodes, stops a stream or sends it a message, scans the libraries and
+  restarts the server. A switch hides it for a profile on this device (#1379).
+- Player: any playback speed from 0.25x to 3x, next to the presets (#1386).
+- Subtitles: with a preferred subtitle language, the full subtitle track starts, not the one with
+  only signs and songs or a commentary (#1444).
+- TV: an Interface size setting (Large, Normal or Compact) that scales everything on the screen
+  at once. Normal is the default and shows more than before; Large is the size the app had
+  (#1451).
+- TV: the app's language can be chosen in Settings → Language, on Android 13 or newer (#1463).
+- TV: a streaming quality limit in the player settings, for weak Wi-Fi or a slow line to the
+  server (#1463).
+- TV: a setting that is off says which switch turns it on, numbers are picked from a list, and
+  the Interface page opens the screensaver settings (#1463).
+
+### Fixed
+- Downloads: two versions of one item each get a file of their own, a retry or a restart keeps
+  to the version you picked, and the rest of a season follows it (#1309, #1326, #1336, #1340,
+  #1412).
+- Downloads: "Delete download" deletes every version of the item, and removing a server deletes
+  its downloads too (#1359).
+- Downloads: Smart Downloads leaves alone what you asked for yourself, and a season download
+  takes over the episodes Smart Downloads already has (#1341, #1429, #1432, #1436).
+- Downloads: the cleanup of a broken download removes only that version (#1405).
+- Offline: a watched mark or favourite made without the server is sent to the server it was made
+  on, with the time it was made, and only the part that changed. Marking unplayed clears the
+  resume position, as the server does (#1355, #1356, #1358, #1418, #1419).
+- Offline: the rows of downloaded shows and seasons follow the server (#1389).
+- Player: after Android killed the app, the player starts on the item and version that played
+  (#1345), and a subtitle file picked just before waits for it (#1342).
+- Player: "Are you still watching?" keeps to its own item, and playback after it is reported to
+  the server again (#1357, #1381, #1400).
+- Player (mpv): a film opened during a call starts after the call, and one press pauses it while
+  it waits (#1400, #1409).
+- Player (mpv): the speed stays when the next item starts (#1386).
+- Player (ExoPlayer): a Dolby Vision profile 8 file plays as HDR10 on a display without Dolby
+  Vision. The server used to convert it to SDR.
+- Player: an audio track you picked is kept when the track list grows during playback (#1343).
+- Player: no grey highlight over the video after a D-pad key (#1468).
+- Player and Cast: playback is reported for the server and user it was started as, also when
+  the user changes meanwhile (#1437).
+- Sign-in: of two logins at once the first one saved wins, and a password login stops a Quick
+  Connect code that was waiting (#1361, #1364).
+- Sign-in: the app says so when another server answers at a saved address (#1360), and a server
+  no longer uses the login of its copy (#1427).
+- Servers: a 401 signs you out only when the server in use sent it (#1349), and a request with
+  another token no longer raises "can't reach the server" (#1293).
+- Profiles: leaving a profile locks it, and the PIN screen asks for the profile that is on now
+  (#1384).
+- Item pages: watch progress from another device keeps arriving after the connection dropped
+  (#1306).
+- TV: dialogs, the drawer, the library counter and the user list stay inside the safe area at
+  every interface size (#1451, #1453, #1456).
+- TV: the screen stays on only while the player plays, buffers or loads (#1351).
+- TV: a collection or a season that fails to load shows the error with Retry (#1352, #1354).
+- TV: the "Chapter markers" setting applies to the seek bar (#1353), and a Watch Next item
+  opens only in its own profile (#1408).
+- TV: the About screen scrolls a whole step per press (#1312).
+- Accessibility: TalkBack names the buttons of the setup screens, the player's unlock button,
+  the switches in rows and the badges on a poster (#1395, #1399, #1425).
+
+### From Findroid
+- Nothing came in as code or translations. Findroid's update to Media3 1.11.2 was made here
+  separately (#1331).
+
+### Maintenance
+- Media3 1.11.2 (#1330).
+- Baseline and startup profiles recorded again for the phone and TV apps (#1377).
+
 ## [v2.12.0] — 2026-12-23
 
 A large release. A download can now be one of the versions the server already has, and a season
@@ -1439,6 +1518,7 @@ Initial CE fork off findroid `1.0.2`. These rapid early iterations established t
 `nl.midasvo.findroid.ce` application ID, downloads and SD-card storage improvements, and ongoing
 tracking of upstream. See the git history between the corresponding tags for commit-level detail.
 
+[v2.13.0]: https://github.com/midasvo/ephyra/releases/tag/v2.13.0
 [v2.12.0]: https://github.com/midasvo/ephyra/releases/tag/v2.12.0
 [v2.11.1]: https://github.com/midasvo/ephyra/releases/tag/v2.11.1
 [v2.11.0]: https://github.com/midasvo/ephyra/releases/tag/v2.11.0
