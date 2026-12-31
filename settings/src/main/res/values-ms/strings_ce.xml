@@ -230,6 +230,9 @@
     <string name="ce_pref_player_quality_tv_summary">Kualiti tertinggi yang diminta oleh TV ini daripada pelayan. Fail di bawah had dimainkan tanpa diubah apabila TV menyokongnya. Pilih yang lebih rendah apabila main balik tersekat pada sambungan perlahan</string>
     <string name="ce_pref_tv_show_favorites">Kegemaran dalam menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Tunjukkan Kegemaran dalam menu sisi</string>
+    <string name="ce_settings_playback">Main balik</string>
+    <string name="ce_settings_remote">Alat kawalan jauh</string>
+    <string name="ce_settings_output">Output video dan audio</string>
     <string name="ce_settings_turn_on_first">Hidupkan ini dahulu: %1$s</string>
     <string name="ce_pref_player_quality_original">Kualiti asal</string>
     <string name="ce_pref_download_quality">Kualiti muat turun</string>

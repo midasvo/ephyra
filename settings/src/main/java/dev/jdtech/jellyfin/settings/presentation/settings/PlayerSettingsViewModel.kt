@@ -22,15 +22,14 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.models.ServerFeature
 import javax.inject.Inject
 
-/** The Player page. Subtitle style and mpv options are pages of their own. */
-@HiltViewModel
-class PlayerSettingsViewModel
-@Inject
-constructor(
-    @ApplicationContext context: Context,
-    tree: SettingsTree,
-    castBuild: CastBuild = CastBuild.None,
-) : SettingsPageViewModel(tree) {
+/**
+ * The rows about the player, each defined once here. The phone shows them all on its Player page
+ * ([PlayerSettingsViewModel]). The TV lays them out over pages of its own (#1463, TV ADR 0010):
+ * [PlaybackSettingsViewModel], [MediaSegmentsSettingsViewModel], [RemoteSettingsViewModel] and
+ * [OutputSettingsViewModel] each take the rows they show from [playerGroups].
+ */
+abstract class PlayerRows(context: Context, tree: SettingsTree, castBuild: CastBuild) :
+    SettingsPageViewModel(tree) {
     /**
      * CE (#363): only where the player can get a wide window. Worked out once: a foldable shows it
      * folded or not (its hinge sensor), so folding does not change the answer.
@@ -58,7 +57,8 @@ constructor(
                     ?: UiText.StringResource(R.string.ce_pref_player_quality_original))
         }
 
-    override val groups: List<PreferenceGroup> =
+    /** Every row about the player, in the groups and the order of the phone's Player page. */
+    val playerGroups: List<PreferenceGroup> =
         listOf(
             PreferenceGroup(
                 preferences =
@@ -500,4 +500,142 @@ constructor(
             options = R.array.media_segments_action,
             optionValues = R.array.media_segments_action_values,
         )
+
+    /** The group of [playerGroups] with the title [title], as it is there. */
+    protected fun group(@StringRes title: Int): PreferenceGroup = playerGroups.single {
+        it.nameStringResource == title
+    }
+
+    /**
+     * A group of the rows of [playerGroups] with these [names], in this order. A name can be two
+     * rows, one for each app; the page shows the one for its app.
+     */
+    protected fun rows(@StringRes vararg names: Int): PreferenceGroup {
+        val all = playerGroups.flatMap { it.preferences }
+        return PreferenceGroup(
+            preferences =
+                names.flatMap { name ->
+                    all.filter { it.nameStringResource == name }
+                        .also { check(it.isNotEmpty()) { "no player row has the name $name" } }
+                },
+        )
+    }
+
+    /** [pages] on TV, and nothing on the phone, which has the Player page. */
+    protected fun onTv(pages: () -> List<PreferenceGroup>): List<PreferenceGroup> =
+        if (appVariant == AppVariant.TV) pages() else emptyList()
+}
+
+/** The phone's Player page. Subtitle style and mpv options are pages of their own. */
+@HiltViewModel
+class PlayerSettingsViewModel
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    tree: SettingsTree,
+    castBuild: CastBuild = CastBuild.None,
+) : PlayerRows(context, tree, castBuild) {
+    override val groups: List<PreferenceGroup> =
+        if (appVariant == AppVariant.PHONE) playerGroups else emptyList()
+}
+
+/** TV: what happens while and after something plays. */
+@HiltViewModel
+class PlaybackSettingsViewModel
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    tree: SettingsTree,
+    castBuild: CastBuild = CastBuild.None,
+) : PlayerRows(context, tree, castBuild) {
+    override val groups: List<PreferenceGroup> = onTv {
+        listOf(
+            // Two groups: the first row has an icon, and a row under it would be indented for one.
+            rows(R.string.subtitle_style),
+            rows(R.string.ce_pref_player_quality_group),
+            group(R.string.pref_player_next_episode),
+            group(R.string.pref_player_still_watching),
+            // The page is only there for a server that has segments, and so is the way to it.
+            PreferenceGroup(
+                preferences = listOf(pageCategory(SettingsPage.MEDIA_SEGMENTS)),
+                serverFeature = ServerFeature.MEDIA_SEGMENTS,
+            ),
+        )
+    }
+}
+
+/** TV: what the player does with an intro, the credits and the other segments. */
+@HiltViewModel
+class MediaSegmentsSettingsViewModel
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    tree: SettingsTree,
+    castBuild: CastBuild = CastBuild.None,
+) : PlayerRows(context, tree, castBuild) {
+    // No title on the group: the page has it.
+    override val groups: List<PreferenceGroup> = onTv {
+        listOf(group(R.string.media_segments).copy(nameStringResource = null))
+    }
+}
+
+/** TV: seeking, and what the buttons of the remote do in the player. */
+@HiltViewModel
+class RemoteSettingsViewModel
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    tree: SettingsTree,
+    castBuild: CastBuild = CastBuild.None,
+) : PlayerRows(context, tree, castBuild) {
+    override val groups: List<PreferenceGroup> = onTv {
+        listOf(
+            group(R.string.seeking),
+            // One row, with the name of its group: the title would say it twice.
+            group(R.string.trickplay).copy(nameStringResource = null),
+            group(R.string.ce_pref_player_tv_buttons),
+        )
+    }
+}
+
+/** TV, under Device: the player backend and what it sends to the screen. */
+@HiltViewModel
+class OutputSettingsViewModel
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    tree: SettingsTree,
+    castBuild: CastBuild = CastBuild.None,
+) : PlayerRows(context, tree, castBuild) {
+    override val groups: List<PreferenceGroup> = onTv {
+        listOf(
+            rows(
+                R.string.pref_player_backend,
+                R.string.pref_player_direct_play_dovi,
+                R.string.pref_player_tv_match_refresh_rate,
+                R.string.mpv_options,
+            ),
+        )
+    }
+}
+
+/** TV: how this device plays and connects. The settings for when something is wrong. */
+@HiltViewModel
+class DeviceSettingsViewModel @Inject constructor(tree: SettingsTree) :
+    SettingsPageViewModel(tree) {
+    override val groups: List<PreferenceGroup> =
+        if (appVariant == AppVariant.TV) {
+            listOf(
+                PreferenceGroup(
+                    preferences =
+                        listOf(
+                            pageCategory(SettingsPage.OUTPUT),
+                            pageCategory(SettingsPage.NETWORK),
+                            pageCategory(SettingsPage.CACHE),
+                        ),
+                ),
+            )
+        } else {
+            emptyList()
+        }
 }

@@ -243,6 +243,9 @@
     <string name="ce_pref_player_quality_tv_summary">Najvišja kakovost, ki jo ta televizor zahteva od strežnika. Datoteke pod omejitvijo se predvajajo nespremenjene, če jih televizor podpira. Izberite nižjo, kadar se predvajanje ob počasni povezavi zatika</string>
     <string name="ce_pref_tv_show_favorites">Priljubljeno v meniju</string>
     <string name="ce_pref_tv_show_favorites_summary">Prikaži Priljubljeno v stranskem meniju</string>
+    <string name="ce_settings_playback">Predvajanje</string>
+    <string name="ce_settings_remote">Daljinski upravljalnik</string>
+    <string name="ce_settings_output">Izhod slike in zvoka</string>
     <string name="ce_settings_turn_on_first">Najprej vklopite to: %1$s</string>
     <string name="ce_pref_player_quality_original">Izvirna kakovost</string>
     <string name="ce_pref_player_up_next_card">Pokaži kartico »Naslednje«</string>

@@ -46,13 +46,18 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DetailPagesSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.DeviceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.LanguageSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.MediaSegmentsSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.MpvSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.NetworkSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.OutputSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PermissionsSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.RemoteSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
@@ -176,6 +181,12 @@ private fun settingsPageViewModel(page: SettingsPage): SettingsPageViewModel =
         SettingsPage.INTERFACE -> hiltViewModel<InterfaceSettingsViewModel>()
         SettingsPage.DETAIL_PAGES -> hiltViewModel<DetailPagesSettingsViewModel>()
         SettingsPage.PLAYER -> hiltViewModel<PlayerSettingsViewModel>()
+        // CE (#1463): the TV's own pages. They have no rows on the phone.
+        SettingsPage.PLAYBACK -> hiltViewModel<PlaybackSettingsViewModel>()
+        SettingsPage.MEDIA_SEGMENTS -> hiltViewModel<MediaSegmentsSettingsViewModel>()
+        SettingsPage.REMOTE -> hiltViewModel<RemoteSettingsViewModel>()
+        SettingsPage.DEVICE -> hiltViewModel<DeviceSettingsViewModel>()
+        SettingsPage.OUTPUT -> hiltViewModel<OutputSettingsViewModel>()
         SettingsPage.SUBTITLE_STYLE -> hiltViewModel<SubtitleStyleSettingsViewModel>()
         SettingsPage.MPV -> hiltViewModel<MpvSettingsViewModel>()
         SettingsPage.DOWNLOADS -> hiltViewModel<DownloadSettingsViewModel>()

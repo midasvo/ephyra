@@ -239,6 +239,9 @@
     <string name="ce_pref_player_quality_tv_summary">La qualitat més alta que aquest televisor demana al servidor. Els fitxers per sota del límit es reprodueixen sense canvis quan el televisor els admet. Trieu-ne una de més baixa si la reproducció s\'atura amb una connexió lenta</string>
     <string name="ce_pref_tv_show_favorites">Preferits al menú</string>
     <string name="ce_pref_tv_show_favorites_summary">Mostra Preferits al menú lateral</string>
+    <string name="ce_settings_playback">Reproducció</string>
+    <string name="ce_settings_remote">Comandament</string>
+    <string name="ce_settings_output">Sortida de vídeo i àudio</string>
     <string name="ce_settings_turn_on_first">Primer activeu això: %1$s</string>
     <string name="ce_pref_player_quality_original">Qualitat original</string>
     <string name="ce_pref_player_up_next_card">Mostra la targeta «A continuació»</string>

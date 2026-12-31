@@ -243,6 +243,9 @@
     <string name="ce_pref_player_quality_tv_summary">Найвища якість, яку цей телевізор запитує в сервера. Файли, нижчі за обмеження, відтворюються без змін, якщо телевізор їх підтримує. Виберіть нижчу, якщо відтворення переривається на повільному з\'єднанні</string>
     <string name="ce_pref_tv_show_favorites">Вибране в меню</string>
     <string name="ce_pref_tv_show_favorites_summary">Показувати «Вибране» в бічному меню</string>
+    <string name="ce_settings_playback">Відтворення</string>
+    <string name="ce_settings_remote">Пульт</string>
+    <string name="ce_settings_output">Вивід відео та звуку</string>
     <string name="ce_settings_turn_on_first">Спочатку ввімкніть це: %1$s</string>
     <string name="ce_pref_player_quality_original">Оригінальна якість</string>
     <string name="ce_pref_player_up_next_card">Показувати картку «Далі»</string>

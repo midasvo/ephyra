@@ -8,9 +8,10 @@ import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
+import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
-import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,53 +48,65 @@ class SettingsCapabilitiesTest {
 
     private fun tree(variant: AppVariant) = SettingsTree(appPreferences, variant) { capabilities }
 
-    private fun player(variant: AppVariant) = PlayerSettingsViewModel(context, tree(variant))
+    /** The pages about the player in [variant]: one on the phone, four on TV (#1463). */
+    private fun player(variant: AppVariant) =
+        playerPages(variant).map {
+            settingsPageViewModel(context, tree(variant), it.path(variant))
+        }
+
+    /** The rows of those pages as the server in use now has them, by name. */
+    private fun List<SettingsPageViewModel>.playerRows(): List<Preference> = flatMap { page ->
+        page.loadPreferences()
+        page.state.value.preferenceGroups.flatMap { it.preferences }
+    }
+
+    private fun List<SettingsPageViewModel>.names() = playerRows().map { it.nameStringResource }
+
+    private fun List<SettingsPageViewModel>.autoPlayNext(): PreferenceSelect =
+        playerRows().filterIsInstance<PreferenceSelect>().first {
+            it.nameStringResource == SettingsR.string.pref_player_autoplay_next
+        }
 
     private fun interfacePage(variant: AppVariant) =
         InterfaceSettingsViewModel(context, tree(variant))
-
-    private fun PlayerSettingsViewModel.playerGroups(): List<Int?> {
-        loadPreferences()
-        return state.value.preferenceGroups.map { it.nameStringResource }
-    }
-
-    private fun PlayerSettingsViewModel.autoPlayNext(): PreferenceSelect {
-        loadPreferences()
-        return state.value.preferenceGroups
-            .flatMap { it.preferences }
-            .filterIsInstance<PreferenceSelect>()
-            .first { it.nameStringResource == SettingsR.string.pref_player_autoplay_next }
-    }
 
     private fun InterfaceSettingsViewModel.interfaceSettings(): List<Int> {
         loadPreferences()
         return state.value.preferenceGroups.flatMap { it.preferences }.map { it.nameStringResource }
     }
 
+    // A row of each: the groups have no title on the TV's pages.
+    private val aSegmentRow = SettingsR.string.pref_player_media_segments_on_seek_bar
+    private val theTrickplayRow = SettingsR.string.pref_player_trickplay
+
     @Test
     fun `Jellyfin shows the segment and trickplay settings on both variants`() = runTest {
         for (variant in AppVariant.entries) {
-            val groups = player(variant).playerGroups()
+            val names = player(variant).names()
 
-            assertTrue(groups.contains(SettingsR.string.media_segments), "$variant")
-            assertTrue(groups.contains(SettingsR.string.trickplay), "$variant")
+            assertTrue(names.contains(aSegmentRow), "$variant")
+            assertTrue(names.contains(theTrickplayRow), "$variant")
         }
+        // And the TV's Playback page has the way to the segments page.
+        assertTrue(player(AppVariant.TV).names().contains(SettingsR.string.media_segments))
     }
 
     @Test
     fun `without media segments or trickplay their settings are gone on both variants`() = runTest {
         for (variant in AppVariant.entries) {
             capabilities = ServerCapabilities.ALL.copy(mediaSegments = false)
-            val viewModel = player(variant)
-            var groups = viewModel.playerGroups()
-            assertFalse(groups.contains(SettingsR.string.media_segments), "$variant")
-            assertTrue(groups.contains(SettingsR.string.trickplay), "$variant")
+            val pages = player(variant)
+            var names = pages.names()
+            assertFalse(names.contains(aSegmentRow), "$variant")
+            // The TV's way to the segments page is gone with them.
+            assertFalse(names.contains(SettingsR.string.media_segments), "$variant")
+            assertTrue(names.contains(theTrickplayRow), "$variant")
 
             // The next load follows the server in use now.
             capabilities = ServerCapabilities.ALL.copy(trickplay = false)
-            groups = viewModel.playerGroups()
-            assertTrue(groups.contains(SettingsR.string.media_segments), "$variant")
-            assertFalse(groups.contains(SettingsR.string.trickplay), "$variant")
+            names = pages.names()
+            assertTrue(names.contains(aSegmentRow), "$variant")
+            assertFalse(names.contains(theTrickplayRow), "$variant")
         }
     }
 

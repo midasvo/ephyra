@@ -2,41 +2,80 @@ package dev.jdtech.jellyfin.settings.presentation.settings
 
 import androidx.annotation.StringRes
 import dev.jdtech.jellyfin.settings.R
+import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 
 /**
  * The settings pages that are lists of preferences (#969), each with its own view model. A page is
  * named by the string of its row on the page above it, and a route holds the path of those names
  * from the top ([path]); [of] finds the page again.
  */
-enum class SettingsPage(@param:StringRes val nameStringResource: Int, val parent: SettingsPage?) {
+enum class SettingsPage(
+    @param:StringRes val nameStringResource: Int,
+    /** The page above this one on the phone. */
+    val parent: SettingsPage?,
+    /**
+     * CE (#1463, TV ADR 0010): the page above this one on TV, where the pages are laid out for the
+     * remote. The same as on the phone unless it says otherwise.
+     */
+    val tvParent: SettingsPage? = parent,
+) {
     ROOT(R.string.title_settings, null),
     LANGUAGE(R.string.settings_category_language, ROOT),
     INTERFACE(R.string.settings_category_interface, ROOT),
     DETAIL_PAGES(R.string.ce_settings_detail_pages, INTERFACE),
+    /** Phone only: on TV its rows are on [PLAYBACK], [MEDIA_SEGMENTS], [REMOTE] and [OUTPUT]. */
     PLAYER(R.string.settings_category_player, ROOT),
+    /** TV only: what happens while and after something plays. */
+    PLAYBACK(R.string.ce_settings_playback, ROOT),
+    /** TV only: what the player does with an intro, the credits and the other segments. */
+    MEDIA_SEGMENTS(R.string.media_segments, PLAYBACK),
+    /** TV only: seeking, and what the buttons of the remote do in the player. */
+    REMOTE(R.string.ce_settings_remote, ROOT),
+    /** TV only: how this device plays and connects. The settings for when something is wrong. */
+    DEVICE(R.string.settings_category_device, ROOT),
+    /** TV only: the player backend and what it sends to the screen. */
+    OUTPUT(R.string.ce_settings_output, DEVICE),
     /** TV only: the phone opens its own subtitle style screen instead. */
-    SUBTITLE_STYLE(R.string.subtitle_style, PLAYER),
-    MPV(R.string.mpv_options, PLAYER),
+    SUBTITLE_STYLE(R.string.subtitle_style, PLAYBACK),
+    MPV(R.string.mpv_options, PLAYER, tvParent = OUTPUT),
     DOWNLOADS(R.string.title_download, ROOT),
-    NETWORK(R.string.settings_category_network, ROOT),
-    CACHE(R.string.settings_category_cache, ROOT),
+    NETWORK(R.string.settings_category_network, ROOT, tvParent = DEVICE),
+    CACHE(R.string.settings_category_cache, ROOT, tvParent = DEVICE),
     PERMISSIONS(R.string.settings_category_permissions, ROOT);
 
-    /** The names from the top page down to this one, as a route holds them. */
+    /** The page above this one in [variant]'s tree. */
+    fun parent(variant: AppVariant): SettingsPage? =
+        if (variant == AppVariant.TV) tvParent else parent
+
+    /** The names from the top page down to this one in [variant]'s tree, as a route holds them. */
+    fun path(variant: AppVariant): List<Int> =
+        parent(variant)?.let { it.path(variant) + nameStringResource } ?: emptyList()
+
+    /**
+     * The page [variant] shows for this one. The TV has no Player page: a path that still leads
+     * there, such as one in a back stack saved before the TV got its own pages, opens Playback.
+     */
+    fun shownOn(variant: AppVariant): SettingsPage =
+        if (variant == AppVariant.TV && this == PLAYER) PLAYBACK else this
+
+    /** [path] on the phone. */
     val path: List<Int>
-        get() = parent?.let { it.path + nameStringResource } ?: emptyList()
+        get() = path(AppVariant.PHONE)
 
     companion object {
         /**
          * The page at [indexes]: from the top, each name opens the page below it with that name; a
-         * name that is no such page is skipped, and the top page's own name ends the walk.
+         * name that is no such page is skipped, and the top page's own name ends the walk. A path
+         * of either app's tree is found: no two pages under one page share a name.
          */
         fun of(indexes: List<Int>): SettingsPage {
             var page = ROOT
             for (index in indexes) {
                 if (index == R.string.title_settings) break
                 entries
-                    .find { it.parent == page && it.nameStringResource == index }
+                    .find {
+                        (it.parent == page || it.tvParent == page) && it.nameStringResource == index
+                    }
                     ?.let { page = it }
             }
             return page

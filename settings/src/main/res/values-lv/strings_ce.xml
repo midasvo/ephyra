@@ -234,6 +234,9 @@
     <string name="ce_pref_player_quality_tv_summary">Augstākā kvalitāte, ko šis televizors pieprasa serverim. Faili, kas nepārsniedz ierobežojumu, tiek atskaņoti nemainīti, ja televizors tos atbalsta. Izvēlieties zemāku, ja atskaņošana lēnā savienojumā raustās</string>
     <string name="ce_pref_tv_show_favorites">Izlase izvēlnē</string>
     <string name="ce_pref_tv_show_favorites_summary">Rādīt izlasi sānu izvēlnē</string>
+    <string name="ce_settings_playback">Atskaņošana</string>
+    <string name="ce_settings_remote">Tālvadības pults</string>
+    <string name="ce_settings_output">Video un audio izvade</string>
     <string name="ce_settings_turn_on_first">Vispirms ieslēdziet šo: %1$s</string>
     <string name="ce_pref_player_quality_original">Sākotnējā kvalitāte</string>
     <string name="ce_pref_download_quality">Lejupielādes kvalitāte</string>

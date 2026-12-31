@@ -239,6 +239,9 @@
     <string name="ce_pref_player_quality_tv_summary">Den högsta kvaliteten som den här tv:n begär av servern. Filer under gränsen spelas upp oförändrade när tv:n stöder dem. Välj en lägre när uppspelningen hackar på en långsam anslutning</string>
     <string name="ce_pref_tv_show_favorites">Favoriter i menyn</string>
     <string name="ce_pref_tv_show_favorites_summary">Visa Favoriter i sidomenyn</string>
+    <string name="ce_settings_playback">Uppspelning</string>
+    <string name="ce_settings_remote">Fjärrkontroll</string>
+    <string name="ce_settings_output">Video- och ljudutgång</string>
     <string name="ce_settings_turn_on_first">Slå på det här först: %1$s</string>
     <string name="ce_pref_player_quality_original">Originalkvalitet</string>
     <string name="ce_pref_player_up_next_card">Visa kortet ”Härnäst”</string>

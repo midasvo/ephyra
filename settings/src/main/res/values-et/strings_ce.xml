@@ -239,6 +239,9 @@
     <string name="ce_pref_player_quality_tv_summary">Kõrgeim kvaliteet, mida see teler serverilt küsib. Piirist väiksemad failid esitatakse muutmata, kui teler neid toetab. Vali madalam, kui taasesitus aeglase ühendusega takerdub</string>
     <string name="ce_pref_tv_show_favorites">Lemmikud menüüs</string>
     <string name="ce_pref_tv_show_favorites_summary">Kuva Lemmikud külgmenüüs</string>
+    <string name="ce_settings_playback">Taasesitus</string>
+    <string name="ce_settings_remote">Pult</string>
+    <string name="ce_settings_output">Video- ja heliväljund</string>
     <string name="ce_settings_turn_on_first">Lülita esmalt sisse see: %1$s</string>
     <string name="ce_pref_player_quality_original">Originaalkvaliteet</string>
     <string name="ce_pref_player_up_next_card">Näita kaarti „Järgmisena“</string>

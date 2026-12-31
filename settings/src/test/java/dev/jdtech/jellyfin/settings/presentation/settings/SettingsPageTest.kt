@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.settings.presentation.settings
 
 import dev.jdtech.jellyfin.settings.R
+import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -25,11 +26,58 @@ class SettingsPageTest {
             listOf(R.string.settings_category_player, R.string.mpv_options),
             SettingsPage.MPV.path,
         )
-        // The TV opens the subtitle style list from the Player page.
+    }
+
+    /** A back stack saved before the TV got its own pages can still hold a path to Player. */
+    @Test
+    fun `an old path to Player opens Playback on TV`() {
+        val tv = AppVariant.TV
+        assertEquals(SettingsPage.PLAYBACK, SettingsPage.PLAYER.shownOn(tv))
+        assertEquals(SettingsPage.PLAYER, SettingsPage.PLAYER.shownOn(AppVariant.PHONE))
+        // Subtitle style was under Player there. Its name is skipped now, so the old path ends
+        // on Player, and the TV shows Playback, which has the row that opens Subtitle style.
+        val old = listOf(R.string.settings_category_player, R.string.subtitle_style)
+        assertEquals(SettingsPage.PLAYBACK, SettingsPage.of(old).shownOn(tv))
+        for (page in SettingsPage.entries - SettingsPage.PLAYER) {
+            assertEquals(page, page.shownOn(tv), "$page")
+        }
+    }
+
+    /** #1463, TV ADR 0010: the TV has a tree of its own, and a path of either tree is found. */
+    @Test
+    fun `the TV's paths`() {
+        val tv = AppVariant.TV
+        assertEquals(listOf(R.string.ce_settings_playback), SettingsPage.PLAYBACK.path(tv))
         assertEquals(
-            SettingsPage.SUBTITLE_STYLE,
-            SettingsPage.of(SettingsPage.PLAYER.path + R.string.subtitle_style),
+            listOf(R.string.ce_settings_playback, R.string.subtitle_style),
+            SettingsPage.SUBTITLE_STYLE.path(tv),
         )
+        // Under Player on the phone, under Device and its output page on TV.
+        assertEquals(
+            listOf(
+                R.string.settings_category_device,
+                R.string.ce_settings_output,
+                R.string.mpv_options,
+            ),
+            SettingsPage.MPV.path(tv),
+        )
+        assertEquals(
+            listOf(R.string.settings_category_device, R.string.settings_category_network),
+            SettingsPage.NETWORK.path(tv),
+        )
+        assertEquals(SettingsPage.DEVICE, SettingsPage.NETWORK.parent(tv))
+        assertEquals(SettingsPage.ROOT, SettingsPage.NETWORK.parent(AppVariant.PHONE))
+        for (page in SettingsPage.entries) {
+            assertEquals(page, SettingsPage.of(page.path(tv)), "$page by its TV path")
+            assertEquals(page, SettingsPage.of(page.path), "$page by its phone path")
+        }
+        // No two pages under one page share a name, or the walk could not tell them apart. It
+        // takes a page under either of its parents, so the two trees are counted together.
+        val names =
+            SettingsPage.entries.flatMap { page ->
+                setOf(page.parent, page.tvParent).map { it to page.nameStringResource }
+            }
+        assertEquals(names.size, names.toSet().size)
     }
 
     @Test

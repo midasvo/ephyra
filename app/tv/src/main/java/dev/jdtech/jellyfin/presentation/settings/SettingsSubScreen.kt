@@ -18,17 +18,23 @@ import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
+import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DetailPagesSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.DeviceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.LanguageSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.MediaSegmentsSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.MpvSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.NetworkSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.OutputSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PermissionsSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.RemoteSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
@@ -50,7 +56,8 @@ fun SettingsSubScreen(
     navigateToProfilePin: () -> Unit,
     navigateToExternalRatings: () -> Unit,
     navigateToAbout: () -> Unit,
-    viewModel: SettingsPageViewModel = settingsPageViewModel(SettingsPage.of(indexes)),
+    viewModel: SettingsPageViewModel =
+        settingsPageViewModel(SettingsPage.of(indexes).shownOn(AppVariant.TV)),
 ) {
     val context = LocalContext.current
 
@@ -71,9 +78,9 @@ fun SettingsSubScreen(
             is SettingsEvent.NavigateToScreensaverSettings ->
                 context.startActivity(Intent(context, ScreensaverSettingsActivity::class.java))
             // The TV has no subtitle style screen of its own: it is a settings page
-            // (SettingsPage.SUBTITLE_STYLE, under Player), found by its whole path.
+            // (SettingsPage.SUBTITLE_STYLE, under Playback), found by its whole path.
             is SettingsEvent.NavigateToSubtitleStyle ->
-                navigateToSubSettings(indexes + SettingsR.string.subtitle_style)
+                navigateToSubSettings(SettingsPage.SUBTITLE_STYLE.path(AppVariant.TV))
             is SettingsEvent.UpdateTheme -> Unit
             is SettingsEvent.CacheCleared ->
                 Toast.makeText(context, SettingsR.string.settings_cache_cleared, Toast.LENGTH_SHORT)
@@ -95,11 +102,13 @@ fun SettingsSubScreen(
         }
     }
 
+    val page = SettingsPage.of(indexes).shownOn(AppVariant.TV)
     SettingsSubScreenLayout(
-        title = indexes.last(),
+        // The page's own name, which is the name of the row that opened it. A path that ends on
+        // no page of the TV's (see SettingsPage.shownOn) gets the name of the page it shows.
+        title = page.nameStringResource,
         // CE (#1463): the page above this one. It always said "Settings", also two pages down.
-        parent =
-            SettingsPage.of(indexes).parent?.nameStringResource ?: SettingsR.string.title_settings,
+        parent = page.parent(AppVariant.TV)?.nameStringResource ?: SettingsR.string.title_settings,
         state = state,
         onAction = { action ->
             when (action) {
@@ -122,6 +131,12 @@ private fun settingsPageViewModel(page: SettingsPage): SettingsPageViewModel =
         SettingsPage.INTERFACE -> hiltViewModel<InterfaceSettingsViewModel>()
         SettingsPage.DETAIL_PAGES -> hiltViewModel<DetailPagesSettingsViewModel>()
         SettingsPage.PLAYER -> hiltViewModel<PlayerSettingsViewModel>()
+        // CE (#1463): the TV's own pages. They have no rows on the phone.
+        SettingsPage.PLAYBACK -> hiltViewModel<PlaybackSettingsViewModel>()
+        SettingsPage.MEDIA_SEGMENTS -> hiltViewModel<MediaSegmentsSettingsViewModel>()
+        SettingsPage.REMOTE -> hiltViewModel<RemoteSettingsViewModel>()
+        SettingsPage.DEVICE -> hiltViewModel<DeviceSettingsViewModel>()
+        SettingsPage.OUTPUT -> hiltViewModel<OutputSettingsViewModel>()
         SettingsPage.SUBTITLE_STYLE -> hiltViewModel<SubtitleStyleSettingsViewModel>()
         SettingsPage.MPV -> hiltViewModel<MpvSettingsViewModel>()
         SettingsPage.DOWNLOADS -> hiltViewModel<DownloadSettingsViewModel>()
