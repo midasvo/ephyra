@@ -23,7 +23,7 @@ from Findroid; that happens beforehand, in its own PR (see the `upstream-sync` s
   `Versions.APP_NAME` / `APP_CODE` are not used; ignore them.
 - **Tags:** releases are `vX.Y.Z` and trigger `.github/workflows/release.yml`, which builds the
   signed APKs (phone `libre` and `proprietary`, TV `libre`) and attaches them to the release. Betas are `v<next version>-beta.<run>` (the version `scripts/next-version.sh` prints at that commit) and come
-  from `beta.yml` once a day when `main` changed the apps, and from `gh workflow run beta.yml` at once. Tags below `v2`
+  from `gh workflow run beta.yml`, on request. Tags below `v2`
   (`v0.x`, `v1.x`) are Findroid's and `v1.2.0-ce.N` are the old Findroid CE releases; never reuse
   or move them.
 - **Semver:** a breaking change (`type!:` or a `BREAKING CHANGE` footer) is major, a `feat` is
@@ -54,7 +54,7 @@ shipped with every test on a debug build over http.
 
 - **The build:** the newest beta (`gh release list --repo midasvo/ephyra --limit 5`), which is
   minified like the release. If `git log <beta tag>..origin/main` has app changes that no beta
-  has yet (merges since the daily run), publish one first with `gh workflow run beta.yml` and
+  has yet, publish one first with `gh workflow run beta.yml` and
   wait for it.
 - **The runs,** on a phone emulator, each one until the position has moved for ten seconds:
 

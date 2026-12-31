@@ -108,9 +108,8 @@ Merge with a merge commit (`pr-review`, step 6).
 ## Betas
 
 - What the project does (`beta.yml`, ADR 0007 in `docs/architecture/adr/`): a merge to `main`
-  publishes nothing. The workflow runs once a day and publishes a beta when `main` changed the
-  apps since the last one. Docs, tests and workflows alone do not count.
-- A beta before the daily one, at the end of a series of fixes or when a reporter is waiting:
+  publishes nothing, and no schedule does either.
+- A beta, at the end of a series of fixes or when a reporter is waiting:
   `gh workflow run beta.yml`. Follow the owner's beta policy on when to ask for one. The workflow
   keeps one waiting run, so a second request while one is building replaces a third that was
   waiting, and the newest commit is built either way.

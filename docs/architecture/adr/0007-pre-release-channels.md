@@ -1,7 +1,8 @@
 # ADR 0007: Betas, test builds and release candidates
 
 **Status:** Accepted (2026-12-30, #1461). Built in four pull requests, as in "Order of work"; the
-releases guide describes the result.
+releases guide describes the result. Amended on 2026-12-31: the daily beta of D3 is gone and a
+beta comes only on request (see "What the owner decided").
 
 ## Context
 
@@ -100,7 +101,7 @@ data (a newer Room schema), and the maintainer could no longer keep both on one 
 | Built from | `main` | a pull request or a branch | the commit that is to become the release |
 | For | following `main`; confirming a fix | trying one change before it is merged | the last check before stable: the update over stable, the stores |
 | App | Ephyra Beta (`.staging`), next to stable | Ephyra Beta (`.staging`) | Ephyra itself, installs over stable |
-| When | once a day when `main` changed, and on request | on request | by a tag, before a minor or major release |
+| When | on request (first: once a day when `main` changed, and on request) | on request | by a tag, before a minor or major release |
 | GitHub | prerelease "Beta …" | prerelease "Test build …" | prerelease "Release candidate …" |
 | Google Play | never | never | the testing track, once production exists |
 | F-Droid | never | never | never |
@@ -236,3 +237,9 @@ On 2026-12-30 the owner agreed with all four proposals:
 3. **Kept betas.** Seven.
 4. **The time of the daily beta.** 03:00 UTC: after an evening of merges in Europe, before the
    morning.
+
+On 2026-12-31 the owner took the daily beta back. Its first run started at 10:15 UTC, more than
+seven hours late, and published a beta nobody was waiting for. The schedule and the "did anything
+change" check (`beta-changed.sh`) were removed: a beta is published when someone asks for one
+with `gh workflow run beta.yml`. The rest of D3 stands: a merge publishes nothing and no marker
+exists.
