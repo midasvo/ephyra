@@ -150,13 +150,13 @@ features:
     text: Asks after a run of episodes that started by themselves, or after a long time without input.
     on: [phone, tablet, tv]
     optIn: true
-    setting: Settings → Player → Still watching prompt
+    setting: "Settings → Player → Still watching prompt; on TV: Settings → Playback → Still watching prompt"
   - id: up-next
     area: playback
     title: "\"Up next\" card with a countdown"
     text: At the end of an episode, with Cancel and Play now. It can be turned off; the next episode then starts at the end, or not, as autoplay is set.
     on: [phone, tablet, tv]
-    setting: Settings → Player → Show the "Up next" card
+    setting: "Settings → Player → Show the \"Up next\" card; on TV: Settings → Playback → Show the \"Up next\" card"
   - id: player-buttons
     area: playback
     title: Hide the player buttons you don't use
@@ -201,7 +201,7 @@ features:
     title: Full subtitles before "Signs & Songs"
     text: With a preferred subtitle language, a file's full subtitle track starts, not the one with only signs and songs or a commentary.
     on: [phone, tablet, tv]
-    setting: Settings → Language → Preferred subtitle language
+    setting: "Settings → Language → Preferred subtitle language; on TV: Settings → Audio and subtitles → Preferred subtitle language"
 
   - id: subtitle-file
     area: subtitles
@@ -213,7 +213,7 @@ features:
     title: Original language as the preferred audio
     text: Plays an item in the language it was made in when the file has that track, for streams, downloads and Cast.
     on: [phone, tablet, tv]
-    setting: Settings → Language → Preferred audio language
+    setting: "Settings → Language → Preferred audio language; on TV: Settings → Audio and subtitles → Preferred audio language"
 
   - id: chromecast
     area: cast
@@ -230,7 +230,7 @@ features:
     area: library
     title: Home rows you choose and reorder
     on: [phone, tablet, tv]
-    setting: Settings → Interface → Home rows
+    setting: "Settings → Interface → Home rows; on TV: Settings → Appearance → Home rows"
   - id: hide-watched
     area: library
     title: Hide-watched filter
@@ -246,7 +246,7 @@ features:
     text: Blurs the still and hides the title and overview of episodes you haven't watched. Press and hold an episode to reveal it.
     on: [phone, tablet, tv]
     optIn: true
-    setting: Settings → Interface → Hide spoilers
+    setting: "Settings → Interface → Hide spoilers; on TV: Settings → Appearance → Hide spoilers"
   - id: home-videos
     area: library
     title: Home Videos and Music Videos libraries
@@ -267,7 +267,7 @@ features:
     title: Poster size
     text: Small shows more titles at once.
     on: [phone, tablet, tv]
-    setting: Settings → Interface → Poster size
+    setting: "Settings → Interface → Poster size; on TV: Settings → Appearance → Poster size"
   - id: error-screens
     area: library
     title: Error screens with Retry, and empty states
@@ -278,14 +278,14 @@ features:
     title: Fuller movie and show pages
     text: Critic score, tagline, studios, every trailer, extras, collections and "More like this", each with a switch.
     on: [phone, tablet, tv]
-    setting: Settings → Interface → Detail pages
+    setting: "Settings → Interface → Detail pages; on TV: Settings → Appearance → Detail pages"
   - id: external-ratings
     area: pages
     title: Ratings from IMDb, Rotten Tomatoes, Metacritic and Letterboxd
     text: On movie and show pages, through MDBList with a free key of your own.
     on: [phone, tablet, tv]
     optIn: true
-    setting: Settings → Interface → Detail pages → External ratings (MDBList)
+    setting: "Settings → Interface → Detail pages → External ratings (MDBList); on TV: Settings → Appearance → Detail pages → External ratings (MDBList)"
   - id: pushed-progress
     area: pages
     title: Progress from your other devices, live
@@ -340,7 +340,7 @@ features:
   - id: languages
     area: look
     title: 48 languages
-    text: On Android 13 or newer, Settings → Language → App language lists them.
+    text: "On Android 13 or newer, Settings → Language → App language lists them (on TV: Settings → Device → App language)."
     on: [phone, tablet, tv]
   - id: material-you
     area: look
