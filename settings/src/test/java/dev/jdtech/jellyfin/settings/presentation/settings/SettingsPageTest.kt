@@ -28,6 +28,21 @@ class SettingsPageTest {
         )
     }
 
+    /** A back stack saved before the TV got its own pages can still hold a path to Player. */
+    @Test
+    fun `an old path to Player opens Playback on TV`() {
+        val tv = AppVariant.TV
+        assertEquals(SettingsPage.PLAYBACK, SettingsPage.PLAYER.shownOn(tv))
+        assertEquals(SettingsPage.PLAYER, SettingsPage.PLAYER.shownOn(AppVariant.PHONE))
+        // Subtitle style was under Player there. Its name is skipped now, so the old path ends
+        // on Player, and the TV shows Playback, which has the row that opens Subtitle style.
+        val old = listOf(R.string.settings_category_player, R.string.subtitle_style)
+        assertEquals(SettingsPage.PLAYBACK, SettingsPage.of(old).shownOn(tv))
+        for (page in SettingsPage.entries - SettingsPage.PLAYER) {
+            assertEquals(page, page.shownOn(tv), "$page")
+        }
+    }
+
     /** #1463, TV ADR 0010: the TV has a tree of its own, and a path of either tree is found. */
     @Test
     fun `the TV's paths`() {

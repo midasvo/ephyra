@@ -56,7 +56,8 @@ fun SettingsSubScreen(
     navigateToProfilePin: () -> Unit,
     navigateToExternalRatings: () -> Unit,
     navigateToAbout: () -> Unit,
-    viewModel: SettingsPageViewModel = settingsPageViewModel(SettingsPage.of(indexes)),
+    viewModel: SettingsPageViewModel =
+        settingsPageViewModel(SettingsPage.of(indexes).shownOn(AppVariant.TV)),
 ) {
     val context = LocalContext.current
 
@@ -101,12 +102,13 @@ fun SettingsSubScreen(
         }
     }
 
+    val page = SettingsPage.of(indexes).shownOn(AppVariant.TV)
     SettingsSubScreenLayout(
-        title = indexes.last(),
+        // The page's own name, which is the name of the row that opened it. A path that ends on
+        // no page of the TV's (see SettingsPage.shownOn) gets the name of the page it shows.
+        title = page.nameStringResource,
         // CE (#1463): the page above this one. It always said "Settings", also two pages down.
-        parent =
-            SettingsPage.of(indexes).parent(AppVariant.TV)?.nameStringResource
-                ?: SettingsR.string.title_settings,
+        parent = page.parent(AppVariant.TV)?.nameStringResource ?: SettingsR.string.title_settings,
         state = state,
         onAction = { action ->
             when (action) {

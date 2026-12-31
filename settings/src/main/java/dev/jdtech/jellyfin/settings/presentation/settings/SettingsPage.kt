@@ -51,6 +51,13 @@ enum class SettingsPage(
     fun path(variant: AppVariant): List<Int> =
         parent(variant)?.let { it.path(variant) + nameStringResource } ?: emptyList()
 
+    /**
+     * The page [variant] shows for this one. The TV has no Player page: a path that still leads
+     * there, such as one in a back stack saved before the TV got its own pages, opens Playback.
+     */
+    fun shownOn(variant: AppVariant): SettingsPage =
+        if (variant == AppVariant.TV && this == PLAYER) PLAYBACK else this
+
     /** [path] on the phone. */
     val path: List<Int>
         get() = path(AppVariant.PHONE)
