@@ -269,7 +269,7 @@ is shown, saved and kept.
 | ID | Feature: what to do, and what "works" means | Source | Phone | Tablet | TV |
 |---|---|---|---|---|---|
 | SET-04 | No Offline Mode row (removed in #281, see OFF-01) | | works | not tested | n/a |
-| SET-05 | App language (Android 13+, disabled below): the app switches language. TV renders no row for this setting | `PreferenceAppLanguage` | works | works | n/a |
+| SET-05 | App language (Android 13+, disabled below): the app switches language. On TV the row is left out below Android 13 (#1463) | `PreferenceAppLanguage` | works | works | not checked |
 | SET-06 | Preferred audio language (player effect: PLY-36) | `preferredAudioLanguage` | works | works | works |
 | SET-07 | Preferred subtitle language (player effect: PLY-37) | `preferredSubtitleLanguage` | works | works | works |
 

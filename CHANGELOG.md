@@ -59,7 +59,7 @@ update from v2.12.0 keeps your login, settings, downloads and resume positions.
   it waits (#1400, #1409).
 - Player (mpv): the speed stays when the next item starts (#1386).
 - Player (ExoPlayer): a Dolby Vision profile 8 file plays as HDR10 on a display without Dolby
-  Vision. The server used to convert it to SDR.
+  Vision. The server used to convert it to SDR (#1334).
 - Player: an audio track you picked is kept when the track list grows during playback (#1343).
 - Player: no grey highlight over the video after a D-pad key (#1468).
 - Player and Cast: playback is reported for the server and user it was started as, also when
