@@ -134,17 +134,19 @@ The word "beta" and the app "Ephyra Beta" stay: the docs, the site and the Obtai
   make it offer the same beta again. The run number already leads to the commit: the workflow
   run of that number has it, long after the beta and its tag are deleted.
 
-### D3. At most one beta a day, and one on request
+### D3. A beta on request
 
-- `beta.yml` runs on a schedule, once a day. It publishes when the apps' paths changed since the
-  newest beta's commit, and does nothing otherwise.
-- `gh workflow run beta.yml` publishes one now: after a series of fixes, or when a reporter is
+Amended on 2026-12-31. As accepted, this decision was "At most one beta a day, and one on
+request": `beta.yml` also ran on a schedule, once a day, and published when the apps' paths had
+changed since the newest beta's commit. The owner took that part back after its first run.
+
+- `gh workflow run beta.yml` publishes one: after a series of fixes, or when a reporter is
   waiting.
 - A push to `main` no longer publishes. The markers `/release/v`, `/refactor/` and
   `[skip beta]`, the doubled condition and the rule "merge a tests-only PR with `[skip beta]`"
   go away, and so does cancelling runs by hand.
-- Seven betas are kept: about a week, enough to find in which beta something broke, and a report
-  about last week's beta still has its mapping.
+- Seven betas are kept: enough to find in which beta something broke, and a report about an
+  earlier beta still has its mapping.
 
 What is given up: a fix is not in a beta the minute it is merged. Whoever needs it starts a run.
 
