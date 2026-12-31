@@ -10,7 +10,7 @@ import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
-import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
@@ -67,13 +67,13 @@ class SettingsCapabilitiesTest {
             it.nameStringResource == SettingsR.string.pref_player_autoplay_next
         }
 
+    /** The pages with the Interface rows in [variant]: on TV, Appearance and Device (#1463). */
     private fun interfacePage(variant: AppVariant) =
-        InterfaceSettingsViewModel(context, tree(variant))
+        pagesWithRowsOf(SettingsPage.INTERFACE, variant).map {
+            settingsPageViewModel(context, tree(variant), it.path(variant))
+        }
 
-    private fun InterfaceSettingsViewModel.interfaceSettings(): List<Int> {
-        loadPreferences()
-        return state.value.preferenceGroups.flatMap { it.preferences }.map { it.nameStringResource }
-    }
+    private fun List<SettingsPageViewModel>.interfaceSettings(): List<Int> = names()
 
     // A row of each: the groups have no title on the TV's pages.
     private val aSegmentRow = SettingsR.string.pref_player_media_segments_on_seek_bar

@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">Den høyeste kvaliteten denne TV-en ber tjeneren om. Filer under grensen spilles av uendret når TV-en støtter dem. Velg en lavere når avspillingen hakker på en treg tilkobling</string>
     <string name="ce_pref_tv_show_favorites">Favoritter i menyen</string>
     <string name="ce_pref_tv_show_favorites_summary">Vis Favoritter i sidemenyen</string>
+    <string name="ce_settings_audio_subtitles">Lyd og undertekster</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Avspilling</string>
     <string name="ce_settings_remote">Fjernkontroll</string>
     <string name="ce_settings_output">Video- og lydutgang</string>

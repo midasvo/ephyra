@@ -392,7 +392,7 @@ features:
     title: Interface size
     text: Large, Normal or Compact, for everything on the screen at once. Normal is the default and shows more than the app did before; Large is the size it had. Video and subtitles keep their size.
     on: [tv]
-    setting: Settings → Interface → Interface size
+    setting: Settings → Appearance → Interface size
   - id: tv-drawer
     area: device
     title: Side drawer
@@ -457,4 +457,4 @@ features:
     title: Theme music on show pages
     on: [tv]
     optIn: true
-    setting: Settings → Interface → Theme music
+    setting: Settings → Appearance → Theme music

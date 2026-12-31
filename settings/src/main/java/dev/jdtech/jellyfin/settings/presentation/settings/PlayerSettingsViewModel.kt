@@ -28,8 +28,12 @@ import javax.inject.Inject
  * [PlaybackSettingsViewModel], [MediaSegmentsSettingsViewModel], [RemoteSettingsViewModel] and
  * [OutputSettingsViewModel] each take the rows they show from [playerGroups].
  */
-abstract class PlayerRows(context: Context, tree: SettingsTree, castBuild: CastBuild) :
+open class PlayerRows(context: Context, tree: SettingsTree, castBuild: CastBuild) :
     SettingsPageViewModel(tree) {
+    /** No page by itself: a page shows [playerGroups], or takes rows from it. */
+    override val groups: List<PreferenceGroup>
+        get() = emptyList()
+
     /**
      * CE (#363): only where the player can get a wide window. Worked out once: a foldable shows it
      * folded or not (its hinge sensor), so folding does not change the answer.
@@ -506,24 +510,8 @@ abstract class PlayerRows(context: Context, tree: SettingsTree, castBuild: CastB
         it.nameStringResource == title
     }
 
-    /**
-     * A group of the rows of [playerGroups] with these [names], in this order. A name can be two
-     * rows, one for each app; the page shows the one for its app.
-     */
-    protected fun rows(@StringRes vararg names: Int): PreferenceGroup {
-        val all = playerGroups.flatMap { it.preferences }
-        return PreferenceGroup(
-            preferences =
-                names.flatMap { name ->
-                    all.filter { it.nameStringResource == name }
-                        .also { check(it.isNotEmpty()) { "no player row has the name $name" } }
-                },
-        )
-    }
-
-    /** [pages] on TV, and nothing on the phone, which has the Player page. */
-    protected fun onTv(pages: () -> List<PreferenceGroup>): List<PreferenceGroup> =
-        if (appVariant == AppVariant.TV) pages() else emptyList()
+    /** A group of the rows of [playerGroups] with these [names], in this order. */
+    protected fun rows(@StringRes vararg names: Int): PreferenceGroup = pick(playerGroups, *names)
 }
 
 /** The phone's Player page. Subtitle style and mpv options are pages of their own. */
@@ -535,8 +523,7 @@ constructor(
     tree: SettingsTree,
     castBuild: CastBuild = CastBuild.None,
 ) : PlayerRows(context, tree, castBuild) {
-    override val groups: List<PreferenceGroup> =
-        if (appVariant == AppVariant.PHONE) playerGroups else emptyList()
+    override val groups: List<PreferenceGroup> = onPhone { playerGroups }
 }
 
 /** TV: what happens while and after something plays. */
@@ -550,8 +537,6 @@ constructor(
 ) : PlayerRows(context, tree, castBuild) {
     override val groups: List<PreferenceGroup> = onTv {
         listOf(
-            // Two groups: the first row has an icon, and a row under it would be indented for one.
-            rows(R.string.subtitle_style),
             rows(R.string.ce_pref_player_quality_group),
             group(R.string.pref_player_next_episode),
             group(R.string.pref_player_still_watching),
@@ -617,25 +602,4 @@ constructor(
             ),
         )
     }
-}
-
-/** TV: how this device plays and connects. The settings for when something is wrong. */
-@HiltViewModel
-class DeviceSettingsViewModel @Inject constructor(tree: SettingsTree) :
-    SettingsPageViewModel(tree) {
-    override val groups: List<PreferenceGroup> =
-        if (appVariant == AppVariant.TV) {
-            listOf(
-                PreferenceGroup(
-                    preferences =
-                        listOf(
-                            pageCategory(SettingsPage.OUTPUT),
-                            pageCategory(SettingsPage.NETWORK),
-                            pageCategory(SettingsPage.CACHE),
-                        ),
-                ),
-            )
-        } else {
-            emptyList()
-        }
 }

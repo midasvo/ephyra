@@ -6,6 +6,7 @@ import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppCaches
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
+import dev.jdtech.jellyfin.settings.presentation.settings.AudioSubtitlesSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.CastBuild
 import dev.jdtech.jellyfin.settings.presentation.settings.DetailPagesSettingsViewModel
@@ -13,6 +14,7 @@ import dev.jdtech.jellyfin.settings.presentation.settings.DeviceSettingsViewMode
 import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.LanguageSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.LookSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.MediaSegmentsSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.MpvSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.NetworkSettingsViewModel
@@ -20,6 +22,7 @@ import dev.jdtech.jellyfin.settings.presentation.settings.OutputSettingsViewMode
 import dev.jdtech.jellyfin.settings.presentation.settings.PermissionsSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.ProfileSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.RemoteSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPageViewModel
@@ -43,6 +46,7 @@ internal fun topPage(
 internal fun playerPages(variant: AppVariant): List<SettingsPage> =
     if (variant == AppVariant.TV) {
         listOf(
+            SettingsPage.AUDIO_SUBTITLES,
             SettingsPage.PLAYBACK,
             SettingsPage.MEDIA_SEGMENTS,
             SettingsPage.REMOTE,
@@ -50,6 +54,22 @@ internal fun playerPages(variant: AppVariant): List<SettingsPage> =
         )
     } else {
         listOf(SettingsPage.PLAYER)
+    }
+
+/**
+ * The pages that have the rows of [page] in [variant] (#1463): the page itself on the phone, and on
+ * TV the pages its rows are laid out over.
+ */
+internal fun pagesWithRowsOf(page: SettingsPage, variant: AppVariant): List<SettingsPage> =
+    if (variant != AppVariant.TV) {
+        listOf(page)
+    } else {
+        when (page) {
+            SettingsPage.LANGUAGE -> listOf(SettingsPage.AUDIO_SUBTITLES, SettingsPage.DEVICE)
+            SettingsPage.INTERFACE -> listOf(SettingsPage.LOOK, SettingsPage.DEVICE)
+            SettingsPage.PLAYER -> playerPages(variant)
+            else -> listOf(page)
+        }
     }
 
 /** The view model the settings screens pick for [path], as `settingsPageViewModel` does there. */
@@ -66,10 +86,13 @@ internal fun settingsPageViewModel(
         SettingsPage.INTERFACE -> InterfaceSettingsViewModel(context, tree)
         SettingsPage.DETAIL_PAGES -> DetailPagesSettingsViewModel(tree)
         SettingsPage.PLAYER -> PlayerSettingsViewModel(context, tree, castBuild)
+        SettingsPage.AUDIO_SUBTITLES -> AudioSubtitlesSettingsViewModel(context, tree, castBuild)
+        SettingsPage.LOOK -> LookSettingsViewModel(context, tree)
+        SettingsPage.PROFILE -> ProfileSettingsViewModel(tree)
         SettingsPage.PLAYBACK -> PlaybackSettingsViewModel(context, tree, castBuild)
         SettingsPage.MEDIA_SEGMENTS -> MediaSegmentsSettingsViewModel(context, tree, castBuild)
         SettingsPage.REMOTE -> RemoteSettingsViewModel(context, tree, castBuild)
-        SettingsPage.DEVICE -> DeviceSettingsViewModel(tree)
+        SettingsPage.DEVICE -> DeviceSettingsViewModel(context, tree)
         SettingsPage.OUTPUT -> OutputSettingsViewModel(context, tree, castBuild)
         SettingsPage.SUBTITLE_STYLE -> SubtitleStyleSettingsViewModel(tree)
         SettingsPage.MPV -> MpvSettingsViewModel(tree)

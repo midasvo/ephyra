@@ -54,8 +54,51 @@ abstract class SettingsPageViewModel(protected val tree: SettingsTree) : ViewMod
     }
 
     protected fun send(event: SettingsEvent) {
-        viewModelScope.launch { eventsChannel.send(event) }
+        val borrower = lentTo
+        if (borrower != null) borrower.send(event)
+        else viewModelScope.launch { eventsChannel.send(event) }
     }
+
+    /**
+     * CE (#1463, TV ADR 0010): the page that shows rows of this one. A row is defined once, on the
+     * page the phone has it on; a TV page that shows it builds that page's rows and takes what it
+     * needs. A row sends its event from where it was defined, so it has to reach the page that
+     * shows it.
+     */
+    private var lentTo: SettingsPageViewModel? = null
+
+    /** [source], whose rows this page shows some of. */
+    protected fun <T : SettingsPageViewModel> rowsOf(source: T): T = source.also {
+        it.lentTo = this
+    }
+
+    /**
+     * A group of the rows in [from] with these [names], in this order, under [title]. A name can be
+     * two rows, one for each app; the page shows the one for its app.
+     */
+    protected fun pick(
+        from: List<PreferenceGroup>,
+        @StringRes vararg names: Int,
+        @StringRes title: Int? = null,
+    ): PreferenceGroup {
+        val all = from.flatMap { it.preferences }
+        return PreferenceGroup(
+            nameStringResource = title,
+            preferences =
+                names.flatMap { name ->
+                    all.filter { it.nameStringResource == name }
+                        .also { check(it.isNotEmpty()) { "no row has the name $name" } }
+                },
+        )
+    }
+
+    /** [pages] on TV, and nothing on the phone. */
+    protected fun onTv(pages: () -> List<PreferenceGroup>): List<PreferenceGroup> =
+        if (appVariant == AppVariant.TV) pages() else emptyList()
+
+    /** [pages] on the phone, and nothing on TV, which has pages of its own for these rows. */
+    protected fun onPhone(pages: () -> List<PreferenceGroup>): List<PreferenceGroup> =
+        if (appVariant == AppVariant.PHONE) pages() else emptyList()
 
     /** The row that opens [page], a page below this one. */
     protected fun pageCategory(

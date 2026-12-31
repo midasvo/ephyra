@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_tv_summary">這台電視向伺服器要求的最高畫質。低於上限的檔案在電視支援時會原樣播放。連線較慢、播放卡頓時，請選擇較低的畫質</string>
     <string name="ce_pref_tv_show_favorites">選單中的收藏夾</string>
     <string name="ce_pref_tv_show_favorites_summary">在側邊選單中顯示收藏夾</string>
+    <string name="ce_settings_audio_subtitles">音訊和字幕</string>
+    <string name="ce_settings_profile">個人檔案</string>
     <string name="ce_settings_playback">播放</string>
     <string name="ce_settings_remote">遙控器</string>
     <string name="ce_settings_output">影像和音訊輸出</string>

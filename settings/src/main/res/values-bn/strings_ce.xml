@@ -232,6 +232,8 @@
     <string name="ce_pref_player_quality_tv_summary">এই টিভি সার্ভারের কাছে সর্বোচ্চ যে মান চায়। সীমার নিচের ফাইলগুলো টিভি সমর্থন করলে অপরিবর্তিতভাবে চলে। ধীর সংযোগে প্লেব্যাক আটকে গেলে কম মান বেছে নিন</string>
     <string name="ce_pref_tv_show_favorites">মেনুতে প্রিয়</string>
     <string name="ce_pref_tv_show_favorites_summary">পাশের মেনুতে প্রিয় দেখান</string>
+    <string name="ce_settings_audio_subtitles">অডিও ও সাবটাইটেল</string>
+    <string name="ce_settings_profile">প্রোফাইল</string>
     <string name="ce_settings_playback">প্লেব্যাক</string>
     <string name="ce_settings_remote">রিমোট</string>
     <string name="ce_settings_output">ভিডিও ও অডিও আউটপুট</string>

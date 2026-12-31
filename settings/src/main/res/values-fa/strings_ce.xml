@@ -232,6 +232,8 @@
     <string name="ce_pref_player_quality_tv_summary">بالاترین کیفیتی که این تلویزیون از سرور درخواست می‌کند. فایل‌های پایین‌تر از این حد، اگر تلویزیون از آن‌ها پشتیبانی کند، بدون تغییر پخش می‌شوند. وقتی پخش با اتصال کُند گیر می‌کند، کیفیت پایین‌تری انتخاب کنید</string>
     <string name="ce_pref_tv_show_favorites">علاقه‌مندی‌ها در منو</string>
     <string name="ce_pref_tv_show_favorites_summary">نمایش علاقه‌مندی‌ها در منوی کناری</string>
+    <string name="ce_settings_audio_subtitles">صدا و زیرنویس</string>
+    <string name="ce_settings_profile">نمایه</string>
     <string name="ce_settings_playback">پخش</string>
     <string name="ce_settings_remote">کنترل از راه دور</string>
     <string name="ce_settings_output">خروجی تصویر و صدا</string>

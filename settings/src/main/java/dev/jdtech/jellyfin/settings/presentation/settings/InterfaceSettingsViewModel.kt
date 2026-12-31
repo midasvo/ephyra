@@ -16,12 +16,16 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.models.ServerFeature
 import javax.inject.Inject
 
-/** The Interface page: appearance, Home and the switches for what pages show. */
-@HiltViewModel
-class InterfaceSettingsViewModel
-@Inject
-constructor(@ApplicationContext context: Context, tree: SettingsTree) :
-    SettingsPageViewModel(tree) {
+/**
+ * The rows about how the app looks and what its pages show, each defined once here. The phone shows
+ * them all on its Interface page ([InterfaceSettingsViewModel]); the TV has them on Appearance and
+ * on Device (#1463).
+ */
+open class InterfaceRows(context: Context, tree: SettingsTree) : SettingsPageViewModel(tree) {
+    /** No page by itself: a page shows [interfaceGroups], or takes rows from it. */
+    override val groups: List<PreferenceGroup>
+        get() = emptyList()
+
     /** CE (#622): only where an item page can get a wide window, see [WideWindow]. */
     private val sideBackdropDeviceTypes =
         if (appVariant == AppVariant.PHONE && WideWindow.isPossible(context)) {
@@ -30,7 +34,7 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
             emptyList()
         }
 
-    override val groups: List<PreferenceGroup> =
+    val interfaceGroups: List<PreferenceGroup> =
         listOf(
             PreferenceGroup(
                 nameStringResource = R.string.settings_category_appearance,
@@ -165,4 +169,44 @@ constructor(@ApplicationContext context: Context, tree: SettingsTree) :
                     ),
             ),
         )
+}
+
+/** The phone's Interface page: appearance, Home and the switches for what pages show. */
+@HiltViewModel
+class InterfaceSettingsViewModel
+@Inject
+constructor(@ApplicationContext context: Context, tree: SettingsTree) :
+    InterfaceRows(context, tree) {
+    override val groups: List<PreferenceGroup> = onPhone { interfaceGroups }
+}
+
+/** TV: sizes, Home and what the pages show. */
+@HiltViewModel
+class LookSettingsViewModel
+@Inject
+constructor(@ApplicationContext context: Context, tree: SettingsTree) :
+    InterfaceRows(context, tree) {
+    override val groups: List<PreferenceGroup> = onTv {
+        listOf(
+            pick(
+                interfaceGroups,
+                R.string.ce_pref_interface_size,
+                R.string.ce_pref_poster_size,
+                R.string.pref_tv_theme_music,
+            ),
+            pick(
+                interfaceGroups,
+                R.string.home_rows,
+                R.string.home_next_up_max_days,
+                R.string.ce_pref_home_episode_images,
+                title = R.string.home,
+            ),
+            pick(
+                interfaceGroups,
+                R.string.ce_pref_tv_show_favorites,
+                R.string.ce_pref_hide_spoilers,
+                R.string.ce_settings_detail_pages,
+            ),
+        )
+    }
 }

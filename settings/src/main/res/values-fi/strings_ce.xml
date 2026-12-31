@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">Korkein laatu, jota tämä televisio pyytää palvelimelta. Rajan alittavat tiedostot toistetaan muuttamattomina, kun televisio tukee niitä. Valitse matalampi, jos toisto pätkii hitaalla yhteydellä</string>
     <string name="ce_pref_tv_show_favorites">Suosikit valikossa</string>
     <string name="ce_pref_tv_show_favorites_summary">Näytä Suosikit sivuvalikossa</string>
+    <string name="ce_settings_audio_subtitles">Ääni ja tekstitykset</string>
+    <string name="ce_settings_profile">Profiili</string>
     <string name="ce_settings_playback">Toisto</string>
     <string name="ce_settings_remote">Kaukosäädin</string>
     <string name="ce_settings_output">Videon ja äänen ulostulo</string>

@@ -16,6 +16,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsState
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,6 +24,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -51,11 +53,25 @@ class SettingsTreeVariantTest {
             page(variant, it.path(variant)).state.value.preferenceGroups
         }
 
-    /** The settings page at [path], loaded. */
-    private fun page(variant: AppVariant, path: List<Int>) =
-        settingsPageViewModel(context, SettingsTree(appPreferences, variant), path).apply {
-            loadPreferences()
-        }
+    /** What [state] holds: the groups a test reads, as a page's own state has them. */
+    private class Loaded(val state: MutableStateFlow<SettingsState>)
+
+    /**
+     * The settings page at [path], loaded. On TV a path of the phone's tree gives the rows of the
+     * pages the TV has them on (#1463), so a test can ask for "the Interface page" of either app.
+     */
+    private fun page(variant: AppVariant, path: List<Int>): Loaded {
+        val tree = SettingsTree(appPreferences, variant)
+        val groups =
+            pagesWithRowsOf(SettingsPage.of(path), variant).flatMap { page ->
+                settingsPageViewModel(context, tree, page.path(variant))
+                    .apply { loadPreferences() }
+                    .state
+                    .value
+                    .preferenceGroups
+            }
+        return Loaded(MutableStateFlow(SettingsState(preferenceGroups = groups)))
+    }
 
     @Test
     fun `TV variant hides gestures, pip, and background playback in player settings`() = runTest {

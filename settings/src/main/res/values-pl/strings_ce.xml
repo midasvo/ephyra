@@ -243,6 +243,8 @@
     <string name="ce_pref_player_quality_tv_summary">Najwyższa jakość, o jaką ten telewizor prosi serwer. Pliki poniżej limitu są odtwarzane bez zmian, jeśli telewizor je obsługuje. Wybierz niższą, gdy odtwarzanie zacina się przy wolnym połączeniu</string>
     <string name="ce_pref_tv_show_favorites">Ulubione w menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Pokazuj Ulubione w menu bocznym</string>
+    <string name="ce_settings_audio_subtitles">Dźwięk i napisy</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Odtwarzanie</string>
     <string name="ce_settings_remote">Pilot</string>
     <string name="ce_settings_output">Wyjście obrazu i dźwięku</string>

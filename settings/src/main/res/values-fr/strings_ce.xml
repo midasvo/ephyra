@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">La qualité la plus élevée que ce téléviseur demande au serveur. Les fichiers en dessous de la limite sont lus sans modification lorsque le téléviseur les prend en charge. Choisissez-en une plus basse si la lecture s\'interrompt avec une connexion lente</string>
     <string name="ce_pref_tv_show_favorites">Favoris dans le menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Afficher les Favoris dans le menu latéral</string>
+    <string name="ce_settings_audio_subtitles">Audio et sous-titres</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Lecture</string>
     <string name="ce_settings_remote">Télécommande</string>
     <string name="ce_settings_output">Sortie vidéo et audio</string>

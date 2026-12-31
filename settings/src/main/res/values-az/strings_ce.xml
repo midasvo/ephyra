@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">Bu televizorun serverdən istədiyi ən yüksək keyfiyyət. Limitdən aşağı olan fayllar televizor onları dəstəklədikdə dəyişdirilmədən oxudulur. Yavaş bağlantıda oxutma ilişəndə daha aşağısını seçin</string>
     <string name="ce_pref_tv_show_favorites">Menyuda Sevimlilər</string>
     <string name="ce_pref_tv_show_favorites_summary">Sevimliləri yan menyuda göstər</string>
+    <string name="ce_settings_audio_subtitles">Səs və altyazılar</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Oxutma</string>
     <string name="ce_settings_remote">Pult</string>
     <string name="ce_settings_output">Video və səs çıxışı</string>

@@ -232,6 +232,8 @@
     <string name="ce_pref_player_quality_tv_summary">Ang pinakamataas na kalidad na hinihingi ng TV na ito sa server. Ang mga file na mas mababa sa limitasyon ay pine-play nang walang pagbabago kapag sinusuportahan ng TV ang mga ito. Pumili ng mas mababa kapag humihinto ang pag-play sa mabagal na koneksyon</string>
     <string name="ce_pref_tv_show_favorites">Mga Paborito sa menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Ipakita ang Mga Paborito sa side menu</string>
+    <string name="ce_settings_audio_subtitles">Audio at mga subtitle</string>
+    <string name="ce_settings_profile">Profile</string>
     <string name="ce_settings_playback">Pag-playback</string>
     <string name="ce_settings_remote">Remote</string>
     <string name="ce_settings_output">Output ng video at audio</string>

@@ -234,6 +234,8 @@
     <string name="ce_pref_player_quality_tv_summary">Najviša kvaliteta koju ovaj televizor traži od poslužitelja. Datoteke ispod ograničenja reproduciraju se nepromijenjene kada ih televizor podržava. Odaberite nižu kada reprodukcija zastajkuje na sporoj vezi</string>
     <string name="ce_pref_tv_show_favorites">Omiljeno u izborniku</string>
     <string name="ce_pref_tv_show_favorites_summary">Prikaži Omiljeno u bočnom izborniku</string>
+    <string name="ce_settings_audio_subtitles">Zvuk i titlovi</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Reprodukcija</string>
     <string name="ce_settings_remote">Daljinski upravljač</string>
     <string name="ce_settings_output">Izlaz slike i zvuka</string>

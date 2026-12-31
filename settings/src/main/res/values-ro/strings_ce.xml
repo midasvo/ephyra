@@ -241,6 +241,8 @@
     <string name="ce_pref_player_quality_tv_summary">Cea mai înaltă calitate pe care acest televizor o cere serverului. Fișierele sub limită sunt redate neschimbate atunci când televizorul le acceptă. Alege una mai mică dacă redarea se întrerupe pe o conexiune lentă</string>
     <string name="ce_pref_tv_show_favorites">Favorite în meniu</string>
     <string name="ce_pref_tv_show_favorites_summary">Afișează Favorite în meniul lateral</string>
+    <string name="ce_settings_audio_subtitles">Audio și subtitrări</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Redare</string>
     <string name="ce_settings_remote">Telecomandă</string>
     <string name="ce_settings_output">Ieșire video și audio</string>

@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">Bu TV\'nin sunucudan istediği en yüksek kalite. Sınırın altındaki dosyalar, TV destekliyorsa değiştirilmeden oynatılır. Yavaş bir bağlantıda oynatma takılıyorsa daha düşük bir kalite seçin</string>
     <string name="ce_pref_tv_show_favorites">Menüde Favoriler</string>
     <string name="ce_pref_tv_show_favorites_summary">Favorileri yan menüde göster</string>
+    <string name="ce_settings_audio_subtitles">Ses ve altyazılar</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Oynatma</string>
     <string name="ce_settings_remote">Kumanda</string>
     <string name="ce_settings_output">Video ve ses çıkışı</string>
