@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">A legjobb minőség, amelyet ez a tévé a szervertől kér. A korlát alatti fájlok változatlanul játszódnak le, ha a tévé támogatja őket. Válassz alacsonyabbat, ha a lejátszás lassú kapcsolaton akadozik</string>
     <string name="ce_pref_tv_show_favorites">Kedvencek a menüben</string>
     <string name="ce_pref_tv_show_favorites_summary">A Kedvencek megjelenítése az oldalsó menüben</string>
+    <string name="ce_settings_audio_subtitles">Hang és feliratok</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Lejátszás</string>
     <string name="ce_settings_remote">Távirányító</string>
     <string name="ce_settings_output">Kép- és hangkimenet</string>

@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_tv_summary">Kualitas tertinggi yang diminta TV ini dari server. File di bawah batas diputar tanpa diubah jika TV mendukungnya. Pilih yang lebih rendah jika pemutaran tersendat pada koneksi lambat</string>
     <string name="ce_pref_tv_show_favorites">Favorit di menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Tampilkan Favorit di menu samping</string>
+    <string name="ce_settings_audio_subtitles">Audio dan subtitle</string>
+    <string name="ce_settings_profile">Profil</string>
     <string name="ce_settings_playback">Pemutaran</string>
     <string name="ce_settings_remote">Remote</string>
     <string name="ce_settings_output">Output video dan audio</string>

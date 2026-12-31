@@ -28,18 +28,21 @@ class SettingsPageTest {
         )
     }
 
-    /** A back stack saved before the TV got its own pages can still hold a path to Player. */
+    /** A back stack saved before the TV got its own pages can still hold a path of the phone. */
     @Test
-    fun `an old path to Player opens Playback on TV`() {
+    fun `an old path to a page the TV no longer has opens the page with most of its rows`() {
         val tv = AppVariant.TV
         assertEquals(SettingsPage.PLAYBACK, SettingsPage.PLAYER.shownOn(tv))
-        assertEquals(SettingsPage.PLAYER, SettingsPage.PLAYER.shownOn(AppVariant.PHONE))
+        assertEquals(SettingsPage.AUDIO_SUBTITLES, SettingsPage.LANGUAGE.shownOn(tv))
+        assertEquals(SettingsPage.LOOK, SettingsPage.INTERFACE.shownOn(tv))
         // Subtitle style was under Player there. Its name is skipped now, so the old path ends
-        // on Player, and the TV shows Playback, which has the row that opens Subtitle style.
+        // on Player, and the TV shows Playback.
         val old = listOf(R.string.settings_category_player, R.string.subtitle_style)
         assertEquals(SettingsPage.PLAYBACK, SettingsPage.of(old).shownOn(tv))
-        for (page in SettingsPage.entries - SettingsPage.PLAYER) {
-            assertEquals(page, page.shownOn(tv), "$page")
+        val phoneOnly = setOf(SettingsPage.PLAYER, SettingsPage.LANGUAGE, SettingsPage.INTERFACE)
+        for (page in SettingsPage.entries) {
+            assertEquals(page, page.shownOn(AppVariant.PHONE), "$page on the phone")
+            if (page !in phoneOnly) assertEquals(page, page.shownOn(tv), "$page")
         }
     }
 
@@ -49,7 +52,7 @@ class SettingsPageTest {
         val tv = AppVariant.TV
         assertEquals(listOf(R.string.ce_settings_playback), SettingsPage.PLAYBACK.path(tv))
         assertEquals(
-            listOf(R.string.ce_settings_playback, R.string.subtitle_style),
+            listOf(R.string.ce_settings_audio_subtitles, R.string.subtitle_style),
             SettingsPage.SUBTITLE_STYLE.path(tv),
         )
         // Under Player on the phone, under Device and its output page on TV.

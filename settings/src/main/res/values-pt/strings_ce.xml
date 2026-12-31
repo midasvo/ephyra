@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">A qualidade mais alta que este televisor pede ao servidor. Os ficheiros abaixo do limite são reproduzidos sem alterações quando o televisor os suporta. Escolha uma mais baixa se a reprodução parar com uma ligação lenta</string>
     <string name="ce_pref_tv_show_favorites">Favoritos no menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Mostrar os Favoritos no menu lateral</string>
+    <string name="ce_settings_audio_subtitles">Áudio e legendas</string>
+    <string name="ce_settings_profile">Perfil</string>
     <string name="ce_settings_playback">Reprodução</string>
     <string name="ce_settings_remote">Comando</string>
     <string name="ce_settings_output">Saída de vídeo e áudio</string>

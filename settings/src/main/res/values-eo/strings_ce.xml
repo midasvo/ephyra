@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">La plej alta kvalito, kiun ĉi tiu televidilo petas de la servilo. Dosieroj sub la limo ludiĝas senŝanĝe, kiam la televidilo subtenas ilin. Elektu pli malaltan, kiam la ludado haltadas ĉe malrapida konekto</string>
     <string name="ce_pref_tv_show_favorites">Favoritoj en la menuo</string>
     <string name="ce_pref_tv_show_favorites_summary">Montri Favoritojn en la flanka menuo</string>
+    <string name="ce_settings_audio_subtitles">Sono kaj subtekstoj</string>
+    <string name="ce_settings_profile">Profilo</string>
     <string name="ce_settings_playback">Ludado</string>
     <string name="ce_settings_remote">Teleregilo</string>
     <string name="ce_settings_output">Eligo de video kaj sono</string>

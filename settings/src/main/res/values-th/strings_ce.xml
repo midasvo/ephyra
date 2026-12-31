@@ -230,6 +230,8 @@
     <string name="ce_pref_player_quality_tv_summary">คุณภาพสูงสุดที่ทีวีเครื่องนี้ขอจากเซิร์ฟเวอร์ ไฟล์ที่ต่ำกว่าขีดจำกัดจะเล่นโดยไม่เปลี่ยนแปลงเมื่อทีวีรองรับ เลือกคุณภาพที่ต่ำลงเมื่อการเล่นสะดุดบนการเชื่อมต่อที่ช้า</string>
     <string name="ce_pref_tv_show_favorites">รายการโปรดในเมนู</string>
     <string name="ce_pref_tv_show_favorites_summary">แสดงรายการโปรดในเมนูด้านข้าง</string>
+    <string name="ce_settings_audio_subtitles">เสียงและคำบรรยาย</string>
+    <string name="ce_settings_profile">โปรไฟล์</string>
     <string name="ce_settings_playback">การเล่น</string>
     <string name="ce_settings_remote">รีโมต</string>
     <string name="ce_settings_output">เอาต์พุตวิดีโอและเสียง</string>

@@ -241,6 +241,8 @@
     <string name="ce_pref_player_quality_tv_summary">האיכות הגבוהה ביותר שהטלוויזיה הזו מבקשת מהשרת. קבצים שמתחת למגבלה מנוגנים ללא שינוי כשהטלוויזיה תומכת בהם. כדאי לבחור איכות נמוכה יותר כשהניגון נתקע בחיבור איטי</string>
     <string name="ce_pref_tv_show_favorites">מועדפים בתפריט</string>
     <string name="ce_pref_tv_show_favorites_summary">הצגת המועדפים בתפריט הצד</string>
+    <string name="ce_settings_audio_subtitles">שמע וכתוביות</string>
+    <string name="ce_settings_profile">פרופיל</string>
     <string name="ce_settings_playback">ניגון</string>
     <string name="ce_settings_remote">שלט</string>
     <string name="ce_settings_output">פלט וידאו ושמע</string>

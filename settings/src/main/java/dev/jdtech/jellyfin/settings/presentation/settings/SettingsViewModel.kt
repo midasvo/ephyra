@@ -1,12 +1,10 @@
 package dev.jdtech.jellyfin.settings.presentation.settings
 
-import android.os.Build
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.application.server.service.AccountPermissions
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.R
-import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.enums.DeviceType
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
@@ -29,7 +27,7 @@ constructor(
     tree: SettingsTree,
     private val permissions: AccountPermissions,
     private val active: ActiveServerHolder,
-) : SettingsPageViewModel(tree) {
+) : AccountRows(tree) {
     init {
         // The server can answer, or the account change, while the page is open.
         viewModelScope.launch {
@@ -65,6 +63,7 @@ constructor(
                             pageCategory(
                                 SettingsPage.LANGUAGE,
                                 iconDrawableId = R.drawable.ic_languages,
+                                supportedDeviceTypes = listOf(DeviceType.PHONE),
                             ),
                         ),
                 ),
@@ -74,6 +73,7 @@ constructor(
                             pageCategory(
                                 SettingsPage.INTERFACE,
                                 iconDrawableId = R.drawable.ic_layout_dashboard,
+                                supportedDeviceTypes = listOf(DeviceType.PHONE),
                             ),
                         ),
                 ),
@@ -85,57 +85,61 @@ constructor(
                                 iconDrawableId = R.drawable.ic_play,
                                 supportedDeviceTypes = listOf(DeviceType.PHONE),
                             ),
-                            // CE (#1463): the TV has the player's rows on pages of its own.
+                        ),
+                ),
+                // CE (#1463, TV ADR 0010): the TV's first page, in the order of its pages.
+                PreferenceGroup(
+                    preferences =
+                        listOf(
+                            pageCategory(
+                                SettingsPage.AUDIO_SUBTITLES,
+                                iconDrawableId = R.drawable.ic_closed_caption,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
+                            ),
                             pageCategory(
                                 SettingsPage.PLAYBACK,
                                 iconDrawableId = R.drawable.ic_play,
                                 supportedDeviceTypes = listOf(DeviceType.TV),
                             ),
-                        ),
-                ),
-                PreferenceGroup(
-                    preferences =
-                        listOf(
                             pageCategory(
                                 SettingsPage.REMOTE,
                                 iconDrawableId = R.drawable.ic_remote,
                                 supportedDeviceTypes = listOf(DeviceType.TV),
                             ),
-                        ),
-                ),
-                PreferenceGroup(
-                    preferences =
-                        listOfNotNull(
-                            screenCategory(
-                                R.string.users,
-                                SettingsEvent.NavigateToUsers,
+                            pageCategory(
+                                SettingsPage.LOOK,
+                                iconDrawableId = R.drawable.ic_layout_dashboard,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
+                            ),
+                            pageCategory(
+                                SettingsPage.PROFILE,
                                 iconDrawableId = R.drawable.ic_user,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
                             ),
-                            PreferenceSwitch(
-                                nameStringResource = R.string.pref_ask_user_on_start,
-                                descriptionStringRes = R.string.pref_ask_user_on_start_summary,
-                                backendPreference = appPreferences.askUserOnStart,
+                            pageCategory(
+                                SettingsPage.DEVICE,
+                                iconDrawableId = R.drawable.ic_hard_drive,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
                             ),
-                            // CE (#299). Profile lock on phone, where it can be a pattern (#330).
-                            screenCategory(
-                                if (appVariant == AppVariant.TV) R.string.ce_settings_profile_pin
-                                else R.string.ce_settings_profile_lock,
-                                SettingsEvent.NavigateToProfilePin,
-                                descriptionStringRes = R.string.ce_settings_profile_pin_summary,
-                                iconDrawableId = R.drawable.ic_lock,
-                            ),
-                            hideServerManagement(),
                         ),
+                ),
+                // CE (#1463): on TV these are on Profile and Device.
+                PreferenceGroup(
+                    preferences =
+                        if (appVariant == AppVariant.PHONE) {
+                            listOfNotNull(
+                                users,
+                                askUserOnStart,
+                                profileLock,
+                                hideServerManagement(),
+                            )
+                        } else {
+                            emptyList()
+                        },
                 ),
                 PreferenceGroup(
                     preferences =
-                        listOf(
-                            screenCategory(
-                                R.string.settings_category_servers,
-                                SettingsEvent.NavigateToServers,
-                                iconDrawableId = R.drawable.ic_server,
-                            ),
-                        ),
+                        if (appVariant == AppVariant.PHONE) listOf(servers) else emptyList(),
                 ),
                 PreferenceGroup(
                     preferences =
@@ -167,36 +171,17 @@ constructor(
                             ),
                         ),
                 ),
-                // CE (#1463): on TV, Network and Cache are under Device, with the player's
-                // output. They are for when something is wrong, not for every day.
-                PreferenceGroup(
-                    preferences =
-                        listOf(
-                            pageCategory(
-                                SettingsPage.DEVICE,
-                                iconDrawableId = R.drawable.ic_hard_drive,
-                                supportedDeviceTypes = listOf(DeviceType.TV),
-                            ),
-                        ),
-                ),
             ) +
                 // Show the Permissions category only if at least one permission applies on this
                 // Android version.
-                (if (PermissionDefinitions.all.any { Build.VERSION.SDK_INT >= it.minSdk }) {
-                    listOf(
-                        PreferenceGroup(
-                            preferences =
-                                listOf(
-                                    pageCategory(
-                                        SettingsPage.PERMISSIONS,
-                                        iconDrawableId = R.drawable.ic_shield_check,
-                                    ),
-                                ),
-                        ),
-                    )
-                } else {
-                    emptyList()
-                }) +
+                // On TV it is under Device.
+                listOf(
+                    PreferenceGroup(
+                        preferences =
+                            if (appVariant == AppVariant.PHONE) listOfNotNull(permissionsPage)
+                            else emptyList(),
+                    ),
+                ) +
                 listOf(
                     PreferenceGroup(
                         preferences =

@@ -232,6 +232,8 @@
     <string name="ce_pref_player_quality_tv_summary">Η υψηλότερη ποιότητα που ζητά αυτή η τηλεόραση από τον διακομιστή. Τα αρχεία κάτω από το όριο αναπαράγονται αμετάβλητα όταν η τηλεόραση τα υποστηρίζει. Επιλέξτε χαμηλότερη όταν η αναπαραγωγή κολλάει σε αργή σύνδεση</string>
     <string name="ce_pref_tv_show_favorites">Αγαπημένα στο μενού</string>
     <string name="ce_pref_tv_show_favorites_summary">Εμφάνιση των Αγαπημένων στο πλαϊνό μενού</string>
+    <string name="ce_settings_audio_subtitles">Ήχος και υπότιτλοι</string>
+    <string name="ce_settings_profile">Προφίλ</string>
     <string name="ce_settings_playback">Αναπαραγωγή</string>
     <string name="ce_settings_remote">Τηλεχειριστήριο</string>
     <string name="ce_settings_output">Έξοδος βίντεο και ήχου</string>

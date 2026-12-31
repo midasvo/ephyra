@@ -239,6 +239,8 @@
     <string name="ce_pref_player_quality_tv_summary">De hoogste kwaliteit die deze tv aan de server vraagt. Bestanden onder de limiet worden ongewijzigd afgespeeld als de tv ze ondersteunt. Kies een lagere als het afspelen hapert bij een trage verbinding</string>
     <string name="ce_pref_tv_show_favorites">Favorieten in het menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Toon Favorieten in het zijmenu</string>
+    <string name="ce_settings_audio_subtitles">Audio en ondertitels</string>
+    <string name="ce_settings_profile">Profiel</string>
     <string name="ce_settings_playback">Afspelen</string>
     <string name="ce_settings_remote">Afstandsbediening</string>
     <string name="ce_settings_output">Video- en audio-uitvoer</string>

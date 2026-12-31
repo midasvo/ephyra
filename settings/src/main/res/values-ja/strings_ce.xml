@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_tv_summary">このテレビがサーバーに要求する最高画質です。上限を下回るファイルは、テレビが対応していればそのまま再生されます。回線が遅くて再生が止まるときは、低い画質を選んでください</string>
     <string name="ce_pref_tv_show_favorites">メニューにお気に入りを表示</string>
     <string name="ce_pref_tv_show_favorites_summary">サイドメニューにお気に入りを表示します</string>
+    <string name="ce_settings_audio_subtitles">音声と字幕</string>
+    <string name="ce_settings_profile">プロフィール</string>
     <string name="ce_settings_playback">再生</string>
     <string name="ce_settings_remote">リモコン</string>
     <string name="ce_settings_output">映像と音声の出力</string>

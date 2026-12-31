@@ -237,6 +237,8 @@
     <string name="ce_pref_player_quality_tv_summary">呢部電視向伺服器要求嘅最高畫質。低過上限嘅檔案，只要電視支援就會原樣播放。連線慢、播放窒下窒下嗰陣，揀低啲嘅畫質</string>
     <string name="ce_pref_tv_show_favorites">選單入面嘅我的最愛</string>
     <string name="ce_pref_tv_show_favorites_summary">喺側邊選單顯示我的最愛</string>
+    <string name="ce_settings_audio_subtitles">音訊同字幕</string>
+    <string name="ce_settings_profile">個人檔案</string>
     <string name="ce_settings_playback">播放</string>
     <string name="ce_settings_remote">遙控器</string>
     <string name="ce_settings_output">影像同聲音輸出</string>

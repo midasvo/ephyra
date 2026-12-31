@@ -26,11 +26,14 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
+import dev.jdtech.jellyfin.settings.presentation.settings.AudioSubtitlesSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.LookSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.ProfileSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
@@ -117,10 +120,15 @@ class SettingsPagesTest {
     private val pageNames = SettingsPage.entries.map { it.nameStringResource }
 
     @Test
-    fun `the TV's Interface page opens the screensaver settings, the phone has no such row`() {
+    fun `the TV's Device page opens the screensaver settings, the phone has no such row`() {
         // #1463: they could only be reached from Android's own screensaver page.
         val interfacePage = SettingsPage.INTERFACE.path
-        val tv = settingsPageViewModel(context, tree(AppVariant.TV), interfacePage)
+        val tv =
+            settingsPageViewModel(
+                context,
+                tree(AppVariant.TV),
+                SettingsPage.DEVICE.path(AppVariant.TV),
+            )
         val row = tv.row<PreferenceCategory>(SettingsR.string.pref_tv_screensaver_title)
         assertEquals(
             SettingsEvent.NavigateToScreensaverSettings,
@@ -139,8 +147,10 @@ class SettingsPagesTest {
     fun `each app has one App language row`() {
         // #1463: the TV lists the languages in its pane, from Android 13 (these tests run on 14).
         for (variant in AppVariant.entries) {
+            // On the Language page of the phone, and on the TV's Device page.
+            val page = if (variant == AppVariant.TV) SettingsPage.DEVICE else SettingsPage.LANGUAGE
             val rows =
-                settingsPageViewModel(context, tree(variant), SettingsPage.LANGUAGE.path)
+                settingsPageViewModel(context, tree(variant), page.path(variant))
                     .rows()
                     .filterIsInstance<PreferenceAppLanguage>()
             assertEquals(1, rows.size, "$variant")
@@ -188,68 +198,109 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun `every player row the TV shows is on exactly one of its pages`() {
-        // #1463, TV ADR 0010: the TV lays the player's rows out over pages of its own. A row
-        // added to the phone's Player page that the TV may show has to be given a TV page.
+    fun `every row the TV may show is on exactly one of its pages`() {
+        // #1463, TV ADR 0010: the TV lays the rows of the phone's Language, Interface and Player
+        // pages, and the account rows of its first page, out over pages of its own. A row added
+        // to one of those that the TV may show has to be given a TV page.
+        val tv = AppVariant.TV
         fun name(row: Preference) = context.resources.getResourceEntryName(row.nameStringResource)
-        val forTv =
-            PlaybackSettingsViewModel(context, tree(AppVariant.TV))
-                .playerGroups
+        val account = ProfileSettingsViewModel(tree(tv))
+        val defined =
+            (AudioSubtitlesSettingsViewModel(context, tree(tv)).languageGroups +
+                    LookSettingsViewModel(context, tree(tv)).interfaceGroups +
+                    PlaybackSettingsViewModel(context, tree(tv)).playerGroups)
                 .flatMap { it.preferences }
-                .filter { AppVariant.TV in it.supportedDeviceTypes }
-                .map(::name)
-        val onTvPages =
-            playerPages(AppVariant.TV)
+                .filter { tv in it.supportedDeviceTypes }
+                .map(::name) +
+                listOfNotNull(
+                        account.users,
+                        account.askUserOnStart,
+                        account.profileLock,
+                        account.servers,
+                        account.permissionsPage,
+                    )
+                    .map(::name)
+        val shown =
+            (SettingsPage.entries - SettingsPage.ROOT)
                 .flatMap { page ->
-                    settingsPageViewModel(
-                            context,
-                            tree(AppVariant.TV),
-                            page.path(AppVariant.TV),
-                        )
-                        .rows()
-                }
-                // The way from Playback to the segments page is a row of the TV's own.
-                .filterNot {
-                    it.nameStringResource == SettingsPage.MEDIA_SEGMENTS.nameStringResource
+                    settingsPageViewModel(context, tree(tv), page.path(tv)).rows()
                 }
                 .map(::name)
-        assertTrue(forTv.size > 20, "the player's rows were not found: ${forTv.size}")
-        assertEquals(forTv.sorted(), onTvPages.sorted())
-        // The phone's page is the phone's alone, and the TV's pages the TV's.
-        assertTrue(
-            settingsPageViewModel(context, tree(AppVariant.TV), SettingsPage.PLAYER.path)
-                .rows()
-                .isEmpty(),
-        )
-        for (page in playerPages(AppVariant.TV) + SettingsPage.DEVICE) {
+                .groupingBy { it }
+                .eachCount()
+        assertTrue(defined.size > 40, "the rows were not found: ${defined.size}")
+        assertEquals(defined.size, defined.toSet().size, "a row is defined twice for the TV")
+        assertEquals(emptyList(), defined.filter { shown[it] != 1 }, "not on exactly one TV page")
+
+        // The phone's pages are empty on TV, and the TV's pages on the phone.
+        for (page in listOf(SettingsPage.LANGUAGE, SettingsPage.INTERFACE, SettingsPage.PLAYER)) {
             assertTrue(
-                settingsPageViewModel(context, tree(), page.path(AppVariant.TV)).rows().isEmpty(),
+                settingsPageViewModel(context, tree(tv), page.path).rows().isEmpty(),
+                "$page has rows on TV",
+            )
+        }
+        val tvOnly =
+            playerPages(tv) + SettingsPage.LOOK + SettingsPage.PROFILE + SettingsPage.DEVICE
+        for (page in tvOnly) {
+            assertTrue(
+                settingsPageViewModel(context, tree(), page.path(tv)).rows().isEmpty(),
                 "$page has rows on the phone",
             )
         }
     }
 
     @Test
-    fun `the TV's Device page opens the output, network and cache pages`() {
+    fun `the TV's first page is its seven pages, and Device opens the expert ones`() {
         val tv = AppVariant.TV
+        val top = topPage(tree(tv)).rows().map { it.nameStringResource }
+        assertEquals(
+            listOf(
+                    SettingsPage.AUDIO_SUBTITLES,
+                    SettingsPage.PLAYBACK,
+                    SettingsPage.REMOTE,
+                    SettingsPage.LOOK,
+                    SettingsPage.PROFILE,
+                    SettingsPage.DEVICE,
+                )
+                .map { it.nameStringResource } + SettingsR.string.about,
+            top,
+        )
+
         val device = settingsPageViewModel(context, tree(tv), SettingsPage.DEVICE.path(tv))
         val rows = device.rows().filterIsInstance<PreferenceCategory>()
-        val below = listOf(SettingsPage.OUTPUT, SettingsPage.NETWORK, SettingsPage.CACHE)
-        assertEquals(below.map { it.nameStringResource }, rows.map { it.nameStringResource })
-        for ((row, page) in rows.zip(below)) {
+        // Permissions only where one applies on this Android version.
+        val below =
+            listOf(SettingsPage.OUTPUT, SettingsPage.NETWORK, SettingsPage.CACHE) +
+                listOfNotNull(
+                    SettingsPage.PERMISSIONS.takeIf {
+                        ProfileSettingsViewModel(tree(tv)).permissionsPage != null
+                    },
+                )
+        for (page in below) {
+            val row = rows.single { it.nameStringResource == page.nameStringResource }
             assertEquals(
                 SettingsEvent.NavigateToSettings(page.path(tv)),
                 device.nextEvent { row.onClick(row) },
             )
         }
-        // The top page has Device on TV, and no Network or Cache of its own there.
-        val top = topPage(tree(tv)).rows().map { it.nameStringResource }
-        assertTrue(SettingsPage.DEVICE.nameStringResource in top)
-        assertTrue(SettingsPage.PLAYBACK.nameStringResource in top)
-        assertTrue(SettingsPage.REMOTE.nameStringResource in top)
-        assertFalse(SettingsPage.PLAYER.nameStringResource in top)
-        assertFalse(SettingsPage.NETWORK.nameStringResource in top)
-        assertFalse(SettingsPage.CACHE.nameStringResource in top)
+        // Each row sends its event from the page that shows it: Servers and Detail pages are
+        // rows of the page's own source, Subtitle style is lent by the player's rows.
+        val servers = rows.single {
+            it.nameStringResource == SettingsR.string.settings_category_servers
+        }
+        assertEquals(SettingsEvent.NavigateToServers, device.nextEvent { servers.onClick(servers) })
+        val audio = settingsPageViewModel(context, tree(tv), SettingsPage.AUDIO_SUBTITLES.path(tv))
+        val style = audio.row<PreferenceCategory>(SettingsR.string.subtitle_style)
+        assertEquals(
+            SettingsEvent.NavigateToSubtitleStyle,
+            audio.nextEvent { style.onClick(style) },
+        )
+        val look = settingsPageViewModel(context, tree(tv), SettingsPage.LOOK.path(tv))
+        val details = look.row<PreferenceCategory>(SettingsR.string.ce_settings_detail_pages)
+        assertEquals(
+            SettingsEvent.NavigateToSettings(SettingsPage.DETAIL_PAGES.path(tv)),
+            look.nextEvent { details.onClick(details) },
+        )
     }
 
     @Test
@@ -385,8 +436,16 @@ class SettingsPagesTest {
     fun `the top page opens each page below it by its path`() {
         val settings = topPage(tree())
         val categories = settings.rows().filterIsInstance<PreferenceCategory>()
-        // The phone's top page: the TV's own pages (Playback, Remote, Device) are not on it.
-        val onTvOnly = setOf(SettingsPage.PLAYBACK, SettingsPage.REMOTE, SettingsPage.DEVICE)
+        // The phone's top page: the TV's own pages are not on it.
+        val onTvOnly =
+            setOf(
+                SettingsPage.AUDIO_SUBTITLES,
+                SettingsPage.PLAYBACK,
+                SettingsPage.REMOTE,
+                SettingsPage.LOOK,
+                SettingsPage.PROFILE,
+                SettingsPage.DEVICE,
+            )
         val below = SettingsPage.entries.filter { it.parent == SettingsPage.ROOT } - onTvOnly
 
         for (page in below.filter { it != SettingsPage.PERMISSIONS }) {
@@ -461,7 +520,15 @@ class SettingsPagesTest {
 
     @Test
     fun `the profile row is a PIN on TV and a lock on phone`() {
-        val tv = topPage(tree(AppVariant.TV)).rows().map { it.nameStringResource }
+        // On TV the row is on the Profile page (#1463).
+        val tv =
+            settingsPageViewModel(
+                    context,
+                    tree(AppVariant.TV),
+                    SettingsPage.PROFILE.path(AppVariant.TV),
+                )
+                .rows()
+                .map { it.nameStringResource }
         val phone = topPage(tree(AppVariant.PHONE)).rows().map { it.nameStringResource }
 
         assertTrue(SettingsR.string.ce_settings_profile_pin in tv)

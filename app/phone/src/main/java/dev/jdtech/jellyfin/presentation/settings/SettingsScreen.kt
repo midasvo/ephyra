@@ -44,12 +44,14 @@ import dev.jdtech.jellyfin.presentation.utils.plus
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
+import dev.jdtech.jellyfin.settings.presentation.settings.AudioSubtitlesSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DetailPagesSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DeviceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.LanguageSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.LookSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.MediaSegmentsSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.MpvSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.NetworkSettingsViewModel
@@ -57,6 +59,7 @@ import dev.jdtech.jellyfin.settings.presentation.settings.OutputSettingsViewMode
 import dev.jdtech.jellyfin.settings.presentation.settings.PermissionsSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.ProfileSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.RemoteSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
@@ -182,6 +185,9 @@ private fun settingsPageViewModel(page: SettingsPage): SettingsPageViewModel =
         SettingsPage.DETAIL_PAGES -> hiltViewModel<DetailPagesSettingsViewModel>()
         SettingsPage.PLAYER -> hiltViewModel<PlayerSettingsViewModel>()
         // CE (#1463): the TV's own pages. They have no rows on the phone.
+        SettingsPage.AUDIO_SUBTITLES -> hiltViewModel<AudioSubtitlesSettingsViewModel>()
+        SettingsPage.LOOK -> hiltViewModel<LookSettingsViewModel>()
+        SettingsPage.PROFILE -> hiltViewModel<ProfileSettingsViewModel>()
         SettingsPage.PLAYBACK -> hiltViewModel<PlaybackSettingsViewModel>()
         SettingsPage.MEDIA_SEGMENTS -> hiltViewModel<MediaSegmentsSettingsViewModel>()
         SettingsPage.REMOTE -> hiltViewModel<RemoteSettingsViewModel>()
