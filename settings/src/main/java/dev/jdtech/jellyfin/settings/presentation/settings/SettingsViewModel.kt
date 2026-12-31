@@ -80,7 +80,27 @@ constructor(
                 PreferenceGroup(
                     preferences =
                         listOf(
-                            pageCategory(SettingsPage.PLAYER, iconDrawableId = R.drawable.ic_play),
+                            pageCategory(
+                                SettingsPage.PLAYER,
+                                iconDrawableId = R.drawable.ic_play,
+                                supportedDeviceTypes = listOf(DeviceType.PHONE),
+                            ),
+                            // CE (#1463): the TV has the player's rows on pages of its own.
+                            pageCategory(
+                                SettingsPage.PLAYBACK,
+                                iconDrawableId = R.drawable.ic_play,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
+                            ),
+                        ),
+                ),
+                PreferenceGroup(
+                    preferences =
+                        listOf(
+                            pageCategory(
+                                SettingsPage.REMOTE,
+                                iconDrawableId = R.drawable.ic_remote,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
+                            ),
                         ),
                 ),
                 PreferenceGroup(
@@ -133,6 +153,7 @@ constructor(
                             pageCategory(
                                 SettingsPage.NETWORK,
                                 iconDrawableId = R.drawable.ic_network,
+                                supportedDeviceTypes = listOf(DeviceType.PHONE),
                             ),
                         ),
                 ),
@@ -142,6 +163,19 @@ constructor(
                             pageCategory(
                                 SettingsPage.CACHE,
                                 iconDrawableId = R.drawable.ic_hard_drive,
+                                supportedDeviceTypes = listOf(DeviceType.PHONE),
+                            ),
+                        ),
+                ),
+                // CE (#1463): on TV, Network and Cache are under Device, with the player's
+                // output. They are for when something is wrong, not for every day.
+                PreferenceGroup(
+                    preferences =
+                        listOf(
+                            pageCategory(
+                                SettingsPage.DEVICE,
+                                iconDrawableId = R.drawable.ic_hard_drive,
+                                supportedDeviceTypes = listOf(DeviceType.TV),
                             ),
                         ),
                 ),

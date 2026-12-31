@@ -236,6 +236,9 @@
     <string name="ce_pref_player_quality_tv_summary">Aukščiausia kokybė, kurios šis televizorius prašo iš serverio. Failai, neviršijantys ribos, atkuriami nepakeisti, jei televizorius juos palaiko. Pasirinkite žemesnę, kai atkūrimas stringa esant lėtam ryšiui</string>
     <string name="ce_pref_tv_show_favorites">Mėgstamiausi meniu</string>
     <string name="ce_pref_tv_show_favorites_summary">Rodyti „Mėgstamiausi“ šoniniame meniu</string>
+    <string name="ce_settings_playback">Atkūrimas</string>
+    <string name="ce_settings_remote">Nuotolinio valdymo pultas</string>
+    <string name="ce_settings_output">Vaizdo ir garso išvestis</string>
     <string name="ce_settings_turn_on_first">Pirmiausia įjunkite tai: %1$s</string>
     <string name="ce_pref_player_quality_original">Originalo kokybė</string>
     <string name="ce_pref_download_quality">Atsisiuntimo kokybė</string>

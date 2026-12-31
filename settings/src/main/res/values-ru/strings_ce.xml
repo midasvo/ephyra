@@ -243,6 +243,9 @@
     <string name="ce_pref_player_quality_tv_summary">Самое высокое качество, которое этот телевизор запрашивает у сервера. Файлы ниже ограничения воспроизводятся без изменений, если телевизор их поддерживает. Выберите качество ниже, если воспроизведение прерывается при медленном соединении</string>
     <string name="ce_pref_tv_show_favorites">Избранное в меню</string>
     <string name="ce_pref_tv_show_favorites_summary">Показывать «Избранное» в боковом меню</string>
+    <string name="ce_settings_playback">Воспроизведение</string>
+    <string name="ce_settings_remote">Пульт</string>
+    <string name="ce_settings_output">Вывод видео и звука</string>
     <string name="ce_settings_turn_on_first">Сначала включите это: %1$s</string>
     <string name="ce_pref_player_quality_original">Исходное качество</string>
     <string name="ce_pref_player_up_next_card">Показывать карточку «Далее»</string>

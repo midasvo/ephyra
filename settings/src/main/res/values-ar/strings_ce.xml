@@ -247,6 +247,9 @@
     <string name="ce_pref_player_quality_tv_summary">أعلى جودة يطلبها هذا التلفزيون من الخادم. الملفات التي تقل عن الحد تُشغَّل دون تغيير إذا كان التلفزيون يدعمها. اختر جودة أقل عندما يتقطع التشغيل على اتصال بطيء</string>
     <string name="ce_pref_tv_show_favorites">المفضلة في القائمة</string>
     <string name="ce_pref_tv_show_favorites_summary">إظهار المفضلة في القائمة الجانبية</string>
+    <string name="ce_settings_playback">التشغيل</string>
+    <string name="ce_settings_remote">جهاز التحكم</string>
+    <string name="ce_settings_output">إخراج الفيديو والصوت</string>
     <string name="ce_settings_turn_on_first">شغّل هذا أولاً: %1$s</string>
     <string name="ce_pref_player_quality_original">الجودة الأصلية</string>
     <string name="ce_pref_player_up_next_card">إظهار بطاقة «التالي»</string>

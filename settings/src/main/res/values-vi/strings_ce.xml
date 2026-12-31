@@ -237,6 +237,9 @@
     <string name="ce_pref_player_quality_tv_summary">Chất lượng cao nhất mà TV này yêu cầu từ máy chủ. Các tệp dưới giới hạn được phát nguyên trạng khi TV hỗ trợ. Hãy chọn mức thấp hơn khi việc phát bị giật trên kết nối chậm</string>
     <string name="ce_pref_tv_show_favorites">Ưa thích trong menu</string>
     <string name="ce_pref_tv_show_favorites_summary">Hiển thị mục Ưa thích trong menu bên</string>
+    <string name="ce_settings_playback">Phát lại</string>
+    <string name="ce_settings_remote">Điều khiển từ xa</string>
+    <string name="ce_settings_output">Đầu ra video và âm thanh</string>
     <string name="ce_settings_turn_on_first">Hãy bật mục này trước: %1$s</string>
     <string name="ce_pref_player_quality_original">Chất lượng gốc</string>
     <string name="ce_pref_player_up_next_card">Hiện thẻ \"Tiếp theo\"</string>

@@ -29,6 +29,7 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.CacheSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.DownloadSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.InterfaceSettingsViewModel
+import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
@@ -187,6 +188,71 @@ class SettingsPagesTest {
     }
 
     @Test
+    fun `every player row the TV shows is on exactly one of its pages`() {
+        // #1463, TV ADR 0010: the TV lays the player's rows out over pages of its own. A row
+        // added to the phone's Player page that the TV may show has to be given a TV page.
+        fun name(row: Preference) = context.resources.getResourceEntryName(row.nameStringResource)
+        val forTv =
+            PlaybackSettingsViewModel(context, tree(AppVariant.TV))
+                .playerGroups
+                .flatMap { it.preferences }
+                .filter { AppVariant.TV in it.supportedDeviceTypes }
+                .map(::name)
+        val onTvPages =
+            playerPages(AppVariant.TV)
+                .flatMap { page ->
+                    settingsPageViewModel(
+                            context,
+                            tree(AppVariant.TV),
+                            page.path(AppVariant.TV),
+                        )
+                        .rows()
+                }
+                // The way from Playback to the segments page is a row of the TV's own.
+                .filterNot {
+                    it.nameStringResource == SettingsPage.MEDIA_SEGMENTS.nameStringResource
+                }
+                .map(::name)
+        assertTrue(forTv.size > 20, "the player's rows were not found: ${forTv.size}")
+        assertEquals(forTv.sorted(), onTvPages.sorted())
+        // The phone's page is the phone's alone, and the TV's pages the TV's.
+        assertTrue(
+            settingsPageViewModel(context, tree(AppVariant.TV), SettingsPage.PLAYER.path)
+                .rows()
+                .isEmpty(),
+        )
+        for (page in playerPages(AppVariant.TV) + SettingsPage.DEVICE) {
+            assertTrue(
+                settingsPageViewModel(context, tree(), page.path(AppVariant.TV)).rows().isEmpty(),
+                "$page has rows on the phone",
+            )
+        }
+    }
+
+    @Test
+    fun `the TV's Device page opens the output, network and cache pages`() {
+        val tv = AppVariant.TV
+        val device = settingsPageViewModel(context, tree(tv), SettingsPage.DEVICE.path(tv))
+        val rows = device.rows().filterIsInstance<PreferenceCategory>()
+        val below = listOf(SettingsPage.OUTPUT, SettingsPage.NETWORK, SettingsPage.CACHE)
+        assertEquals(below.map { it.nameStringResource }, rows.map { it.nameStringResource })
+        for ((row, page) in rows.zip(below)) {
+            assertEquals(
+                SettingsEvent.NavigateToSettings(page.path(tv)),
+                device.nextEvent { row.onClick(row) },
+            )
+        }
+        // The top page has Device on TV, and no Network or Cache of its own there.
+        val top = topPage(tree(tv)).rows().map { it.nameStringResource }
+        assertTrue(SettingsPage.DEVICE.nameStringResource in top)
+        assertTrue(SettingsPage.PLAYBACK.nameStringResource in top)
+        assertTrue(SettingsPage.REMOTE.nameStringResource in top)
+        assertFalse(SettingsPage.PLAYER.nameStringResource in top)
+        assertFalse(SettingsPage.NETWORK.nameStringResource in top)
+        assertFalse(SettingsPage.CACHE.nameStringResource in top)
+    }
+
+    @Test
     fun `the TV gets no row it has no way to draw`() {
         // #1463: these types have an empty branch in TvSettingsLayout. The App language row once
         // reached the TV that way, before it had a row, and left an empty group on its page.
@@ -235,10 +301,15 @@ class SettingsPagesTest {
     fun `a row that is off names the switch that turns it on`() {
         // #1463: the TV's pane says it. Before, the row took focus and said nothing.
         fun groups() =
-            PlayerSettingsViewModel(context, tree(AppVariant.TV)).run {
-                rows()
-                state.value.preferenceGroups
-            }
+            settingsPageViewModel(
+                    context,
+                    tree(AppVariant.TV),
+                    SettingsPage.PLAYBACK.path(AppVariant.TV),
+                )
+                .run {
+                    rows()
+                    state.value.preferenceGroups
+                }
         fun afterEpisodes(groups: List<PreferenceGroup>) =
             groups
                 .flatMap { it.preferences }
@@ -314,7 +385,9 @@ class SettingsPagesTest {
     fun `the top page opens each page below it by its path`() {
         val settings = topPage(tree())
         val categories = settings.rows().filterIsInstance<PreferenceCategory>()
-        val below = SettingsPage.entries.filter { it.parent == SettingsPage.ROOT }
+        // The phone's top page: the TV's own pages (Playback, Remote, Device) are not on it.
+        val onTvOnly = setOf(SettingsPage.PLAYBACK, SettingsPage.REMOTE, SettingsPage.DEVICE)
+        val below = SettingsPage.entries.filter { it.parent == SettingsPage.ROOT } - onTvOnly
 
         for (page in below.filter { it != SettingsPage.PERMISSIONS }) {
             val row = categories.first { it.nameStringResource == page.nameStringResource }

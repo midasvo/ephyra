@@ -239,6 +239,9 @@
     <string name="ce_pref_player_quality_tv_summary">सबसे ऊँची क्वालिटी जो यह टीवी सर्वर से माँगता है। सीमा से नीचे की फ़ाइलें बिना बदलाव के चलती हैं, अगर टीवी उन्हें सपोर्ट करता है। धीमे कनेक्शन पर प्लेबैक अटकने लगे तो कम क्वालिटी चुनें</string>
     <string name="ce_pref_tv_show_favorites">मेन्यू में पसंदीदा</string>
     <string name="ce_pref_tv_show_favorites_summary">साइड मेन्यू में पसंदीदा दिखाएँ</string>
+    <string name="ce_settings_playback">प्लेबैक</string>
+    <string name="ce_settings_remote">रिमोट</string>
+    <string name="ce_settings_output">वीडियो और ऑडियो आउटपुट</string>
     <string name="ce_settings_turn_on_first">पहले इसे चालू करें: %1$s</string>
     <string name="ce_pref_player_quality_original">मूल गुणवत्ता</string>
     <string name="ce_pref_player_up_next_card">\"आगे\" कार्ड दिखाएँ</string>

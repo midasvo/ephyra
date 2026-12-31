@@ -243,6 +243,9 @@
     <string name="ce_pref_player_quality_tv_summary">Nejvyšší kvalita, o kterou tento televizor žádá server. Soubory pod limitem se přehrají beze změny, pokud je televizor podporuje. Zvolte nižší, když se přehrávání na pomalém připojení zasekává</string>
     <string name="ce_pref_tv_show_favorites">Oblíbené v nabídce</string>
     <string name="ce_pref_tv_show_favorites_summary">Zobrazit Oblíbené v postranní nabídce</string>
+    <string name="ce_settings_playback">Přehrávání</string>
+    <string name="ce_settings_remote">Ovladač</string>
+    <string name="ce_settings_output">Výstup obrazu a zvuku</string>
     <string name="ce_settings_turn_on_first">Nejprve zapněte toto: %1$s</string>
     <string name="ce_pref_player_quality_original">Původní kvalita</string>
     <string name="ce_pref_player_up_next_card">Zobrazit kartu „Další na řadě“</string>

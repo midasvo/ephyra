@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
+import dev.jdtech.jellyfin.settings.presentation.settings.PlaybackSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.PlayerSettingsViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsTree
 import kotlin.test.assertNotNull
@@ -32,7 +33,11 @@ class UpNextCardSettingTest {
     }
 
     private fun upNextSwitch(variant: AppVariant): PreferenceSwitch? {
-        val viewModel = PlayerSettingsViewModel(context, SettingsTree(appPreferences, variant))
+        // The phone has it on its Player page, the TV on its Playback page (#1463).
+        val tree = SettingsTree(appPreferences, variant)
+        val viewModel =
+            if (variant == AppVariant.TV) PlaybackSettingsViewModel(context, tree)
+            else PlayerSettingsViewModel(context, tree)
         viewModel.loadPreferences()
         return viewModel.state.value.preferenceGroups
             .flatMap { it.preferences }

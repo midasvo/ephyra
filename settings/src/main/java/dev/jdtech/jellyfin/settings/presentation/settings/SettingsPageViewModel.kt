@@ -69,7 +69,7 @@ abstract class SettingsPageViewModel(protected val tree: SettingsTree) : ViewMod
             descriptionStringRes = descriptionStringRes,
             iconDrawableId = iconDrawableId,
             supportedDeviceTypes = supportedDeviceTypes,
-            onClick = { send(SettingsEvent.NavigateToSettings(page.path)) },
+            onClick = { send(SettingsEvent.NavigateToSettings(page.path(appVariant))) },
         )
 
     /** A row that opens a screen of its own, outside these pages. */

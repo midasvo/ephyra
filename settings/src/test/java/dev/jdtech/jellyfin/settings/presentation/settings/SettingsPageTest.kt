@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.settings.presentation.settings
 
 import dev.jdtech.jellyfin.settings.R
+import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -25,11 +26,41 @@ class SettingsPageTest {
             listOf(R.string.settings_category_player, R.string.mpv_options),
             SettingsPage.MPV.path,
         )
-        // The TV opens the subtitle style list from the Player page.
+    }
+
+    /** #1463, TV ADR 0010: the TV has a tree of its own, and a path of either tree is found. */
+    @Test
+    fun `the TV's paths`() {
+        val tv = AppVariant.TV
+        assertEquals(listOf(R.string.ce_settings_playback), SettingsPage.PLAYBACK.path(tv))
         assertEquals(
-            SettingsPage.SUBTITLE_STYLE,
-            SettingsPage.of(SettingsPage.PLAYER.path + R.string.subtitle_style),
+            listOf(R.string.ce_settings_playback, R.string.subtitle_style),
+            SettingsPage.SUBTITLE_STYLE.path(tv),
         )
+        // Under Player on the phone, under Device and its output page on TV.
+        assertEquals(
+            listOf(
+                R.string.settings_category_device,
+                R.string.ce_settings_output,
+                R.string.mpv_options,
+            ),
+            SettingsPage.MPV.path(tv),
+        )
+        assertEquals(
+            listOf(R.string.settings_category_device, R.string.settings_category_network),
+            SettingsPage.NETWORK.path(tv),
+        )
+        assertEquals(SettingsPage.DEVICE, SettingsPage.NETWORK.parent(tv))
+        assertEquals(SettingsPage.ROOT, SettingsPage.NETWORK.parent(AppVariant.PHONE))
+        for (page in SettingsPage.entries) {
+            assertEquals(page, SettingsPage.of(page.path(tv)), "$page by its TV path")
+            assertEquals(page, SettingsPage.of(page.path), "$page by its phone path")
+        }
+        // No two pages under one page share a name, in either tree, or the walk could not tell.
+        for (variant in AppVariant.entries) {
+            val names = SettingsPage.entries.map { it.parent(variant) to it.nameStringResource }
+            assertEquals(names.size, names.toSet().size, "$variant")
+        }
     }
 
     @Test

@@ -45,6 +45,12 @@ class SettingsTreeVariantTest {
         appPreferences = AppPreferences(sp)
     }
 
+    /** The groups about the player in [variant]: one page on the phone, four on TV (#1463). */
+    private fun playerGroups(variant: AppVariant) =
+        playerPages(variant).flatMap {
+            page(variant, it.path(variant)).state.value.preferenceGroups
+        }
+
     /** The settings page at [path], loaded. */
     private fun page(variant: AppVariant, path: List<Int>) =
         settingsPageViewModel(context, SettingsTree(appPreferences, variant), path).apply {
@@ -53,9 +59,7 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `TV variant hides gestures, pip, and background playback in player settings`() = runTest {
-        val tvViewModel = page(AppVariant.TV, listOf(SettingsR.string.settings_category_player))
-
-        val groups = tvViewModel.state.value.preferenceGroups
+        val groups = playerGroups(AppVariant.TV)
         val groupTitles = groups.mapNotNull { it.nameStringResource }
 
         assertFalse(
@@ -80,13 +84,14 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `TV variant shows the trickplay switch but not the gesture one`() = runTest {
-        val tvViewModel = page(AppVariant.TV, listOf(SettingsR.string.settings_category_player))
-
-        val trickplayGroup =
-            tvViewModel.state.value.preferenceGroups.first {
-                it.nameStringResource == SettingsR.string.trickplay
-            }
-        val names = trickplayGroup.preferences.map { it.nameStringResource }
+        // On TV the switch is on the Remote page, in a group without a title.
+        val names =
+            page(AppVariant.TV, SettingsPage.REMOTE.path(AppVariant.TV))
+                .state
+                .value
+                .preferenceGroups
+                .flatMap { it.preferences }
+                .map { it.nameStringResource }
 
         assertTrue(
             names.contains(SettingsR.string.pref_player_trickplay),
@@ -190,8 +195,16 @@ class SettingsTreeVariantTest {
         )
 
     private suspend fun mediaSegmentSettings(variant: AppVariant): List<Int> {
-        val viewModel = page(variant, listOf(SettingsR.string.settings_category_player))
-        return viewModel.state.value.preferenceGroups
+        // On TV they are a page of their own, in a group without a title.
+        if (variant == AppVariant.TV) {
+            return page(variant, SettingsPage.MEDIA_SEGMENTS.path(variant))
+                .state
+                .value
+                .preferenceGroups
+                .flatMap { it.preferences }
+                .map { it.nameStringResource }
+        }
+        return playerGroups(variant)
             .first { it.nameStringResource == SettingsR.string.media_segments }
             .preferences
             .map { it.nameStringResource }
@@ -227,11 +240,8 @@ class SettingsTreeVariantTest {
 
     @Test
     fun `TV variant shows match refresh rate switch and Phone variant hides it`() = runTest {
-        val tvViewModel = page(AppVariant.TV, listOf(SettingsR.string.settings_category_player))
         val tvPrefs =
-            tvViewModel.state.value.preferenceGroups
-                .flatMap { it.preferences }
-                .map { it.nameStringResource }
+            playerGroups(AppVariant.TV).flatMap { it.preferences }.map { it.nameStringResource }
         assertTrue(
             tvPrefs.contains(SettingsR.string.pref_player_tv_match_refresh_rate),
             message = "Match refresh rate switch must be present on TV",
@@ -401,12 +411,7 @@ class SettingsTreeVariantTest {
     fun `the TV has one streaming quality and the phone one per kind of network`() = runTest {
         // CE (#1463): the TV had no row, so it always asked for the original.
         fun qualities(variant: AppVariant) =
-            page(variant, listOf(SettingsR.string.settings_category_player))
-                .state
-                .value
-                .preferenceGroups
-                .flatMap { it.preferences }
-                .filterIsInstance<PreferenceIntSelect>()
+            playerGroups(variant).flatMap { it.preferences }.filterIsInstance<PreferenceIntSelect>()
 
         val tv = qualities(AppVariant.TV).single()
         assertEquals(SettingsR.string.ce_pref_player_quality_group, tv.nameStringResource)

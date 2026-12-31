@@ -15,10 +15,12 @@ import dev.jdtech.jellyfin.ce.presentation.screensaver.ScreensaverSettingsActivi
 import dev.jdtech.jellyfin.ce.presentation.settings.TvSettingsLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.settings.R as SettingsR
+import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsEvent
+import dev.jdtech.jellyfin.settings.presentation.settings.SettingsPage
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsState
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
@@ -55,14 +57,9 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToScreensaverSettings ->
                 context.startActivity(Intent(context, ScreensaverSettingsActivity::class.java))
             // The TV has no subtitle style screen of its own: it is a settings page
-            // (SettingsPage.SUBTITLE_STYLE, under Player), found by its whole path.
+            // (SettingsPage.SUBTITLE_STYLE, under Playback), found by its whole path.
             is SettingsEvent.NavigateToSubtitleStyle ->
-                navigateToSubSettings(
-                    listOf(
-                        SettingsR.string.settings_category_player,
-                        SettingsR.string.subtitle_style,
-                    ),
-                )
+                navigateToSubSettings(SettingsPage.SUBTITLE_STYLE.path(AppVariant.TV))
             is SettingsEvent.UpdateTheme -> Unit
             is SettingsEvent.CacheCleared ->
                 Toast.makeText(context, SettingsR.string.settings_cache_cleared, Toast.LENGTH_SHORT)
