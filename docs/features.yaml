@@ -403,7 +403,7 @@ features:
     title: Remote buttons for tracks
     text: Give a button of the remote a track action in the player, such as the next audio track or subtitles on and off.
     on: [tv]
-    setting: Settings → Player → Remote buttons
+    setting: Settings → Remote → Remote buttons
   - id: tv-home
     area: device
     title: Home with a hero for the focused item
@@ -441,7 +441,7 @@ features:
     title: Refresh rate switching to match the video
     on: [tv]
     optIn: true
-    setting: Settings → Player → Match display refresh rate
+    setting: Settings → Device → Video and audio output → Match display refresh rate
   - id: tv-watch-next
     area: device
     title: Watch Next on the Android TV home screen

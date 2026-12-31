@@ -56,11 +56,13 @@ class SettingsPageTest {
             assertEquals(page, SettingsPage.of(page.path(tv)), "$page by its TV path")
             assertEquals(page, SettingsPage.of(page.path), "$page by its phone path")
         }
-        // No two pages under one page share a name, in either tree, or the walk could not tell.
-        for (variant in AppVariant.entries) {
-            val names = SettingsPage.entries.map { it.parent(variant) to it.nameStringResource }
-            assertEquals(names.size, names.toSet().size, "$variant")
-        }
+        // No two pages under one page share a name, or the walk could not tell them apart. It
+        // takes a page under either of its parents, so the two trees are counted together.
+        val names =
+            SettingsPage.entries.flatMap { page ->
+                setOf(page.parent, page.tvParent).map { it to page.nameStringResource }
+            }
+        assertEquals(names.size, names.toSet().size)
     }
 
     @Test
