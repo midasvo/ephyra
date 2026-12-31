@@ -49,6 +49,19 @@ On Windows, from a deep checkout such as a `.claude/worktrees/…` folder, the p
 recorded profile fails on the 260-character path limit: see "Windows: path too long" in
 `baselineprofile-tv/README.md`.
 
+There is no sign-in test for the phone (the TV module has `SignIn`): install the
+`nonMinifiedRelease` APK (`:app:phone:assembleLibreNonMinifiedRelease`) and sign in by hand.
+
+The journey scrolls Home once, so a server with many libraries puts the shows out of its reach. On
+the test server, give the user access to `Real Movies` and `Real Shows` only. The journey opens the
+leftmost card of each row, so an episode in that place (the first card of Continue Watching, for
+example) adds the episode screen.
+
+On an emulator, use host rendering (`-gpu host`). With software rendering
+(`-gpu swiftshader_indirect`) the emulator itself crashed twice (#1377): the log puts one crash at
+the first scroll of a detail page, and screenshots suggest the same for the other. The journey never
+opens mpv, which is what software rendering is for. A run takes about 11 minutes.
+
 The profile is written to `app/phone/src/libreRelease/generated/baselineProfiles/`; commit it.
 `profileinstaller` then installs it on first run (the phone manifest keeps its initializer).
 

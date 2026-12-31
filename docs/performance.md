@@ -165,3 +165,38 @@ Neither emulator shows a difference that the profile could explain. The ranges o
 the `None` runs, which do not use the profile, moved by as much as the profile runs did. The new
 profiles matter because they name the classes that exist now. A gain in speed, if any, has to be
 measured on a phone and on the Xiaomi box.
+
+### #1377: both profiles recorded again after the image classes moved, emulators only (2026-12-26)
+
+#1376 moved the Coil interceptor and the image cache strategy to `core/.../core/image/`, so the
+committed profiles named classes that no longer exist. Both were recorded again on `main` after
+#1439, on Android 14 emulators with host rendering (`-gpu host`), signed in to the local test
+server as a user who sees only `Real Movies` and `Real Shows`. Both recordings ended stable after
+14 passes. Two earlier attempts on the phone emulator, with software rendering, were cut off by a
+crash of the emulator; nothing of them was kept.
+
+| Lines per file | Before | After  |
+| -------------- | ------ | ------ |
+| Phone          | 37,560 | 39,310 |
+| TV             | 35,592 | 36,436 |
+
+Every app class in the new files exists in the source tree; before, six names per app did not.
+Home and the movie, show and season screens are in both, the episode screen only in the phone's.
+Neither journey starts the player.
+
+Startup, `journeyBaselineProfile` only, 10 iterations per run, on the phone emulator `ce_phone_tmp`
+(Pixel 6 profile, x86_64). `dumpsys package dexopt` showed `speed-profile` after every run. Runs 1
+to 4 followed each other; runs 5 and 6 came after a cold boot, in reverse order.
+
+| Run | Profile | `timeToInitialDisplayMs` median |
+| --- | ------- | ------------------------------- |
+| 1   | before  | 410.9 (353–519)                 |
+| 2   | after   | 502.5 (373–1127)                |
+| 3   | before  | 556.1 (428–625)                 |
+| 4   | after   | 612.1 (536–782)                 |
+| 5   | after   | 620.7 (516–708)                 |
+| 6   | before  | 678.6 (550–779)                 |
+
+No difference measured on the emulator: within each series every run was slower than the one before
+it, whichever profile it used, and the ranges overlap. An earlier run without any profile moved from
+674 to 999 ms in the same way. The TV was not benchmarked, and no phone or TV box was used.
