@@ -205,9 +205,10 @@ computed in the build files from an environment variable, like the beta's.
 ## Consequences
 
 - A beta's name says which release it leads to, and its run number leads to its commit.
-- A follower of the betas gets at most one update a day.
-- `beta.yml` loses its markers and gains a schedule and a "did anything change" check. A
-  scheduled workflow runs from `main` and may start late; that does not matter here.
+- A follower of the betas gets an update only when a beta was asked for. As accepted this read
+  "at most one update a day".
+- `beta.yml` loses its markers and runs on request only. As accepted it also gained a schedule
+  and a "did anything change" check, both removed on 2026-12-31 (see D3).
 - `AGENTS.md`, the releases guide, the overseer and release skills, the user guide's beta page and
   the site describe the trigger and the name, and change with it.
 - The update path is tested before a release that needs it, at the price of a second tag and a
@@ -223,7 +224,7 @@ Each step is a pull request that stands alone.
 1. **Names** (D2): the workflow computes the version and passes it to Gradle; `NEXT_PATCH`
    removed. `fix/`, because the About screen changes.
 2. **Cadence and retention** (D3): schedule, change check, no markers, seven kept. Docs and skills
-   in the same pull request.
+   in the same pull request. The schedule and the change check went again in #1488.
 3. **Test builds** (D4): title, name and retention of their own.
 4. **Release candidates** (D5): the tag trigger, the codes, the release skill and its smoke test,
    the F-Droid recipe's pattern. The Play track follows when production exists.
