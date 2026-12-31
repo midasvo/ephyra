@@ -86,7 +86,8 @@ internal fun HomeRowsScreenLayout(state: HomeRowsState, onAction: (HomeRowsActio
     ) {
         TvSettingsHeader(
             title = stringResource(SettingsR.string.home_rows),
-            parent = stringResource(SettingsR.string.settings_category_interface),
+            // The page it opens from on TV: Appearance (SettingsPage.LOOK).
+            parent = stringResource(SettingsR.string.settings_category_appearance),
             summary = stringResource(SettingsR.string.home_rows_summary),
         )
         Box(modifier = Modifier.fillMaxSize()) {

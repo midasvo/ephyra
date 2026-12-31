@@ -283,7 +283,8 @@ class SettingsPagesTest {
                 device.nextEvent { row.onClick(row) },
             )
         }
-        // A row lent by another page sends its event from the page that shows it.
+        // Each row sends its event from the page that shows it: Servers and Detail pages are
+        // rows of the page's own source, Subtitle style is lent by the player's rows.
         val servers = rows.single {
             it.nameStringResource == SettingsR.string.settings_category_servers
         }

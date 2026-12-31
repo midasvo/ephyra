@@ -57,7 +57,7 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToScreensaverSettings ->
                 context.startActivity(Intent(context, ScreensaverSettingsActivity::class.java))
             // The TV has no subtitle style screen of its own: it is a settings page
-            // (SettingsPage.SUBTITLE_STYLE, under Playback), found by its whole path.
+            // (SettingsPage.SUBTITLE_STYLE, under Audio and subtitles), found by its whole path.
             is SettingsEvent.NavigateToSubtitleStyle ->
                 navigateToSubSettings(SettingsPage.SUBTITLE_STYLE.path(AppVariant.TV))
             is SettingsEvent.UpdateTheme -> Unit
