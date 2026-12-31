@@ -1,0 +1,7 @@
+An Interface size setting, an app language list and a streaming quality limit on TV.
+
+- Interface size: Large, Normal or Compact for everything on the screen.
+- Choose the app's language in Settings (Android 13 or newer).
+- A streaming quality limit for weak Wi-Fi.
+- The full subtitle track starts, not "Signs & Songs".
+- Dialogs and lists stay inside the screen's safe area.

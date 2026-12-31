@@ -340,7 +340,7 @@ features:
   - id: languages
     area: look
     title: 48 languages
-    text: On a phone or tablet with Android 13 or newer, Settings → Language → App language lists them.
+    text: On Android 13 or newer, Settings → Language → App language lists them.
     on: [phone, tablet, tv]
   - id: material-you
     area: look

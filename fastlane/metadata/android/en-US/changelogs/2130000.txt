@@ -1,0 +1,6 @@
+A Server page for administrators, any playback speed, and full subtitles first.
+
+- Server page: see what plays and why it transcodes, stop a stream, scan the libraries, restart the server.
+- Any playback speed from 0.25x to 3x.
+- The full subtitle track starts, not "Signs & Songs".
+- Many fixes to downloads, to marks made offline and to signing in.
