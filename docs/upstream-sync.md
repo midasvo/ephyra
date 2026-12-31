@@ -20,7 +20,7 @@ triggers.
 
 ## Publishing a beta
 
-A merge to `main` publishes no beta. The Beta workflow runs once a day and publishes one when `main` changed the apps since the last beta or release (docs, the site, tests and workflows do not count; the list is in `.github/scripts/beta-changed.sh`). To publish one by hand:
+A merge to `main` publishes no beta. The Beta workflow runs only when asked. To publish one:
 
 ```bash
 # main, now

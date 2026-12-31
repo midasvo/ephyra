@@ -5,7 +5,7 @@ Status: betas and releases are published by workflows, and a release tag also bu
 ## Start here
 
 - The version is `EphyraVersion` in `buildSrc/src/main/kotlin/EphyraVersion.kt`: `NAME`, `CODE` and `TV_CODE`. Only a release PR changes them; the build fails when the three disagree.
-- `.github/workflows/beta.yml` publishes a beta once a day when `main` changed the apps, and at once with `gh workflow run beta.yml`; a merge by itself publishes nothing ([ADR 0007](../architecture/adr/0007-pre-release-channels.md)). A tag `vX.Y.Z` publishes a release through `.github/workflows/release.yml`, and starts `.github/workflows/play.yml`, which builds the Play bundles and uploads them to Google Play. When `release.yml` succeeds, `.github/workflows/pages.yml` deploys the site again with the new APKs in Ephyra's own F-Droid repository (see "Ephyra's F-Droid repository"). Nothing else publishes: the F-Droid catalogue is a step a person or the `release` skill takes afterwards.
+- `.github/workflows/beta.yml` publishes a beta when someone asks for one with `gh workflow run beta.yml`; a merge by itself publishes nothing, and no beta is published on a schedule ([ADR 0007](../architecture/adr/0007-pre-release-channels.md)). A tag `vX.Y.Z` publishes a release through `.github/workflows/release.yml`, and starts `.github/workflows/play.yml`, which builds the Play bundles and uploads them to Google Play. When `release.yml` succeeds, `.github/workflows/pages.yml` deploys the site again with the new APKs in Ephyra's own F-Droid repository (see "Ephyra's F-Droid repository"). Nothing else publishes: the F-Droid catalogue is a step a person or the `release` skill takes afterwards.
 - The procedures are the skills, not this guide: `.claude/skills/release/SKILL.md`, `.claude/skills/fdroid-update/SKILL.md` and `.claude/skills/upstream-sync/SKILL.md`. Read the one you need before you change anything here; this guide says how the parts fit.
 - The [Amazon Appstore plan](../amazon-appstore.md) covers Fire device targeting and signing. The [submission kit](../amazon-appstore-submission.md) has the draft listing, assets and checks for a manual submission.
 - A beta is another app (`nl.midasvo.findroid.ce.staging`, "Ephyra Beta") that installs next to the stable one. It is the `staging` build type, minified like the release.
@@ -16,9 +16,7 @@ Status: betas and releases are published by workflows, and a release tag also bu
 ```mermaid
 flowchart TD
     PR[Pull request: Build, Format, Docs checks] -->|merge commit| MAIN[main]
-    MAIN -->|once a day, or a run by hand| SKIP{apps changed since the last beta or release?}
-    SKIP -->|yes, or asked by hand| BETA[beta.yml: staging APKs, prerelease v next version -beta.run]
-    SKIP -->|no| NOBETA[no beta today]
+    MAIN -->|a run by hand| BETA[beta.yml: staging APKs, prerelease v next version -beta.run]
     MAIN --> RPR[Release PR release/vX.Y.Z: version, changelog, store changelogs, feature lists]
     RPR -->|merge| RC[tag vX.Y.Z-rc.n: release.yml publishes a prerelease that installs over stable]
     RC -->|update tested, or a patch release without a candidate| TAG[tag vX.Y.Z on the same commit]
@@ -33,15 +31,15 @@ flowchart TD
 
 ### From main to a beta
 
-`beta.yml` runs on a schedule (03:00 UTC) and on `workflow_dispatch`. A merge to `main` starts nothing: until ADR 0007 every merge published a beta, 24 of them on one day, and three markers in the merge commit were needed to hold one back.
+`beta.yml` runs on `workflow_dispatch` only. A merge to `main` starts nothing: until ADR 0007 every merge published a beta, 24 of them on one day, and three markers in the merge commit were needed to hold one back.
 
-**The daily run** publishes when `.github/scripts/beta-changed.sh` finds a change to the apps between the commit and its base. The base is the nearest beta or stable release in the history of `main`, so the day after a release brings no beta of the same code. These paths do not count, because no APK contains them: `docs/**`, `site/**`, `devsite/**`, `**/*.md`, `images/**`, `fastlane/**`, `src/libre/fastlane/**`, `.claude/**`, `.agents/**`, `.github/**`, `LICENSE` and the test source sets of every module. The first part is the list `build.yaml` skips its build for. When nothing changed, `prepare` says so in the run's summary and the other jobs are skipped.
+**No schedule.** ADR 0007 first gave the workflow a daily run that published when the apps had changed. Its first run started more than seven hours late, as scheduled runs on GitHub do, and the owner dropped it the same day: a beta is asked for when one is needed.
 
 **By hand.** `gh workflow run beta.yml` publishes `main` now, whatever changed: after a series of fixes, or when a reporter is waiting. 
 
 **A test build** is one change that is not in `main` yet: `gh workflow run beta.yml -f pr=<number>` builds an open PR merged into its base, and `gh workflow run beta.yml --ref <branch>` builds a branch as it is. The second runs the branch's own copy of `beta.yml`, so a branch from before ADR 0007 still publishes its build as a beta: rebase it first, or use `-f pr`. It is the same app and installs over the beta, but it is no beta: its title starts with "Test build" and its tag is `v<next version>-pr<number>.<run>` (`-test.<run>` for a branch), so the Obtainium filters for betas (`^Beta`, `-beta\.\d+-`) pass it by. The newest three are kept (`KEEP_TEST_BUILDS`), counted apart from the betas. A test build with a Room migration that `main` does not have yet leaves data that a later beta without it cannot open; its notes say so. A PR from a fork is refused, because the build jobs see the keystore. So is a PR that is closed or has conflicts.
 
-What a beta run does: `prepare` runs `next-version.sh` on the commit and computes the tag `v<next version>-beta.<run number>`: v2.12.1-beta.N after the 2.12.0 release, v2.13.0-beta.N once a `feat` is merged (ADR 0007). A commit with nothing since the last release has no next version, and the run stops there. `build` assembles three apps in parallel (`:app:phone:assembleLibreStaging`, `:app:phone:assembleProprietaryStaging`, `:app:tv:assembleLibreStaging`) with `BETA_BUILD` set to the run number and `BETA_VERSION` to the beta's name. `notes` writes "New since vX.Y.Z" from the merged PRs with `.github/scripts/beta-changelog.sh`. `publish` creates a prerelease with the APKs and the R8 mappings, then deletes all but the newest seven betas and their tags (`KEEP_BETAS`), about a week of them. One beta runs at a time (the `beta-release` concurrency group).
+What a beta run does: `prepare` runs `next-version.sh` on the commit and computes the tag `v<next version>-beta.<run number>`: v2.12.1-beta.N after the 2.12.0 release, v2.13.0-beta.N once a `feat` is merged (ADR 0007). A commit with nothing since the last release has no next version, and the run stops there. `build` assembles three apps in parallel (`:app:phone:assembleLibreStaging`, `:app:phone:assembleProprietaryStaging`, `:app:tv:assembleLibreStaging`) with `BETA_BUILD` set to the run number and `BETA_VERSION` to the beta's name. `notes` writes "New since vX.Y.Z" from the merged PRs with `.github/scripts/beta-changelog.sh`. `publish` creates a prerelease with the APKs and the R8 mappings, then deletes all but the newest seven betas and their tags (`KEEP_BETAS`). One beta runs at a time (the `beta-release` concurrency group).
 
 ### From main to a release
 
@@ -195,7 +193,7 @@ Ephyra stays 0 commits behind Findroid: every Findroid commit is in `main`'s his
 |---|---|
 | [`buildSrc/src/main/kotlin/EphyraVersion.kt`](../../buildSrc/src/main/kotlin/EphyraVersion.kt) | The version and its checks |
 | [`app/phone/build.gradle.kts`](../../app/phone/build.gradle.kts), [`app/tv/build.gradle.kts`](../../app/tv/build.gradle.kts) | Flavours, build types, signing, ABI splits, the beta's version, the APK names |
-| [`.github/workflows/beta.yml`](../../.github/workflows/beta.yml) | The Beta workflow; [`beta-changed.sh`](../../.github/scripts/beta-changed.sh) decides whether the daily run publishes, and its notes come from [`beta-changelog.sh`](../../.github/scripts/beta-changelog.sh) |
+| [`.github/workflows/beta.yml`](../../.github/workflows/beta.yml) | The Beta workflow; its notes come from [`beta-changelog.sh`](../../.github/scripts/beta-changelog.sh) |
 | [`.github/workflows/release.yml`](../../.github/workflows/release.yml) | The Release workflow |
 | [`.github/workflows/play.yml`](../../.github/workflows/play.yml) | The Google Play workflow: the bundles and their upload |
 | [`.github/workflows/reproduce.yml`](../../.github/workflows/reproduce.yml) | Rebuilds a release from its tag and compares every APK with the published one (see "Rebuilding a release") |
@@ -243,7 +241,7 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 ```
 
 - **A change to a build file** (signing, splits, names, version codes): build the staging variant and look at the file names in `app/phone/build/outputs/apk/libre/staging/`. Both workflows copy `*.apk` from that kind of folder and one `mapping.txt`, and the publish job fails when either is missing.
-- **A change to `beta.yml`:** `gh workflow run beta.yml --ref <branch>` runs the workflow file of that branch. It publishes a real prerelease, a test build, and removes the oldest of the three kept test builds, so say so first and do it once. The daily check runs without publishing: `bash .github/scripts/beta-changed.sh origin/main` prints what the next daily run would decide.
+- **A change to `beta.yml`:** `gh workflow run beta.yml --ref <branch>` runs the workflow file of that branch. It publishes a real prerelease, a test build, and removes the oldest of the three kept test builds, so say so first and do it once.
 - **A change to `play.yml` or the Fastfile:** `gh workflow run play.yml --ref <branch>` runs it with that branch's files. With the Play secrets set it uploads for real, and Play refuses a versionCode it already has, so the upload of a branch that has the released version fails; the build and the artifact still say whether the rest works. Without the secrets, `bundle exec fastlane lanes` checks that the Fastfile loads.
 - **A change to `.ruby-version`** needs the same version under `RUBY VERSION` in `Gemfile.lock`. Bundler runs frozen in CI, so with two versions `play.yml` stops in "Set up Ruby": the bundles are built and kept as the `play-bundles` artifact, and nothing is uploaded. The upload of v2.13.0 failed that way after a dependency update changed only `.ruby-version`.
 - **A change to `reproduce.yml`** runs it on its own pull request, against the latest release; `gh workflow run reproduce.yml --ref <branch> -f tag=vX.Y.Z` runs the branch's version against another one (a manual run needs the workflow on `main` too, which it is since #1070). A change to a build file can be checked the same way only after a release, since it compares with published APKs.
@@ -264,20 +262,18 @@ python3 .claude/skills/start-work/scripts/check-docs.py
 - [#626](https://github.com/midasvo/ephyra/issues/626), [#641](https://github.com/midasvo/ephyra/issues/641): the `proprietary` flavour with Cast; it is the Google Play phone bundle and a second phone APK on GitHub.
 - [#172](https://github.com/midasvo/ephyra/issues/172), [#174](https://github.com/midasvo/ephyra/issues/174): the app became Ephyra and the repository `midasvo/ephyra`. The application ID stayed, so installs update.
 - [#177](https://github.com/midasvo/ephyra/issues/177): Google Play. [#1058](https://github.com/midasvo/ephyra/issues/1058): the Play bundles built and uploaded in CI, in a workflow of their own.
-- [#733](https://github.com/midasvo/ephyra/issues/733): merges of `refactor/` branches published no beta. ADR 0007 replaced that and the `[skip beta]` marker with the daily run.
+- [#733](https://github.com/midasvo/ephyra/issues/733): merges of `refactor/` branches published no beta. ADR 0007 replaced that and the `[skip beta]` marker: a beta now comes only on request.
 - [ADR 0007](../architecture/adr/0007-pre-release-channels.md) ([#1461](https://github.com/midasvo/ephyra/issues/1461)), accepted on 2026-12-30: betas named after the version they lead to and at most one a day, test builds apart from betas, and release candidates that install over stable.
 - [#960](https://github.com/midasvo/ephyra/issues/960): the smoke test before a release.
 - [#977](https://github.com/midasvo/ephyra/issues/977): checksums and a provenance attestation on every release (#979), and `reproduce.yml` to rebuild a release and compare it.
 
 ## Pitfalls
 
-- **A scheduled workflow runs the file on `main`**, may start late, and GitHub turns schedules off in a repository without activity for 60 days. A beta that did not come is first a question for the Actions tab.
-- **The daily check must not read a git failure as "nothing changed".** `beta-changed.sh` exits 1 for no change and anything else for an error, and `beta.yml` stops on the error.
 - **F-Droid must not take a candidate for a release.** A candidate's tag is on a commit whose `NAME` is already the new version. The catalogue's recipe has `UpdateCheckMode: Tags`, which needs the pattern `^v[0-9]+\.[0-9]+\.[0-9]+$` before the first candidate is tagged. `.claude/skills/release/scripts/check-fdroid-tags.sh` reads the recipe and fails without it (`release` skill, step 3b). The merge request's recipe has the pattern since 2026-12-30. Ephyra's own repository only reads releases that are no prerelease.
 - **A candidate's user cannot go back** to the release before it without uninstalling: Android installs no lower versionCode over a higher one. The candidate's notes say so.
 - **`release.yml` builds a candidate and a release from one job.** The difference is `RC_BUILD` and which of the two publish steps runs (`contains(github.ref_name, '-rc.')`). A change to one path is a change to the other.
 - **A beta tag must never match the release pattern.** `beta.yml` stops when its tag would be a bare `vX.Y.Z`, and `release.yml` matches the whole tag. Keep both when touching either.
-- **Code merged since the daily run is in no beta yet.** The smoke test checks `git log <beta tag>..origin/main` and publishes a beta first when the newest one is behind (`release` skill, step 1b).
+- **Code merged since the newest beta is in no beta yet.** The smoke test checks `git log <beta tag>..origin/main` and publishes a beta first when the newest one is behind (`release` skill, step 1b).
 - **2.9.0 shipped with every test done on a debug build over http** (#960). The debug build is not minified; the beta and the release are.
 - **`gh pr merge --auto` merges at once**, because `main` has no required checks. Wait for the checks yourself, also on a release PR.
 - **Create the GitHub release with `--notes-start-tag`.** Without it GitHub compares with Findroid's v1.0.2, inherited with the fork, and lists every PR since the fork. `release.yml` appends to the notes for the same reason and generates none.

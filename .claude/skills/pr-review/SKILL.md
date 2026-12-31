@@ -209,6 +209,6 @@ that answers, so check by hand that each of its comments has a reply.
    gh pr merge <pr> --repo midasvo/ephyra --merge --match-head-commit <checked-sha>
    ```
 
-   A merge publishes no beta: the daily Beta run does, or `gh workflow run beta.yml` at once.
+   A merge publishes no beta: `gh workflow run beta.yml` does.
 
 Never chain steps 2 and 3 in one command (`... && gh pr merge`).
