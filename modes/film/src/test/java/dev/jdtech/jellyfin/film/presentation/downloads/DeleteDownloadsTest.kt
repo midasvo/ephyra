@@ -70,6 +70,18 @@ class DeleteDownloadsTest {
     }
 
     @Test
+    fun `a file two rows share counts once`() {
+        val shared =
+            ItemSource("x".toMediaSourceId(), "x", ItemSourceType.LOCAL, "/a.mkv", 1L, emptyList())
+        val twoRows = episode(1, version("a", ItemSourceType.LOCAL), shared)
+
+        assertEquals(
+            DownloadsToDelete(count = 1, bytes = 100L),
+            downloadsToDelete(listOf(twoRows)) { 100L },
+        )
+    }
+
+    @Test
     fun `a file that is gone counts as nothing`() {
         val stored = episode(1, version("a", ItemSourceType.LOCAL))
 

@@ -25,8 +25,9 @@ internal suspend fun DownloadDeleter.deleteDownloads(items: List<Item>, queue: D
 data class DownloadsToDelete(val count: Int, val bytes: Long)
 
 /**
- * The items [deleteDownloads] deletes a copy of, and what their files hold by [fileSize]. A file
- * that is gone, or on a card that is not mounted, counts as nothing.
+ * The items [deleteDownloads] deletes a copy of, and what their video files hold by [fileSize]. A
+ * file that is gone, or on a card that is not mounted, counts as nothing, and a file two rows of an
+ * older build share counts once.
  */
 fun downloadsToDelete(
     items: List<Item>,
@@ -36,8 +37,10 @@ fun downloadsToDelete(
     return DownloadsToDelete(
         count = stored.size,
         bytes =
-            stored.sumOf { item ->
-                item.sources.filter { it.type == ItemSourceType.LOCAL }.sumOf { fileSize(it.path) }
-            },
+            stored
+                .flatMap { item -> item.sources.filter { it.type == ItemSourceType.LOCAL } }
+                .map { it.path }
+                .distinct()
+                .sumOf(fileSize),
     )
 }

@@ -485,14 +485,24 @@ internal constructor(
         loadShow(showId)
     }
 
-    /** CE (#1490): what [deleteShowDownloads] would delete, for the dialog that asks first. */
+    /**
+     * CE (#1490): what [deleteShowDownloads] would delete, for the dialog that asks first. When the
+     * stored episodes cannot be read it says nothing is known, and the dialog asks without details.
+     */
     suspend fun showDownloadsToDelete(): DownloadsToDelete =
         withContext(ioDispatcher) {
-            downloadsToDelete(
-                _state.value.seasons.flatMap { season ->
-                    catalog.getEpisodes(seriesId = showId, seasonId = season.id, offline = true)
-                },
-            )
+            try {
+                downloadsToDelete(
+                    _state.value.seasons.flatMap { season ->
+                        catalog.getEpisodes(seriesId = showId, seasonId = season.id, offline = true)
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to read the show's downloads for the delete dialog")
+                DownloadsToDelete(count = 0, bytes = 0L)
+            }
         }
 
     fun deleteShowDownloads() {
