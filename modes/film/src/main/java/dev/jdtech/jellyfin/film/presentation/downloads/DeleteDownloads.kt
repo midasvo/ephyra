@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.application.downloads.port.DownloadDeleter
 import dev.jdtech.jellyfin.application.downloads.port.DownloadQueuePort
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import java.io.File
 
 /**
  * CE (#1359): what "Delete download" does on every page: the items leave the [queue], and those
@@ -15,4 +16,28 @@ internal suspend fun DownloadDeleter.deleteDownloads(items: List<Item>, queue: D
         // Without a copy of this server's: another server's of the same id stays (#718).
         if (item.sources.any { it.type == ItemSourceType.LOCAL }) deleteItem(item)
     }
+}
+
+/**
+ * CE (#1490): what a "Delete download" would take from this device, for the dialog that asks first:
+ * how many of the items have a copy here, and the bytes of their files.
+ */
+data class DownloadsToDelete(val count: Int, val bytes: Long)
+
+/**
+ * The items [deleteDownloads] deletes a copy of, and what their files hold by [fileSize]. A file
+ * that is gone, or on a card that is not mounted, counts as nothing.
+ */
+fun downloadsToDelete(
+    items: List<Item>,
+    fileSize: (path: String) -> Long = { File(it).length() },
+): DownloadsToDelete {
+    val stored = items.filter { item -> item.sources.any { it.type == ItemSourceType.LOCAL } }
+    return DownloadsToDelete(
+        count = stored.size,
+        bytes =
+            stored.sumOf { item ->
+                item.sources.filter { it.type == ItemSourceType.LOCAL }.sumOf { fileSize(it.path) }
+            },
+    )
 }

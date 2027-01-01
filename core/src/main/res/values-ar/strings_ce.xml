@@ -110,6 +110,15 @@
         <item quantity="other">%d غير مُشاهَد</item>
     </plurals>
     <string name="ce_delete_download_message">هل أنت متأكد من حذف هذا التنزيل من جهازك؟</string>
+    <string name="ce_delete_download_of_message">هل تريد حذف تنزيل %1$s (%2$s) من جهازك؟</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="zero">هل تريد حذف %1$d حلقة منزَّلة من %2$s (%3$s) من جهازك؟</item>
+        <item quantity="one">هل تريد حذف حلقة منزَّلة واحدة (%1$d) من %2$s (%3$s) من جهازك؟</item>
+        <item quantity="two">هل تريد حذف حلقتين منزَّلتين (%1$d) من %2$s (%3$s) من جهازك؟</item>
+        <item quantity="few">هل تريد حذف %1$d حلقات منزَّلة من %2$s (%3$s) من جهازك؟</item>
+        <item quantity="many">هل تريد حذف %1$d حلقة منزَّلة من %2$s (%3$s) من جهازك؟</item>
+        <item quantity="other">هل تريد حذف %1$d حلقة منزَّلة من %2$s (%3$s) من جهازك؟</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="zero">فشل %d</item>
         <item quantity="one">فشل %d</item>

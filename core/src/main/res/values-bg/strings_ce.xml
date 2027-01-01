@@ -98,6 +98,11 @@
         <item quantity="other">%d негледани</item>
     </plurals>
     <string name="ce_delete_download_message">Сигурни ли сте, че искате да изтриете това изтегляне от устройството си?</string>
+    <string name="ce_delete_download_of_message">Да се изтрие ли изтеглянето на %1$s (%2$s) от устройството ви?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Да се изтрие ли %1$d изтеглен епизод на %2$s (%3$s) от устройството ви?</item>
+        <item quantity="other">Да се изтрият ли %1$d изтеглени епизода на %2$s (%3$s) от устройството ви?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d неуспешно</item>
         <item quantity="other">%d неуспешни</item>

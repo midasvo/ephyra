@@ -98,6 +98,11 @@
         <item quantity="other">%d não assistidos</item>
     </plurals>
     <string name="ce_delete_download_message">Você tem certeza de que deseja excluir este download do seu dispositivo?</string>
+    <string name="ce_delete_download_of_message">Excluir o download de %1$s (%2$s) do seu dispositivo?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Excluir %1$d episódio baixado de %2$s (%3$s) do seu dispositivo?</item>
+        <item quantity="other">Excluir %1$d episódios baixados de %2$s (%3$s) do seu dispositivo?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d com falha</item>
         <item quantity="other">%d com falha</item>

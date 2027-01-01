@@ -101,6 +101,12 @@
         <item quantity="other">%d nezhlédnutých</item>
     </plurals>
     <string name="ce_delete_download_message">Opravdu chcete toto stažení odstranit ze zařízení?</string>
+    <string name="ce_delete_download_of_message">Smazat stažený obsah %1$s (%2$s) ze zařízení?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Smazat %1$d staženou epizodu z %2$s (%3$s) ze zařízení?</item>
+        <item quantity="few">Smazat %1$d stažené epizody z %2$s (%3$s) ze zařízení?</item>
+        <item quantity="other">Smazat %1$d stažených epizod z %2$s (%3$s) ze zařízení?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d selhalo</item>
         <item quantity="few">%d selhala</item>

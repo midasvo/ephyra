@@ -98,6 +98,11 @@
         <item quantity="other">%d osedda</item>
     </plurals>
     <string name="ce_delete_download_message">Är du säker på att du vill ta bort denna nedladdning från din enhet?</string>
+    <string name="ce_delete_download_of_message">Vill du ta bort nedladdningen av %1$s (%2$s) från din enhet?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Vill du ta bort %1$d nedladdat avsnitt av %2$s (%3$s) från din enhet?</item>
+        <item quantity="other">Vill du ta bort %1$d nedladdade avsnitt av %2$s (%3$s) från din enhet?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d misslyckades</item>
         <item quantity="other">%d misslyckades</item>

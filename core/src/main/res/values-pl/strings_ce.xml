@@ -104,6 +104,13 @@
         <item quantity="other">%d nieobejrzanych</item>
     </plurals>
     <string name="ce_delete_download_message">Czy na pewno chcesz usunąć ten plik z urządzenia?</string>
+    <string name="ce_delete_download_of_message">Usunąć pobrany plik %1$s (%2$s) z urządzenia?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Usunąć %1$d pobrany odcinek z %2$s (%3$s) z urządzenia?</item>
+        <item quantity="few">Usunąć %1$d pobrane odcinki z %2$s (%3$s) z urządzenia?</item>
+        <item quantity="many">Usunąć %1$d pobranych odcinków z %2$s (%3$s) z urządzenia?</item>
+        <item quantity="other">Usunąć %1$d pobranego odcinka z %2$s (%3$s) z urządzenia?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d nieudane</item>
         <item quantity="few">%d nieudane</item>

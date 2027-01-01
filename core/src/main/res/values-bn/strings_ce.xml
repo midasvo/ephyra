@@ -97,6 +97,11 @@
         <item quantity="other">%dটি দেখা হয়নি</item>
     </plurals>
     <string name="ce_delete_download_message">আপনি কি ডিভাইস থেকে এই ডাউনলোডটি মুছতে চান?</string>
+    <string name="ce_delete_download_of_message">আপনার ডিভাইস থেকে %1$s-এর ডাউনলোড (%2$s) মুছবেন?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">আপনার ডিভাইস থেকে %2$s-এর %1$dটি ডাউনলোড করা পর্ব (%3$s) মুছবেন?</item>
+        <item quantity="other">আপনার ডিভাইস থেকে %2$s-এর %1$dটি ডাউনলোড করা পর্ব (%3$s) মুছবেন?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%dটি ব্যর্থ</item>
         <item quantity="other">%dটি ব্যর্থ</item>

@@ -51,6 +51,7 @@ import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadState
 import dev.jdtech.jellyfin.domain.downloads.model.downloadState
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.presentation.admin.ItemAdministrationMenu
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -77,6 +78,11 @@ fun ItemButtonsBar(
     hasMoreToDownload: Boolean = false,
     /** CE (#638): when set, a Shuffle button next to Play (shows and seasons). */
     onShuffleClick: (() -> Unit)? = null,
+    /**
+     * CE (#1490): what [onDownloadDeleteClick] deletes, when that is more than the copy of [item]
+     * (a season, a show). The dialog that asks first names it.
+     */
+    downloadsToDelete: (suspend () -> DownloadsToDelete)? = null,
 ) {
     // Read inside this composable so a progress tick only recomposes the buttons bar, not the
     // screen that hosts it.
@@ -353,6 +359,8 @@ fun ItemButtonsBar(
         }
         if (deleteDownloadDialogOpen) {
             DeleteDownloadDialog(
+                item = item,
+                downloadsToDelete = downloadsToDelete,
                 onDelete = {
                     onDownloadDeleteClick()
                     deleteDownloadDialogOpen = false

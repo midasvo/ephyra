@@ -100,6 +100,12 @@
         <item quantity="other">Nepogledano: %d</item>
     </plurals>
     <string name="ce_delete_download_message">Jeste li sigurni da želite izbrisati ovo preuzimanje s uređaja?</string>
+    <string name="ce_delete_download_of_message">Izbrisati preuzimanje za %1$s (%2$s) s vašeg uređaja?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Izbrisati %1$d preuzetu epizodu za %2$s (%3$s) s vašeg uređaja?</item>
+        <item quantity="few">Izbrisati %1$d preuzete epizode za %2$s (%3$s) s vašeg uređaja?</item>
+        <item quantity="other">Izbrisati %1$d preuzetih epizoda za %2$s (%3$s) s vašeg uređaja?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">Neuspješno: %d</item>
         <item quantity="few">Neuspješno: %d</item>

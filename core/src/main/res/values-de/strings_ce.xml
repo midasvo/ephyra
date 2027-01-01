@@ -98,6 +98,11 @@
         <item quantity="other">%d ungesehen</item>
     </plurals>
     <string name="ce_delete_download_message">Möchten Sie diesen Download wirklich von Ihrem Gerät löschen?</string>
+    <string name="ce_delete_download_of_message">Download von %1$s (%2$s) von Ihrem Gerät löschen?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">%1$d heruntergeladene Folge von %2$s (%3$s) von Ihrem Gerät löschen?</item>
+        <item quantity="other">%1$d heruntergeladene Folgen von %2$s (%3$s) von Ihrem Gerät löschen?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d fehlgeschlagen</item>
         <item quantity="other">%d fehlgeschlagen</item>

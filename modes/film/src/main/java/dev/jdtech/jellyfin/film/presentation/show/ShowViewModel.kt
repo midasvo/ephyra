@@ -36,7 +36,9 @@ import dev.jdtech.jellyfin.film.presentation.PushesDuringLoad
 import dev.jdtech.jellyfin.film.presentation.RelatedItems
 import dev.jdtech.jellyfin.film.presentation.RelatedItemsRequest
 import dev.jdtech.jellyfin.film.presentation.askQualityWith
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.downloads.deleteDownloads
+import dev.jdtech.jellyfin.film.presentation.downloads.downloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.keeping
 import dev.jdtech.jellyfin.film.presentation.launchRelatedItems
 import dev.jdtech.jellyfin.film.presentation.ratingsLookup
@@ -482,6 +484,16 @@ internal constructor(
         )
         loadShow(showId)
     }
+
+    /** CE (#1490): what [deleteShowDownloads] would delete, for the dialog that asks first. */
+    suspend fun showDownloadsToDelete(): DownloadsToDelete =
+        withContext(ioDispatcher) {
+            downloadsToDelete(
+                _state.value.seasons.flatMap { season ->
+                    catalog.getEpisodes(seriesId = showId, seasonId = season.id, offline = true)
+                },
+            )
+        }
 
     fun deleteShowDownloads() {
         viewModelScope.launch(ioDispatcher) {

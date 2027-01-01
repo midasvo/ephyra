@@ -95,6 +95,10 @@
         <item quantity="other">%d 個未觀看</item>
     </plurals>
     <string name="ce_delete_download_message">你確定要從裝置中刪除此下載檔案嗎？</string>
+    <string name="ce_delete_download_of_message">要從裝置中刪除 %1$s 的下載內容（%2$s）嗎？</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="other">要從裝置中刪除 %2$s 的 %1$d 集已下載內容（%3$s）嗎？</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="other">%d 個失敗</item>
     </plurals>

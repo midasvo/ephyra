@@ -100,6 +100,12 @@
         <item quantity="other">Neskatītu: %d</item>
     </plurals>
     <string name="ce_delete_download_message">Vai tiešām dzēst šo lejupielādi no ierīces?</string>
+    <string name="ce_delete_download_of_message">Vai dzēst “%1$s” lejupielādi (%2$s) no ierīces?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="zero">Vai dzēst %1$d lejupielādētu “%2$s” sēriju (%3$s) no ierīces?</item>
+        <item quantity="one">Vai dzēst %1$d lejupielādētu “%2$s” sēriju (%3$s) no ierīces?</item>
+        <item quantity="other">Vai dzēst %1$d lejupielādētas “%2$s” sērijas (%3$s) no ierīces?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="zero">Neizdevās: %d</item>
         <item quantity="one">Neizdevās: %d</item>

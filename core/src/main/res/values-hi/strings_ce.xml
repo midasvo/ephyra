@@ -98,6 +98,11 @@
         <item quantity="other">%d अनदेखे</item>
     </plurals>
     <string name="ce_delete_download_message">क्या आप वाकई इस डाउनलोड को अपने डिवाइस से हटाना चाहते हैं?</string>
+    <string name="ce_delete_download_of_message">अपने डिवाइस से %1$s का डाउनलोड (%2$s) हटाएँ?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">अपने डिवाइस से %2$s का %1$d डाउनलोड किया गया एपिसोड (%3$s) हटाएँ?</item>
+        <item quantity="other">अपने डिवाइस से %2$s के %1$d डाउनलोड किए गए एपिसोड (%3$s) हटाएँ?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d विफल</item>
         <item quantity="other">%d विफल</item>

@@ -100,6 +100,12 @@
         <item quantity="other">%d неодгледаних ставки</item>
     </plurals>
     <string name="ce_delete_download_message">Желите ли да обришете ову преузету ставку са уређаја?</string>
+    <string name="ce_delete_download_of_message">Обрисати преузимање за %1$s (%2$s) са уређаја?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Обрисати %1$d преузету епизоду за %2$s (%3$s) са уређаја?</item>
+        <item quantity="few">Обрисати %1$d преузете епизоде за %2$s (%3$s) са уређаја?</item>
+        <item quantity="other">Обрисати %1$d преузетих епизода за %2$s (%3$s) са уређаја?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d неуспело преузимање</item>
         <item quantity="few">%d неуспела преузимања</item>

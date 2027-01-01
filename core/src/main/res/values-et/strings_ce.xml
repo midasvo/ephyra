@@ -98,6 +98,11 @@
         <item quantity="other">%d vaatamata</item>
     </plurals>
     <string name="ce_delete_download_message">Kas oled kindel, et soovid selle allalaaditud faili oma seadmest kustutada?</string>
+    <string name="ce_delete_download_of_message">Kas kustutada %1$s allalaaditud fail (%2$s) sinu seadmest?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Kas kustutada %1$d allalaaditud osa sarjast %2$s (%3$s) sinu seadmest?</item>
+        <item quantity="other">Kas kustutada %1$d allalaaditud osa sarjast %2$s (%3$s) sinu seadmest?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d ebaõnnestus</item>
         <item quantity="other">%d ebaõnnestus</item>

@@ -38,6 +38,7 @@ import dev.jdtech.jellyfin.core.presentation.spoiler.spoilerFreeEpisodeLine
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.show.ShowAction
 import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
@@ -80,6 +81,7 @@ fun ShowWideLayout(
     onAction: (ShowAction) -> Unit,
     onDownloadSeasons: (seasonIds: Set<ItemId>) -> Unit,
     onDeleteShowDownloads: () -> Unit,
+    downloadsToDelete: (suspend () -> DownloadsToDelete)? = null,
 ) {
     val widthClass = currentWidthClass()
     val safePadding = rememberSafePadding()
@@ -158,6 +160,7 @@ fun ShowWideLayout(
                         },
                         onDownloadCancelClick = {},
                         onDownloadDeleteClick = onDeleteShowDownloads,
+                        downloadsToDelete = downloadsToDelete,
                         modifier = Modifier.fillMaxWidth(),
                         canPlay = state.seasons.isNotEmpty(),
                         canDownload = state.canDownload,
