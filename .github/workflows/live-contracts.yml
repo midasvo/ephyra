@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/live-contracts.yml"
+      - ".github/scripts/live_contracts.py"
+      - ".github/scripts/test_live_contracts.py"
   workflow_dispatch:
     inputs:
       image:
@@ -28,6 +30,7 @@ jobs:
   live-contracts:
     name: Live contract suites
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -40,8 +43,14 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' || github.ref_type != 'branch' || github.ref_name != github.event.repository.default_branch }}
+
+      - name: Verify the contract runner
+        run: python3 -m unittest discover -s .github/scripts -p test_live_contracts.py
 
       - name: Start throwaway Jellyfin test server
+        id: start-server
         env:
           EPHYRA_TEST_SERVER_IMAGE: ${{ inputs.image || 'jellyfin/jellyfin:latest' }}
         run: |
@@ -66,80 +75,131 @@ jobs:
           EPHYRA_TEST_SERVER_IMAGE: ${{ inputs.image || 'jellyfin/jellyfin:latest' }}
 
       - name: Run contract suites live
+        id: contracts
+        timeout-minutes: 15
         env:
           EPHYRA_TEST_SERVER: http://localhost:8096
-        run: ./gradlew :server:jellyfin:testDebugUnitTest --tests '*Contract*' --rerun
+        run: python3 .github/scripts/live_contracts.py
 
-      - name: Summarize test results
-        if: always()
+      - name: Summarize contract run
+        id: results
+        if: ${{ !cancelled() }}
+        env:
+          GRADLE_RESULT: ${{ steps.contracts.outputs.result }}
+          START_OUTCOME: ${{ steps.start-server.outcome }}
+          VERSION_OUTCOME: ${{ steps.server-version.outcome }}
+          CONTRACT_OUTCOME: ${{ steps.contracts.outcome }}
         shell: python3 {0}
         run: |
-          import glob, os, xml.etree.ElementTree as ET
-          from collections import Counter
-          totals = Counter()
-          failing = []
-          for path in sorted(glob.glob("server/jellyfin/build/test-results/*/TEST-*.xml")):
-              suite = ET.parse(path).getroot()
-              for key in ("tests", "failures", "errors", "skipped"):
-                  totals[key] += int(suite.get(key, 0))
-              for tc in suite.findall("testcase"):
-                  if tc.find("failure") is not None or tc.find("error") is not None:
-                      failing.append(f"{tc.get('classname')}.{tc.get('name')}")
-          summary_lines = [
-              "| Tests | Failed | Skipped |",
-              "|---:|---:|---:|",
-              f"| {totals['tests']} | {totals['failures'] + totals['errors']} | {totals['skipped']} |",
-          ]
-          if failing:
-              summary_lines.append("")
-              summary_lines.append("### Failing tests")
-              summary_lines.extend(f"- `{name}`" for name in failing[:25])
-          print("\n".join(summary_lines))
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write("\n".join(summary_lines) + "\n")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write("failing_count=" + str(len(failing)) + "\n")
-              out.write("failing_list<<EOF\n" + "\n".join(failing[:25]) + "\nEOF\n")
-        id: results
+          import json, os
 
-      - name: Upload test reports on failure
-        if: failure()
+          result = json.loads(os.environ["GRADLE_RESULT"] or "{}")
+          if not result:
+              category = "build_failure"
+              phase = "CI setup"
+              detail = "A CI setup step failed before Jellyfin started."
+              if os.environ["START_OUTCOME"] == "failure":
+                  category, phase = "infra_failure", "Jellyfin startup"
+                  detail = "The throwaway Jellyfin server or test account could not be set up."
+              elif os.environ["VERSION_OUTCOME"] == "failure":
+                  category, phase = "infra_failure", "Jellyfin health check"
+                  detail = "CI could not read the Jellyfin server version."
+              elif os.environ["CONTRACT_OUTCOME"] == "failure":
+                  phase = "Contract runner"
+                  detail = "The contract runner stopped before reporting a result. See the job log."
+              result = {"category": category, "phase": phase, "detail": detail}
+          labels = {
+              "infra_failure": "Infrastructure failure",
+              "build_failure": "Build or runner failure",
+              "test_failure": "Test failure",
+              "success": "Passed",
+          }
+          lines = [
+              f"### {labels[result['category']]}",
+              "",
+              result["detail"],
+              "",
+              f"- Phase: {result['phase']}",
+          ]
+          if "attempts" in result:
+              codes = ", ".join(map(str, result["exit_codes"]))
+              lines.append(f"- Gradle attempts: {result['attempts']} (exit codes {codes})")
+          lines.append("")
+          if result.get("tests"):
+              lines += [
+                  "| Tests | Failed | Skipped |",
+                  "|---:|---:|---:|",
+                  f"| {result['tests']} | {result['failed']} | {result['skipped']} |",
+              ]
+          elif result.get("reached_tests") or result["phase"] == "Contract runner":
+              lines.append("No usable contract test results were produced.")
+          else:
+              lines.append("No contract tests ran.")
+          if result.get("failing"):
+              lines += ["", "#### Failing tests"]
+              lines += [f"- `{name}`" for name in result["failing"]]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"result={json.dumps(result)}\n")
+
+      - name: Upload contract diagnostics on failure
+        if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: live-contract-test-reports
+          name: live-contract-diagnostics-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/live-contract-gradle/gradle-*.log
+            build/reports/configuration-cache/
             server/jellyfin/build/reports/tests/
-            server/jellyfin/build/test-results/
+            server/jellyfin/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
           retention-days: 7
 
       # A run by hand reports too, so a failure before a release is not lost in the run list (#952).
       - name: Open or update issue on failure
-        if: failure() && github.event_name != 'pull_request'
+        if: ${{ failure() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.results.outputs.result != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           JF_VERSION: ${{ steps.server-version.outputs.version }}
-          FAILING: ${{ steps.results.outputs.failing_list }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ steps.results.outputs.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         shell: python3 {0}
         run: |
           import json, os, subprocess
+
           repo = os.environ["GITHUB_REPOSITORY"]
-          version = os.environ.get("JF_VERSION") or "unknown (setup failed)"
-          failing = (os.environ.get("FAILING") or "").strip() or "(no test results — setup or build failed before tests ran)"
-          run_url = os.environ["RUN_URL"]
-          title = "ci: weekly live contract suites failed"
-          body = (
-              f"The live contract suites ({os.environ['GITHUB_EVENT_NAME']} run) failed against Jellyfin `{version}`.\n\n"
-              f"- Run: {run_url}\n"
-              f"- Failing tests:\n```\n{failing}\n```\n"
-          )
-          existing = subprocess.run(
-              ["gh", "issue", "list", "--repo", repo, "--state", "open", "--search", f'in:title "{title}"', "--json", "number"],
+          result = json.loads(os.environ["RESULT"])
+          titles = {
+              "infra_failure": "ci: live contract infrastructure failure",
+              "build_failure": "ci: live contract build or runner failure",
+              "test_failure": "ci: live contract test failures",
+          }
+          title = titles.get(result["category"])
+          if not title:
+              raise SystemExit(0)
+          version = os.environ["JF_VERSION"] or "unknown"
+          lines = [
+              result["detail"],
+              "",
+              f"- Phase: {result['phase']}",
+              f"- Jellyfin: `{version}`",
+              f"- Run ({os.environ['GITHUB_EVENT_NAME']}): {os.environ['RUN_URL']}",
+          ]
+          if "attempts" in result:
+              lines.append(f"- Gradle attempts: {result['attempts']}")
+          if result.get("failing"):
+              lines += ["", "Failing tests", ""]
+              lines += [f"- `{name}`" for name in result["failing"]]
+          body = "\n".join(lines) + "\n"
+          existing = json.loads(subprocess.run(
+              ["gh", "issue", "list", "--repo", repo, "--state", "open",
+               "--search", f'in:title "{title}"', "--json", "number,title"],
               capture_output=True, text=True, check=True,
-          ).stdout
-          issues = json.loads(existing)
-          if issues:
-              subprocess.run(["gh", "issue", "comment", str(issues[0]["number"]), "--repo", repo, "--body", body], check=True)
+          ).stdout)
+          issue = next((issue for issue in existing if issue["title"] == title), None)
+          if issue:
+              subprocess.run(["gh", "issue", "comment", str(issue["number"]), "--repo", repo, "--body", body], check=True)
           else:
               subprocess.run(["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body], check=True)
 

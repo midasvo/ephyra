@@ -88,9 +88,21 @@ Two implementations run the suites:
 A request without a recording fails the test. With the environment variable
 `EPHYRA_TEST_SERVER` set to the address of the Docker test server, the adapter's suites talk to
 that server instead, and `-Dcontract.record=true` writes its answers as the new recordings (see
-the comment on `ContractServer`, and [setup-and-servers](areas/setup-and-servers.md)). A pull
-request only replays, unless it changes `live-contracts.yml`. Once a week (and by hand, before a release) `live-contracts.yml` runs the
-suites against the latest Jellyfin image, and a failure opens or updates an issue. `ContractRecordingsTest` checks that no recording holds a token or a host name.
+the comment on `ContractServer`, and [setup-and-servers](areas/setup-and-servers.md)).
+`ContractRecordingsTest` checks that no recording holds a token or a host name.
+
+[Live Contract Suites](../.github/workflows/live-contracts.yml) runs against the latest Jellyfin
+image every Monday, on request, and on pull requests that touch the workflow or its runner.
+The workflow writes the Gradle cache on the default branch. Pull requests and other refs restore
+it read-only. Before the test task starts, the runner retries confirmed Maven Central download
+failures with status 429, 502, 503 or 504. It waits 30 seconds before the first retry and 60
+before the second, with up to 10 seconds of jitter each time. It stops retrying once the test task
+has started or produced results.
+
+The job summary distinguishes infrastructure failures, build or runner failures, and contract
+test failures. Failed runs attach the Gradle logs and any available reports. Scheduled and manual
+runs open or update an issue for the failure category. Run the runner's regression tests with
+`python3 -m unittest discover -s .github/scripts -p test_live_contracts.py`.
 
 ### The architecture rules and their baseline
 
