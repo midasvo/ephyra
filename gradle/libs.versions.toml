@@ -41,7 +41,7 @@ ksp = "2.3.16"
 # scripts (#661). A new formatter can format the whole tree differently: run ktfmtFormat in the
 # same PR.
 ktfmt = "0.29.0"
-libmpv = "1.5.1"
+libmpv = "1.6.0"
 material = "1.14.0"
 media3-ffmpeg-decoder = "1.9.0+1"
 okhttp = "5.5.1"
