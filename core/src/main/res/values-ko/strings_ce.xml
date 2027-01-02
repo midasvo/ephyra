@@ -95,6 +95,10 @@
         <item quantity="other">%d개 안 봄</item>
     </plurals>
     <string name="ce_delete_download_message">이 기기에서 다운로드한 항목을 삭제하시겠습니까?</string>
+    <string name="ce_delete_download_of_message">기기에서 %1$s 다운로드(%2$s)를 삭제할까요?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="other">기기에서 %2$s의 다운로드한 에피소드 %1$d개(%3$s)를 삭제할까요?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="other">%d개 실패</item>
     </plurals>

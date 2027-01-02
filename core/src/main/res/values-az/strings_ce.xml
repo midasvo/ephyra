@@ -95,6 +95,10 @@
         <item quantity="other">%d baxılmayıb</item>
     </plurals>
     <string name="ce_delete_download_message">Bu endirməni cihazınızdan silmək istədiyinizə əminsiniz?</string>
+    <string name="ce_delete_download_of_message">%1$s endirməsi (%2$s) cihazınızdan silinsin?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="other">%2$s üçün endirilmiş %1$d bölüm (%3$s) cihazınızdan silinsin?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="other">%d uğursuz</item>
     </plurals>

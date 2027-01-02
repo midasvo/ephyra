@@ -98,6 +98,11 @@
         <item quantity="other">%d non vus</item>
     </plurals>
     <string name="ce_delete_download_message">Êtes-vous sûr de vouloir supprimer ce téléchargement de votre appareil ?</string>
+    <string name="ce_delete_download_of_message">Supprimer le téléchargement de %1$s (%2$s) de votre appareil ?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Supprimer %1$d épisode téléchargé de %2$s (%3$s) de votre appareil ?</item>
+        <item quantity="other">Supprimer %1$d épisodes téléchargés de %2$s (%3$s) de votre appareil ?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d en échec</item>
         <item quantity="other">%d en échec</item>

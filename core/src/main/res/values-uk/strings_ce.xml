@@ -104,6 +104,13 @@
         <item quantity="other">%d непереглянутих</item>
     </plurals>
     <string name="ce_delete_download_message">Ви впевнені, що хочете видалити це завантаження зі свого пристрою?</string>
+    <string name="ce_delete_download_of_message">Видалити завантаження «%1$s» (%2$s) з пристрою?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Видалити %1$d завантажену серію «%2$s» (%3$s) з пристрою?</item>
+        <item quantity="few">Видалити %1$d завантажені серії «%2$s» (%3$s) з пристрою?</item>
+        <item quantity="many">Видалити %1$d завантажених серій «%2$s» (%3$s) з пристрою?</item>
+        <item quantity="other">Видалити %1$d завантаженої серії «%2$s» (%3$s) з пристрою?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">Помилка: %d</item>
         <item quantity="few">Помилка: %d</item>

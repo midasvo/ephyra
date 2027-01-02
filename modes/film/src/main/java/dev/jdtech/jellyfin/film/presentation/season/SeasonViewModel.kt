@@ -27,8 +27,10 @@ import dev.jdtech.jellyfin.film.presentation.EpisodeDownloadPrompts
 import dev.jdtech.jellyfin.film.presentation.EpisodeDownloads
 import dev.jdtech.jellyfin.film.presentation.PushesDuringLoad
 import dev.jdtech.jellyfin.film.presentation.askQualityWith
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.downloads.deleteDownloads
 import dev.jdtech.jellyfin.film.presentation.downloads.downloadDeletionScope
+import dev.jdtech.jellyfin.film.presentation.downloads.downloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.selectEpisodesToDownload
 import dev.jdtech.jellyfin.film.presentation.withPushed
 import dev.jdtech.jellyfin.utils.TimberFallbackLog
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 internal val seasonEpisodeFields =
@@ -416,6 +419,10 @@ constructor(
             SeasonEvent.DownloadResult(selection.toQueue.size, selection.skipped, failed = 0),
         )
     }
+
+    /** CE (#1490): what [deleteSeasonDownloads] would delete, for the dialog that asks first. */
+    suspend fun seasonDownloadsToDelete(): DownloadsToDelete =
+        withContext(Dispatchers.IO) { downloadsToDelete(_state.value.episodes) }
 
     fun deleteSeasonDownloads() {
         viewModelScope.launch(Dispatchers.IO) {

@@ -104,6 +104,13 @@
         <item quantity="other">%d непросмотренных</item>
     </plurals>
     <string name="ce_delete_download_message">Вы уверены, что хотите удалить эту загрузку со своего устройства?</string>
+    <string name="ce_delete_download_of_message">Удалить загрузку «%1$s» (%2$s) с устройства?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Удалить %1$d загруженную серию «%2$s» (%3$s) с устройства?</item>
+        <item quantity="few">Удалить %1$d загруженные серии «%2$s» (%3$s) с устройства?</item>
+        <item quantity="many">Удалить %1$d загруженных серий «%2$s» (%3$s) с устройства?</item>
+        <item quantity="other">Удалить %1$d загруженной серии «%2$s» (%3$s) с устройства?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">Ошибка: %d</item>
         <item quantity="few">Ошибка: %d</item>

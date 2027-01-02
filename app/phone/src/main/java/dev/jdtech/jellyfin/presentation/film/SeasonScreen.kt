@@ -57,6 +57,7 @@ import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
 import dev.jdtech.jellyfin.film.presentation.season.SeasonEvent
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
@@ -213,6 +214,7 @@ fun SeasonScreen(
             onAction = onAction,
             onDownloadSeason = { viewModel.downloadSeason() },
             onDeleteSeasonDownloads = { viewModel.deleteSeasonDownloads() },
+            downloadsToDelete = { viewModel.seasonDownloadsToDelete() },
             onReloadSeason = {
                 viewModel.loadSeason(
                     seasonId = seasonId,
@@ -230,6 +232,7 @@ fun SeasonScreen(
         onAction = onAction,
         onDownloadSeason = { viewModel.downloadSeason() },
         onDeleteSeasonDownloads = { viewModel.deleteSeasonDownloads() },
+        downloadsToDelete = { viewModel.seasonDownloadsToDelete() },
         lazyListState = episodeListState,
     )
 }
@@ -240,6 +243,7 @@ private fun SeasonScreenLayout(
     onAction: (SeasonAction) -> Unit,
     onDownloadSeason: () -> Unit,
     onDeleteSeasonDownloads: () -> Unit,
+    downloadsToDelete: (suspend () -> DownloadsToDelete)? = null,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
@@ -355,6 +359,7 @@ private fun SeasonScreenLayout(
                         onDownloadClick = onDownloadSeason,
                         onDownloadCancelClick = {},
                         onDownloadDeleteClick = onDeleteSeasonDownloads,
+                        downloadsToDelete = downloadsToDelete,
                         modifier =
                             Modifier.padding(start = paddingStart, end = paddingEnd).fillMaxWidth(),
                         canPlay = episodes.isNotEmpty(),

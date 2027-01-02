@@ -95,6 +95,10 @@
         <item quantity="other">%d chưa xem</item>
     </plurals>
     <string name="ce_delete_download_message">Bạn có chắc muốn xóa bản tải xuống này khỏi thiết bị không?</string>
+    <string name="ce_delete_download_of_message">Xóa bản tải xuống của %1$s (%2$s) khỏi thiết bị của bạn?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="other">Xóa %1$d tập đã tải xuống của %2$s (%3$s) khỏi thiết bị của bạn?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="other">%d không thành công</item>
     </plurals>

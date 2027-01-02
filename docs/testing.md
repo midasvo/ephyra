@@ -132,7 +132,7 @@ a fifth and more than 15 tests.
 | `app/tv` | 400 | `setup` | 200 |
 | `app/phone` | 310 | `downloads` | 179 |
 | `server/jellyfin` | 290 | `testing` (mostly the suites) | 100 |
-| `modes/film` | 245 | `architecture` | 75 |
+| `modes/film` | 307 | `architecture` | 75 |
 | `settings` | 30 | `ratings/mdblist` | 20 |
 | `device` | 7 | `admin` | 45 |
 

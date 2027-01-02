@@ -98,6 +98,11 @@
         <item quantity="other">%d nem látott</item>
     </plurals>
     <string name="ce_delete_download_message">Biztosan törölni szeretnéd a letöltést az eszközről?</string>
+    <string name="ce_delete_download_of_message">Törli a(z) %1$s letöltését (%2$s) az eszközéről?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Törli a(z) %2$s %1$d letöltött epizódját (%3$s) az eszközéről?</item>
+        <item quantity="other">Törli a(z) %2$s %1$d letöltött epizódját (%3$s) az eszközéről?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d sikertelen</item>
         <item quantity="other">%d sikertelen</item>

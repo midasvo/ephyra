@@ -95,6 +95,10 @@
         <item quantity="other">未視聴 %d</item>
     </plurals>
     <string name="ce_delete_download_message">このダウンロードをデバイスから削除してもよろしいですか？</string>
+    <string name="ce_delete_download_of_message">%1$s のダウンロード（%2$s）をデバイスから削除しますか？</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="other">%2$s のダウンロード済みエピソード %1$d 件（%3$s）をデバイスから削除しますか？</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="other">%d件失敗</item>
     </plurals>

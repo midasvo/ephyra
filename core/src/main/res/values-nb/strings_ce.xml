@@ -98,6 +98,11 @@
         <item quantity="other">%d usette</item>
     </plurals>
     <string name="ce_delete_download_message">Er du sikker på at du vil slette denne nedlastingen fra enheten din?</string>
+    <string name="ce_delete_download_of_message">Vil du slette nedlastingen av %1$s (%2$s) fra enheten din?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Vil du slette %1$d nedlastet episode av %2$s (%3$s) fra enheten din?</item>
+        <item quantity="other">Vil du slette %1$d nedlastede episoder av %2$s (%3$s) fra enheten din?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">%d mislyktes</item>
         <item quantity="other">%d mislyktes</item>

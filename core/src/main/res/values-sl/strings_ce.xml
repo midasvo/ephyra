@@ -104,6 +104,13 @@
         <item quantity="other">%d neogledanih</item>
     </plurals>
     <string name="ce_delete_download_message">Ali res želite izbrisati ta prenos iz naprave?</string>
+    <string name="ce_delete_download_of_message">Želite izbrisati prenos za %1$s (%2$s) iz naprave?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Želite izbrisati %1$d preneseno epizodo za %2$s (%3$s) iz naprave?</item>
+        <item quantity="two">Želite izbrisati %1$d preneseni epizodi za %2$s (%3$s) iz naprave?</item>
+        <item quantity="few">Želite izbrisati %1$d prenesene epizode za %2$s (%3$s) iz naprave?</item>
+        <item quantity="other">Želite izbrisati %1$d prenesenih epizod za %2$s (%3$s) iz naprave?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">Neuspešno: %d</item>
         <item quantity="two">Neuspešno: %d</item>

@@ -88,6 +88,7 @@ import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.domain.downloads.model.DownloadStageView
 import dev.jdtech.jellyfin.domain.downloads.model.isWork
 import dev.jdtech.jellyfin.film.domain.withMediaInfo
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeAction
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
@@ -231,6 +232,7 @@ fun SeasonListDetail(
     onAction: (SeasonAction) -> Unit,
     onDownloadSeason: () -> Unit,
     onDeleteSeasonDownloads: () -> Unit,
+    downloadsToDelete: (suspend () -> DownloadsToDelete)? = null,
     onReloadSeason: () -> Unit,
     navigateToPerson: (personId: ItemId) -> Unit,
 ) {
@@ -255,6 +257,7 @@ fun SeasonListDetail(
         onAction = onAction,
         onDownloadSeason = onDownloadSeason,
         onDeleteSeasonDownloads = onDeleteSeasonDownloads,
+        downloadsToDelete = downloadsToDelete,
         detailOverArtwork = { detailOverArtwork },
         detailPane = { episodeId ->
             SeasonEpisodeDetailPane(
@@ -291,6 +294,7 @@ fun SeasonWideLayout(
     onAction: (SeasonAction) -> Unit,
     onDownloadSeason: () -> Unit,
     onDeleteSeasonDownloads: () -> Unit,
+    downloadsToDelete: (suspend () -> DownloadsToDelete)? = null,
     detailPane: @Composable (episodeId: ItemId) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
     detailOverArtwork: () -> Boolean = { false },
@@ -425,6 +429,7 @@ fun SeasonWideLayout(
                                     onDownloadClick = onDownloadSeason,
                                     onDownloadCancelClick = {},
                                     onDownloadDeleteClick = onDeleteSeasonDownloads,
+                                    downloadsToDelete = downloadsToDelete,
                                     modifier =
                                         Modifier.padding(start = paddingStart, end = paddingEnd)
                                             .fillMaxWidth(),

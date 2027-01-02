@@ -103,6 +103,13 @@
         <item quantity="other">Neperžiūrėta: %d</item>
     </plurals>
     <string name="ce_delete_download_message">Ar tikrai norite ištrinti šį atsisiuntimą iš savo įrenginio?</string>
+    <string name="ce_delete_download_of_message">Ištrinti „%1$s“ atsisiuntimą (%2$s) iš įrenginio?</string>
+    <plurals name="ce_delete_downloads_of_message">
+        <item quantity="one">Ištrinti %1$d atsisiųstą „%2$s“ seriją (%3$s) iš įrenginio?</item>
+        <item quantity="few">Ištrinti %1$d atsisiųstas „%2$s“ serijas (%3$s) iš įrenginio?</item>
+        <item quantity="many">Ištrinti %1$d atsisiųstos „%2$s“ serijos (%3$s) iš įrenginio?</item>
+        <item quantity="other">Ištrinti %1$d atsisiųstų „%2$s“ serijų (%3$s) iš įrenginio?</item>
+    </plurals>
     <plurals name="ce_downloads_failed_count">
         <item quantity="one">Nepavyko: %d</item>
         <item quantity="few">Nepavyko: %d</item>

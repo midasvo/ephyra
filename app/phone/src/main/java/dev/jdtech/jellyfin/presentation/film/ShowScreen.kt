@@ -56,6 +56,7 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
 import dev.jdtech.jellyfin.film.presentation.DownloadPrompt
+import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsToDelete
 import dev.jdtech.jellyfin.film.presentation.show.ShowAction
 import dev.jdtech.jellyfin.film.presentation.show.ShowEvent
 import dev.jdtech.jellyfin.film.presentation.show.ShowState
@@ -214,6 +215,7 @@ fun ShowScreen(
         },
         onDownloadSeasons = { seasonIds -> viewModel.downloadSeasons(seasonIds) },
         onDeleteShowDownloads = { viewModel.deleteShowDownloads() },
+        downloadsToDelete = { viewModel.showDownloadsToDelete() },
     )
 }
 
@@ -226,10 +228,17 @@ private fun ShowScreenLayout(
     onAction: (ShowAction) -> Unit,
     onDownloadSeasons: (seasonIds: Set<ItemId>) -> Unit,
     onDeleteShowDownloads: () -> Unit,
+    downloadsToDelete: (suspend () -> DownloadsToDelete)? = null,
 ) {
     // CE: medium and expanded windows get the hero layout (docs/tablet/4-design.md §6).
     if (useWideItemLayout()) {
-        ShowWideLayout(state, onAction, onDownloadSeasons, onDeleteShowDownloads)
+        ShowWideLayout(
+            state,
+            onAction,
+            onDownloadSeasons,
+            onDeleteShowDownloads,
+            downloadsToDelete,
+        )
         return
     }
 
@@ -364,6 +373,7 @@ private fun ShowScreenLayout(
                         },
                         onDownloadCancelClick = {},
                         onDownloadDeleteClick = onDeleteShowDownloads,
+                        downloadsToDelete = downloadsToDelete,
                         modifier = Modifier.fillMaxWidth(),
                         canPlay = state.seasons.isNotEmpty(),
                         canDownload = state.canDownload,
